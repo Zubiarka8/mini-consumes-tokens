@@ -14,6 +14,7 @@ mod django;
 mod flask;
 mod idna;
 mod packaging;
+mod requests;
 mod typing_extensions;
 mod urllib3;
 
