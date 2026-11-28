@@ -46,7 +46,7 @@ Ordered in [ADR-025](../01-architecture/adrs/025-prioritized-improvement-candida
 - [x] **14. Separate expected malformed fixtures** from real parse failures in indexing status, ERR-003 (16 of 20 diagnostics are intentional). `get_indexing_status` now lists a fixture's parse failure apart, as likely on purpose (issue #634).
 - [ ] **15. Tailwind v4 CSS directives** (`@source`, `@theme`, nesting, `@import` forms), issues #87, #115, #116 and ERR-023. May depend on upstream grammar fixes.
 - [ ] **16. Valid syntax rejected by the parsers:** Bash `coproc` (#79) and C++ constructs (#82). One small fixture per case.
-- [ ] **17. `find_tests(symbol?)`:** tests that cover a symbol. Adds a tool; issue first.
+- [x] **17. `find_tests(symbol?)`:** tests that cover a symbol. Adds a tool; issue first. Done (issue #659): `find_tests` lists the tests that reach a symbol within `depth` hops (default 2), each with its reason (declared syntax, test path or test name) and likely or possible; without a symbol, every test under `path`, declared tests first. Only Rust declares tests today; other languages rely on the path and name conventions.
 - [ ] **18. Inheritance tree** for a class or interface: parents, children and implementations, from the existing `Extends` and `Implements` relations.
 - [ ] **19. Call-flow diagram** from one symbol, to N hops, as Mermaid or DOT.
 - [ ] **20. Hotspots:** large functions with many callers, ranked by size and caller count. Uses `end_line` and existing caller counts.

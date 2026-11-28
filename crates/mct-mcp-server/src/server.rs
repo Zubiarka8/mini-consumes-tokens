@@ -617,6 +617,38 @@ pub struct FindPathArgs {
     pub format: Option<String>,
 }
 
+#[derive(Debug, Default, serde::Deserialize, schemars::JsonSchema)]
+pub struct FindTestsArgs {
+    /// Exact name of the symbol whose tests to find. Omit to list every
+    /// test under `path`.
+    #[serde(default)]
+    pub symbol: Option<String>,
+    /// With `symbol`, picks its definitions (file or directory/crate
+    /// prefix); without, the file or directory whose tests are listed.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Narrow to one language id (e.g. `rust`).
+    #[serde(default)]
+    pub language: Option<String>,
+    /// Relation hops a test may be from `symbol`. Defaults to 2; clamped to
+    /// `mct_core::MAX_QUERY_DEPTH`. Ignored without `symbol`.
+    #[serde(default)]
+    pub depth: Option<u32>,
+    /// Maximum number of tests to return. Defaults to 50.
+    #[serde(default)]
+    pub limit: Option<usize>,
+    /// Number of leading tests to skip before applying `limit`.
+    #[serde(default)]
+    pub offset: Option<usize>,
+    /// Response shape: `toon` (default) or `text`.
+    #[serde(default)]
+    pub format: Option<String>,
+}
+
+/// `find_tests`' default `depth`: a test calling the symbol, or a helper
+/// that does.
+const FIND_TESTS_DEFAULT_DEPTH: u32 = 2;
+
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct GetDependencyGraphArgs {
     /// Repo-relative file or directory path (forward slashes) whose imports
@@ -830,6 +862,7 @@ const TOOL_CATEGORIES: &[(&str, &[&str])] = &[
             "diff_impact",
             "build_context_pack",
             "find_path",
+            "find_tests",
             "get_dependency_graph",
         ],
     ),
@@ -2099,6 +2132,7 @@ impl MctServer {
             "find_duplicate_code" => self.find_duplicate_code(batch_params(tool, args)?).await,
             "get_dependency_graph" => self.get_dependency_graph(batch_params(tool, args)?).await,
             "find_path" => self.find_path(batch_params(tool, args)?).await,
+            "find_tests" => self.find_tests(batch_params(tool, args)?).await,
             "discover_tool_categories" => self.discover_tool_categories().await,
             "get_tool_schema" => self.get_tool_schema(batch_params(tool, args)?).await,
             "batch" => Err(McpError::invalid_params(
@@ -3561,6 +3595,43 @@ impl MctServer {
             &search,
             output_format == OutputFormat::Toon,
         );
+        Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
+    }
+
+    // Fallback only — see tools.ttc / MctServer::new.
+    #[tool(description = "Tests that reach a symbol, or every test under a path; see tools.ttc")]
+    pub async fn find_tests(
+        &self,
+        Parameters(args): Parameters<FindTestsArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let output_format = parse_output_format(args.format.as_deref())?;
+        let toon = output_format == OutputFormat::Toon;
+        let window = (
+            args.limit.unwrap_or(DEFAULT_RESULT_LIMIT).max(1),
+            args.offset.unwrap_or(0),
+        );
+        let path = optional_arg(args.path.as_ref());
+        let language = optional_arg(args.language.as_ref());
+        let index = self.index.lock().await;
+        let _snapshot = index.read_snapshot().map_err(index_error)?;
+        let text = match optional_arg(args.symbol.as_ref()) {
+            Some(symbol) => {
+                let depth = args
+                    .depth
+                    .unwrap_or(FIND_TESTS_DEFAULT_DEPTH)
+                    .clamp(1, mct_core::MAX_QUERY_DEPTH);
+                let page = index
+                    .affected_test_page(symbol, depth, window, query_scope(path, language))
+                    .map_err(index_error)?;
+                format::tests_of_symbol(symbol, depth, &page, toon)
+            }
+            None => {
+                let page = index
+                    .test_page(path, language, window)
+                    .map_err(index_error)?;
+                format::test_list(path, &page, toon)
+            }
+        };
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 
