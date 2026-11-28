@@ -9,6 +9,7 @@ use mct_corpus::Corpus;
 
 mod boto3;
 mod certifi;
+mod charset_normalizer;
 mod django;
 mod flask;
 mod idna;

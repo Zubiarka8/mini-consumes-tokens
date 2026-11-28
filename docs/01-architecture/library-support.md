@@ -78,6 +78,7 @@ These libraries need no framework-specific extraction for the patterns below: th
 | certifi | `certifi.where()`, the from-imported `where()` and `certifi.contents()` are calls with module evidence `certifi`; the TLS consumer (`ssl.create_default_context`) keeps its own module | The bundle path is a string handed to the consumer: no link from a TLS context to the CA file |
 | idna | `idna.encode`/`idna.decode` and their from-imported forms are calls with module evidence `idna`; `idna.codec.Codec()` names the `codec` module; a caught `IDNAError` is a reference; `.decode("ascii")` on the encoded bytes is a member call, not idna's | Which labels a host name holds, UTS #46 options passed as keywords |
 | urllib3 | `urllib3.PoolManager`, `urllib3.disable_warnings` and `Retry`/`Timeout` from `urllib3.util` are calls with their module; caught `MaxRetryError`/`NewConnectionError` are references; requests through a pool field and `response.json()` carry no module claim | A dotted class passed as a value (`urllib3.exceptions.InsecureRequestWarning`) records no reference; pool and retry configuration values |
+| charset-normalizer (`charset_normalizer`) | `from_bytes`, `from_path` and `is_binary` are calls with module evidence `charset_normalizer`; `.best()` on the match list is a member call with no type claim | The detected encoding (a run-time result); `CharsetMatch` attributes |
 
 ## Library directory layout
 
