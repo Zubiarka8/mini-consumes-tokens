@@ -89,7 +89,7 @@ pub use path_search::{PathSearch, PathStep, MAX_PATH_SYMBOLS};
 pub use queries::{
     CandidateRef, DeclarationDetails, DeclaredParameter, QueryScope, ReferencedSymbols,
     RelationDirection, RelationHit, RelationPage, Resolution, ResolutionEvidence, SymbolHit,
-    SymbolListEntry, SymbolMatchMode, TestEvidence, SHOWN_CANDIDATES,
+    SymbolListEntry, SymbolMatchMode, TestEntry, TestEvidence, TestPage, SHOWN_CANDIDATES,
 };
 pub use read_limits::{read_repository_file, DEFAULT_MAX_FILE_BYTES, MAX_FILE_BYTES_ENV};
 pub use search::{
@@ -1292,6 +1292,48 @@ impl Index {
             }
             budget = budget.saturating_mul(2);
         }
+    }
+
+    /// Every test under `path` (the whole project when `None`), optionally
+    /// in one `language`: the functions and methods [`test_evidence`] calls
+    /// tests. Declared tests come first, then the path convention, then the
+    /// name convention; each group in path and line order.
+    pub fn test_page(
+        &self,
+        path: Option<&str>,
+        language: Option<&str>,
+        window: (usize, usize),
+    ) -> Result<TestPage> {
+        const TEST_KINDS: [&str; 2] = ["function", "method"];
+        let (limit, offset) = window;
+        let mut symbols = self.list_symbols_with_ids(path, language)?;
+        symbols.retain(|(_, symbol)| TEST_KINDS.contains(&symbol.kind.as_str()));
+        let ids: Vec<_> = symbols.iter().map(|(id, _)| *id).collect();
+        let declared = queries::declared_tests(&self.conn, &ids)?;
+        let mut tests: Vec<_> = symbols
+            .into_iter()
+            .filter_map(|(id, symbol)| {
+                let evidence = test_evidence(
+                    declared.get(&id).map(String::as_str),
+                    &symbol.name,
+                    &symbol.relative_path,
+                )?;
+                Some(TestEntry { symbol, evidence })
+            })
+            .collect();
+        tests.sort_by(|a, b| {
+            (a.evidence.rank(), &a.symbol.relative_path, a.symbol.line).cmp(&(
+                b.evidence.rank(),
+                &b.symbol.relative_path,
+                b.symbol.line,
+            ))
+        });
+        let total = tests.len();
+        Ok(TestPage {
+            tests: tests.into_iter().skip(offset).take(limit).collect(),
+            total,
+            offset,
+        })
     }
 
     /// Lists symbol definitions under `path` (a single file or a

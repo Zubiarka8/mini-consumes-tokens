@@ -915,6 +915,120 @@ pub fn impact_pages(
     }
 }
 
+/// What makes a symbol count as a test, for an empty `find_tests` answer.
+const TEST_RULE: &str = "A test is a declared one (such as `#[test]`), a function in a test path, or one named `test`/`test_*`.";
+
+/// Renders `find_tests` for one symbol: the tests that reach it within
+/// `depth` hops, each with its reason, how sure the edge is, and its hop.
+pub fn tests_of_symbol(
+    symbol: &str,
+    depth: u32,
+    page: &mct_index::RelationPage,
+    toon: bool,
+) -> String {
+    if page.total == Some(0) {
+        return format!("No test reaches `{symbol}` within {depth} hop(s). {TEST_RULE}\n");
+    }
+    let header = format!(
+        "Tests reaching `{symbol}` within {depth} hop(s): {}",
+        page_count(page)
+    );
+    if toon {
+        let rows: Vec<Vec<String>> = page
+            .hits
+            .iter()
+            .map(|hit| {
+                vec![
+                    hit.relative_path.clone(),
+                    hit.line.to_string(),
+                    hit.column.to_string(),
+                    hit.language.clone(),
+                    hit.from_symbol.clone(),
+                    test_label(hit).to_string(),
+                    affected(hit).to_string(),
+                    hit.depth.to_string(),
+                ]
+            })
+            .collect();
+        let headers = [
+            "path", "line", "column", "language", "test", "reason", "affected", "depth",
+        ];
+        return format!(
+            "{header}{}\n{}",
+            page_note(page),
+            encode_table("tests", &headers, &rows)
+        );
+    }
+    let mut body = BudgetedList::new(DEFAULT_BYTE_BUDGET);
+    for hit in &page.hits {
+        body.push(&format!(
+            "  {}:{}:{} [{}] {} {}{}\n",
+            hit.relative_path,
+            hit.line,
+            hit.column,
+            hit.language,
+            hit.from_symbol,
+            test_note(hit),
+            depth_tag(hit.depth)
+        ));
+    }
+    format!(
+        "{header}{}\n{}",
+        page_list_note(page, page.hits.len(), &body),
+        body.body
+    )
+}
+
+/// Renders `find_tests` without a symbol: every test under `path` (the
+/// whole project when `None`), strongest reason first.
+pub fn test_list(path: Option<&str>, page: &mct_index::TestPage, toon: bool) -> String {
+    let scope = path.map_or_else(|| "in the project".to_string(), |p| format!("under `{p}`"));
+    if page.total == 0 {
+        return format!("No test found {scope}. {TEST_RULE}\n");
+    }
+    let shown = page.tests.len();
+    if toon {
+        let rows: Vec<Vec<String>> = page
+            .tests
+            .iter()
+            .map(|test| {
+                vec![
+                    test.symbol.relative_path.clone(),
+                    test.symbol.line.to_string(),
+                    test.symbol.language.clone(),
+                    test.symbol.name.clone(),
+                    test.symbol.kind.clone(),
+                    test.evidence.label().to_string(),
+                ]
+            })
+            .collect();
+        let headers = ["path", "line", "language", "test", "kind", "reason"];
+        return format!(
+            "Tests {scope}: {}{}\n{}",
+            page.total,
+            truncation_note(page.total, page.offset, shown),
+            encode_table("tests", &headers, &rows)
+        );
+    }
+    let mut body = BudgetedList::new(DEFAULT_BYTE_BUDGET);
+    for test in &page.tests {
+        body.push(&format!(
+            "  {}:{} [{}] {} ({})\n",
+            test.symbol.relative_path,
+            test.symbol.line,
+            test.symbol.language,
+            test.symbol.name,
+            test_reason(Some(&test.evidence))
+        ));
+    }
+    format!(
+        "Tests {scope}: {}{}\n{}",
+        page.total,
+        list_note(page.total, page.offset, shown, &body),
+        body.body
+    )
+}
+
 fn page_list_note(page: &mct_index::RelationPage, shown: usize, body: &BudgetedList) -> String {
     if let Some(total) = page.total {
         list_note(total, page.offset, shown, body)
@@ -1072,14 +1186,20 @@ fn affected(hit: &RelationHit) -> &'static str {
     }
 }
 
-/// The text form of an affected test's reason, and how sure the edge is.
-fn test_note(hit: &RelationHit) -> String {
-    let reason = match &hit.test {
+/// The text form of a test's reason: the declaring syntax, `test path` or
+/// `test name`.
+fn test_reason(evidence: Option<&mct_index::TestEvidence>) -> String {
+    match evidence {
         Some(mct_index::TestEvidence::Declared(syntax)) => syntax.clone(),
         Some(mct_index::TestEvidence::Path) => "test path".to_string(),
         Some(mct_index::TestEvidence::Name) => "test name".to_string(),
         None => "test".to_string(),
-    };
+    }
+}
+
+/// The text form of an affected test's reason, and how sure the edge is.
+fn test_note(hit: &RelationHit) -> String {
+    let reason = test_reason(hit.test.as_ref());
     match affected(hit) {
         "likely" => format!("({reason})"),
         _ => format!("({reason}, possible){}", resolution_tag(hit)),

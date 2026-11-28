@@ -179,6 +179,31 @@ impl TestEvidence {
             Self::Name => "name",
         }
     }
+
+    /// How strong the reason is: a declaration before the path convention,
+    /// the path before the name. Lower sorts first.
+    pub(crate) fn rank(&self) -> u8 {
+        match self {
+            Self::Declared(_) => 0,
+            Self::Path => 1,
+            Self::Name => 2,
+        }
+    }
+}
+
+/// One test of [`crate::Index::test_page`]: the symbol and why it is one.
+#[derive(Debug, Clone)]
+pub struct TestEntry {
+    pub symbol: SymbolListEntry,
+    pub evidence: TestEvidence,
+}
+
+/// One page of tests, with the exact total.
+#[derive(Debug)]
+pub struct TestPage {
+    pub tests: Vec<TestEntry>,
+    pub total: usize,
+    pub offset: usize,
 }
 
 /// How many candidates a [`RelationHit`] carries.
