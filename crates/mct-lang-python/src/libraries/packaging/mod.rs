@@ -5,7 +5,7 @@
 
 use mct_core::RelationKind::{Calls, Imports, References};
 
-use crate::libraries::{evidence, parse, relation};
+use crate::libraries::{evidence, module, parse, relation};
 
 const SOURCE: &str = r#"from packaging.markers import default_environment
 from packaging.requirements import InvalidRequirement, Requirement
@@ -48,16 +48,6 @@ def parse_lines(lines):
             continue
     return specs
 "#;
-
-/// The module evidence on `from -kind-> to`.
-fn module(
-    parsed: &mct_core::ParsedFile,
-    from: &str,
-    kind: mct_core::RelationKind,
-    to: &str,
-) -> Option<String> {
-    evidence(parsed, from, kind, to).and_then(|t| t.module)
-}
 
 #[test]
 fn packaging_versions_specifiers_and_markers_are_indexed() {

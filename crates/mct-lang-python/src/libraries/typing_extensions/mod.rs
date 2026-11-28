@@ -4,9 +4,9 @@
 //! `extends`/`references` relations with the import's module evidence.
 
 use mct_core::RelationKind::{Calls, Extends, Imports, Overrides, References};
-use mct_core::{ParsedFile, RelationKind, SymbolKind};
+use mct_core::SymbolKind;
 
-use crate::libraries::{evidence, parse, relation};
+use crate::libraries::{evidence, module, parse, relation};
 
 const SOURCE: &str = r#"
 from __future__ import annotations
@@ -76,11 +76,6 @@ def old_parse(raw):
 def check(repo: Repository) -> bool:
     return isinstance(repo, Repository)
 "#;
-
-/// The module evidence on `from -kind-> to`.
-fn module(parsed: &ParsedFile, from: &str, kind: RelationKind, to: &str) -> Option<String> {
-    evidence(parsed, from, kind, to).and_then(|t| t.module)
-}
 
 #[test]
 fn typing_extensions_bases_decorators_and_annotations_are_indexed() {
