@@ -1042,7 +1042,8 @@ impl<'a> Walker<'a> {
     /// an assignment (`handler = rank`) or a returned value — is a use of
     /// it: a `References` relation, recorded only when the name carries
     /// evidence (this file's `def`, an import, a builtin), so a parameter or
-    /// local is never resolved by its name alone.
+    /// local is never resolved by its name alone. A bound method of the
+    /// enclosing class (`self.on_save`) counts too.
     fn push_value_references(&mut self, value: Node, owner: SymbolId, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             return;
@@ -1054,6 +1055,7 @@ impl<'a> Walker<'a> {
                     self.push_relation(owner, RelationKind::References, name, location(value));
                 }
             }
+            "attribute" => self.push_bound_method_reference(value, owner),
             "keyword_argument" | "pair" => {
                 if let Some(inner) = value.child_by_field_name("value") {
                     self.push_value_references(inner, owner, depth + 1);
@@ -1073,6 +1075,50 @@ impl<'a> Walker<'a> {
             }
             _ => {}
         }
+    }
+
+    /// A method of the enclosing class used as a value through the
+    /// method's own receiver — a callback such as
+    /// `button.clicked.connect(self.on_save)`, `command=self.on_go` or
+    /// `handler = self.on_save` — is a use of that method: a `References`
+    /// relation qualified by the class, the evidence a call
+    /// `self.on_save()` gets. A `@property` of the class read the same way
+    /// (`[self.title, self.byline]`) is a use of it too. Only a method the
+    /// class body defines counts. An inherited method, a plain field and
+    /// another object's attribute (`counter.increment`, even with
+    /// `counter: Counter`) record nothing: for those the syntax does not
+    /// show that the attribute is a method rather than a field read.
+    fn push_bound_method_reference(&mut self, attribute: Node, owner: SymbolId) {
+        let (Some(object), Some(method)) = (
+            attribute.child_by_field_name("object"),
+            attribute.child_by_field_name("attribute"),
+        ) else {
+            return;
+        };
+        if object.kind() != "identifier" {
+            return;
+        }
+        let method_name = text(method, self.source);
+        let class = self
+            .frames
+            .last()
+            .and_then(|frame| frame.self_class(text(object, self.source)))
+            .filter(|(_, methods)| methods.contains(method_name))
+            .map(|(class, _)| class.to_string());
+        let Some(class) = class else {
+            return;
+        };
+        self.relation_targets.push(RelationTarget {
+            relation: self.relations.len(),
+            qualifier: Some(class),
+            ..Default::default()
+        });
+        self.push_relation(
+            owner,
+            RelationKind::References,
+            method_name.to_string(),
+            location(method),
+        );
     }
 
     /// A name inside a type annotation (`h: Handler`, `-> Out`,

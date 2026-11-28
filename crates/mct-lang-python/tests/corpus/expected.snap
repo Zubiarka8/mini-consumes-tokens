@@ -1,4 +1,4 @@
-# language=python files=15 symbols=643 relations=2222 name_matched_across_files=477
+# language=python files=15 symbols=643 relations=2223 name_matched_across_files=477
 
 == library/cli.py (307 lines)
 S 1-307 module cli
@@ -771,6 +771,7 @@ R 122:5 references Book::byline -> property
 R 129:38 references Book::matches -> bool
 R 129:30 references Book::matches -> str
 R 130:24 calls Book::matches -> casefold
+R 131:39 references Book::matches -> byline
 R 132:16 calls Book::matches -> any
 R 132:32 calls Book::matches -> casefold
 R 135:23 references Book::from_row -> dict

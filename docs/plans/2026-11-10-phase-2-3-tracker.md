@@ -1904,6 +1904,15 @@ From `rules.md` and the two messages:
         `@def_extern` get none. Tests: `libraries/cffi`,
         `tests/possible_entry_points.rs` (end to end through
         `scan_dead_code`).
+  - [x] Python bound-method callbacks: `self.on_save` in a value position
+        (`clicked.connect(self.on_save)`, `command=self.on_go`) is a
+        `references` relation qualified by the enclosing class, only when
+        that class body defines the method; an inherited method, a field
+        and another object's attribute record nothing. A `@property` read
+        in a value position counts as a use. Tests: `tests/bound_methods.rs`,
+        `property_accessors.rs` (+1), the PySide6/CustomTkinter/Kivy/Dear
+        PyGui library modules; Python corpus snapshot +1 reference
+        (`Book::matches -> byline`).
 - [x] Java, `module-info.java` (grammar check, 3.4): `module a.b { … }` is a
       `module` symbol spanning the file and each `requires` is an import of
       that module, external for `java.*`/`jdk.*`. End to end: two
