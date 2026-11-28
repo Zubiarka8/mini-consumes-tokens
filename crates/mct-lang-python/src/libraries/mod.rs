@@ -8,6 +8,7 @@ use mct_core::{ParsedFile, RelationKind, RelationTarget, SymbolKind};
 use mct_corpus::Corpus;
 
 mod boto3;
+mod certifi;
 mod django;
 mod flask;
 mod packaging;
@@ -71,4 +72,25 @@ fn has_relation(parsed: &ParsedFile, kind: RelationKind, to: &str) -> bool {
         .relations
         .iter()
         .any(|r| r.kind == kind && r.to_name == to)
+}
+
+/// The module evidence on `from -kind-> to`.
+fn module(parsed: &ParsedFile, from: &str, kind: RelationKind, to: &str) -> Option<String> {
+    evidence(parsed, from, kind, to).and_then(|t| t.module)
+}
+
+/// How many `kind` relations to `to` carry module evidence `expected`.
+fn count_with_module(parsed: &ParsedFile, kind: RelationKind, to: &str, expected: &str) -> usize {
+    parsed
+        .relations
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.kind == kind && r.to_name == to)
+        .filter(|(i, _)| {
+            parsed
+                .relation_targets
+                .iter()
+                .any(|t| t.relation == *i && t.module.as_deref() == Some(expected))
+        })
+        .count()
 }
