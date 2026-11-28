@@ -28,6 +28,8 @@ mod idna;
 #[cfg(test)]
 mod packaging;
 #[cfg(test)]
+mod pyside6;
+#[cfg(test)]
 mod requests;
 #[cfg(test)]
 mod typing_extensions;
