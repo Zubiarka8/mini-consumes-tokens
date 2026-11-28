@@ -1,6 +1,6 @@
-//! The "possible entry point" hint for exports the Next.js App Router may
-//! load by file convention (`src/nextjs.rs`): what is marked, what is left
-//! alone, and what the hint claims.
+//! The "possible entry point" hint for exports Next.js may load by file
+//! convention (`src/nextjs.rs`): App Router, Pages Router and root files —
+//! what is marked, what is left alone, and what the hint claims.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -118,7 +118,7 @@ fn files_outside_the_conventions_are_left_alone() {
         "app/docs/page-header.tsx",
         "app/components/button.tsx",
         // Not under an `app` directory.
-        "pages/page.tsx",
+        "lib/page.tsx",
         "lib/route.ts",
         // A private folder is excluded from routing.
         "app/_internal/page.tsx",
@@ -133,4 +133,125 @@ fn files_outside_the_conventions_are_left_alone() {
 fn only_exported_declarations_are_marked() {
     let src = "function GET() {}\nexport { GET as POST };\nexport function GET2() {}\n";
     assert!(marked("app/route.ts", src).is_empty());
+}
+
+#[test]
+fn a_pages_router_page_marks_its_component_and_data_functions() {
+    let src = "export default function Post() { return null; }\n\
+               export async function getStaticProps() { return { props: {} }; }\n\
+               export async function getStaticPaths() { return { paths: [] }; }\n\
+               export function generateMetadata() {}\n\
+               export function helper() {}\n";
+    let rule = "pages-router-file-convention";
+    assert_eq!(
+        marked("src/pages/blog/[slug].tsx", src),
+        vec![
+            pair("Post", rule),
+            pair("getStaticProps", rule),
+            pair("getStaticPaths", rule),
+        ]
+    );
+    let hint = one(
+        "pages/index.jsx",
+        "export const getServerSideProps = async () => ({ props: {} });\n",
+    );
+    assert_eq!(hint.rule, rule);
+    assert!(
+        hint.evidence.contains(
+            "getServerSideProps exported from index.jsx under pages/; \
+             depends on the project using the Pages Router"
+        ),
+        "{}",
+        hint.evidence
+    );
+    let requires = hint.requires.unwrap();
+    assert_eq!(
+        (requires.manifest_path.as_str(), requires.min_major),
+        ("package.json", 9)
+    );
+}
+
+#[test]
+fn an_api_route_marks_only_its_handler() {
+    let src = "export default function handler(req, res) { res.end(); }\n\
+               export function getStaticProps() {}\n";
+    assert_eq!(
+        marked("apps/shop/pages/api/cart.ts", src),
+        vec![pair("handler", "pages-router-file-convention")]
+    );
+    let requires = one("apps/shop/pages/api/cart.ts", src).requires.unwrap();
+    assert_eq!(requires.manifest_path, "apps/shop/package.json");
+}
+
+#[test]
+fn the_special_pages_are_marked_only_at_the_top_of_pages() {
+    let rule = "pages-router-file-convention";
+    assert_eq!(
+        marked(
+            "pages/_app.tsx",
+            "export default function App() { return null; }\n\
+             export function reportWebVitals(metric) {}\n"
+        ),
+        vec![pair("App", rule), pair("reportWebVitals", rule)]
+    );
+    // A class component is a default export too.
+    assert_eq!(
+        marked(
+            "pages/_document.tsx",
+            "export default class MyDocument extends Document {}\n"
+        ),
+        vec![pair("MyDocument", rule)]
+    );
+    let page = "export default function Page() { return null; }\n";
+    for path in [
+        "pages/_helpers.tsx",
+        "pages/blog/_app.tsx",
+        "pages/_lib/page.tsx",
+        // A `pages` folder inside the App Router is no Pages Router.
+        "app/pages/index.tsx",
+    ] {
+        assert!(parse(path, page).entry_points.is_empty(), "{path}");
+    }
+}
+
+#[test]
+fn middleware_proxy_and_instrumentation_are_root_files() {
+    let cases = [
+        (
+            "src/middleware.ts",
+            "export function middleware(request) {}\nexport const config = {};\n",
+            "middleware",
+            "middleware-file-convention",
+            12,
+        ),
+        (
+            "proxy.ts",
+            "export default function proxy(request) {}\n",
+            "proxy",
+            "proxy-file-convention",
+            16,
+        ),
+        (
+            "web/instrumentation.ts",
+            "export function register() {}\n",
+            "register",
+            "instrumentation-file-convention",
+            15,
+        ),
+    ];
+    for (path, src, name, rule, major) in cases {
+        assert_eq!(marked(path, src), vec![pair(name, rule)], "{path}");
+        let requires = one(path, src).requires.unwrap();
+        assert_eq!(requires.min_major, major, "{path}");
+    }
+    let requires = one("web/instrumentation.ts", "export function register() {}\n")
+        .requires
+        .unwrap();
+    assert_eq!(requires.manifest_path, "web/package.json");
+    // Instrumentation has no default export to read.
+    assert!(
+        parse("instrumentation.ts", "export default function setup() {}\n")
+            .entry_points
+            .is_empty()
+    );
 }
