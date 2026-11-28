@@ -3,6 +3,7 @@
 
 pub(crate) mod angular;
 pub(crate) mod jquery;
+pub(crate) mod namespaces;
 #[cfg(test)]
 mod react;
 pub(crate) mod vue;

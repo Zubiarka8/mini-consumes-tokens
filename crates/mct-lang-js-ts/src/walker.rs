@@ -1185,6 +1185,25 @@ impl<'a> Walker<'a> {
         // at `a`, which would make two same-named chained calls collide into
         // one indistinguishable row.
         if let Some(object) = function.child_by_field_name("object") {
+            if object.kind() == "identifier"
+                && self
+                    .globals
+                    .is_library_call(text(object, self.source), text(property, self.source))
+            {
+                // A utility library's own function, never the project's.
+                self.relation_targets.push(RelationTarget {
+                    relation: self.relations.len(),
+                    external: true,
+                    ..Default::default()
+                });
+                self.push_relation(
+                    owner,
+                    RelationKind::Calls,
+                    text(property, self.source).to_string(),
+                    location(property),
+                );
+                return;
+            }
             let evidence = self.relation_targets.len();
             self.mark_global(object, true);
             if self.relation_targets.len() == evidence {
