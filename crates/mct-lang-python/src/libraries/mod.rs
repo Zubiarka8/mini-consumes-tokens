@@ -14,6 +14,7 @@ mod flask;
 mod idna;
 mod packaging;
 mod typing_extensions;
+mod urllib3;
 
 fn corpus() -> &'static Corpus {
     static CORPUS: LazyLock<Corpus> =
