@@ -1,5 +1,6 @@
-//! Utility libraries reached through one global object: Lodash and
-//! Underscore (`_`).
+//! Libraries reached through one global object: Lodash and Underscore
+//! (`_`), and GSAP (`gsap`, and the GSAP 2 `TweenMax`/`TweenLite`/
+//! `TimelineMax`/`TimelineLite` objects).
 //!
 //! `_.map(xs, f)` calls the library's `map`, never a `map` method the
 //! project declares. The walker records such a call as external when the
@@ -13,6 +14,12 @@
 //! another file is not seen, so a call to it is reported external.
 //! `_.chain(xs).map(f)` and other calls on a wrapped value are member calls
 //! on an unproven receiver, as before.
+//!
+//! GSAP: `gsap.to(…)`, `gsap.timeline()`, `gsap.registerPlugin(…)` are
+//! external. A call on a timeline (`tl.to(…)`) is a member call on an
+//! unproven receiver. An effect registered with `gsap.registerEffect({
+//! name: "fade", effect })` and played with `gsap.effects.fade(…)` is not
+//! linked: the call is made on `gsap.effects`, not on `gsap`.
 
 use tree_sitter::Node;
 
@@ -25,11 +32,38 @@ struct Namespace {
     mixin: bool,
 }
 
-const NAMESPACES: &[Namespace] = &[Namespace {
-    global: "_",
-    packages: &["lodash", "lodash_es", "underscore"],
-    mixin: true,
-}];
+const NAMESPACES: &[Namespace] = &[
+    Namespace {
+        global: "_",
+        packages: &["lodash", "lodash_es", "underscore"],
+        mixin: true,
+    },
+    Namespace {
+        global: "gsap",
+        packages: &["gsap"],
+        mixin: false,
+    },
+    Namespace {
+        global: "TweenMax",
+        packages: &["gsap"],
+        mixin: false,
+    },
+    Namespace {
+        global: "TweenLite",
+        packages: &["gsap"],
+        mixin: false,
+    },
+    Namespace {
+        global: "TimelineMax",
+        packages: &["gsap"],
+        mixin: false,
+    },
+    Namespace {
+        global: "TimelineLite",
+        packages: &["gsap"],
+        mixin: false,
+    },
+];
 
 /// Whether an unbound `name` is a library's global object.
 pub(crate) fn is_global_object(name: &str) -> bool {

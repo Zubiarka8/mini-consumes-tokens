@@ -184,6 +184,22 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Lodash and Underscore are JavaScript utility libraries; these languages have no Lodash or Underscore support.
 
+### GSAP
+
+Host language: JS/TS
+
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- — LB02 Framework structure: not applicable to GSAP (an animation library)
+- [~] LB03 Framework calls and hooks: `gsap.f(…)` (and GSAP 2 `TweenMax`/`TweenLite`/`TimelineMax`/`TimelineLite`) is an external call when the object is imported from `gsap`, bound only by `require('gsap')`, or unbound. Calls on a timeline value and effects played through `gsap.effects` are not modeled
+- — LB04 Template and markup links: not applicable to GSAP
+- — LB05 Stylesheet selectors: not applicable to GSAP (selector strings are not linked to CSS)
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: GSAP is a JavaScript animation library; these languages have no GSAP support.
+
 ### Django
 
 Host language: Python
