@@ -20,6 +20,8 @@ mod charset_normalizer;
 #[cfg(test)]
 mod cryptography;
 #[cfg(test)]
+mod customtkinter;
+#[cfg(test)]
 mod django;
 #[cfg(test)]
 mod flask;
