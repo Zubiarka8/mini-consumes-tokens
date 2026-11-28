@@ -168,6 +168,22 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: jQuery is a JavaScript DOM library; these languages have no jQuery support.
 
+### Lodash and Underscore
+
+Host language: JS/TS
+
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- — LB02 Framework structure: not applicable to Lodash and Underscore (utility libraries)
+- [~] LB03 Framework calls and hooks: `_.f(…)` is an external call when `_` is imported from `lodash`, `lodash-es` or `underscore`, bound only by `require` of one of them, or unbound; a name the same file adds with `_.mixin` stays the project's. A mixin from another file and calls on a `_.chain(…)` wrapper are not modeled
+- — LB04 Template and markup links: not applicable to Lodash and Underscore
+- — LB05 Stylesheet selectors: not applicable to Lodash and Underscore
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Lodash and Underscore are JavaScript utility libraries; these languages have no Lodash or Underscore support.
+
 ### Django
 
 Host language: Python
