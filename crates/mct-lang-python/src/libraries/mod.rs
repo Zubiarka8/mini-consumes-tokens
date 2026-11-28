@@ -11,6 +11,7 @@ mod boto3;
 mod django;
 mod flask;
 mod packaging;
+mod typing_extensions;
 
 fn corpus() -> &'static Corpus {
     static CORPUS: LazyLock<Corpus> =
