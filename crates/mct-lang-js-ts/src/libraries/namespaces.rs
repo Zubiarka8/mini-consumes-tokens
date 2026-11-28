@@ -1,6 +1,6 @@
 //! Libraries reached through one global object: Lodash and Underscore
-//! (`_`), and GSAP (`gsap`, and the GSAP 2 `TweenMax`/`TweenLite`/
-//! `TimelineMax`/`TimelineLite` objects).
+//! (`_`), GSAP (`gsap`, and the GSAP 2 `TweenMax`/`TweenLite`/
+//! `TimelineMax`/`TimelineLite` objects) and Modernizr (`Modernizr`).
 //!
 //! `_.map(xs, f)` calls the library's `map`, never a `map` method the
 //! project declares. The walker records such a call as external when the
@@ -20,6 +20,12 @@
 //! unproven receiver. An effect registered with `gsap.registerEffect({
 //! name: "fade", effect })` and played with `gsap.effects.fade(…)` is not
 //! linked: the call is made on `gsap.effects`, not on `gsap`.
+//!
+//! Modernizr: `Modernizr.addTest('webp', fn)`, `Modernizr.on(…)`,
+//! `Modernizr.mq(…)` and `Modernizr.prefixed(…)` are external. A detected
+//! feature (`Modernizr.webp`) is a property, not a call, and the `.webp`/
+//! `.no-webp` classes it sets on `<html>` are not linked to the CSS that
+//! uses them.
 
 use tree_sitter::Node;
 
@@ -61,6 +67,11 @@ const NAMESPACES: &[Namespace] = &[
     Namespace {
         global: "TimelineLite",
         packages: &["gsap"],
+        mixin: false,
+    },
+    Namespace {
+        global: "Modernizr",
+        packages: &["modernizr"],
         mixin: false,
     },
 ];

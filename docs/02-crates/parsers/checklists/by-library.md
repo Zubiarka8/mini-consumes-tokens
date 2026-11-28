@@ -200,6 +200,22 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: GSAP is a JavaScript animation library; these languages have no GSAP support.
 
+### Modernizr
+
+Host language: JS/TS
+
+Done 0 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 3
+
+- — LB01 Declared dependency: not applicable to Modernizr when it ships as a built script; the `modernizr` builder package is read from `package.json` like any dependency
+- — LB02 Framework structure: not applicable to Modernizr (a feature-detection library)
+- [~] LB03 Framework calls and hooks: `Modernizr.addTest`, `on`, `mq`, `prefixed` and other calls on `Modernizr` are external when it is unbound in the file or bound only by `require('modernizr')`; a detected feature (`Modernizr.webp`) is a property, not a call
+- — LB04 Template and markup links: not applicable to Modernizr
+- [ ] LB05 Stylesheet selectors: the `.webp`/`.no-webp` classes Modernizr sets on `<html>` are not linked to the CSS rules that use them
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Modernizr is a JavaScript feature-detection library; these languages have no Modernizr support.
+
 ### Django
 
 Host language: Python
