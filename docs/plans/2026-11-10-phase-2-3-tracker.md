@@ -1891,6 +1891,28 @@ From `rules.md` and the two messages:
         decorators of `library/errors.py` each return a nested `wrapper`, and
         `path=` evidence can't tell the two apart), 2 unresolved. Dead code
         unchanged (122).
+  - [x] Python, caught exceptions: the type in an `except` clause
+        (`except NotFound`, `except (Timeout, Retry) as e`) is a
+        `references` relation from the enclosing symbol, with the same
+        evidence rule; a bare `except` and a parameter or local record
+        nothing. Tests: `tests/except_clauses.rs`; Python corpus snapshot
+        +14 references (2208 -> 2222 relations), reviewed.
+  - [x] Python cffi: a function decorated `@ffi.def_extern()` gets a
+        possible entry point note (ADR-027, rule `def-extern-callback`, no
+        manifest requirement), since C code calls it through an
+        `extern "Python"` declaration. `@ffi.callback(…)` and a bare local
+        `@def_extern` get none. Tests: `libraries/cffi`,
+        `tests/possible_entry_points.rs` (end to end through
+        `scan_dead_code`).
+  - [x] Python bound-method callbacks: `self.on_save` in a value position
+        (`clicked.connect(self.on_save)`, `command=self.on_go`) is a
+        `references` relation qualified by the enclosing class, only when
+        that class body defines the method; an inherited method, a field
+        and another object's attribute record nothing. A `@property` read
+        in a value position counts as a use. Tests: `tests/bound_methods.rs`,
+        `property_accessors.rs` (+1), the PySide6/CustomTkinter/Kivy/Dear
+        PyGui library modules; Python corpus snapshot +1 reference
+        (`Book::matches -> byline`).
 - [x] Java, `module-info.java` (grammar check, 3.4): `module a.b { … }` is a
       `module` symbol spanning the file and each `requires` is an import of
       that module, external for `java.*`/`jdk.*`. End to end: two
