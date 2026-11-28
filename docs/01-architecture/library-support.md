@@ -68,7 +68,7 @@ Without those lines a compiled view such as `storage/framework/views/0a1b2c.php`
 
 ## Python libraries
 
-These libraries need no framework-specific extraction for the patterns below: the shared Python parser already records them, and a test module under `crates/mct-lang-python/src/libraries/<name>/` parses an inline application file and pins the result. Nothing is learned from the library's own source, which is never indexed. A row is a tested scope, not a claim of complete support.
+Except for cffi, these libraries need no library-specific extraction for the patterns below: the shared Python parser already records them, and a test module under `crates/mct-lang-python/src/libraries/<name>/` parses an inline application file and pins the result. Nothing is learned from the library's own source, which is never indexed. A row is a tested scope, not a claim of complete support.
 
 | Library | Pinned by tests | Not modeled |
 | --- | --- | --- |
@@ -81,6 +81,7 @@ These libraries need no framework-specific extraction for the patterns below: th
 | charset-normalizer (`charset_normalizer`) | `from_bytes`, `from_path` and `is_binary` are calls with module evidence `charset_normalizer`; `.best()` on the match list is a member call with no type claim | The detected encoding (a run-time result); `CharsetMatch` attributes |
 | Requests (`requests`) | `requests.Session`/`requests.head` keep module `requests`; `HTTPAdapter` and `Retry` keep `adapters`/`util`; an `AuthBase` subclass is `extends` with module `auth` and its `__call__` is a method; a response hook appended to `session.hooks` or passed in `hooks={…}` is a reference to the local function; caught `HTTPError`/`Timeout` are references; session and response methods are member calls | URLs and HTTP methods are strings, so no link from a call to the endpoint it reaches; mounted adapter prefixes |
 | cryptography | `Fernet` and `PBKDF2HMAC` keep their submodule (`fernet`, `pbkdf2`); caught `InvalidToken`/`InvalidSignature` are references; key objects' methods are member calls | `from …primitives import hashes` may bind a module or a class, so `hashes.SHA256()` and `ec.generate_private_key()` are calls with no module claim; algorithm choices and key types |
+| cffi | `FFI()` is a call with module `cffi`; `cdef`, `dlopen`, `new` and library functions are untyped calls; a function decorated with `@ffi.def_extern()` (module level or in a class) stays a `find_dead_code` candidate with a `possible entry point (cffi, def-extern-callback)` note ([ADR-027](adrs/027-possible-entry-points.md)), with no manifest requirement | C declarations inside the `cdef` string are not symbols; `@ffi.callback(…)` gets no note; the C name set with `name=` is not linked to the C side |
 
 ## Library directory layout
 
@@ -97,12 +98,13 @@ crates/
   mct-lang-js-ts/src/libraries/react/
   mct-lang-python/src/libraries/django/
   mct-lang-python/src/libraries/boto3/
+  mct-lang-python/src/libraries/cffi/
   mct-lang-python/src/libraries/flask/
   mct-lang-css/src/libraries/bootstrap/
   mct-lang-css/src/libraries/tailwind/
 ```
 
-Each directory currently holds one `mod.rs`: a module doc stating its scope, then the tests. The `libraries` modules are enabled with `#[cfg(test)]`: they group parser regression tests by library, while production extraction continues to use the shared language parser. This organization adds no new framework behavior. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
+Each directory currently holds one `mod.rs`: a module doc stating its scope, then the tests. The `libraries` modules are enabled with `#[cfg(test)]`: they group parser regression tests by library, while production extraction continues to use the shared language parser. Exceptions hold production code next to their tests: PHP `laravel/`, and Python `cffi/` (the `def-extern-callback` hint); the Python `libraries` module is compiled in every build for it, and every other Python library module stays `#[cfg(test)]`, with shared helpers in `libraries/support.rs`. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
 
 These tests read the corpus fixtures under `tests/corpus/project/`, but they are unit tests of the library target, not part of the `corpus` test binary. `corpus-report.sh`/`corpus-report.ps1` therefore run both `--test corpus` and `--lib libraries`; a new library module needs no script change.
 

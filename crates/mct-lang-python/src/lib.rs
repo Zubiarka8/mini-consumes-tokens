@@ -14,7 +14,6 @@ use tree_sitter::{Node, Parser};
 
 mod details;
 mod http_routes;
-#[cfg(test)]
 mod libraries;
 mod literals;
 mod receivers;
@@ -135,6 +134,8 @@ struct Walker<'a> {
     properties: HashMap<(String, String), SymbolId>,
     /// HTTP endpoints this file declares or uses (see `http_routes`).
     join_points: Vec<mct_core::JoinPoint>,
+    /// Functions a library may call by convention (see `libraries::cffi`).
+    entry_points: Vec<mct_core::EntryPointHint>,
     /// The file names a web framework: the evidence a decorator is a route.
     web_framework: bool,
 }
@@ -263,6 +264,14 @@ impl<'a> Walker<'a> {
                     if definition.kind() == "function_definition" && self.has_override(node) {
                         self.push_overrides(id, definition);
                     }
+                }
+                if let (Some(id), Some(definition)) = (target_id, definition) {
+                    self.entry_points.extend(libraries::cffi::def_extern_hint(
+                        node,
+                        definition,
+                        self.source,
+                        id,
+                    ));
                 }
                 let mut cursor = node.walk();
                 for decorator in node.children(&mut cursor) {
@@ -1214,6 +1223,7 @@ impl<'a> Walker<'a> {
             relation_targets: self.relation_targets,
             symbol_details: self.details,
             join_points: self.join_points,
+            entry_points: self.entry_points,
             ..Default::default()
         }
     }
