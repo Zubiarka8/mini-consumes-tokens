@@ -152,6 +152,22 @@ Done 0 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 4
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Handlebars, EJS and Pug are JavaScript template engines; these languages have no Handlebars, EJS and Pug templates support.
 
+### jQuery
+
+Host language: JS/TS
+
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- [~] LB02 Framework structure: a plugin assigned to `$.fn.NAME`, `jQuery.fn.NAME` or `jQuery.prototype.NAME` is a `jQuery.fn` method; `$.fn.extend({…})` methods are object-literal callbacks. A computed name or another alias of `jQuery` is not read
+- — LB03 Framework calls and hooks: not applicable to jQuery (a `$('.x').plugin()` call is an ordinary member call; its plugin is a candidate)
+- — LB04 Template and markup links: not applicable to jQuery
+- — LB05 Stylesheet selectors: not applicable to jQuery (selector strings are not linked to CSS)
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: jQuery is a JavaScript DOM library; these languages have no jQuery support.
+
 ### Django
 
 Host language: Python

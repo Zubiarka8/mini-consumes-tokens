@@ -2,6 +2,7 @@
 //! library-pattern regression tests for the shared parser.
 
 pub(crate) mod angular;
+pub(crate) mod jquery;
 #[cfg(test)]
 mod react;
 pub(crate) mod vue;
