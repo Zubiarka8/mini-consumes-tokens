@@ -1,26 +1,26 @@
 {
   "suite": "duplicate-app",
-  "catalog_tokens": 13392,
+  "catalog_tokens": 14957,
   "cases": {
     "Python duplicate group path scope": {
       "score": 1.0,
-      "tokens": 882
+      "tokens": 900
     },
     "Rust duplicate group language scope": {
       "score": 1.0,
-      "tokens": 882
+      "tokens": 900
     },
     "deterministic bounded duplicate discovery page": {
       "score": 1.0,
-      "tokens": 885
+      "tokens": 903
     },
     "nonexistent scope is absence not suppression": {
       "score": 1.0,
-      "tokens": 428
+      "tokens": 436
     },
     "two independent same-language duplicate groups": {
       "score": 1.0,
-      "tokens": 1328
+      "tokens": 1356
     }
   }
 }
