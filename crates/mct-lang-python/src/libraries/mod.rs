@@ -28,6 +28,8 @@ mod flask;
 #[cfg(test)]
 mod idna;
 #[cfg(test)]
+mod kivy;
+#[cfg(test)]
 mod packaging;
 #[cfg(test)]
 mod pyside6;
