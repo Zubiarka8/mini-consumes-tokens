@@ -1897,6 +1897,13 @@ From `rules.md` and the two messages:
         evidence rule; a bare `except` and a parameter or local record
         nothing. Tests: `tests/except_clauses.rs`; Python corpus snapshot
         +14 references (2208 -> 2222 relations), reviewed.
+  - [x] Python cffi: a function decorated `@ffi.def_extern()` gets a
+        possible entry point note (ADR-027, rule `def-extern-callback`, no
+        manifest requirement), since C code calls it through an
+        `extern "Python"` declaration. `@ffi.callback(…)` and a bare local
+        `@def_extern` get none. Tests: `libraries/cffi`,
+        `tests/possible_entry_points.rs` (end to end through
+        `scan_dead_code`).
 - [x] Java, `module-info.java` (grammar check, 3.4): `module a.b { … }` is a
       `module` symbol spanning the file and each `requires` is an import of
       that module, external for `java.*`/`jdk.*`. End to end: two
