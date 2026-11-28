@@ -5,6 +5,7 @@
 
 mod assets;
 pub mod catalog;
+pub mod clean;
 mod context_budget;
 pub mod coordination;
 mod cycles;
