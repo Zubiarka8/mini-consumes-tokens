@@ -91,3 +91,23 @@ fn a_gsap_call_is_external() {
     let mixed = "gsap.mixin({ to() {} });\ngsap.to('.box');\n";
     assert_eq!(external_calls(mixed, "to"), [true]);
 }
+
+#[test]
+fn a_modernizr_call_is_external() {
+    let src = "Modernizr.addTest('webp', function () { return true; });\n\
+               Modernizr.on('webp', function (ok) {});\n";
+    assert_eq!(external_calls(src, "addTest"), [true]);
+    assert_eq!(external_calls(src, "on"), [true]);
+    assert_eq!(
+        external_calls(
+            "const Modernizr = require('modernizr');\nModernizr.build({}, done);\n",
+            "build"
+        ),
+        [true]
+    );
+    // A project object of that name is the project's.
+    assert_eq!(
+        external_calls("const Modernizr = { on() {} };\nModernizr.on('x');\n", "on"),
+        [false]
+    );
+}
