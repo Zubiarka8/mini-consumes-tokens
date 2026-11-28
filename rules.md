@@ -71,6 +71,8 @@ Exploration means "what is defined in X", "where is Y", "who calls Z", "what doe
 | Blast radius before changing or removing X | `impact_analysis` |
 | Which files a file or directory imports, who imports it, import cycles | `get_dependency_graph` |
 | Definition, source, callers, callees and tests of X in one call | `build_context_pack` |
+| Tests that cover X, or every test in a file or directory | `find_tests` |
+| Parents and children of a class or interface | `type_hierarchy` |
 | Candidate unused code (heuristic, zero indexed references) | `find_dead_code` |
 | Candidate duplicate code, with review decisions | `find_duplicate_code` |
 | Several known lookups at once (up to 25, read-only) | `batch` |
