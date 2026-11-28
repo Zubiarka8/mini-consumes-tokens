@@ -22,6 +22,8 @@ mod cryptography;
 #[cfg(test)]
 mod customtkinter;
 #[cfg(test)]
+mod dearpygui;
+#[cfg(test)]
 mod django;
 #[cfg(test)]
 mod flask;
