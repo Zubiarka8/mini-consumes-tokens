@@ -73,6 +73,7 @@ These libraries need no framework-specific extraction for the patterns below: th
 | Library | Pinned by tests | Not modeled |
 | --- | --- | --- |
 | boto3 | `boto3.Session(…)`, `boto3.client(…)` and `boto3.resource(…)` are calls with module evidence `boto3`; service operations (`upload_file`, `get_paginator`, `query`) are calls with no type claim; `ClientError` and `Key` are imports; client fields set in `__init__` are fields | The service a client talks to (`"s3"` is a string), operation names generated from service models, waiters and paginators by name |
+| packaging | `from packaging.<module> import …` names the submodule (`version`, `specifiers`, `requirements`, `markers`, `utils`), and calls to `Version`, `Requirement`, `canonicalize_name`, `default_environment` keep it; `Version` as a function value and in annotations is a reference; a caught `InvalidVersion`/`InvalidRequirement` is a reference | Methods of parsed objects (`specifier.contains`, `marker.evaluate`) have no type claim; version comparison semantics |
 
 ## Library directory layout
 

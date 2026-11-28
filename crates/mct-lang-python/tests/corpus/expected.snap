@@ -1,4 +1,4 @@
-# language=python files=15 symbols=643 relations=2208 name_matched_across_files=474
+# language=python files=15 symbols=643 relations=2222 name_matched_across_files=477
 
 == library/cli.py (307 lines)
 S 1-307 module cli
@@ -421,6 +421,7 @@ R 126:19 references decorator::wrapper -> Optional
 R 126:28 references decorator::wrapper -> LibraryError
 R 127:28 calls decorator::wrapper -> range
 R 129:28 calls decorator::wrapper -> fn
+R 130:24 references decorator::wrapper -> LibraryError
 R 134:25 calls decorator::wrapper -> warning
 R 136:30 calls decorator::wrapper -> sleep
 R 123:9 references decorator::wrapper -> wraps
@@ -435,6 +436,7 @@ R 154:54 references decorator::wrapper -> Any
 R 155:21 calls decorator::wrapper -> getattr
 R 156:23 calls decorator::wrapper -> str
 R 158:26 calls decorator::wrapper -> fn
+R 159:20 references decorator::wrapper -> Exception
 R 160:17 calls decorator::wrapper -> audit
 R 162:13 calls decorator::wrapper -> audit
 R 153:9 references decorator::wrapper -> wraps
@@ -442,6 +444,9 @@ R 165:16 references audited::decorator -> wrapper
 R 167:12 references audited -> decorator
 R 171:41 references translate_errors -> Iterator
 R 171:33 references translate_errors -> str
+R 175:12 references translate_errors -> LibraryError
+R 177:13 references translate_errors -> OSError
+R 177:22 references translate_errors -> ValueError
 R 178:15 calls translate_errors -> StorageError
 R 170:1 references translate_errors -> contextmanager
 R 181:43 references error_response -> tuple
@@ -522,6 +527,7 @@ R 258:46 references safe_call -> Any
 R 258:60 references safe_call -> Any
 R 258:82 references safe_call -> Any
 R 261:16 calls safe_call -> fn
+R 262:12 references safe_call -> LibraryError
 R 263:9 calls safe_call -> audit
 R 263:38 calls safe_call -> getattr
 R 264:13 calls safe_call -> info
@@ -552,7 +558,9 @@ R 293:36 references collect_group -> Any
 R 295:13 references collect_group -> list
 R 295:18 references collect_group -> LibraryError
 R 297:9 calls collect_group -> fn
+R 298:13 references collect_group -> LibraryError
 R 299:16 calls collect_group -> extend (name-matched: library/reports.py)
+R 300:13 references collect_group -> OSError
 R 301:16 calls collect_group -> extend (name-matched: library/reports.py)
 R 301:23 calls collect_group -> StorageError
 R 301:36 calls collect_group -> str
@@ -721,6 +729,7 @@ R 72:12 calls isbn13_checksum -> str
 R 75:32 references is_valid_isbn -> bool
 R 75:24 references is_valid_isbn -> str
 R 77:16 calls is_valid_isbn -> normalize_isbn
+R 78:12 references is_valid_isbn -> ValidationError (name-matched: library/errors.py)
 R 80:8 calls is_valid_isbn -> len
 R 81:16 calls is_valid_isbn -> isbn10_checksum
 R 82:12 calls is_valid_isbn -> isbn13_checksum
@@ -1111,6 +1120,7 @@ R 104:67 calls Report::widths -> len
 R 101:5 references Report::widths -> cached_property
 R 106:44 references Report::render -> str
 R 106:27 references Report::render -> str
+R 109:16 references Report::render -> KeyError
 R 110:19 calls Report::render -> ValidationError (name-matched: library/errors.py)
 R 110:76 calls Report::render -> sorted
 R 111:16 calls Report::render -> fn
@@ -1795,6 +1805,7 @@ R 124:53 references EventBus::publish -> int
 R 124:30 references EventBus::publish -> str
 R 124:44 references EventBus::publish -> dict
 R 128:17 calls EventBus::publish -> listener
+R 130:20 references EventBus::publish -> Exception
 R 131:24 calls EventBus::publish -> exception
 R 139:22 references HoldQueue::__init__ -> dict
 R 139:27 references HoldQueue::__init__ -> str
@@ -1963,6 +1974,7 @@ R 293:18 calls LendingService::bulk_checkout -> Timer (name-matched: library/err
 R 293:36 calls LendingService::bulk_checkout -> len
 R 296:31 calls LendingService::bulk_checkout -> append
 R 296:43 calls LendingService::bulk_checkout -> checkout
+R 297:28 references LendingService::bulk_checkout -> LibraryError (name-matched: library/errors.py)
 R 298:32 calls LendingService::bulk_checkout -> append
 R 305:33 references ReminderService::__init__ -> LendingService
 R 305:65 references ReminderService::__init__ -> int
@@ -2511,6 +2523,7 @@ R 83:16 calls checkout -> get_object_or_404
 R 84:32 calls checkout -> select_for_update
 R 89:67 calls checkout -> checkout
 R 89:13 calls checkout -> build_services (name-matched: library/services.py)
+R 92:16 references checkout -> LimitExceededError (name-matched: library/errors.py)
 R 93:22 calls checkout -> error
 R 93:37 calls checkout -> str
 R 94:20 calls checkout -> redirect
@@ -2714,6 +2727,7 @@ R 149:12 calls detail -> render_template
 R 144:1 references detail -> route
 R 153:21 references by_genre -> str
 R 155:30 calls by_genre -> upper
+R 156:12 references by_genre -> KeyError
 R 157:9 calls by_genre -> abort
 R 158:53 calls by_genre -> all
 R 158:25 calls by_genre -> lending_service
