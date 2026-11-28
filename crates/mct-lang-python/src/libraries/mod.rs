@@ -11,6 +11,7 @@ mod boto3;
 mod certifi;
 mod django;
 mod flask;
+mod idna;
 mod packaging;
 mod typing_extensions;
 
