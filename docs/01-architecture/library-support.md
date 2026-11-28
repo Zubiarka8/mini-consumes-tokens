@@ -81,6 +81,7 @@ Use the English plural `libraries` and the established lowercase package name:
 ```text
 crates/
   mct-lang-js-ts/src/libraries/angular/
+  mct-lang-js-ts/src/libraries/jquery/
   mct-lang-js-ts/src/libraries/react/
   mct-lang-js-ts/src/libraries/vue/
   mct-lang-python/src/libraries/django/
@@ -89,11 +90,11 @@ crates/
   mct-lang-css/src/libraries/tailwind/
 ```
 
-Each directory holds a `mod.rs`: a module doc stating its scope, then the tests or the extraction. A test-only module (React, Django, Flask, Bootstrap, Tailwind) is enabled with `#[cfg(test)]` and groups parser regression tests by library, while extraction stays in the shared language parser. A module with production code (Laravel, Vue, Angular) is called explicitly by its language parser and keeps its tests next to it. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
+Each directory holds a `mod.rs`: a module doc stating its scope, then the tests or the extraction. A test-only module (React, Django, Flask, Bootstrap, Tailwind) is enabled with `#[cfg(test)]` and groups parser regression tests by library, while extraction stays in the shared language parser. A module with production code (Laravel, Vue, Angular, jQuery) is called explicitly by its language parser and keeps its tests next to it. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
 
 These tests read the corpus fixtures under `tests/corpus/project/`, but they are unit tests of the library target, not part of the `corpus` test binary. `corpus-report.sh`/`corpus-report.ps1` therefore run both `--test corpus` and `--lib libraries`; a new library module needs no script change.
 
-The React tests cover JSX/TSX component `renders` relations, ownership, member names, intrinsic exclusions, component logic and hook calls. Django and Flask tests cover application classes, decorators, imports and calls. Bootstrap and Tailwind tests cover application CSS selectors and imports, including assertions documenting unsupported constructs. These are parser tests against source examples, not tests running the frameworks.
+The jQuery module is production extraction: it names the plugin methods a `$.fn.NAME = function` assignment defines, which the walker records as methods of `jQuery.fn`. The React tests cover JSX/TSX component `renders` relations, ownership, member names, intrinsic exclusions, component logic and hook calls. Django and Flask tests cover application classes, decorators, imports and calls. Bootstrap and Tailwind tests cover application CSS selectors and imports, including assertions documenting unsupported constructs. These are parser tests against source examples, not tests running the frameworks.
 
 Keep the shared grammar and AST traversal outside library directories. Add production code to a library directory only when a concrete framework pattern needs specialized extraction; connect that code explicitly to the parser and test it. Do not create empty adapters or duplicate language behavior to populate a directory. Keep multi-file fixtures, corpus snapshots and index integration in `tests/`; moving those fixtures can change import relationships and expected locations.
 
