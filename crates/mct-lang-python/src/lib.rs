@@ -425,6 +425,24 @@ impl<'a> Walker<'a> {
                 }
                 self.visit_children(node, owner, class_name, depth + 1);
             }
+            // `except E:`, `except (A, B) as e:`, `except* E:` and
+            // `except A, B:` use each caught type; the `as` alias does not.
+            "except_clause" => {
+                let mut cursor = node.walk();
+                let caught: Vec<Node> = node.children_by_field_name("value", &mut cursor).collect();
+                for value in caught {
+                    // The grammar reads `E as e` as one `as_pattern`.
+                    let value = match value.kind() {
+                        "as_pattern" => match value.named_child(0) {
+                            Some(caught) => caught,
+                            None => continue,
+                        },
+                        _ => value,
+                    };
+                    self.push_value_references(value, owner, depth + 1);
+                }
+                self.visit_children(node, owner, class_name, depth + 1);
+            }
             // A lambda's parameters may shadow the enclosing function's names.
             "lambda" => {
                 self.frames.push(receivers::Frame::opaque());

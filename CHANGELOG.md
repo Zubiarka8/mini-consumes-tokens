@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Python: a caught exception type is a use of it. `except E:`, `except (A, B) as e:`, `except* E:` and `except A, B:` record a `references` relation from the enclosing function, so an exception class that is only caught is no longer a `find_dead_code` candidate.
+
 - `get_indexing_status` lists file references that match a file only with other letter case. They stay unresolved because they break on Linux (#567). A Bash `source` through a variable (`$LIB_DIR/x.sh`) no longer guesses a repository file.
 
 - An `@/…` import resolves through the `@` alias of the nearest `vite.config.*` or `webpack.config.*` (`resolve.alias`, a literal path or `path.resolve(__dirname, …)`); a tsconfig `paths` entry for `@/*` wins over it (#563, ADR-050). Schema migration 32 reparses those configs.

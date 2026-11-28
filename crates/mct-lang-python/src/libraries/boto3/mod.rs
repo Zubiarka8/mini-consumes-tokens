@@ -85,6 +85,7 @@ fn boto3_clients_resources_and_errors_are_indexed() {
     }
     relation(&parsed, "recent_orders", Calls, "Key");
     relation(&parsed, "upload", Calls, "StorageError");
+    relation(&parsed, "upload", References, "ClientError");
     // The service name is a string, never a symbol.
     for service in ["s3", "dynamodb", "sqs"] {
         assert!(!has_relation(&parsed, Calls, service), "{service}");

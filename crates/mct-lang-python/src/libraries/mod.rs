@@ -10,6 +10,7 @@ use mct_corpus::Corpus;
 mod boto3;
 mod django;
 mod flask;
+mod packaging;
 
 fn corpus() -> &'static Corpus {
     static CORPUS: LazyLock<Corpus> =
