@@ -21,6 +21,7 @@
 | `find_duplicate_code` | analysis | Review-aware whole-function duplicate candidates; compact bounded references ([ADR-022](adrs/022-mcp-duplicate-findings.md)) |
 | `find_path` | composite | Shortest call path between two symbols; confirmed only when every call resolved, else a possible path with each ambiguous call marked (#633) |
 | `find_tests` | composite | The tests that reach a symbol within `depth` hops (default 2), or with no symbol every test under `path`; each with its reason (declared syntax, test path or test name) and, for a symbol, likely or possible (#659) |
+| `type_hierarchy` | composite | The `extends`/`implements` tree of a type: its parents, its children or both, level by level to `depth` (default 3), each edge with its resolution and target (#662) |
 | `get_dependency_graph` | composite | Module-level import graph: nodes by hop, resolved import edges, cycles, external imports, optional DOT/Mermaid |
 | `build_context_pack` | composite | Definition + doc + capped source, and every caller/callee/dependency/test once, in one call |
 | `get_file_skeleton` | discovery | Top-level shape of one file, bodies collapsed |
