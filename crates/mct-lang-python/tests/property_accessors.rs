@@ -124,6 +124,9 @@ fn a_property_owns_its_accessors_calls_and_no_accessor_is_referenced() {
             rel("report Field", RelationKind::Calls, "build", 19),
             rel("owner Method", RelationKind::References, "setter", 21),
             rel("owner Method", RelationKind::Calls, "store", 23),
+            // Returning `self.balance` reads the property: a use of it. The
+            // assignment `self.balance = 3` is not.
+            rel("show Method", RelationKind::References, "balance", 27),
         ]
     );
 }
