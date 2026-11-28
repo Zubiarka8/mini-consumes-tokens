@@ -925,7 +925,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 - [x] Import graph: `get_dependency_graph`
 - [~] File outline: `get_file_skeleton`: declaration-line fallback, as for Lua/Bash/PowerShell; a one-line body remains visible
-- [x] Declared dependencies in `get_indexing_status`: `requirements.txt` only; not `pyproject.toml`
+- [x] Declared dependencies in `get_indexing_status`: `requirements.txt`, `pyproject.toml` and `Pipfile`; not `setup.py`/`setup.cfg`
 
 ### JS/TS checklist (`javascript_typescript`)
 

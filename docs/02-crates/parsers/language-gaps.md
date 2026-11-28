@@ -12,7 +12,7 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | Language | Indexing in use | Libraries and dependency manifests | Principal known limit / evidence |
 |---|---|---|---|
 | Rust | Registered; symbols and relations | `Cargo.toml` declarations | Some import forms are not covered; target-specific Cargo dependency tables are skipped. |
-| Python | Registered; symbols and relations | `requirements.txt`; Django and Flask source fixtures | Other Python manifests are not detected; framework fixtures test the generic parser. |
+| Python | Registered; symbols and relations | `requirements.txt`, `pyproject.toml`, `Pipfile`; Django and Flask source fixtures | `setup.py` and `setup.cfg` are not read; framework fixtures test the generic parser. |
 | JavaScript / TypeScript | Registered; symbols, imports, exports and JSX references | `package.json` four dependency sections; React source fixtures | Generic JSX references are not framework-specific render resolution; some imports are unresolved. |
 | Java | Registered; symbols and relations | No Maven or Gradle manifest reader | Some constructor calls and method references are not emitted. |
 | Kotlin | Registered; symbols and relations | No Gradle manifest reader | `typealias`, companion objects and some call forms are not emitted. |
@@ -196,7 +196,7 @@ In sections 1 and 2, ✅ indicates that the parser emits the kind or relation, n
 | Language | Import resolution evidence | Prose literals | Symbol aliases | Duplicate analysis (token source) | Dependency manifest | Framework module |
 |---|---|---|---|---|---|---|
 | Rust | ⚠️ | ✅ | ❌ | ✅ | ✅ `Cargo.toml` | ❌ |
-| Python | ⚠️ | ❌ | ❌ | ✅ | ⚠️ `requirements.txt` only | ⚠️ Django, Flask (tests only) |
+| Python | ⚠️ | ❌ | ❌ | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask (tests only) |
 | JavaScript / TypeScript | ⚠️ | ❌ | ❌ | ❌ | ✅ `package.json` | ⚠️ React (generic JSX references only) |
 | Java | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Kotlin | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -235,7 +235,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShe
 ### Python
 - Not emitted: `Field` (class attributes), `Constant`, `Variable` (module-level assignments), `Enum` (enum classes are `Class`), and `Interface` (Protocols are plain `Class`).
 - `import pkg` (a package's `__init__.py`) and `from . import x` do not resolve. Standard-library and third-party imports are not marked `external`.
-- Dependency manifests: only `requirements.txt`. `pyproject.toml`, Poetry and Pipenv are not implemented (`docs/01-architecture/library-support.md`).
+- Dependency manifests: `requirements.txt`, `pyproject.toml` (PEP 621, PEP 735, Poetry) and `Pipfile`; `setup.py` and `setup.cfg` are not read (`docs/01-architecture/library-support.md`).
 - Django and Flask have test modules under `src/libraries/`, but no framework-specific extraction (`docs/01-architecture/library-support.md`).
 - Token benchmarks are not done yet, as `ROADMAP.md` notes.
 
@@ -337,7 +337,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShe
 ## 6. Cross-cutting gaps
 
 - **Duplicate analysis** works only for Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShell (`crates/mct-languages/src/lib.rs`, `build_token_sources`).
-- **Dependency manifests** cover 5 ecosystems: Cargo, npm (`package.json`), pip (`requirements.txt` only), Go modules and LuaRocks (`*.rockspec`). The persisted `dependencies` table holds name and version for every ecosystem and is what the CLI and web read; LuaRocks detail lives in `rockspec_items` and is exposed only through the MCP tools `get_indexing_status` and `get_dependency_graph` (the CLI and web were deliberately not changed). There is no detection for Maven/Gradle, NuGet, CMake/vcpkg/Conan, Composer, or `pyproject.toml`.
+- **Dependency manifests** cover 5 ecosystems: Cargo, npm (`package.json`), pip (`requirements.txt`, `pyproject.toml`, `Pipfile`), Go modules and LuaRocks (`*.rockspec`). The persisted `dependencies` table holds name and version for every ecosystem and is what the CLI and web read; LuaRocks detail lives in `rockspec_items` and is exposed only through the MCP tools `get_indexing_status` and `get_dependency_graph` (the CLI and web were deliberately not changed). There is no detection for Maven/Gradle, NuGet, CMake/vcpkg/Conan, or Composer.
 - **Framework modules** under `src/libraries/` (Django, Flask, React, Bootstrap, Tailwind) are test modules only. Production extraction goes through the shared parser. Vue and Svelte are not supported (issue #51).
 - **`CallableSpan` (`callables` in `TokenizedFile`)** is defined in `mct-core` and filled by the shared `mct_tree_sitter::tokenize_source` (`crates/mct-tree-sitter/src/tokens.rs`), which the Rust and Python token sources use; the Lua token source calls `tokenize_tree` directly so it can add the callables that `tokenize_source` cannot name (`M.f = function() end`). The other 14 crates have no token source.
 - **Symbol kinds `Asset`, `ModelNode`, `Material`, `Animation` and `Finding`** exist in `mct-core`. No code-language crate emits them. `Asset` is emitted by `crates/mct-index/src/indexer.rs`, and the names also appear in `mct-corpus` and `crates/mct-index/tests/assets.rs`.

@@ -1673,6 +1673,20 @@ From `rules.md` and the two messages:
           relations 890 → 891, `Repository.java:224 Jdbc` ambiguous →
           resolved to the class, dead code unchanged at 122. Python, Go,
           Java and Rust cells re-probed; the others are still to do.
+    - [x] Python manifests: `pyproject.toml` (PEP 621 `dependencies` and
+          `optional-dependencies`, PEP 735 `dependency-groups`, Poetry's
+          `dependencies`, `group.<name>.dependencies` and `dev-dependencies`
+          without `python`) and Pipenv's `Pipfile` (`packages`,
+          `dev-packages`) are read into `dependencies`, next to
+          `requirements.txt`. A PEP 508 direct reference (`name @ url`) is the
+          name with no version, in `requirements.txt` too; `*` is no
+          constraint; `[build-system] requires` is not a dependency. Tests:
+          `manifests::tests` (`pyproject_toml_…`, `pipfile_…`,
+          `requirements_txt_reads_a_direct_reference_by_its_name`) and
+          `tests/manifests.rs`
+          `pyproject_toml_dependencies_appear_in_status_under_python`. This
+          repository has no `pyproject.toml` or `Pipfile`, so its index and
+          dependency counts are unchanged.
 - [x] Inherited methods, using supertype data (#479, ADR-037).
       A type-qualified relation also has as candidate a method of an
       ancestor the index records for that type (`extends`/`implements`

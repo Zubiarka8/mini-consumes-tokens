@@ -25,7 +25,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Language | Done | Partial | Not done | Not verified | Not applicable |
 |---|--:|--:|--:|--:|--:|
 | Rust | 33 | 4 | 0 | 0 | 16 |
-| Python | 27 | 8 | 4 | 0 | 14 |
+| Python | 28 | 7 | 4 | 0 | 14 |
 | JS/TS | 32 | 6 | 6 | 0 | 9 |
 | Java | 27 | 5 | 6 | 0 | 15 |
 | Kotlin | 30 | 9 | 7 | 0 | 7 |
@@ -124,7 +124,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Python (`python`)
 
-Done 27 · Partial 8 · Not done 4 · Not verified 0 · Not applicable 14
+Done 28 · Partial 7 · Not done 4 · Not verified 0 · Not applicable 14
 
 **Functions and methods**
 
@@ -178,7 +178,7 @@ Done 27 · Partial 8 · Not done 4 · Not verified 0 · Not applicable 14
 
 - [x] ST01 Import graph: `src/audit.py → src/sibling.py`; standard and framework imports are listed as external
 - [~] ST02 File outline: `get_file_skeleton`: declaration-line fallback, as for Lua/Bash/PowerShell; a one-line body remains visible
-- [~] ST03 Declared dependencies: `requirements.txt` counted; `pyproject.toml` not
+- [x] ST03 Declared dependencies: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
 
 **Not applicable:**
 

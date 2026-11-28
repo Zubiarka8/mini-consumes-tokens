@@ -4,8 +4,9 @@
 //! while walking a repo, recording what each declares in the `dependencies`
 //! table.
 //!
-//! Deliberately narrow scope: one manifest format per language this
-//! workspace already has a `LanguageParser` for, and only the ones with a
+//! Deliberately narrow scope: the manifest formats of the languages this
+//! workspace already has a `LanguageParser` for (Python has three,
+//! `requirements.txt`, `pyproject.toml` and `Pipfile`), and only the ones with a
 //! single, stable, machine-readable format (Java's Maven vs. Gradle split,
 //! and Gradle's own Groovy/Kotlin DSL in particular, is not one — left out).
 //! A version can legitimately be absent (path/git dependencies, or a
@@ -29,7 +30,7 @@ use csproj::parse_csproj;
 use go::parse_go_mod;
 use javascript::parse_package_json;
 use lua::parse_rockspec;
-use python::parse_requirements_txt;
+use python::{parse_pipfile, parse_pyproject_toml, parse_requirements_txt};
 use rust::parse_cargo_toml;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,7 +45,7 @@ pub fn manifest_language(file_name: &str) -> Option<&'static str> {
     match file_name {
         "Cargo.toml" => Some("rust"),
         "package.json" => Some("javascript_typescript"),
-        "requirements.txt" => Some("python"),
+        "requirements.txt" | "pyproject.toml" | "Pipfile" => Some("python"),
         "go.mod" => Some("go"),
         "project.godot" => Some("gdscript"),
         name if is_rockspec(name) => Some("lua"),
@@ -78,6 +79,8 @@ pub fn parse_manifest(file_name: &str, contents: &str) -> Vec<ManifestDependency
         "Cargo.toml" => parse_cargo_toml(contents),
         "package.json" => parse_package_json(contents),
         "requirements.txt" => parse_requirements_txt(contents),
+        "pyproject.toml" => parse_pyproject_toml(contents),
+        "Pipfile" => parse_pipfile(contents),
         "go.mod" => parse_go_mod(contents),
         "project.godot" => godot::plugins(contents),
         name if is_rockspec(name) => parse_rockspec(contents),
@@ -188,6 +191,148 @@ mod tests {
             4,
             "pip options (-e, --index-url) must not become dependencies: {deps:?}"
         );
+    }
+
+    #[test]
+    fn requirements_txt_reads_a_direct_reference_by_its_name() {
+        let deps = parse_requirements_txt("demo @ git+https://example.com/demo.git@v1#egg=demo\n");
+        assert_eq!(
+            deps,
+            [ManifestDependency {
+                name: "demo".to_string(),
+                version: None,
+            }],
+            "the URL of `name @ url` is no version"
+        );
+    }
+
+    #[test]
+    fn pyproject_toml_reads_pep_621_dependencies_extras_and_groups() {
+        let deps = parse_manifest(
+            "pyproject.toml",
+            r#"
+            [project]
+            name = "demo"
+            requires-python = ">=3.10"
+            dependencies = [
+                "requests>=2.31",
+                "click[colors]~=8.1; python_version >= '3.10'",
+                "demo-lib @ https://example.com/demo_lib-1.0.tar.gz",
+            ]
+
+            [project.optional-dependencies]
+            docs = ["sphinx==7.2.6"]
+
+            [dependency-groups]
+            test = ["pytest>=8", { include-group = "lint" }]
+            lint = ["ruff", "requests"]
+
+            [build-system]
+            requires = ["hatchling"]
+            "#,
+        );
+        let mut found: Vec<(&str, Option<&str>)> = deps
+            .iter()
+            .map(|d| (d.name.as_str(), d.version.as_deref()))
+            .collect();
+        // TOML tables keep no key order; arrays do.
+        found.sort_unstable();
+        assert_eq!(
+            found,
+            [
+                ("click", Some("~=8.1")),
+                ("demo-lib", None),
+                ("pytest", Some(">=8")),
+                ("requests", Some(">=2.31")),
+                ("ruff", None),
+                ("sphinx", Some("==7.2.6")),
+            ],
+            "the build backend is no dependency, and a repeated name keeps its first version"
+        );
+    }
+
+    #[test]
+    fn pyproject_toml_reads_poetry_tables_and_skips_python() {
+        let deps = parse_manifest(
+            "pyproject.toml",
+            r#"
+            [tool.poetry.dependencies]
+            python = "^3.11"
+            django = "^5.0"
+            celery = { version = "^5.3", extras = ["redis"] }
+            internal = { path = "../internal", develop = true }
+
+            [tool.poetry.group.dev.dependencies]
+            pytest = "^8.0"
+
+            [tool.poetry.dev-dependencies]
+            black = "^24.1"
+            "#,
+        );
+        let mut found: Vec<(&str, Option<&str>)> = deps
+            .iter()
+            .map(|d| (d.name.as_str(), d.version.as_deref()))
+            .collect();
+        // TOML tables keep no key order; arrays do.
+        found.sort_unstable();
+        assert_eq!(
+            found,
+            [
+                ("black", Some("^24.1")),
+                ("celery", Some("^5.3")),
+                ("django", Some("^5.0")),
+                ("internal", None),
+                ("pytest", Some("^8.0")),
+            ]
+        );
+        assert_eq!(manifest_language("pyproject.toml"), Some("python"));
+    }
+
+    #[test]
+    fn a_pyproject_toml_without_dependencies_or_malformed_gives_none() {
+        assert!(parse_manifest("pyproject.toml", "[tool.ruff]\nline-length = 100\n").is_empty());
+        assert!(parse_manifest("pyproject.toml", "[project\ndependencies = [").is_empty());
+    }
+
+    #[test]
+    fn pipfile_reads_packages_and_dev_packages() {
+        let deps = parse_manifest(
+            "Pipfile",
+            r#"
+            [[source]]
+            url = "https://pypi.org/simple"
+            name = "pypi"
+
+            [packages]
+            flask = "==3.0.2"
+            gunicorn = "*"
+            records = { version = ">=0.5", extras = ["pandas"] }
+            mylib = { git = "https://example.com/mylib.git", ref = "v1" }
+
+            [dev-packages]
+            pytest = "*"
+
+            [requires]
+            python_version = "3.12"
+            "#,
+        );
+        let mut found: Vec<(&str, Option<&str>)> = deps
+            .iter()
+            .map(|d| (d.name.as_str(), d.version.as_deref()))
+            .collect();
+        found.sort_unstable();
+        assert_eq!(
+            found,
+            [
+                ("flask", Some("==3.0.2")),
+                ("gunicorn", None),
+                ("mylib", None),
+                ("pytest", None),
+                ("records", Some(">=0.5")),
+            ],
+            "`*` is no constraint, and `[requires]` is the interpreter"
+        );
+        assert_eq!(manifest_language("Pipfile"), Some("python"));
     }
 
     #[test]
