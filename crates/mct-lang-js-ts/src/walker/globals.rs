@@ -103,6 +103,8 @@ pub(super) struct FileGlobals {
     imports: HashMap<String, Option<Import>>,
     /// Names bound by anything other than an `import`.
     rebound: HashSet<String>,
+    /// Globals the file's kind adds to ECMAScript's (see [`Self::declare`]).
+    declared: &'static [&'static str],
 }
 
 /// What an `import` binds a local name to, with the module's name: `fmt`
@@ -125,10 +127,19 @@ impl FileGlobals {
         globals
     }
 
-    /// Whether `name`, written bare in this file, can only be the
+    /// Adds names the file's own kind proves global (a Vue SFC's compiler
+    /// macros): bound nowhere in the file, they are external like an
     /// ECMAScript global.
+    pub(super) fn declare(&mut self, names: &'static [&'static str]) {
+        self.declared = names;
+    }
+
+    /// Whether `name`, written bare in this file, can only be the
+    /// ECMAScript global (or one [`Self::declare`] added).
     pub(super) fn is_global(&self, name: &str) -> bool {
-        !self.opaque && !self.bound.contains(name) && GLOBALS.binary_search(&name).is_ok()
+        !self.opaque
+            && !self.bound.contains(name)
+            && (GLOBALS.binary_search(&name).is_ok() || self.declared.contains(&name))
     }
 
     /// The import a name is bound by, when nothing else binds it.
@@ -409,7 +420,7 @@ pub(super) fn module_name(specifier: &str) -> Option<String> {
     let mut last = segments.next()?;
     let stem = |s: &str| {
         const EXTENSIONS: &[&str] = &[
-            ".d.ts", ".tsx", ".ts", ".mts", ".cts", ".jsx", ".js", ".mjs", ".cjs", ".astro",
+            ".d.ts", ".tsx", ".ts", ".mts", ".cts", ".jsx", ".js", ".mjs", ".cjs", ".astro", ".vue",
         ];
         EXTENSIONS
             .iter()

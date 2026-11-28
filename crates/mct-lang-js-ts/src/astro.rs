@@ -13,6 +13,8 @@
 
 use mct_core::Location;
 
+use crate::template;
+
 /// The byte range of the frontmatter's body: from the line after an
 /// opening `---` that is the file's first non-blank line, to the start of
 /// the next `---` line. `None` when the file has no closed frontmatter.
@@ -42,19 +44,6 @@ pub(crate) fn frontmatter_only(contents: &str) -> String {
     mct_tree_sitter::mask(contents, &keep)
 }
 
-/// The whole file, where an Astro file's module symbol is: the file is
-/// the component, so a render of it resolves to line 1, not to the
-/// frontmatter's first statement.
-pub(crate) fn file_location(contents: &str) -> Location {
-    let lines = contents.lines().count() as u32;
-    Location {
-        line: 1,
-        column: 1,
-        byte_len: contents.len() as u32,
-        end_line: (lines > 1).then_some(lines),
-    }
-}
-
 /// Each component tag of the template, in order: its name and where it is.
 pub(crate) fn template_components(contents: &str) -> Vec<(String, Location)> {
     let start = frontmatter(contents).map_or(0, |(_, end)| {
@@ -63,48 +52,7 @@ pub(crate) fn template_components(contents: &str) -> Vec<(String, Location)> {
             .find('\n')
             .map_or(contents.len(), |n| end + n + 1)
     });
-    let bytes = contents.as_bytes();
-    let mut found = Vec::new();
-    let mut i = start;
-    while let Some(next) = contents[i..].find('<') {
-        let at = i + next;
-        let rest = &contents[at..];
-        if rest.starts_with("<!--") {
-            i = rest.find("-->").map_or(contents.len(), |n| at + n + 3);
-            continue;
-        }
-        let name_len = rest[1..]
-            .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | '$')))
-            .unwrap_or(rest.len() - 1);
-        let name = &rest[1..1 + name_len];
-        let raw_text = ["script", "style"]
-            .into_iter()
-            .find(|tag| name.eq_ignore_ascii_case(tag));
-        if let Some(tag) = raw_text {
-            let close = format!("</{tag}");
-            i = contents[at..]
-                .find(&close)
-                .map_or(contents.len(), |n| at + n + close.len());
-            continue;
-        }
-        let is_component = name.chars().next().is_some_and(|c| c.is_ascii_uppercase())
-            || (name.contains('.') && name.chars().next().is_some_and(|c| c.is_ascii_alphabetic()));
-        if is_component && !name.ends_with('.') {
-            let line_start = contents[..at].rfind('\n').map_or(0, |n| n + 1);
-            let line = bytes[..at].iter().filter(|&&b| b == b'\n').count() as u32 + 1;
-            found.push((
-                name.to_string(),
-                Location {
-                    line,
-                    column: (at + 1 - line_start) as u32 + 1,
-                    byte_len: name.len() as u32,
-                    end_line: None,
-                },
-            ));
-        }
-        i = at + 1;
-    }
-    found
+    template::component_tags(contents, start, template::pascal_or_member)
 }
 
 #[cfg(test)]

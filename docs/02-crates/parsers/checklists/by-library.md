@@ -60,17 +60,17 @@ Done 1 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 1
 
 Host language: JS/TS
 
-Done 1 · Partial 0 · Not done 3 · Not verified 0 · Not applicable 1
+Done 2 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 1
 
 - [x] LB01 Declared dependency: declared in `package.json`; plain `.ts`/`.js` Vue code is covered by JS/TS
-- [ ] LB02 Framework structure: no `mct-lang-vue` crate; `.vue` is not a registered extension
-- [ ] LB03 Framework calls and hooks: no `.vue` parser, so no calls or hooks from SFCs
-- [ ] LB04 Template and markup links: `<template>` is not parsed
+- [x] LB02 Framework structure: `.vue` is a JS/TS extension; the `<script>` blocks are parsed at the file's own lines and the file is one `module` named after its stem
+- [~] LB03 Framework calls and hooks: script calls and composables are ordinary JS/TS calls; the `<script setup>` compiler macros (`defineProps`…) are external; no hook semantics
+- [~] LB04 Template and markup links: template component tags (PascalCase or kebab-case) are `renders`; script names read in `{{ }}` and directive values are `references`; props and emitted events are not linked
 - — LB05 Stylesheet selectors: not applicable to Vue
 
 **Not applicable:**
 
-- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are not parsed by any language here; these languages have no Vue support.
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are parsed by the JS/TS parser only; these languages have no Vue support.
 
 ### Angular
 

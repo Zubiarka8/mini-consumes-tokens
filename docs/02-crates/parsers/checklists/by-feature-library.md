@@ -81,30 +81,30 @@ Host language: JS/TS
 | Feature | Status |
 | --- | --- |
 | LB01 Declared dependency | [x] |
-| LB02 Framework structure | [ ] |
-| LB03 Framework calls and hooks | [ ] |
-| LB04 Template and markup links | [ ] |
+| LB02 Framework structure | [x] |
+| LB03 Framework calls and hooks | [~] |
+| LB04 Template and markup links | [~] |
 | LB05 Stylesheet selectors | — |
-| VU01 SFC component structure | [ ] |
-| VU02 Template bindings | [ ] |
+| VU01 SFC component structure | [~] |
+| VU02 Template bindings | [~] |
 | VU03 Router and composable links | [ ] |
 | VU04 Store state and actions | [ ] |
 
 Host language: JS/TS
 
 - [x] LB01 Declared dependency: declared in `package.json`; plain `.ts`/`.js` Vue code is covered by JS/TS
-- [ ] LB02 Framework structure: no `mct-lang-vue` crate; `.vue` is not a registered extension
-- [ ] LB03 Framework calls and hooks: no `.vue` parser, so no calls or hooks from SFCs
-- [ ] LB04 Template and markup links: `<template>` is not parsed
+- [x] LB02 Framework structure: `.vue` is a JS/TS extension; the `<script>` blocks are parsed at the file's own lines and the file is one `module` named after its stem
+- [~] LB03 Framework calls and hooks: script calls and composables are ordinary JS/TS calls; the `<script setup>` compiler macros (`defineProps`…) are external; no hook semantics
+- [~] LB04 Template and markup links: template component tags (PascalCase or kebab-case) are `renders`; script names read in `{{ }}` and directive values are `references`; props and emitted events are not linked
 - — LB05 Stylesheet selectors: not applicable to Vue
-- [ ] VU01 SFC component structure: Not implemented: .vue files and their script/template/style blocks are not indexed.
-- [ ] VU02 Template bindings: Not implemented: component uses, props, emitted events and bindings are not linked.
+- [~] VU01 SFC component structure: `<script>`/`<script setup>` blocks (JS, `lang="ts"`, `lang="tsx"`) and template component tags are indexed; `<style>` blocks and `src=` blocks are not.
+- [~] VU02 Template bindings: component uses and the script bindings a template expression reads are linked; props, emitted events and slot props are not.
 - [ ] VU03 Router and composable links: Not implemented: Vue Router records and composable calls are not linked to their targets.
 - [ ] VU04 Store state and actions: Not implemented: Pinia/Vuex stores, state reads and actions are not linked to their consumers.
 
 **Not applicable:**
 
-- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are not parsed by any language here; these languages have no Vue support.
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are parsed by the JS/TS parser only; these languages have no Vue support.
 
 #### Angular
 
