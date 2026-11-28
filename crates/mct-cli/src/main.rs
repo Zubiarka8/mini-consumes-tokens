@@ -5,8 +5,8 @@ use mct_core::{LanguageRegistry, ParseError, SourceFile};
 use mct_index::{ExcludeSet, Index};
 use mct_languages::build_registry;
 
-mod compare_index;
 mod clean;
+mod compare_index;
 mod duplicates;
 mod ignore_preset;
 mod impact;
@@ -441,6 +441,7 @@ impl Command {
             Command::Reindex { .. } => "reindex",
             Command::Impact { .. } => "impact",
             Command::CompareIndex { .. } => "compare-index",
+            Command::Clean { .. } => "clean",
             Command::Obsidian => "obsidian",
             Command::Web { .. } => "web",
             Command::Call { .. } => "call",
@@ -577,7 +578,7 @@ fn run_single(root: PathBuf, command: Command) -> anyhow::Result<()> {
         obsidian,
         all,
         include_reviews,
-    } = cli.command
+    } = command
     {
         let request = mct_index::clean::Request {
             vault: obsidian,
