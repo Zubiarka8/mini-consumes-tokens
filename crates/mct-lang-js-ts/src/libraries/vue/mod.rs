@@ -33,6 +33,7 @@
 use std::ops::Range;
 
 use crate::template;
+pub(crate) use crate::template::{scripts, Script};
 
 /// The `<script setup>` compiler macros of Vue 3.3+ (Vue's SFC syntax
 /// specification and `<script setup>` guide, checked 2026-11-28).
@@ -56,59 +57,6 @@ const BUILT_INS: &[&str] = &[
     "Transition",
     "TransitionGroup",
 ];
-
-/// One `<script>` block: its body and its `lang` attribute.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Script<'a> {
-    pub(crate) body: Range<usize>,
-    pub(crate) lang: Option<&'a str>,
-}
-
-/// Every `<script>` block of the file, in order. HTML comments and
-/// `<style>` bodies are skipped.
-pub(crate) fn scripts(contents: &str) -> Vec<Script<'_>> {
-    let mut found = Vec::new();
-    let mut i = 0;
-    while let Some(next) = contents[i..].find('<') {
-        let at = i + next;
-        if contents[at..].starts_with("<!--") {
-            i = contents[at..]
-                .find("-->")
-                .map_or(contents.len(), |n| at + n + 3);
-            continue;
-        }
-        let name = template::tag_name(contents, at);
-        if name.eq_ignore_ascii_case("script") {
-            let Some(open) = contents[at..].find('>').map(|n| at + n + 1) else {
-                break;
-            };
-            let close = contents[open..]
-                .find("</script")
-                .map_or(contents.len(), |n| open + n);
-            let attributes = &contents[at + 1 + name.len()..open - 1];
-            found.push(Script {
-                body: open..close,
-                lang: lang(attributes),
-            });
-            i = close;
-            continue;
-        }
-        i = template::raw_text_end(contents, at).unwrap_or(at + 1);
-    }
-    found
-}
-
-/// The value of a `lang` attribute (`lang="ts"`, `lang='tsx'`).
-fn lang(attributes: &str) -> Option<&str> {
-    let (at, _) = attributes
-        .match_indices("lang=")
-        .find(|(at, _)| attributes[..*at].ends_with(char::is_whitespace) || *at == 0)?;
-    let value = attributes[at + "lang=".len()..].trim_start_matches(['"', '\'']);
-    let end = value
-        .find(|c: char| matches!(c, '"' | '\'' | '/' | '>') || c.is_whitespace())
-        .unwrap_or(value.len());
-    Some(&value[..end])
-}
 
 /// `contents` with everything but the script bodies blanked, keeping every
 /// line break: the code a `.vue` file declares.
