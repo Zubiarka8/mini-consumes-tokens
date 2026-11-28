@@ -32,6 +32,8 @@ mod kivy;
 #[cfg(test)]
 mod packaging;
 #[cfg(test)]
+mod pygame;
+#[cfg(test)]
 mod pyside6;
 #[cfg(test)]
 mod requests;
