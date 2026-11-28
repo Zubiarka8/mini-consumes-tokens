@@ -112,7 +112,7 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
 
 - — LB01 Declared dependency: not applicable to Next.js and Nuxt routing
 - [x] LB02 Framework structure: Next `src/app/page.tsx` route file is indexed as `Page`
-- [~] LB03 Framework calls and hooks: generic TSX indexing only; no route-specific model was observed
+- [~] LB03 Framework calls and hooks: the exports Next.js loads by file name (App Router files, Pages Router pages, `pages/api` handlers, `_app`/`_document`/`_error`, `middleware`, `proxy`, `instrumentation`) stay `find_dead_code` candidates with a possible-entry-point note (ADR-027); no route model
 - — LB04 Template and markup links: not applicable to Next.js and Nuxt routing
 - — LB05 Stylesheet selectors: not applicable to Next.js and Nuxt routing
 
