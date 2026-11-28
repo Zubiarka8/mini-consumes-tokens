@@ -1509,10 +1509,10 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 1 | 6 | 0 | 6 |
+| 6 | 0 | 6 | 0 | 6 |
 
 - [x] Rust: `get_indexing_status` reports `serde 1.0.0` from `Cargo.toml`
-- [~] Python: `requirements.txt` counted; `pyproject.toml` not
+- [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
 - [x] JS/TS: `package.json` counted
 - [ ] Java: `pom.xml` not counted
 - [ ] Kotlin: `build.gradle.kts` is not reported as a dependency manifest

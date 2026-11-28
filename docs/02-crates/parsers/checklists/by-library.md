@@ -18,10 +18,10 @@ Marks:
 
 *Done when:* The manifest is read and the package is stored in `dependencies` with its version as written.
 
-Done 4 · Partial 1 · Not done 5 · Not verified 0 · Not applicable 7
+Done 5 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 7
 
 - [x] JS/TS: `package.json`: all four dependency sections (test: `package_json_reads_all_four_dependency_sections`)
-- [~] Python: `requirements.txt` only; `pyproject.toml`, Poetry and Pipenv are not read
+- [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and Pipenv `Pipfile` (tests: `pyproject_toml_reads_pep_621_dependencies_extras_and_groups`, `pyproject_toml_reads_poetry_tables_and_skips_python`, `pipfile_reads_packages_and_dev_packages`); `setup.py`/`setup.cfg` are not read
 - [x] Rust: `Cargo.toml`, one name kept once across sections (test covers it)
 - [x] Go: `go.mod`, block and single-line `require` (test: `go_mod_reads_block_and_single_line_require`)
 - [x] Lua: LuaRocks rockspec, `luarocks.lock` and tree manifest, analysed without running the rockspec
@@ -236,9 +236,9 @@ Done 0 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 3
 
 Host language: Python
 
-Done 2 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 1
+Done 3 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 1
 
-- [~] LB01 Declared dependency: `requirements.txt` only (see the Python manifest row)
+- [x] LB01 Declared dependency: `requirements.txt`, `pyproject.toml` or `Pipfile` (see the Python manifest row)
 - [x] LB02 Framework structure: `django_view` and its `@login_required` reference are indexed (MCT probe; no framework-specific route model)
 - [x] LB03 Framework calls and hooks: `render` call and Django imports are indexed (MCT probe)
 - [ ] LB04 Template and markup links: `render(request, "page.html")` creates no edge to `templates/page.html` (MCT probe)
@@ -252,9 +252,9 @@ Done 2 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 1
 
 Host language: Python
 
-Done 2 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 1
+Done 3 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 1
 
-- [~] LB01 Declared dependency: `requirements.txt` only (see the Python manifest row)
+- [x] LB01 Declared dependency: `requirements.txt`, `pyproject.toml` or `Pipfile` (see the Python manifest row)
 - [x] LB02 Framework structure: `flask_view` and its `@app.route` reference are indexed (MCT probe; no framework-specific route model)
 - [x] LB03 Framework calls and hooks: `flask_render` call and Flask imports are indexed (MCT probe)
 - [ ] LB04 Template and markup links: `flask_render("page.html")` creates no edge to `templates/page.html` (MCT probe)

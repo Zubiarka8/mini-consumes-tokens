@@ -1350,7 +1350,7 @@ Done 9 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 5
 ### ST03 Declared dependencies
 
 - [x] Rust: `get_indexing_status` reports `serde 1.0.0` from `Cargo.toml`
-- [~] Python: `requirements.txt` counted; `pyproject.toml` not
+- [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
 - [x] JS/TS: `package.json` counted
 - [ ] Java: `pom.xml` not counted
 - [ ] Kotlin: `build.gradle.kts` is not reported as a dependency manifest
@@ -1370,7 +1370,7 @@ Done 9 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 5
 
 *Done when:* `get_indexing_status` reads the language's manifest.
 
-Done 4 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 6
+Done 5 · Partial 0 · Not done 7 · Not verified 0 · Not applicable 6
 
 ## Markup and style features
 

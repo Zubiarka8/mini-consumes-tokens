@@ -96,6 +96,33 @@ fn csproj_package_references_appear_in_status_under_csharp() {
 }
 
 #[test]
+fn pyproject_toml_dependencies_appear_in_status_under_python() {
+    let dir = tempdir();
+    fs::write(
+        dir.join("pyproject.toml"),
+        "[project]\nname = \"demo\"\ndependencies = [\"requests>=2.31\"]\n\n[dependency-groups]\ndev = [\"pytest\", \"requests\"]\n",
+    )
+    .unwrap();
+
+    let mut index = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+    index.reindex(&empty_registry(), false).unwrap();
+
+    let status = index.status().unwrap();
+    let [manifest] = status.dependencies.as_slice() else {
+        panic!("one manifest expected: {:?}", status.dependencies);
+    };
+    assert_eq!(manifest.manifest_path, "pyproject.toml");
+    assert_eq!(manifest.language, "python");
+    let names: Vec<_> = manifest
+        .dependencies
+        .iter()
+        .map(|d| d.name.as_str())
+        .collect();
+    // Status lists by name; `requests` is in two sections, listed once.
+    assert_eq!(names, ["pytest", "requests"]);
+}
+
+#[test]
 fn a_crate_in_both_dependencies_and_dev_dependencies_does_not_fail_the_reindex() {
     // A very common Cargo.toml shape (e.g. `tokio` with extra test features
     // under `[dev-dependencies]`). It used to hit the `dependencies` table's
