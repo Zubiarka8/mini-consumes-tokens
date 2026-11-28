@@ -224,6 +224,7 @@ pub const KNOWN_TOOL_NAMES: &[&str] = &[
     "build_context_pack",
     "find_path",
     "find_tests",
+    "type_hierarchy",
     "reindex",
     "get_indexing_status",
     "get_file_skeleton",

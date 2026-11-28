@@ -87,9 +87,10 @@ pub use indexer::{
 };
 pub use path_search::{PathSearch, PathStep, MAX_PATH_SYMBOLS};
 pub use queries::{
-    CandidateRef, DeclarationDetails, DeclaredParameter, QueryScope, ReferencedSymbols,
-    RelationDirection, RelationHit, RelationPage, Resolution, ResolutionEvidence, SymbolHit,
-    SymbolListEntry, SymbolMatchMode, TestEntry, TestEvidence, TestPage, SHOWN_CANDIDATES,
+    CandidateRef, DeclarationDetails, DeclaredParameter, Hierarchy, HierarchyDirection,
+    HierarchyEdge, QueryScope, ReferencedSymbols, RelationDirection, RelationHit, RelationPage,
+    Resolution, ResolutionEvidence, SymbolHit, SymbolListEntry, SymbolMatchMode, TestEntry,
+    TestEvidence, TestPage, SHOWN_CANDIDATES,
 };
 pub use read_limits::{read_repository_file, DEFAULT_MAX_FILE_BYTES, MAX_FILE_BYTES_ENV};
 pub use search::{
@@ -1334,6 +1335,63 @@ impl Index {
             total,
             offset,
         })
+    }
+
+    /// The inheritance tree of `name` in `direction`, up to `depth` levels:
+    /// each `extends`/`implements` edge with the level it was found at, in
+    /// level then path order. `scope` narrows which definitions of `name`
+    /// the walk starts from, not where it goes. A parent is followed
+    /// through each of its candidates, so an ambiguous one still leads on;
+    /// an unresolved or external one ends its branch. Each type is visited
+    /// once, and the walk stops after `max_edges` edges (`truncated`).
+    pub fn type_hierarchy(
+        &self,
+        name: &str,
+        direction: HierarchyDirection,
+        depth: u32,
+        max_edges: usize,
+        scope: QueryScope<'_>,
+    ) -> Result<Hierarchy> {
+        let roots: Vec<i64> = self
+            .find_symbol_scoped(name, scope)?
+            .into_iter()
+            .map(|symbol| symbol.id)
+            .collect();
+        let mut hierarchy = Hierarchy {
+            roots: roots.len(),
+            ..Hierarchy::default()
+        };
+        let mut seen: std::collections::HashSet<i64> = roots.iter().copied().collect();
+        let mut edges_seen = std::collections::HashSet::new();
+        let mut frontier = roots;
+        for level in 1..=depth {
+            if frontier.is_empty() {
+                break;
+            }
+            let mut next = Vec::new();
+            for hit in queries::hierarchy_edges(&self.conn, direction, &frontier)? {
+                if !edges_seen.insert(hit.relation_id) {
+                    continue;
+                }
+                if hierarchy.edges.len() == max_edges {
+                    hierarchy.truncated = true;
+                    return Ok(hierarchy);
+                }
+                let reached = match direction {
+                    HierarchyDirection::Children => vec![hit.from_symbol_id],
+                    HierarchyDirection::Parents if hit.candidate_count > 0 => self
+                        .relation_candidates(hit.relation_id)?
+                        .into_iter()
+                        .map(|symbol| symbol.id)
+                        .collect(),
+                    HierarchyDirection::Parents => Vec::new(),
+                };
+                next.extend(reached.into_iter().filter(|id| seen.insert(*id)));
+                hierarchy.edges.push(HierarchyEdge { hit, level });
+            }
+            frontier = next;
+        }
+        Ok(hierarchy)
     }
 
     /// Lists symbol definitions under `path` (a single file or a

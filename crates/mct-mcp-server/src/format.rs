@@ -915,6 +915,96 @@ pub fn impact_pages(
     }
 }
 
+/// Renders `type_hierarchy`: one section per walked direction, each edge
+/// with its level, the type that declares it, the type it names and how
+/// sure the link is.
+pub fn type_hierarchy(
+    symbol: &str,
+    depth: u32,
+    walks: &[(mct_index::HierarchyDirection, mct_index::Hierarchy)],
+    toon: bool,
+) -> String {
+    if walks.first().is_some_and(|(_, walk)| walk.roots == 0) {
+        return format!("No symbol named `{symbol}` is indexed.\n");
+    }
+    let mut out = String::new();
+    for (direction, walk) in walks {
+        let (label, empty) = match direction {
+            mct_index::HierarchyDirection::Parents => ("parents", "extends or implements nothing"),
+            mct_index::HierarchyDirection::Children => {
+                ("children", "is extended or implemented by nothing")
+            }
+        };
+        if walk.edges.is_empty() {
+            out.push_str(&format!("`{symbol}` {empty} in the index.\n"));
+            continue;
+        }
+        let more = if walk.truncated {
+            "; more exist, raise `limit` or lower `depth`"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "Type hierarchy of `{symbol}`, {label} within {depth} level(s): {}{more}\n",
+            walk.edges.len()
+        ));
+        if toon {
+            let rows: Vec<Vec<String>> = walk
+                .edges
+                .iter()
+                .map(|edge| {
+                    let hit = &edge.hit;
+                    vec![
+                        edge.level.to_string(),
+                        hit.relative_path.clone(),
+                        hit.line.to_string(),
+                        hit.language.clone(),
+                        hit.from_symbol.clone(),
+                        hit.kind.clone(),
+                        hit.to_name.clone(),
+                        hit.resolution.as_str().to_string(),
+                        candidate_list(hit),
+                    ]
+                })
+                .collect();
+            let headers = [
+                "level",
+                "path",
+                "line",
+                "language",
+                "type",
+                "relation",
+                "related",
+                "resolution",
+                "targets",
+            ];
+            out.push_str(&encode_table(label, &headers, &rows));
+            out.push('\n');
+            continue;
+        }
+        for edge in &walk.edges {
+            let hit = &edge.hit;
+            let targets = candidate_list(hit);
+            let at = if targets.is_empty() {
+                String::new()
+            } else {
+                format!(" -> {targets}")
+            };
+            out.push_str(&format!(
+                "  {}{} {} {} [{}] {}:{}{at}\n",
+                "  ".repeat(edge.level.saturating_sub(1) as usize),
+                hit.from_symbol,
+                hit.kind,
+                hit.to_name,
+                hit.resolution.as_str(),
+                hit.relative_path,
+                hit.line,
+            ));
+        }
+    }
+    out
+}
+
 /// What makes a symbol count as a test, for an empty `find_tests` answer.
 const TEST_RULE: &str = "A test is a declared one (such as `#[test]`), a function in a test path, or one named `test`/`test_*`.";
 

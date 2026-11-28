@@ -649,6 +649,36 @@ pub struct FindTestsArgs {
 /// that does.
 const FIND_TESTS_DEFAULT_DEPTH: u32 = 2;
 
+#[derive(Debug, Default, serde::Deserialize, schemars::JsonSchema)]
+pub struct TypeHierarchyArgs {
+    /// Exact name of the class, interface, trait or struct.
+    pub symbol: String,
+    /// Picks which definitions of `symbol` the walk starts from (file or
+    /// directory/crate prefix).
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Narrow the starting definitions to one language id (e.g. `java`).
+    #[serde(default)]
+    pub language: Option<String>,
+    /// `parents` (what it extends or implements), `children` (what extends
+    /// or implements it) or `both` (default).
+    #[serde(default)]
+    pub direction: Option<String>,
+    /// Inheritance levels to follow. Defaults to 3; clamped to
+    /// `mct_core::MAX_QUERY_DEPTH`.
+    #[serde(default)]
+    pub depth: Option<u32>,
+    /// Maximum number of edges to return per direction. Defaults to 50.
+    #[serde(default)]
+    pub limit: Option<usize>,
+    /// Response shape: `toon` (default) or `text`.
+    #[serde(default)]
+    pub format: Option<String>,
+}
+
+/// `type_hierarchy`'s default `depth`.
+const TYPE_HIERARCHY_DEFAULT_DEPTH: u32 = 3;
+
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct GetDependencyGraphArgs {
     /// Repo-relative file or directory path (forward slashes) whose imports
@@ -863,6 +893,7 @@ const TOOL_CATEGORIES: &[(&str, &[&str])] = &[
             "build_context_pack",
             "find_path",
             "find_tests",
+            "type_hierarchy",
             "get_dependency_graph",
         ],
     ),
@@ -2133,6 +2164,7 @@ impl MctServer {
             "get_dependency_graph" => self.get_dependency_graph(batch_params(tool, args)?).await,
             "find_path" => self.find_path(batch_params(tool, args)?).await,
             "find_tests" => self.find_tests(batch_params(tool, args)?).await,
+            "type_hierarchy" => self.type_hierarchy(batch_params(tool, args)?).await,
             "discover_tool_categories" => self.discover_tool_categories().await,
             "get_tool_schema" => self.get_tool_schema(batch_params(tool, args)?).await,
             "batch" => Err(McpError::invalid_params(
@@ -3632,6 +3664,51 @@ impl MctServer {
                 format::test_list(path, &page, toon)
             }
         };
+        Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
+    }
+
+    // Fallback only — see tools.ttc / MctServer::new.
+    #[tool(description = "Parents and children of a class or interface; see tools.ttc")]
+    pub async fn type_hierarchy(
+        &self,
+        Parameters(args): Parameters<TypeHierarchyArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        use mct_index::HierarchyDirection::{Children, Parents};
+        let symbol = validate_name(&args.symbol)?;
+        let toon = parse_output_format(args.format.as_deref())? == OutputFormat::Toon;
+        let directions: &[mct_index::HierarchyDirection] =
+            match args.direction.as_deref().map(str::trim) {
+                None | Some("" | "both") => &[Parents, Children],
+                Some("parents") => &[Parents],
+                Some("children") => &[Children],
+                Some(other) => {
+                    return Err(McpError::invalid_params(
+                        format!(
+                            "`direction` must be `parents`, `children` or `both`, not `{other}`"
+                        ),
+                        None,
+                    ))
+                }
+            };
+        let depth = args
+            .depth
+            .unwrap_or(TYPE_HIERARCHY_DEFAULT_DEPTH)
+            .clamp(1, mct_core::MAX_QUERY_DEPTH);
+        let limit = args.limit.unwrap_or(DEFAULT_RESULT_LIMIT).max(1);
+        let scope = query_scope(
+            optional_arg(args.path.as_ref()),
+            optional_arg(args.language.as_ref()),
+        );
+        let index = self.index.lock().await;
+        let _snapshot = index.read_snapshot().map_err(index_error)?;
+        let mut walks = Vec::new();
+        for &direction in directions {
+            let walk = index
+                .type_hierarchy(symbol, direction, depth, limit, scope)
+                .map_err(index_error)?;
+            walks.push((direction, walk));
+        }
+        let text = format::type_hierarchy(symbol, depth, &walks, toon);
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 

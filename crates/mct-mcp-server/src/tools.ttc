@@ -195,6 +195,14 @@ PRE `symbol` optional; `path`/`language` scope; `depth` (2) with symbol.
 POST tests with reason (declared syntax, path, name), likely/possible and depth.
 EFFECTS read; index only.
 
+TOOL type_hierarchy
+WHEN parents and children of a class, interface or trait.
+ERR extends/implements only.
+TAGS inheritance, types
+PRE `symbol`; `direction` parents|children|both; `depth` (3).
+POST edges with level, relation, resolution.
+EFFECTS read; index only.
+
 TOOL get_dependency_graph
 WHEN module import graph, `depth` hops, cycles flagged; `export` dot|mermaid.
 ERR imports only (use find_calls); cycles limited to explored depth.

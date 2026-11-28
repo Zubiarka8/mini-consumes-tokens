@@ -1006,6 +1006,77 @@ pub(crate) fn direct_relation_page(
     })
 }
 
+/// Which way [`crate::Index::type_hierarchy`] walks from a type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HierarchyDirection {
+    /// The types it extends or implements.
+    Parents,
+    /// The types that extend or implement it.
+    Children,
+}
+
+impl HierarchyDirection {
+    /// The relations one level away from the symbols whose ids `?1` holds
+    /// as a JSON array: written by them (parents), or with one of them
+    /// among their candidates (children). The name filter keeps the
+    /// candidate lookup to relations that can match.
+    fn predicate(self) -> &'static str {
+        match self {
+            Self::Parents => {
+                "r.kind IN ('extends', 'implements')
+                 AND r.from_symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))"
+            }
+            Self::Children => {
+                "r.kind IN ('extends', 'implements')
+                 AND r.to_name IN (
+                     SELECT name FROM symbols
+                     WHERE id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))
+                     UNION
+                     SELECT alias FROM symbol_aliases
+                     WHERE symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1)))
+                 AND EXISTS (SELECT 1 FROM relation_candidates c
+                             WHERE c.relation_id = r.id
+                               AND c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1)))"
+            }
+        }
+    }
+}
+
+/// One edge of an inheritance tree: an `extends`/`implements` relation and
+/// how many levels from the queried type it was found.
+#[derive(Debug, Clone)]
+pub struct HierarchyEdge {
+    pub hit: RelationHit,
+    pub level: u32,
+}
+
+/// What [`crate::Index::type_hierarchy`] found in one direction.
+#[derive(Debug, Default)]
+pub struct Hierarchy {
+    /// How many definitions of the queried name the walk started from.
+    pub roots: usize,
+    pub edges: Vec<HierarchyEdge>,
+    /// The walk stopped at its edge cap with more left.
+    pub truncated: bool,
+}
+
+/// The `extends`/`implements` relations one level from the symbols `ids`,
+/// in `direction`, in path order.
+pub(crate) fn hierarchy_edges(
+    conn: &Connection,
+    direction: HierarchyDirection,
+    ids: &[i64],
+) -> Result<Vec<RelationHit>> {
+    let ids = format!(
+        "[{}]",
+        ids.iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    query_relations(conn, direction.predicate(), ids, ResolvedScope::default())
+}
+
 /// A relation's resolution and its evidence from the `relation_candidates`
 /// columns: `external`, the candidate `count`, a `member` access (receiver
 /// unproven), a `declared` candidate and a `shared_use` of one endpoint.
