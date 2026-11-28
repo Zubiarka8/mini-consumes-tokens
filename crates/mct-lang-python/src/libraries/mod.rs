@@ -4,9 +4,10 @@
 
 use std::sync::{Arc, LazyLock};
 
-use mct_core::SymbolKind;
+use mct_core::{ParsedFile, RelationKind, RelationTarget, SymbolKind};
 use mct_corpus::Corpus;
 
+mod boto3;
 mod django;
 mod flask;
 
@@ -23,4 +24,49 @@ fn lines(path: &str, name: &str, kind: SymbolKind) -> (u32, Option<u32>) {
 
 fn parent(path: &str, name: &str, kind: SymbolKind) -> Option<&'static str> {
     corpus().symbol(path, name, kind).parent.as_deref()
+}
+
+/// Parses an inline application file at `path`.
+fn parse(path: &str, source: &str) -> ParsedFile {
+    mct_corpus::parse_source(&crate::PythonParser, path, "Python", source)
+}
+
+/// The relation `from -kind-> to`, with its index, where `from` is the
+/// owning symbol's name. Panics when the file has no such relation.
+fn relation(parsed: &ParsedFile, from: &str, kind: RelationKind, to: &str) -> usize {
+    parsed
+        .relations
+        .iter()
+        .position(|r| {
+            r.kind == kind
+                && r.to_name == to
+                && parsed
+                    .symbols
+                    .iter()
+                    .any(|s| s.id == r.from && s.name == from)
+        })
+        .unwrap_or_else(|| panic!("no {kind:?} relation {from} -> {to}"))
+}
+
+/// The evidence the parser attached to `from -kind-> to`, if any.
+fn evidence(
+    parsed: &ParsedFile,
+    from: &str,
+    kind: RelationKind,
+    to: &str,
+) -> Option<RelationTarget> {
+    let index = relation(parsed, from, kind, to);
+    parsed
+        .relation_targets
+        .iter()
+        .find(|t| t.relation == index)
+        .cloned()
+}
+
+/// Whether some symbol owns a relation of `kind` to `to`.
+fn has_relation(parsed: &ParsedFile, kind: RelationKind, to: &str) -> bool {
+    parsed
+        .relations
+        .iter()
+        .any(|r| r.kind == kind && r.to_name == to)
 }

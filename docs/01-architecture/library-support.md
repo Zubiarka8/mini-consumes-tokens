@@ -66,6 +66,14 @@ apps/shop/bootstrap/cache/
 
 Without those lines a compiled view such as `storage/framework/views/0a1b2c.php` is indexed as a PHP file and files the view's code a second time. `storage/app`, `storage/logs` and the rest of `bootstrap/` are ordinary source.
 
+## Python libraries
+
+These libraries need no framework-specific extraction for the patterns below: the shared Python parser already records them, and a test module under `crates/mct-lang-python/src/libraries/<name>/` parses an inline application file and pins the result. Nothing is learned from the library's own source, which is never indexed. A row is a tested scope, not a claim of complete support.
+
+| Library | Pinned by tests | Not modeled |
+| --- | --- | --- |
+| boto3 | `boto3.Session(…)`, `boto3.client(…)` and `boto3.resource(…)` are calls with module evidence `boto3`; service operations (`upload_file`, `get_paginator`, `query`) are calls with no type claim; `ClientError` and `Key` are imports; client fields set in `__init__` are fields | The service a client talks to (`"s3"` is a string), operation names generated from service models, waiters and paginators by name |
+
 ## Library directory layout
 
 For a step-by-step contribution flow and copyable test skeleton, see the
@@ -80,16 +88,17 @@ Use the English plural `libraries` and the established lowercase package name:
 crates/
   mct-lang-js-ts/src/libraries/react/
   mct-lang-python/src/libraries/django/
+  mct-lang-python/src/libraries/boto3/
   mct-lang-python/src/libraries/flask/
   mct-lang-css/src/libraries/bootstrap/
   mct-lang-css/src/libraries/tailwind/
 ```
 
-Each directory currently holds one `mod.rs`: a module doc stating its scope, then the tests. The `libraries` modules are enabled with `#[cfg(test)]`: they group seven existing parser regression tests by library, while production extraction continues to use the shared language parser. This organization adds no new framework behavior. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
+Each directory currently holds one `mod.rs`: a module doc stating its scope, then the tests. The `libraries` modules are enabled with `#[cfg(test)]`: they group parser regression tests by library, while production extraction continues to use the shared language parser. This organization adds no new framework behavior. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
 
 These tests read the corpus fixtures under `tests/corpus/project/`, but they are unit tests of the library target, not part of the `corpus` test binary. `corpus-report.sh`/`corpus-report.ps1` therefore run both `--test corpus` and `--lib libraries`; a new library module needs no script change.
 
-The React tests cover JSX/TSX component `renders` relations, ownership, member names, intrinsic exclusions, component logic and hook calls. Django and Flask tests cover application classes, decorators, imports and calls. Bootstrap and Tailwind tests cover application CSS selectors and imports, including assertions documenting unsupported constructs. These are parser tests against source examples, not tests running the frameworks.
+The React tests cover JSX/TSX component `renders` relations, ownership, member names, intrinsic exclusions, component logic and hook calls. Django and Flask tests cover application classes, decorators, imports and calls. The [Python libraries](#python-libraries) table lists what each other Python module pins. Bootstrap and Tailwind tests cover application CSS selectors and imports, including assertions documenting unsupported constructs. These are parser tests against source examples, not tests running the frameworks.
 
 Keep the shared grammar and AST traversal outside library directories. Add production code to a library directory only when a concrete framework pattern needs specialized extraction; connect that code explicitly to the parser and test it. Do not create empty adapters or duplicate language behavior to populate a directory. Keep multi-file fixtures, corpus snapshots and index integration in `tests/`; moving those fixtures can change import relationships and expected locations.
 
