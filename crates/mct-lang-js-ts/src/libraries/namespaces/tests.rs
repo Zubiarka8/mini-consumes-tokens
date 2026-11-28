@@ -66,3 +66,28 @@ fn a_mixin_of_the_same_file_stays_the_projects() {
     // `mixin` itself is the library's.
     assert_eq!(external_calls(src, "mixin"), [true]);
 }
+
+#[test]
+fn a_gsap_call_is_external() {
+    for src in [
+        "import { gsap } from 'gsap';\ngsap.to('.box', { x: 100 });\n",
+        "import gsap from 'gsap';\ngsap.to('.box', { x: 100 });\n",
+        "gsap.to('.box', { x: 100 });\n",
+        "TweenMax.to('.box', 1, { x: 100 });\n",
+    ] {
+        assert_eq!(external_calls(src, "to"), [true], "{src}");
+    }
+    // A timeline is a value, not the library's object.
+    let timeline =
+        "import { gsap } from 'gsap';\nconst tl = gsap.timeline();\ntl.to('.box', {});\n";
+    assert_eq!(external_calls(timeline, "timeline"), [true]);
+    assert_eq!(external_calls(timeline, "to"), [false]);
+    // `gsap` imported from elsewhere is the project's.
+    assert_eq!(
+        external_calls("import { gsap } from './anim';\ngsap.to('.box');\n", "to"),
+        [false]
+    );
+    // GSAP has no `mixin`: its keys add no project name.
+    let mixed = "gsap.mixin({ to() {} });\ngsap.to('.box');\n";
+    assert_eq!(external_calls(mixed, "to"), [true]);
+}
