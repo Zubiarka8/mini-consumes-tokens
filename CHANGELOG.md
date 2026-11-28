@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Python: a function decorated with cffi's `@ffi.def_extern()` (the Python side of an `extern "Python"` callback) stays a `find_dead_code` candidate with a `possible entry point (cffi, def-extern-callback)` note, since C code calls it and no Python source names it (ADR-027).
+
 - Path catalog: every file the index walks, source or not, gets a row with its category, format, size and the evidence for its classification. That covers PDF and Office documents, images, audio, video, fonts, 3D and CAD files, archives, binaries, mail and more, across 20 categories and 209 formats. The MCP tool `find_files` and `mct-cli files` list them by `query` words, `path`, `category` and `format` (aliases such as `jpg`, `tgz` normalize), paged in path order, without reading file contents. `get_indexing_status` and `mct-cli status` count files per category. Doubtful suffixes (`.ts`, `.dot`, `.ttc`, `.obj`, `.key`, `.db`, `.tif`, `.fig`) are settled from the parser and at most 4096 bytes of the file. Schema migration 36 adds the empty table; the next ordinary reindex fills it (#629, ADR-052).
 
 - Duplicate groups can be reviewed per member (file): each member resolves its own decision or takes its group's, whichever is later. `find_duplicate_code` and `mct duplicates --reviewed` hide a group only when every member is hidden, and `find_duplicate_code` reports `reviewed_members` and each member's state. `review-decisions.toon` becomes version 4 only once it holds a member decision (#263, ADR-049). The dashboard review panel picks "All files" or one file (A, B …); a state filter finds a group through any member.
@@ -18,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: the Duplicates page can search for repeated blocks inside functions, the search of `mct-cli duplicates --partial-blocks`. It runs when you ask for it, in the background, and lists each block with its file, line range and function; a location opens the file at those lines. The panel says when the list is partial because a budget ran out or because the index is incomplete.
 
 ### Fixed
+
+- Python: a method of the enclosing class used as a value through `self`, such as a GUI callback (`clicked.connect(self.on_save)`, `command=self.on_go`, `bind(on_press=self.pressed)`), records a `references` relation qualified by the class, the evidence a call `self.on_save()` gets. An inherited method, a plain field and another object's attribute still record nothing.
+
+- Python: a caught exception type is a use of it. `except E:`, `except (A, B) as e:`, `except* E:` and `except A, B:` record a `references` relation from the enclosing function, so an exception class that is only caught is no longer a `find_dead_code` candidate.
 
 - `get_indexing_status` lists file references that match a file only with other letter case. They stay unresolved because they break on Linux (#567). A Bash `source` through a variable (`$LIB_DIR/x.sh`) no longer guesses a repository file.
 
