@@ -39,7 +39,7 @@
 //! `pageExtensions`, and a page's `getInitialProps` (a property, not an
 //! export).
 
-use mct_core::{EntryPointHint, PackageRequirement, SymbolKind, SymbolRecord};
+use mct_core::{EntryPointHint, PackageRequirement, SymbolRecord};
 use tree_sitter::Node;
 
 const FRAMEWORK: &str = "next.js";
@@ -219,100 +219,37 @@ pub(crate) fn hints(
     };
     let Convention { file, place, .. } = convention;
     let mut out = Vec::new();
-    let mut cursor = root.walk();
-    for statement in root.named_children(&mut cursor) {
-        if statement.kind() != "export_statement" {
+    for export in crate::convention_exports::exports(root, source) {
+        let read = if export.default {
+            convention.default
+        } else {
+            convention.named.contains(&export.name)
+        };
+        if !read {
             continue;
         }
-        let Some(declaration) = statement.child_by_field_name("declaration") else {
+        let Some(symbol) = export.symbol(symbols) else {
             continue;
         };
-        let is_default = has_default_keyword(statement);
-        for name in declared_names(declaration, source) {
-            let export = if is_default { "default" } else { name.0 };
-            let read = if is_default {
-                convention.default
-            } else {
-                convention.named.contains(&export)
-            };
-            if !read {
-                continue;
-            }
-            // A default export may be a class (`class MyDocument extends
-            // Document`); a named one is always a function.
-            let Some(symbol) = symbols.iter().find(|s| {
-                s.parent.is_none()
-                    && (s.kind == SymbolKind::Function
-                        || (is_default && s.kind == SymbolKind::Class))
-                    && s.name == name.0
-                    && s.location.line == name.1
-            }) else {
-                continue;
-            };
-            let evidence = if is_default {
-                format!("default export of {file}{place}")
-            } else if ROUTE_HANDLERS.contains(&export) {
-                format!("{export} route handler exported from {file}{place}")
-            } else {
-                format!("{export} exported from {file}{place}")
-            };
-            out.push(EntryPointHint {
-                symbol: symbol.id,
-                framework: FRAMEWORK.to_string(),
-                rule: convention.rule.to_string(),
-                evidence: format!("{evidence}; depends on {}", convention.depends),
-                requires: Some(PackageRequirement {
-                    manifest_path: format!("{}package.json", convention.root),
-                    package: PACKAGE.to_string(),
-                    min_major: convention.min_major,
-                }),
-            });
-        }
+        let name = export.exported_as();
+        let evidence = if export.default {
+            format!("default export of {file}{place}")
+        } else if ROUTE_HANDLERS.contains(&name) {
+            format!("{name} route handler exported from {file}{place}")
+        } else {
+            format!("{name} exported from {file}{place}")
+        };
+        out.push(EntryPointHint {
+            symbol: symbol.id,
+            framework: FRAMEWORK.to_string(),
+            rule: convention.rule.to_string(),
+            evidence: format!("{evidence}; depends on {}", convention.depends),
+            requires: Some(PackageRequirement {
+                manifest_path: format!("{}package.json", convention.root),
+                package: PACKAGE.to_string(),
+                min_major: convention.min_major,
+            }),
+        });
     }
     out
-}
-
-fn has_default_keyword(statement: Node) -> bool {
-    let mut cursor = statement.walk();
-    let found = statement
-        .children(&mut cursor)
-        .any(|child| child.kind() == "default");
-    found
-}
-
-/// `(name, 1-based line)` of each function or class a declaration
-/// declares: a function or class declaration, or a `const` bound to an
-/// arrow or function expression.
-fn declared_names<'s>(declaration: Node, source: &'s str) -> Vec<(&'s str, u32)> {
-    let name_of = |node: Node| {
-        source
-            .get(node.byte_range())
-            .map(|name| (name, node.start_position().row as u32 + 1))
-    };
-    match declaration.kind() {
-        "function_declaration" | "generator_function_declaration" | "class_declaration" => {
-            declaration
-                .child_by_field_name("name")
-                .and_then(name_of)
-                .into_iter()
-                .collect()
-        }
-        "lexical_declaration" | "variable_declaration" => {
-            let mut cursor = declaration.walk();
-            let names = declaration
-                .named_children(&mut cursor)
-                .filter(|d| d.kind() == "variable_declarator")
-                .filter(|d| {
-                    d.child_by_field_name("value").is_some_and(|v| {
-                        matches!(v.kind(), "arrow_function" | "function_expression")
-                    })
-                })
-                .filter_map(|d| d.child_by_field_name("name"))
-                .filter(|n| n.kind() == "identifier")
-                .filter_map(name_of)
-                .collect();
-            names
-        }
-        _ => Vec::new(),
-    }
 }

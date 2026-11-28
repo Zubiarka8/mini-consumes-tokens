@@ -56,6 +56,22 @@ Done 1 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 1
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: React is a JavaScript UI library; these languages have no React support.
 
+### Astro (`.astro`)
+
+Host language: JS/TS
+
+Done 2 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 1
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- [x] LB02 Framework structure: one `module` per `.astro` file; the frontmatter and JavaScript `<script>` bodies are TypeScript at the file's own lines
+- [~] LB03 Framework calls and hooks: `getStaticPaths`, `src/pages/` endpoint handlers and middleware `onRequest` are possible entry points when `package.json` declares `astro`; content collections and `Astro.*` globals are not modeled
+- [~] LB04 Template and markup links: component tags are `renders` from the file's module; template `{…}` expressions are not code
+- — LB05 Stylesheet selectors: not applicable to Astro (`<style>` blocks are not parsed)
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Astro is a JavaScript web framework; these languages have no Astro support.
+
 ### Vue (`.vue` SFCs)
 
 Host language: JS/TS

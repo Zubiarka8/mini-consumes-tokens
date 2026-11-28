@@ -46,6 +46,7 @@ use mct_tree_sitter::{first_error, module_location};
 use tree_sitter::Parser;
 
 mod astro;
+mod convention_exports;
 mod libraries;
 mod literals;
 mod nextjs;
@@ -100,7 +101,7 @@ impl LanguageParser for JsTsParser {
         };
         let masked;
         let contents = if astro {
-            masked = astro::frontmatter_only(&file.contents);
+            masked = astro::code_only(&file.contents);
             masked.as_str()
         } else if vue {
             masked = libraries::vue::scripts_only(&file.contents, &scripts);
@@ -167,6 +168,8 @@ impl LanguageParser for JsTsParser {
         let mut parsed = walker.finish();
         let nextjs = nextjs::hints(&file.relative_path, root, &file.contents, &parsed.symbols);
         parsed.entry_points.extend(nextjs);
+        let astro = astro::hints(&file.relative_path, root, &file.contents, &parsed.symbols);
+        parsed.entry_points.extend(astro);
         parsed.literals = literals::collect(root, contents);
         Ok(parsed)
     }

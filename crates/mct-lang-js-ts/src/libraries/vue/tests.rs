@@ -68,7 +68,7 @@ fn script_blocks_are_found_with_their_language() {
     assert_eq!(found[0].lang, None);
     assert_eq!(found[1].lang, Some("tsx"));
     // `xlang` is not `lang`.
-    assert_eq!(lang(" xlang=\"ts\""), None);
+    assert_eq!(crate::template::lang(" xlang=\"ts\""), None);
 }
 
 #[test]
