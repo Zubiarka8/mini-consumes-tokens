@@ -81,37 +81,37 @@ Host language: JS/TS
 | Feature | Status |
 | --- | --- |
 | LB01 Declared dependency | [x] |
-| LB02 Framework structure | [ ] |
-| LB03 Framework calls and hooks | [ ] |
-| LB04 Template and markup links | [ ] |
+| LB02 Framework structure | [x] |
+| LB03 Framework calls and hooks | [~] |
+| LB04 Template and markup links | [~] |
 | LB05 Stylesheet selectors | — |
-| VU01 SFC component structure | [ ] |
-| VU02 Template bindings | [ ] |
+| VU01 SFC component structure | [~] |
+| VU02 Template bindings | [~] |
 | VU03 Router and composable links | [ ] |
 | VU04 Store state and actions | [ ] |
 
 Host language: JS/TS
 
 - [x] LB01 Declared dependency: declared in `package.json`; plain `.ts`/`.js` Vue code is covered by JS/TS
-- [ ] LB02 Framework structure: no `mct-lang-vue` crate; `.vue` is not a registered extension
-- [ ] LB03 Framework calls and hooks: no `.vue` parser, so no calls or hooks from SFCs
-- [ ] LB04 Template and markup links: `<template>` is not parsed
+- [x] LB02 Framework structure: `.vue` is a JS/TS extension; the `<script>` blocks are parsed at the file's own lines and the file is one `module` named after its stem
+- [~] LB03 Framework calls and hooks: script calls and composables are ordinary JS/TS calls; the `<script setup>` compiler macros (`defineProps`…) are external; no hook semantics
+- [~] LB04 Template and markup links: template component tags (PascalCase or kebab-case) are `renders`; script names read in `{{ }}` and directive values are `references`; props and emitted events are not linked
 - — LB05 Stylesheet selectors: not applicable to Vue
-- [ ] VU01 SFC component structure: Not implemented: .vue files and their script/template/style blocks are not indexed.
-- [ ] VU02 Template bindings: Not implemented: component uses, props, emitted events and bindings are not linked.
+- [~] VU01 SFC component structure: `<script>`/`<script setup>` blocks (JS, `lang="ts"`, `lang="tsx"`) and template component tags are indexed; `<style>` blocks and `src=` blocks are not.
+- [~] VU02 Template bindings: component uses and the script bindings a template expression reads are linked; props, emitted events and slot props are not.
 - [ ] VU03 Router and composable links: Not implemented: Vue Router records and composable calls are not linked to their targets.
 - [ ] VU04 Store state and actions: Not implemented: Pinia/Vuex stores, state reads and actions are not linked to their consumers.
 
 **Not applicable:**
 
-- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are not parsed by any language here; these languages have no Vue support.
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are parsed by the JS/TS parser only; these languages have no Vue support.
 
 #### Angular
 
 | Feature | Status |
 | --- | --- |
 | LB01 Declared dependency | [x] |
-| LB02 Framework structure | [~] |
+| LB02 Framework structure | [x] |
 | LB03 Framework calls and hooks | [ ] |
 | LB04 Template and markup links | [~] |
 | LB05 Stylesheet selectors | — |
@@ -123,11 +123,11 @@ Host language: JS/TS
 Host language: JS/TS
 
 - [x] LB01 Declared dependency: declared in `package.json`
-- [~] LB02 Framework structure: `AngularComponent` is indexed as a class, but `@Component` has no reference relation (MCT probe)
+- [x] LB02 Framework structure: a component is a class, and its `@Component(…)` decorator is a call from the class to Angular's `Component`
 - [ ] LB03 Framework calls and hooks: no Angular-specific call or hook model observed in the TSX probe
-- [~] LB04 Template and markup links: template string is not linked to a template file (MCT probe)
+- [~] LB04 Template and markup links: `templateUrl`, `styleUrl` and `styleUrls` are `imports` from the class to the HTML template's and `.css` sheets' modules; inline templates and selectors are not linked
 - — LB05 Stylesheet selectors: not applicable to Angular
-- [~] AN01 Component metadata links: The component class is indexed; selectors, templates and styles are not linked through @Component.
+- [~] AN01 Component metadata links: `templateUrl`/`styleUrl`/`styleUrls` link the class to its HTML template and `.css` sheets (Sass and Less have no parser); the selector and inline `template`/`styles` are not linked.
 - [ ] AN02 Router-to-component links: Not implemented: route configuration and lazy routes are not linked to components.
 - [ ] AN03 Dependency-injection graph: Not implemented: providers and injected services are not linked.
 - [~] AN04 Standalone component imports: Component classes are indexed; standalone imports and template selector references are not linked.
@@ -184,12 +184,12 @@ Host language: JS/TS
 
 - — LB01 Declared dependency: not applicable to Next.js and Nuxt routing
 - [x] LB02 Framework structure: Next `src/app/page.tsx` route file is indexed as `Page`
-- [~] LB03 Framework calls and hooks: generic TSX indexing only; no route-specific model was observed
+- [~] LB03 Framework calls and hooks: the exports Next.js loads by file name (App Router files, Pages Router pages, `pages/api` handlers, `_app`/`_document`/`_error`, `middleware`, `proxy`, `instrumentation`) stay `find_dead_code` candidates with a possible-entry-point note (ADR-027); no route model
 - — LB04 Template and markup links: not applicable to Next.js and Nuxt routing
 - — LB05 Stylesheet selectors: not applicable to Next.js and Nuxt routing
 - [~] NX01 File-route graph: A Next.js page file is indexed; dynamic segments and route relationships are not modeled.
 - [ ] NX02 Layouts and route boundaries: Not implemented: layouts, loading/error boundaries and API handlers are not linked to route subtrees.
-- [ ] NX03 Middleware and redirects: Not implemented: middleware, rewrites and redirects are not linked to affected routes.
+- [ ] NX03 Middleware and redirects: Not implemented: a `middleware`/`proxy` export is a possible entry point, but middleware, rewrites and redirects are not linked to affected routes.
 
 **Not applicable:**
 

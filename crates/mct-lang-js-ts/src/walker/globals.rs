@@ -103,6 +103,14 @@ pub(super) struct FileGlobals {
     imports: HashMap<String, Option<Import>>,
     /// Names bound by anything other than an `import`.
     rebound: HashSet<String>,
+    /// Globals the file's kind adds to ECMAScript's (see [`Self::declare`]).
+    declared: &'static [&'static str],
+    /// The package each `const x = require("pkg")` binds `x` to.
+    required: HashMap<String, String>,
+    /// How many non-import bindings each name has.
+    bindings: HashMap<String, usize>,
+    /// Names a `_.mixin({…})` in the file adds to a library's object.
+    mixins: HashSet<String>,
 }
 
 /// What an `import` binds a local name to, with the module's name: `fmt`
@@ -125,10 +133,19 @@ impl FileGlobals {
         globals
     }
 
-    /// Whether `name`, written bare in this file, can only be the
+    /// Adds names the file's own kind proves global (a Vue SFC's compiler
+    /// macros): bound nowhere in the file, they are external like an
     /// ECMAScript global.
+    pub(super) fn declare(&mut self, names: &'static [&'static str]) {
+        self.declared = names;
+    }
+
+    /// Whether `name`, written bare in this file, can only be the
+    /// ECMAScript global (or one [`Self::declare`] added).
     pub(super) fn is_global(&self, name: &str) -> bool {
-        !self.opaque && !self.bound.contains(name) && GLOBALS.binary_search(&name).is_ok()
+        !self.opaque
+            && !self.bound.contains(name)
+            && (GLOBALS.binary_search(&name).is_ok() || self.declared.contains(&name))
     }
 
     /// The import a name is bound by, when nothing else binds it.
@@ -138,6 +155,29 @@ impl FileGlobals {
         match self.import_of(local)? {
             Import::Named { name, .. } => Some(name),
             Import::Namespace(_) => None,
+        }
+    }
+
+    /// Whether a member call `object.property(…)` can only reach a utility
+    /// library's own function: `object` is its global object left unbound,
+    /// or bound only to one of its packages, and `property` is no name the
+    /// file adds with `_.mixin`.
+    pub(super) fn is_library_call(&self, object: &str, property: &str) -> bool {
+        use crate::libraries::namespaces;
+        if self.opaque || self.mixins.contains(property) {
+            return false;
+        }
+        if let Some(module) = self.required.get(object) {
+            // The `require` must be the name's only binding.
+            return namespaces::is_package(module)
+                && self.bindings.get(object) == Some(&1)
+                && !self.imports.contains_key(object);
+        }
+        match self.import_of(object) {
+            Some(Import::Named { module, .. } | Import::Namespace(module)) => {
+                namespaces::is_package(module)
+            }
+            None => !self.bound.contains(object) && namespaces::is_global_object(object),
         }
     }
 
@@ -151,6 +191,7 @@ impl FileGlobals {
     fn bind(&mut self, name: &str) {
         self.bound.insert(name.to_string());
         self.rebound.insert(name.to_string());
+        *self.bindings.entry(name.to_string()).or_default() += 1;
     }
 
     fn bind_import(&mut self, name: &str, import: Option<Import>) {
@@ -256,6 +297,9 @@ impl FileGlobals {
                 return;
             }
             "variable_declarator" => {
+                if let Some((name, module)) = required_module(node, source) {
+                    self.required.insert(name, module);
+                }
                 // `const m = await import("./m")`: `m` is the module, and
                 // `const { f } = await import("./m")` binds its `f`.
                 let module = node
@@ -269,6 +313,8 @@ impl FileGlobals {
                 }
             }
             "call_expression" => {
+                self.mixins
+                    .extend(crate::libraries::namespaces::mixin_names(node, source));
                 if let Some((module, callback)) = then_callback(node, source) {
                     // `import("./m").then((m) => m.f())`: the callback's
                     // one parameter is the module, as an `await` binds it.
@@ -352,6 +398,29 @@ impl FileGlobals {
     }
 }
 
+/// The local name and module of `x = require("m")`, for an identifier `x`
+/// and a literal specifier.
+fn required_module(declarator: Node, source: &str) -> Option<(String, String)> {
+    let name = declarator
+        .child_by_field_name("name")
+        .filter(|n| n.kind() == "identifier")?;
+    let call = declarator
+        .child_by_field_name("value")
+        .filter(|v| v.kind() == "call_expression")?;
+    let function = call.child_by_field_name("function")?;
+    if function.kind() != "identifier" || text(function, source) != "require" {
+        return None;
+    }
+    let specifier = call
+        .child_by_field_name("arguments")?
+        .named_child(0)
+        .filter(|a| a.kind() == "string")?;
+    Some((
+        text(name, source).to_string(),
+        module_name(text(specifier, source))?,
+    ))
+}
+
 /// The module `import("./m")` loads, for a call with a literal specifier.
 fn dynamic_import_module(call: Node, source: &str) -> Option<String> {
     if call.kind() != "call_expression" || call.child_by_field_name("function")?.kind() != "import"
@@ -409,7 +478,7 @@ pub(super) fn module_name(specifier: &str) -> Option<String> {
     let mut last = segments.next()?;
     let stem = |s: &str| {
         const EXTENSIONS: &[&str] = &[
-            ".d.ts", ".tsx", ".ts", ".mts", ".cts", ".jsx", ".js", ".mjs", ".cjs", ".astro",
+            ".d.ts", ".tsx", ".ts", ".mts", ".cts", ".jsx", ".js", ".mjs", ".cjs", ".astro", ".vue",
         ];
         EXTENSIONS
             .iter()

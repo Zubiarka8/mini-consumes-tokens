@@ -1,15 +1,15 @@
 {
   "suite": "resolution-app",
-  "catalog_tokens": 13392,
+  "catalog_tokens": 14957,
   "cases": {
     "bash: a shell builtin": {
-      "score": 0.0,
+      "score": 1.0,
       "tokens": 198,
       "wrong": 0
     },
     "bash: a sourced function": {
       "score": 0.0,
-      "tokens": 224,
+      "tokens": 227,
       "wrong": 0
     },
     "csharp: a call through a declared interface": {
@@ -34,7 +34,7 @@
     },
     "javascript: an imported function": {
       "score": 1.0,
-      "tokens": 254,
+      "tokens": 240,
       "wrong": 0
     },
     "lua: a host global is not another file's local": {
@@ -57,9 +57,14 @@
       "tokens": 545,
       "wrong": 0
     },
+    "receiver types: a method call on a parameter declared with a class is that class's": {
+      "score": 1.0,
+      "tokens": 290,
+      "wrong": 0
+    },
     "rust: a function and a method with the same name": {
       "score": 0.25,
-      "tokens": 304,
+      "tokens": 315,
       "wrong": 0
     },
     "rust: explicit and glob imports": {
@@ -73,8 +78,8 @@
       "wrong": 0
     },
     "rust: same name in different modules": {
-      "score": 0.0,
-      "tokens": 230,
+      "score": 1.0,
+      "tokens": 234,
       "wrong": 0
     },
     "stdlib: a JDK single-type import shadows a same-package type": {
@@ -94,7 +99,7 @@
     },
     "typescript: builtins, imports, fixtures and same-named methods": {
       "score": 1.0,
-      "tokens": 379,
+      "tokens": 363,
       "wrong": 0
     }
   }

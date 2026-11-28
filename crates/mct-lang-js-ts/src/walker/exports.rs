@@ -89,6 +89,15 @@ impl Walker<'_> {
                 self.record_commonjs_export(member_name, right, owner, depth);
                 return;
             }
+            // A jQuery plugin is a function every jQuery object gets.
+            if matches!(right.kind(), "arrow_function" | "function_expression") {
+                if let Some(name) = crate::libraries::jquery::plugin_name(left, self.source) {
+                    let parent = Some(crate::libraries::jquery::PLUGIN_PARENT.to_string());
+                    let id = self.push_symbol(name, SymbolKind::Method, location(right), parent);
+                    self.visit_function_like_body(right, id, depth);
+                    return;
+                }
+            }
         }
         if let Some(right) = right {
             self.visit(right, owner, type_name, depth + 1);

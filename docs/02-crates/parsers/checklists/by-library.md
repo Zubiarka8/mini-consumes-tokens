@@ -56,32 +56,48 @@ Done 1 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 1
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: React is a JavaScript UI library; these languages have no React support.
 
+### Astro (`.astro`)
+
+Host language: JS/TS
+
+Done 2 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 1
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- [x] LB02 Framework structure: one `module` per `.astro` file; the frontmatter and JavaScript `<script>` bodies are TypeScript at the file's own lines
+- [~] LB03 Framework calls and hooks: `getStaticPaths`, `src/pages/` endpoint handlers and middleware `onRequest` are possible entry points when `package.json` declares `astro`; content collections and `Astro.*` globals are not modeled
+- [~] LB04 Template and markup links: component tags are `renders` from the file's module; template `{…}` expressions are not code
+- — LB05 Stylesheet selectors: not applicable to Astro (`<style>` blocks are not parsed)
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Astro is a JavaScript web framework; these languages have no Astro support.
+
 ### Vue (`.vue` SFCs)
 
 Host language: JS/TS
 
-Done 1 · Partial 0 · Not done 3 · Not verified 0 · Not applicable 1
+Done 2 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 1
 
 - [x] LB01 Declared dependency: declared in `package.json`; plain `.ts`/`.js` Vue code is covered by JS/TS
-- [ ] LB02 Framework structure: no `mct-lang-vue` crate; `.vue` is not a registered extension
-- [ ] LB03 Framework calls and hooks: no `.vue` parser, so no calls or hooks from SFCs
-- [ ] LB04 Template and markup links: `<template>` is not parsed
+- [x] LB02 Framework structure: `.vue` is a JS/TS extension; the `<script>` blocks are parsed at the file's own lines and the file is one `module` named after its stem
+- [~] LB03 Framework calls and hooks: script calls and composables are ordinary JS/TS calls; the `<script setup>` compiler macros (`defineProps`…) are external; no hook semantics
+- [~] LB04 Template and markup links: template component tags (PascalCase or kebab-case) are `renders`; script names read in `{{ }}` and directive values are `references`; props and emitted events are not linked
 - — LB05 Stylesheet selectors: not applicable to Vue
 
 **Not applicable:**
 
-- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are not parsed by any language here; these languages have no Vue support.
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Vue is a JavaScript framework; SFCs are parsed by the JS/TS parser only; these languages have no Vue support.
 
 ### Angular
 
 Host language: JS/TS
 
-Done 1 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 1
+Done 2 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 1
 
 - [x] LB01 Declared dependency: declared in `package.json`
-- [~] LB02 Framework structure: `AngularComponent` is indexed as a class, but `@Component` has no reference relation (MCT probe)
+- [x] LB02 Framework structure: a component is a class, and its `@Component(…)` decorator is a call from the class to Angular's `Component`
 - [ ] LB03 Framework calls and hooks: no Angular-specific call or hook model observed in the TSX probe
-- [~] LB04 Template and markup links: template string is not linked to a template file (MCT probe)
+- [~] LB04 Template and markup links: `templateUrl`, `styleUrl` and `styleUrls` are `imports` from the class to the HTML template's and `.css` sheets' modules; inline templates and selectors are not linked
 - — LB05 Stylesheet selectors: not applicable to Angular
 
 **Not applicable:**
@@ -112,7 +128,7 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
 
 - — LB01 Declared dependency: not applicable to Next.js and Nuxt routing
 - [x] LB02 Framework structure: Next `src/app/page.tsx` route file is indexed as `Page`
-- [~] LB03 Framework calls and hooks: generic TSX indexing only; no route-specific model was observed
+- [~] LB03 Framework calls and hooks: the exports Next.js loads by file name (App Router files, Pages Router pages, `pages/api` handlers, `_app`/`_document`/`_error`, `middleware`, `proxy`, `instrumentation`) stay `find_dead_code` candidates with a possible-entry-point note (ADR-027); no route model
 - — LB04 Template and markup links: not applicable to Next.js and Nuxt routing
 - — LB05 Stylesheet selectors: not applicable to Next.js and Nuxt routing
 
@@ -151,6 +167,70 @@ Done 0 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 4
 **Not applicable:**
 
 - — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Handlebars, EJS and Pug are JavaScript template engines; these languages have no Handlebars, EJS and Pug templates support.
+
+### jQuery
+
+Host language: JS/TS
+
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- [~] LB02 Framework structure: a plugin assigned to `$.fn.NAME`, `jQuery.fn.NAME` or `jQuery.prototype.NAME` is a `jQuery.fn` method; `$.fn.extend({…})` methods are object-literal callbacks. A computed name or another alias of `jQuery` is not read
+- — LB03 Framework calls and hooks: not applicable to jQuery (a `$('.x').plugin()` call is an ordinary member call; its plugin is a candidate)
+- — LB04 Template and markup links: not applicable to jQuery
+- — LB05 Stylesheet selectors: not applicable to jQuery (selector strings are not linked to CSS)
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: jQuery is a JavaScript DOM library; these languages have no jQuery support.
+
+### Lodash and Underscore
+
+Host language: JS/TS
+
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- — LB02 Framework structure: not applicable to Lodash and Underscore (utility libraries)
+- [~] LB03 Framework calls and hooks: `_.f(…)` is an external call when `_` is imported from `lodash`, `lodash-es` or `underscore`, bound only by `require` of one of them, or unbound; a name the same file adds with `_.mixin` stays the project's. A mixin from another file and calls on a `_.chain(…)` wrapper are not modeled
+- — LB04 Template and markup links: not applicable to Lodash and Underscore
+- — LB05 Stylesheet selectors: not applicable to Lodash and Underscore
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Lodash and Underscore are JavaScript utility libraries; these languages have no Lodash or Underscore support.
+
+### GSAP
+
+Host language: JS/TS
+
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 3
+
+- [x] LB01 Declared dependency: declared in `package.json`
+- — LB02 Framework structure: not applicable to GSAP (an animation library)
+- [~] LB03 Framework calls and hooks: `gsap.f(…)` (and GSAP 2 `TweenMax`/`TweenLite`/`TimelineMax`/`TimelineLite`) is an external call when the object is imported from `gsap`, bound only by `require('gsap')`, or unbound. Calls on a timeline value and effects played through `gsap.effects` are not modeled
+- — LB04 Template and markup links: not applicable to GSAP
+- — LB05 Stylesheet selectors: not applicable to GSAP (selector strings are not linked to CSS)
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: GSAP is a JavaScript animation library; these languages have no GSAP support.
+
+### Modernizr
+
+Host language: JS/TS
+
+Done 0 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 3
+
+- — LB01 Declared dependency: not applicable to Modernizr when it ships as a built script; the `modernizr` builder package is read from `package.json` like any dependency
+- — LB02 Framework structure: not applicable to Modernizr (a feature-detection library)
+- [~] LB03 Framework calls and hooks: `Modernizr.addTest`, `on`, `mq`, `prefixed` and other calls on `Modernizr` are external when it is unbound in the file or bound only by `require('modernizr')`; a detected feature (`Modernizr.webp`) is a property, not a call
+- — LB04 Template and markup links: not applicable to Modernizr
+- [ ] LB05 Stylesheet selectors: the `.webp`/`.no-webp` classes Modernizr sets on `<html>` are not linked to the CSS rules that use them
+
+**Not applicable:**
+
+- — Rust, Python, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, HTML, CSS, XML, XAML, Markdown: Modernizr is a JavaScript feature-detection library; these languages have no Modernizr support.
 
 ### Django
 

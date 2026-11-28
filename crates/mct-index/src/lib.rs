@@ -87,9 +87,10 @@ pub use indexer::{
 };
 pub use path_search::{PathSearch, PathStep, MAX_PATH_SYMBOLS};
 pub use queries::{
-    CandidateRef, DeclarationDetails, DeclaredParameter, QueryScope, ReferencedSymbols,
-    RelationDirection, RelationHit, RelationPage, Resolution, ResolutionEvidence, SymbolHit,
-    SymbolListEntry, SymbolMatchMode, TestEvidence, SHOWN_CANDIDATES,
+    CandidateRef, DeclarationDetails, DeclaredParameter, Hierarchy, HierarchyDirection,
+    HierarchyEdge, QueryScope, ReferencedSymbols, RelationDirection, RelationHit, RelationPage,
+    Resolution, ResolutionEvidence, SymbolHit, SymbolListEntry, SymbolMatchMode, TestEntry,
+    TestEvidence, TestPage, SHOWN_CANDIDATES,
 };
 pub use read_limits::{read_repository_file, DEFAULT_MAX_FILE_BYTES, MAX_FILE_BYTES_ENV};
 pub use search::{
@@ -1292,6 +1293,105 @@ impl Index {
             }
             budget = budget.saturating_mul(2);
         }
+    }
+
+    /// Every test under `path` (the whole project when `None`), optionally
+    /// in one `language`: the functions and methods [`test_evidence`] calls
+    /// tests. Declared tests come first, then the path convention, then the
+    /// name convention; each group in path and line order.
+    pub fn test_page(
+        &self,
+        path: Option<&str>,
+        language: Option<&str>,
+        window: (usize, usize),
+    ) -> Result<TestPage> {
+        const TEST_KINDS: [&str; 2] = ["function", "method"];
+        let (limit, offset) = window;
+        let mut symbols = self.list_symbols_with_ids(path, language)?;
+        symbols.retain(|(_, symbol)| TEST_KINDS.contains(&symbol.kind.as_str()));
+        let ids: Vec<_> = symbols.iter().map(|(id, _)| *id).collect();
+        let declared = queries::declared_tests(&self.conn, &ids)?;
+        let mut tests: Vec<_> = symbols
+            .into_iter()
+            .filter_map(|(id, symbol)| {
+                let evidence = test_evidence(
+                    declared.get(&id).map(String::as_str),
+                    &symbol.name,
+                    &symbol.relative_path,
+                )?;
+                Some(TestEntry { symbol, evidence })
+            })
+            .collect();
+        tests.sort_by(|a, b| {
+            (a.evidence.rank(), &a.symbol.relative_path, a.symbol.line).cmp(&(
+                b.evidence.rank(),
+                &b.symbol.relative_path,
+                b.symbol.line,
+            ))
+        });
+        let total = tests.len();
+        Ok(TestPage {
+            tests: tests.into_iter().skip(offset).take(limit).collect(),
+            total,
+            offset,
+        })
+    }
+
+    /// The inheritance tree of `name` in `direction`, up to `depth` levels:
+    /// each `extends`/`implements` edge with the level it was found at, in
+    /// level then path order. `scope` narrows which definitions of `name`
+    /// the walk starts from, not where it goes. A parent is followed
+    /// through each of its candidates, so an ambiguous one still leads on;
+    /// an unresolved or external one ends its branch. Each type is visited
+    /// once, and the walk stops after `max_edges` edges (`truncated`).
+    pub fn type_hierarchy(
+        &self,
+        name: &str,
+        direction: HierarchyDirection,
+        depth: u32,
+        max_edges: usize,
+        scope: QueryScope<'_>,
+    ) -> Result<Hierarchy> {
+        let roots: Vec<i64> = self
+            .find_symbol_scoped(name, scope)?
+            .into_iter()
+            .map(|symbol| symbol.id)
+            .collect();
+        let mut hierarchy = Hierarchy {
+            roots: roots.len(),
+            ..Hierarchy::default()
+        };
+        let mut seen: std::collections::HashSet<i64> = roots.iter().copied().collect();
+        let mut edges_seen = std::collections::HashSet::new();
+        let mut frontier = roots;
+        for level in 1..=depth {
+            if frontier.is_empty() {
+                break;
+            }
+            let mut next = Vec::new();
+            for hit in queries::hierarchy_edges(&self.conn, direction, &frontier)? {
+                if !edges_seen.insert(hit.relation_id) {
+                    continue;
+                }
+                if hierarchy.edges.len() == max_edges {
+                    hierarchy.truncated = true;
+                    return Ok(hierarchy);
+                }
+                let reached = match direction {
+                    HierarchyDirection::Children => vec![hit.from_symbol_id],
+                    HierarchyDirection::Parents if hit.candidate_count > 0 => self
+                        .relation_candidates(hit.relation_id)?
+                        .into_iter()
+                        .map(|symbol| symbol.id)
+                        .collect(),
+                    HierarchyDirection::Parents => Vec::new(),
+                };
+                next.extend(reached.into_iter().filter(|id| seen.insert(*id)));
+                hierarchy.edges.push(HierarchyEdge { hit, level });
+            }
+            frontier = next;
+        }
+        Ok(hierarchy)
     }
 
     /// Lists symbol definitions under `path` (a single file or a

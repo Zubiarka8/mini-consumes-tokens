@@ -35,6 +35,9 @@ pub(super) struct Walker<'a> {
     /// `return wrapped`), as `(owner, name, location)`. [`Walker::finish`]
     /// keeps those naming a function of this file as `References`.
     value_uses: Vec<(SymbolId, String, Location)>,
+    /// Names a component template reads (a Vue SFC's `{{ count }}`), with
+    /// their reader: each names a file-level declaration, or nothing here.
+    template_uses: Vec<(SymbolId, String, Location)>,
     /// Methods written in an object literal: a library may call them
     /// through the object (issue #475).
     object_methods: Vec<SymbolId>,
@@ -72,6 +75,9 @@ pub(super) struct Walker<'a> {
     routes: Vec<http::Route>,
     /// The file mentions Express: the only evidence `app.get(..)` is a route.
     mentions_express: bool,
+    /// The file mentions Angular's core package, which `@Component` must
+    /// be imported from for its resource URLs to be read.
+    mentions_angular: bool,
 }
 
 impl<'a> Walker<'a> {
@@ -84,6 +90,7 @@ impl<'a> Walker<'a> {
             path,
             next_id: 0,
             value_uses: Vec::new(),
+            template_uses: Vec::new(),
             object_methods: Vec::new(),
             bound: HashSet::new(),
             bare_calls: Vec::new(),
@@ -98,6 +105,7 @@ impl<'a> Walker<'a> {
             join_points: Vec::new(),
             routes: Vec::new(),
             mentions_express: source.contains("express"),
+            mentions_angular: source.contains(crate::libraries::angular::PACKAGE),
         }
     }
 
@@ -105,6 +113,17 @@ impl<'a> Walker<'a> {
     /// to a global it never binds can be proven external.
     pub(super) fn scan_globals(&mut self, root: Node) {
         self.globals = FileGlobals::collect(root, self.source);
+    }
+
+    /// Adds globals the file's kind proves (see [`FileGlobals::declare`]).
+    pub(super) fn declare_globals(&mut self, names: &'static [&'static str]) {
+        self.globals.declare(names);
+    }
+
+    /// A name `owner`'s template reads: a `References` to the file-level
+    /// declaration of that name, when the file has one.
+    pub(super) fn push_template_use(&mut self, owner: SymbolId, name: String, loc: Location) {
+        self.template_uses.push((owner, name, loc));
     }
 
     /// Marks the relation about to be pushed external when `name` (written
@@ -1166,6 +1185,25 @@ impl<'a> Walker<'a> {
         // at `a`, which would make two same-named chained calls collide into
         // one indistinguishable row.
         if let Some(object) = function.child_by_field_name("object") {
+            if object.kind() == "identifier"
+                && self
+                    .globals
+                    .is_library_call(text(object, self.source), text(property, self.source))
+            {
+                // A utility library's own function, never the project's.
+                self.relation_targets.push(RelationTarget {
+                    relation: self.relations.len(),
+                    external: true,
+                    ..Default::default()
+                });
+                self.push_relation(
+                    owner,
+                    RelationKind::Calls,
+                    text(property, self.source).to_string(),
+                    location(property),
+                );
+                return;
+            }
             let evidence = self.relation_targets.len();
             self.mark_global(object, true);
             if self.relation_targets.len() == evidence {
@@ -1218,7 +1256,55 @@ impl<'a> Walker<'a> {
                 self.push_member_call(expression, owner);
                 self.visit(expression, owner, None, depth + 1);
             }
-            _ => self.visit(expression, owner, None, depth + 1),
+            _ => {
+                if expression.kind() == "call_expression" {
+                    self.push_component_resources(expression, owner);
+                }
+                self.visit(expression, owner, None, depth + 1);
+            }
+        }
+    }
+
+    /// An Angular `@Component(…)`'s template and stylesheet URLs, each an
+    /// `Imports` from `owner` pinned to the file's path and language (see
+    /// [`crate::libraries::angular`]).
+    fn push_component_resources(&mut self, call: Node, owner: SymbolId) {
+        use crate::libraries::angular;
+        let imported = call
+            .child_by_field_name("function")
+            .filter(|f| f.kind() == "identifier")
+            .and_then(|f| self.globals.import_of(text(f, self.source)));
+        let is_component = matches!(
+            imported,
+            Some(globals::Import::Named { module, name }) if module == "core" && name == "Component"
+        );
+        if !self.mentions_angular || !is_component {
+            return;
+        }
+        for (url, node) in angular::resource_urls(call, self.source) {
+            let local = if url.starts_with(['/', '.']) {
+                url
+            } else {
+                format!("./{url}")
+            };
+            let Some(path) = mct_core::resolve_url_reference_path(self.path, &local) else {
+                continue;
+            };
+            let Some((name, language)) = angular::linked_module(&path) else {
+                continue;
+            };
+            let relation = self.relations.len();
+            self.push_relation(owner, RelationKind::Imports, name, location(node));
+            if self.relations.len() == relation {
+                continue;
+            }
+            self.relation_targets.push(RelationTarget {
+                relation,
+                path: Some(path),
+                kind: Some(SymbolKind::Module),
+                language: Some(language.to_string()),
+                ..Default::default()
+            });
         }
     }
 
@@ -1384,6 +1470,12 @@ impl<'a> Walker<'a> {
                     && r.location == loc
             });
             if functions.contains(&name) && !own_name && !recorded {
+                same_file.push((self.relations.len(), false));
+                self.push_relation(owner, RelationKind::References, name, loc);
+            }
+        }
+        for (owner, name, loc) in std::mem::take(&mut self.template_uses) {
+            if file_level.contains(&name) {
                 same_file.push((self.relations.len(), false));
                 self.push_relation(owner, RelationKind::References, name, loc);
             }
