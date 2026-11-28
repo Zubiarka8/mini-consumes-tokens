@@ -5,6 +5,7 @@ use mct_core::{LanguageRegistry, ParseError, SourceFile};
 use mct_index::{ExcludeSet, Index};
 use mct_languages::build_registry;
 
+mod clean;
 mod duplicates;
 mod ignore_preset;
 mod reviewed;
@@ -293,6 +294,40 @@ enum Command {
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
+    /// Report or reclaim the storage of `.mct-index/`, the index's own folder.
+    ///
+    /// Dry run by default: prints each entry with its size and what a
+    /// cleanup would do, and changes nothing. With `--yes` it checkpoints and
+    /// vacuums the SQLite database, which returns free pages to the system.
+    /// `--obsidian` also deletes the Obsidian vault, and `--all` deletes the
+    /// folder except lock files and review decisions; the index is rebuilt on
+    /// next use, but web dashboard settings are deleted with it. Review
+    /// decisions go only with `--include-reviews`, and they cannot be rebuilt.
+    ///
+    /// Refuses to run while an MCP server or `mct-cli web` keeps the index up
+    /// to date, or while any process has the index open. Never touches
+    /// anything outside `.mct-index/`, never removes lock files, and removes
+    /// symbolic links as links.
+    #[command(
+        after_help = "Examples:\n  mct-cli --root . clean\n  mct-cli --root . clean --yes\n  mct-cli --root . clean --yes --obsidian\n  mct-cli --root . clean --yes --all\n  mct-cli --root . clean --yes --all --include-reviews"
+    )]
+    Clean {
+        /// Perform the actions. Without it only the report is printed.
+        #[arg(long)]
+        yes: bool,
+        /// Also delete the Obsidian vault in `.mct-index/obsidian/`. `init`
+        /// and `reindex` write it again.
+        #[arg(long)]
+        obsidian: bool,
+        /// Delete `.mct-index/` except lock files and review decisions. The
+        /// index is rebuilt on next use.
+        #[arg(long)]
+        all: bool,
+        /// With `--all`, also delete review decisions (`review-decisions.toon`)
+        /// and finding numbers (`finding-numbers.tsv`). These cannot be rebuilt.
+        #[arg(long, requires = "all")]
+        include_reviews: bool,
+    },
     /// Update mct-cli and mct-mcp-server to the latest GitHub release.
     ///
     /// Runs the official installer (`install.sh`, or `install.ps1` on
@@ -383,6 +418,22 @@ fn main() -> anyhow::Result<()> {
     {
         return web::run(&root, port, no_obsidian, idle_timeout);
     }
+    // Before Index::open: opening takes shared access, which would make the
+    // cleanup refuse to run against its own process.
+    if let Command::Clean {
+        yes,
+        obsidian,
+        all,
+        include_reviews,
+    } = cli.command
+    {
+        let request = mct_index::clean::Request {
+            vault: obsidian,
+            everything: all,
+            include_reviews,
+        };
+        return clean::run(&root, request, yes);
+    }
 
     let db_path = root.join(".mct-index").join("index.sqlite3");
     let registry = build_registry();
@@ -423,6 +474,7 @@ fn main() -> anyhow::Result<()> {
         | Command::Probe { .. }
         | Command::Duplicates { .. }
         | Command::Web { .. }
+        | Command::Clean { .. }
         | Command::Update => {
             unreachable!("returned above")
         }

@@ -17,6 +17,8 @@ This release is mostly about the dashboard and about large Obsidian vaults. Note
 
 ### Added
 
+- `mct-cli clean` reports the storage of `.mct-index/` entry by entry and changes nothing unless `--yes` is given. With `--yes` it compacts the index database; `--obsidian` also deletes the Obsidian vault, and `--all` deletes the folder except lock files and review decisions (`--include-reviews` deletes those too). It refuses to run while an MCP server or `mct-cli web` keeps the index up to date.
+- `scripts/unix/clean-merged-worktrees.sh` runs `cargo clean` in each linked worktree whose branch is merged into `origin/main`, skipping worktrees with a running process in them. `--dry-run` lists what would be cleaned.
 - Dashboard: Obsidian notes render with their own syntax: callouts, wikilinks with aliases and sections, embeds, tags, footnotes, task lists, tables and highlighted code. Raw HTML in a note is shown as text, never run.
 - Dashboard: the notes graph draws every note at once, even in vaults of thousands of notes. Notes are coloured by community, hubs are labelled, and display and force sliders let you tune the layout.
 - Dashboard: selecting a note lights up the notes it connects to and fades the rest. A graph-only view gives it the full width, with the note opening beside it. The graph search finds a note as you type.

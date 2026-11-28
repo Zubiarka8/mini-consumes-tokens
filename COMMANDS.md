@@ -46,6 +46,7 @@ Commands:
   dead-code             Write a CSV report of dead-code candidates (heuristic: symbols with zero indexed references) — one row per candidate with its file, function name, kind, language, and start/end line
   duplicates            Report candidate duplicate functions and methods, as TOON
   probe                 Parse files without indexing them and report, per file, either its symbol/relation counts or the first syntax error with its line
+  clean                 Report or reclaim the storage of `.mct-index/`; a dry run unless `--yes` is given
   update, -u, --update  Update mct-cli and mct-mcp-server to the latest GitHub release
   help                  Print this message or the help of the given subcommand(s)
 
@@ -925,6 +926,25 @@ Example:
 ```
 
 </details>
+
+### `clean`
+
+Reports the storage of `.mct-index/` entry by entry, with its size and what a cleanup would do, and changes nothing unless `--yes` is given. With `--yes` it checkpoints and vacuums `index.sqlite3`, which returns free pages to the system; on a fresh index the saving is small, and it grows with the project, not with use.
+
+- `--obsidian` also deletes the Obsidian vault in `.mct-index/obsidian/`. `init` and `reindex` write it again.
+- `--all` deletes `.mct-index/` except lock files and review decisions. The index is rebuilt on next use, but web dashboard settings (`web-settings.json`) and the remembered web port are deleted too. Review decisions stay unless `--include-reviews` is given, because they cannot be rebuilt from the source files.
+
+It refuses to run while an MCP server or `mct-cli web` keeps the index up to date, or while another process has the index open, and it names the blocker. It never touches anything outside `.mct-index/`, never removes lock files, and removes a symbolic link as a link without following it.
+
+```sh
+mct-cli --root . clean
+mct-cli --root . clean --yes
+mct-cli --root . clean --yes --obsidian
+mct-cli --root . clean --yes --all
+mct-cli --root . clean --yes --all --include-reviews
+```
+
+The cleanup of the git worktrees' build output is a separate development script, `scripts/unix/clean-merged-worktrees.sh`; see `scripts/README.md`.
 
 ### `update` / `-u` / `--update`
 
