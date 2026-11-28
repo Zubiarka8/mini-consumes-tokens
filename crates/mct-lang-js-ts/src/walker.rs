@@ -75,6 +75,9 @@ pub(super) struct Walker<'a> {
     routes: Vec<http::Route>,
     /// The file mentions Express: the only evidence `app.get(..)` is a route.
     mentions_express: bool,
+    /// The file mentions Angular's core package, which `@Component` must
+    /// be imported from for its resource URLs to be read.
+    mentions_angular: bool,
 }
 
 impl<'a> Walker<'a> {
@@ -102,6 +105,7 @@ impl<'a> Walker<'a> {
             join_points: Vec::new(),
             routes: Vec::new(),
             mentions_express: source.contains("express"),
+            mentions_angular: source.contains(crate::libraries::angular::PACKAGE),
         }
     }
 
@@ -1233,7 +1237,55 @@ impl<'a> Walker<'a> {
                 self.push_member_call(expression, owner);
                 self.visit(expression, owner, None, depth + 1);
             }
-            _ => self.visit(expression, owner, None, depth + 1),
+            _ => {
+                if expression.kind() == "call_expression" {
+                    self.push_component_resources(expression, owner);
+                }
+                self.visit(expression, owner, None, depth + 1);
+            }
+        }
+    }
+
+    /// An Angular `@Component(…)`'s template and stylesheet URLs, each an
+    /// `Imports` from `owner` pinned to the file's path and language (see
+    /// [`crate::libraries::angular`]).
+    fn push_component_resources(&mut self, call: Node, owner: SymbolId) {
+        use crate::libraries::angular;
+        let imported = call
+            .child_by_field_name("function")
+            .filter(|f| f.kind() == "identifier")
+            .and_then(|f| self.globals.import_of(text(f, self.source)));
+        let is_component = matches!(
+            imported,
+            Some(globals::Import::Named { module, name }) if module == "core" && name == "Component"
+        );
+        if !self.mentions_angular || !is_component {
+            return;
+        }
+        for (url, node) in angular::resource_urls(call, self.source) {
+            let local = if url.starts_with(['/', '.']) {
+                url
+            } else {
+                format!("./{url}")
+            };
+            let Some(path) = mct_core::resolve_url_reference_path(self.path, &local) else {
+                continue;
+            };
+            let Some((name, language)) = angular::linked_module(&path) else {
+                continue;
+            };
+            let relation = self.relations.len();
+            self.push_relation(owner, RelationKind::Imports, name, location(node));
+            if self.relations.len() == relation {
+                continue;
+            }
+            self.relation_targets.push(RelationTarget {
+                relation,
+                path: Some(path),
+                kind: Some(SymbolKind::Module),
+                language: Some(language.to_string()),
+                ..Default::default()
+            });
         }
     }
 

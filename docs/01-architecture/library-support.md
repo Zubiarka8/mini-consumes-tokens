@@ -29,6 +29,7 @@ The authoritative framework coverage table is in [CONTRIBUTING.md](../../CONTRIB
 
 - JS/TS dependencies include the four `package.json` dependency sections. A function Next.js loads by file convention stays a `find_dead_code` candidate and carries a possible-entry-point note ([ADR-027](adrs/027-possible-entry-points.md)) when `<root>/package.json` declares `next` at the convention's major, implemented in [`nextjs.rs`](../../crates/mct-lang-js-ts/src/nextjs.rs): `app-router-file-convention` (13+: a `page`/`layout` default export, a `route` handler such as `GET`, `generateStaticParams`), `pages-router-file-convention` (9+: a page's default export and `getStaticProps`/`getStaticPaths`/`getServerSideProps`, a `pages/api` handler, `_app` with `reportWebVitals`, `_document`, `_error`), `middleware-file-convention` (12+), `proxy-file-convention` (16+) and `instrumentation-file-convention` (15+: `register`, `onRequestError`). JSX component opening/self-closing tags produce generic `References`; a dedicated render relation and framework-specific resolution remain gaps.
 - Vue single-file components (`.vue`) are read by the JS/TS parser, in [`libraries/vue/`](../../crates/mct-lang-js-ts/src/libraries/vue/mod.rs): the `<script>`/`<script setup>` blocks are parsed at the file's own lines (TypeScript, or TSX for `lang="tsx"`/`"jsx"`), each template component tag is a `renders` from the file's module (`<my-button>` is recorded as `MyButton`, the name Vue resolves it to; built-ins such as `<Transition>` are not), and each name a template expression (`{{ }}`, `v-…`, `:prop`, `@event`, `#slot`) reads that the script declares at file level is a `references`, so a `<script setup>` handler used only by its template is no `find_dead_code` candidate. The compiler macros (`defineProps`, `defineEmits`…) are external when the file binds them nowhere. The template scan is shared with Astro ([`template.rs`](../../crates/mct-lang-js-ts/src/template.rs)). Not read: `<style>` blocks, `src=` blocks, Pug templates, props, emitted events, and components registered globally or under an alias.
+- An Angular `@Component` imported from `@angular/core` names its template and stylesheets by URL; [`libraries/angular/`](../../crates/mct-lang-js-ts/src/libraries/angular/mod.rs) reads `templateUrl`, `styleUrl` and `styleUrls` as `imports` from the class to the HTML and `.css` modules, pinned to the path resolved against the component's file and to that file's language. Sass, Less, inline templates and selectors are not linked.
 - Python manifest support currently covers `requirements.txt`; `pyproject.toml`, Poetry and Pipenv manifests are not implemented. Flask and Django corpus scenarios exercise application code, not framework internals.
 - CSS framework packages can be declared in `package.json` and detected by the JS ecosystem manifest parser. CSS extraction handles selectors and imports, not a browser's cascade or computed styles; Tailwind grammar limitations are documented separately.
 - Declared versions are kept as written. There is no package installation, lockfile dependency resolution, or automatic external-source indexing. `node_modules/` and `vendor/` are built-in exclusions.
@@ -79,6 +80,7 @@ Use the English plural `libraries` and the established lowercase package name:
 
 ```text
 crates/
+  mct-lang-js-ts/src/libraries/angular/
   mct-lang-js-ts/src/libraries/react/
   mct-lang-js-ts/src/libraries/vue/
   mct-lang-python/src/libraries/django/
@@ -87,7 +89,7 @@ crates/
   mct-lang-css/src/libraries/tailwind/
 ```
 
-Each directory holds a `mod.rs`: a module doc stating its scope, then the tests or the extraction. A test-only module (React, Django, Flask, Bootstrap, Tailwind) is enabled with `#[cfg(test)]` and groups parser regression tests by library, while extraction stays in the shared language parser. A module with production code (Laravel, Vue) is called explicitly by its language parser and keeps its tests next to it. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
+Each directory holds a `mod.rs`: a module doc stating its scope, then the tests or the extraction. A test-only module (React, Django, Flask, Bootstrap, Tailwind) is enabled with `#[cfg(test)]` and groups parser regression tests by library, while extraction stays in the shared language parser. A module with production code (Laravel, Vue, Angular) is called explicitly by its language parser and keeps its tests next to it. A folder's existence does not mean production support; this page is the scope record, so do not add per-library README files that repeat it.
 
 These tests read the corpus fixtures under `tests/corpus/project/`, but they are unit tests of the library target, not part of the `corpus` test binary. `corpus-report.sh`/`corpus-report.ps1` therefore run both `--test corpus` and `--lib libraries`; a new library module needs no script change.
 
