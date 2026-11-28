@@ -111,7 +111,7 @@ Host language: JS/TS
 | Feature | Status |
 | --- | --- |
 | LB01 Declared dependency | [x] |
-| LB02 Framework structure | [~] |
+| LB02 Framework structure | [x] |
 | LB03 Framework calls and hooks | [ ] |
 | LB04 Template and markup links | [~] |
 | LB05 Stylesheet selectors | — |
@@ -123,11 +123,11 @@ Host language: JS/TS
 Host language: JS/TS
 
 - [x] LB01 Declared dependency: declared in `package.json`
-- [~] LB02 Framework structure: `AngularComponent` is indexed as a class, but `@Component` has no reference relation (MCT probe)
+- [x] LB02 Framework structure: a component is a class, and its `@Component(…)` decorator is a call from the class to Angular's `Component`
 - [ ] LB03 Framework calls and hooks: no Angular-specific call or hook model observed in the TSX probe
-- [~] LB04 Template and markup links: template string is not linked to a template file (MCT probe)
+- [~] LB04 Template and markup links: `templateUrl`, `styleUrl` and `styleUrls` are `imports` from the class to the HTML template's and `.css` sheets' modules; inline templates and selectors are not linked
 - — LB05 Stylesheet selectors: not applicable to Angular
-- [~] AN01 Component metadata links: The component class is indexed; selectors, templates and styles are not linked through @Component.
+- [~] AN01 Component metadata links: `templateUrl`/`styleUrl`/`styleUrls` link the class to its HTML template and `.css` sheets (Sass and Less have no parser); the selector and inline `template`/`styles` are not linked.
 - [ ] AN02 Router-to-component links: Not implemented: route configuration and lazy routes are not linked to components.
 - [ ] AN03 Dependency-injection graph: Not implemented: providers and injected services are not linked.
 - [~] AN04 Standalone component imports: Component classes are indexed; standalone imports and template selector references are not linked.

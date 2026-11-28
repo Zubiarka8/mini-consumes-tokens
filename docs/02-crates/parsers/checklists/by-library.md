@@ -76,12 +76,12 @@ Done 2 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 1
 
 Host language: JS/TS
 
-Done 1 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 1
+Done 2 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 1
 
 - [x] LB01 Declared dependency: declared in `package.json`
-- [~] LB02 Framework structure: `AngularComponent` is indexed as a class, but `@Component` has no reference relation (MCT probe)
+- [x] LB02 Framework structure: a component is a class, and its `@Component(…)` decorator is a call from the class to Angular's `Component`
 - [ ] LB03 Framework calls and hooks: no Angular-specific call or hook model observed in the TSX probe
-- [~] LB04 Template and markup links: template string is not linked to a template file (MCT probe)
+- [~] LB04 Template and markup links: `templateUrl`, `styleUrl` and `styleUrls` are `imports` from the class to the HTML template's and `.css` sheets' modules; inline templates and selectors are not linked
 - — LB05 Stylesheet selectors: not applicable to Angular
 
 **Not applicable:**
