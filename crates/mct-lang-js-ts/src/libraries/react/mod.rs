@@ -1,5 +1,7 @@
 //! React-style JSX/TSX logic and component-render coverage.
 
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use mct_core::{RelationKind, SymbolKind};
 
 use crate::JsTsParser;

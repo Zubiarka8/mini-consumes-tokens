@@ -28,7 +28,10 @@
 //!
 //! An Astro component (`.astro`, see [`astro`]) is its frontmatter, parsed
 //! as TypeScript at its own lines, plus `Renders` relations from the file's
-//! module symbol for each component tag in its template.
+//! module symbol for each component tag in its template. A Vue component
+//! (`.vue`, see [`libraries::vue`]) is its `<script>` blocks, parsed the same
+//! way, plus its template's component tags and the script names its
+//! template expressions read.
 //!
 //! Other known limits: a TS `namespace` is a `Module` symbol whose
 //! functions stay top-level (no parent). An object literal is not a type, so its methods are `Function`s.
@@ -43,8 +46,10 @@ use mct_tree_sitter::{first_error, module_location};
 use tree_sitter::Parser;
 
 mod astro;
+mod libraries;
 mod literals;
 mod nextjs;
+mod template;
 mod tokens;
 mod walker;
 
@@ -52,14 +57,13 @@ use walker::Walker;
 
 pub use tokens::JsTsTokenSource;
 
-#[cfg(test)]
-mod libraries;
-
 /// The grammar for a file, by extension: TypeScript for `.ts`/`.mts`/`.cts`,
 /// TSX for `.tsx`, JavaScript (with JSX) otherwise.
 pub(crate) fn grammar_for(relative_path: &str) -> tree_sitter::Language {
     match relative_path.rsplit('.').next().unwrap_or_default() {
-        "ts" | "mts" | "cts" | "astro" => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+        "ts" | "mts" | "cts" | "astro" | "vue" => {
+            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
+        }
         "tsx" => tree_sitter_typescript::LANGUAGE_TSX.into(),
         _ => tree_sitter_javascript::LANGUAGE.into(),
     }
@@ -74,18 +78,32 @@ impl LanguageParser for JsTsParser {
 
     fn file_extensions(&self) -> &'static [&'static str] {
         &[
-            "js", "jsx", "mjs", "cjs", "ts", "mts", "cts", "tsx", "astro",
+            "js", "jsx", "mjs", "cjs", "ts", "mts", "cts", "tsx", "astro", "vue",
         ]
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let language = grammar_for(&file.relative_path);
-        // An Astro file's frontmatter is TypeScript; everything else is
-        // blanked so lines and columns stay the file's own.
+        // An Astro file's frontmatter and a Vue file's scripts are the
+        // code; everything else is blanked so lines and columns stay the
+        // file's own.
         let astro = file.relative_path.ends_with(".astro");
+        let vue = file.relative_path.ends_with(".vue");
+        let scripts = if vue {
+            libraries::vue::scripts(&file.contents)
+        } else {
+            Vec::new()
+        };
+        let language = if vue {
+            libraries::vue::grammar(&scripts)
+        } else {
+            grammar_for(&file.relative_path)
+        };
         let masked;
         let contents = if astro {
             masked = astro::frontmatter_only(&file.contents);
+            masked.as_str()
+        } else if vue {
+            masked = libraries::vue::scripts_only(&file.contents, &scripts);
             masked.as_str()
         } else {
             file.contents.as_str()
@@ -123,8 +141,11 @@ impl LanguageParser for JsTsParser {
         let module_name = module_name_for(&file.relative_path);
         let mut walker = Walker::new(contents, &file.relative_path);
         walker.scan_globals(root);
-        let module_location = if astro {
-            astro::file_location(&file.contents)
+        if vue {
+            walker.declare_globals(libraries::vue::COMPILER_MACROS);
+        }
+        let module_location = if astro || vue {
+            template::file_location(&file.contents)
         } else {
             module_location(root)
         };
@@ -133,6 +154,14 @@ impl LanguageParser for JsTsParser {
         if astro {
             for (component, loc) in astro::template_components(&file.contents) {
                 walker.push_render(module_id, component, loc);
+            }
+        }
+        if vue {
+            for (component, loc) in libraries::vue::template_components(&file.contents) {
+                walker.push_render(module_id, component, loc);
+            }
+            for (name, loc) in libraries::vue::template_names(&file.contents) {
+                walker.push_template_use(module_id, name, loc);
             }
         }
         let mut parsed = walker.finish();
@@ -146,7 +175,7 @@ impl LanguageParser for JsTsParser {
 fn module_name_for(relative_path: &str) -> String {
     let file_name = relative_path.rsplit('/').next().unwrap_or(relative_path);
     for ext in [
-        ".tsx", ".mts", ".cts", ".ts", ".jsx", ".mjs", ".cjs", ".js", ".astro",
+        ".tsx", ".mts", ".cts", ".ts", ".jsx", ".mjs", ".cjs", ".js", ".astro", ".vue",
     ] {
         if let Some(stripped) = file_name.strip_suffix(ext) {
             return stripped.to_string();

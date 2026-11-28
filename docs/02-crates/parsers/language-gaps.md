@@ -242,7 +242,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShe
 ### JavaScript / TypeScript
 - Not emitted: `Constant` and `Variable` (module-level `const`/`let` values). `Field` exists only for class fields.
 - Imports: bare specifiers (`lodash`) and path aliases (`@/x`) record nothing. An extensionless `./dir` that resolves to `dir/index.ts` does not resolve. `.json` and asset imports are skipped.
-- JSX has no dedicated render relation and no framework-specific resolution (issue #51). Vue `.vue` SFCs are not supported (issue #51).
+- JSX has no dedicated render relation and no framework-specific resolution (issue #51). Vue `.vue` SFCs: only `<script>` blocks, template component tags and the script names template expressions read are indexed; `<style>`, `src=` blocks, props and events are not (issue #51).
 - No token source for duplicate analysis.
 
 ### Java

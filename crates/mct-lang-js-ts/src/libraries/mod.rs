@@ -1,5 +1,6 @@
-//! Library-pattern regression tests for the shared JS/TS parser.
+//! Framework-specific extraction on top of the shared JS/TS walk, and
+//! library-pattern regression tests for the shared parser.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#[cfg(test)]
 mod react;
+pub(crate) mod vue;
