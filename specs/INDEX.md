@@ -17,7 +17,8 @@ withdraws a spec. How the directory works: [README.md](README.md).
 
 The capability specs describe behavior that exists on `main` on 2026-11-29.
 They add no new rule. Where a requirement states a recommendation rather than
-a rule found in a source, it says so.
+a rule found in a source, it is marked **[Rec]**
+([Rules and recommendations](README.md#rules-and-recommendations)).
 
 ## Change specs
 
@@ -29,8 +30,11 @@ a rule found in a source, it says so.
 
 | Template | Use |
 |---|---|
-| [spec.md](templates/spec.md) | One addition: categories, requirement IDs applied, specific requirements, decisions, limits, acceptance |
-| [examples.md](templates/examples.md) | Input and the symbols and relations it must produce, plus what it must not produce |
-| [plan.md](templates/plan.md) | Order of work and checkpoints |
-| [tasks.md](templates/tasks.md) | Small tasks with acceptance and verification |
-| [risks.md](templates/risks.md) | Risk register `R-n` |
+| [spec.md](templates/spec.md) | Every change folder: categories, requirement IDs applied, specific requirements, decisions, limits, acceptance |
+| [examples.md](templates/examples.md) | Optional: input and what the index must hold afterwards, plus what it must not produce |
+| [plan.md](templates/plan.md) | Optional: order of work and checkpoints |
+| [tasks.md](templates/tasks.md) | Optional: small tasks with acceptance and verification |
+| [risks.md](templates/risks.md) | Optional: risk register `R-n` |
+
+Each optional file can be a section of `spec.md` instead
+([Sizes](README.md#sizes)).

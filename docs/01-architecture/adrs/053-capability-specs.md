@@ -28,3 +28,5 @@ Proposed (2026-11-29).
 
 ## Verification
 Links in `specs/` were checked with a local link check when the directory was added. No change spec exists yet. The first language or library addition that uses the templates is the test of D1 and D2.
+
+On 2026-11-29 the templates were walked through once with an illustrative M change (reading `Directory.Packages.props` for C#), kept outside the repository and not planned work. It found a link from `tasks.md` to an omitted `plan.md`, an examples table that only fit parser output, parser-only fields marked required, and a requirement range that hid IDs from a search. The templates were changed for each. Citing every applicable ID showed six that the dry run had neither applied nor marked not applicable, which is the check D1 relies on. A real change is still the test of D1 and D2.

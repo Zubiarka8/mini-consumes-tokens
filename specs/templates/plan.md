@@ -1,13 +1,16 @@
 # Plan: <what is added>
 
-<!-- Needed for M work with more than three tasks and for H work. -->
+<!-- Optional. Worth a file when the order of work is not obvious, usually
+     for H work (specs/README.md#sizes). A short plan can be a "## Plan"
+     section of spec.md instead. Tasks and risks are listed on the Files line
+     of spec.md when they exist. -->
 
-Spec: [spec.md](spec.md) · Tasks: [tasks.md](tasks.md) · Risks: [risks.md](risks.md)
+Spec: [spec.md](spec.md)
 
 ## Approach
 
 <Two to five sentences: the order of work and why, starting with the riskiest
-part (see risks.md).>
+part.>
 
 ## Components touched
 
@@ -17,7 +20,7 @@ part (see risks.md).>
 
 ## Order and checkpoints
 
-| Step | Delivers | Checkpoint (must pass before the next step) |
+| Step | Delivers | Checkpoint before the next step |
 |---|---|---|
 | 1 | <slice> | `scripts/unix/check.sh -p <crate>` green |
 

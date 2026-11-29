@@ -18,7 +18,7 @@ Marks:
 
 *Done when:* The manifest is read and the package is stored in `dependencies` with its version as written.
 
-Done 5 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 7
+Done 7 · Partial 0 · Not done 3 · Not verified 0 · Not applicable 7
 
 - [x] JS/TS: `package.json`: all four dependency sections (test: `package_json_reads_all_four_dependency_sections`)
 - [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and Pipenv `Pipfile` (tests: `pyproject_toml_reads_pep_621_dependencies_extras_and_groups`, `pyproject_toml_reads_poetry_tables_and_skips_python`, `pipfile_reads_packages_and_dev_packages`); `setup.py`/`setup.cfg` are not read
@@ -27,9 +27,9 @@ Done 5 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 7
 - [x] Lua: LuaRocks rockspec, `luarocks.lock` and tree manifest, analysed without running the rockspec
 - [ ] Java: no manifest reader (`pom.xml`, Gradle files are not read)
 - [ ] Kotlin: no manifest reader (Gradle files are not read)
-- [ ] C#: no manifest reader (`.csproj`, NuGet files are not read)
+- [x] C#: `.csproj` `PackageReference`, version from the attribute or a `<Version>` element (tests: `csproj_reads_package_references_with_attribute_or_element_versions`, `csproj_package_references_appear_in_status_under_csharp`); `Directory.Packages.props` and `packages.config` are not read
 - [ ] C++: no manifest reader (CMake, Conan and vcpkg files are not read)
-- [ ] PHP: no manifest reader (`composer.json` is not read)
+- [x] PHP: `composer.json` `require` and `require-dev` (test: `composer_json_reads_packages_and_skips_platform_requirements`)
 - — Bash: Bash scripts have no package manifest.
 - — PowerShell: PowerShell scripts have no package manifest.
 - — HTML: HTML is markup; it declares no packages.

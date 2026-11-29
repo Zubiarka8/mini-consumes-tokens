@@ -16,10 +16,10 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | JavaScript / TypeScript | Registered; symbols, imports, exports and JSX references | `package.json` four dependency sections; React source fixtures | Generic JSX references are not framework-specific render resolution; some imports are unresolved. |
 | Java | Registered; symbols and relations | No Maven or Gradle manifest reader | Some constructor calls and method references are not emitted. |
 | Kotlin | Registered; symbols and relations | No Gradle manifest reader | `typealias`, companion objects and some call forms are not emitted. |
-| C# | Registered; symbols and relations | No NuGet or `.csproj` manifest reader | Base-type classification is heuristic. |
+| C# | Registered; symbols and relations | `.csproj` `PackageReference` items (version from the attribute or a `<Version>` element); `Directory.Packages.props`, `packages.config` and other project files such as `.fsproj` are not read | Base-type classification is heuristic. |
 | C++ | Registered; symbols and relations | No CMake, vcpkg or Conan manifest reader | Include-path resolution is limited; some valid syntax can be rejected. |
 | Go | Registered; symbols and imports | `go.mod` require entries | Implicit interface implementations and package fields are not indexed. |
-| PHP | Registered; symbols and relations | No Composer manifest reader | Some imports and computed includes are not resolved. |
+| PHP | Registered; symbols and relations | `composer.json` `require` and `require-dev` packages (`vendor/name`); platform entries (`php`, `ext-*`, `lib-*`, `composer-plugin-api`) are skipped and `composer.lock` is not read | Some imports and computed includes are not resolved. |
 | Lua | Registered; symbols, relations and duplicate analysis | `*.rockspec` declarations (scope, constraints, platform tables, module maps) with installed and pinned state read from project-local trees and `luarocks.lock`, through `get_indexing_status` and `get_dependency_graph` | Module files whose name differs from their module (custom `package.path` templates) are not linked; `dofile`/`loadfile` stay unresolved; the version LuaRocks would select at run time is not predicted. See section 5. |
 | GDScript | Godot `.gd` scripts, symbols, calls, imports and literals; `.tscn`/`.tres` resource links and editor signal connections; `project.godot` autoloads | `project.godot` enabled editor plugins | Computed resource paths are outside the resolved graph. A member reached through an autoload, or through `extends "x.gd"`, of a script that declares another `class_name` stays unresolved; calls through untyped values stay ambiguous. tree-sitter-gdscript 6.1.0 rejects non-ASCII identifiers, so such a file is not indexed. [Feature checklist](checklists/by-language.md#gdscript-gdscript). |
 | Bash | Registered; functions, top-level variables and relations | No package manifest reader | Dynamic commands and some source paths are not resolved. |
@@ -27,7 +27,7 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | HTML | Registered; selected elements and relations | No language-specific package manifest | Elements without IDs and inline script/style contents are not indexed as separate symbols. |
 | CSS | Registered; rules, selectors and imports | Bootstrap and Tailwind source fixtures; packages may be declared in `package.json` | Framework fixtures test the generic parser; some Tailwind syntax is unsupported. |
 | XML | Registered; selected elements | No dialect-specific dependency manifest reader | No relations are emitted. |
-| XAML | Registered; selected elements and relations | No NuGet or `.csproj` manifest reader | Events use a fixed list; some resource URIs are skipped. |
+| XAML | Registered; selected elements and relations | No manifest of its own; NuGet packages a `.csproj` declares are recorded under C# | Events use a fixed list; some resource URIs are skipped. |
 | Markdown | Registered; notes, headings, references, aliases and prose literals | No package manifest applicable | Table and escape fixes are local changes; unchanged files require forced reindexing to pick them up. |
 
 Manifest dispatch is implemented in `crates/mct-index/src/manifests.rs` and its
@@ -265,7 +265,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShe
 - The `Implements` heuristic treats the first base type as `Extends` and the rest as `Implements`. C# syntax does not distinguish them. This is an accepted limitation.
 - `using static` and generic aliases are not recorded as imports.
 - Not emitted: `Variable`.
-- No manifest detection (`.csproj`, NuGet), no token source, no framework module.
+- Manifest detection reads `.csproj` `PackageReference` items only (`crates/mct-index/src/manifests/csproj.rs`). A central-package-management reference keeps no version, because `Directory.Packages.props` is not read; `packages.config`, `<ProjectReference>` and `<Reference>` are not packages. A token source exists (`build_token_sources`); there is no framework module under `src/libraries/`.
 
 ### C++
 - Some valid C++ is rejected by tree-sitter-cpp. See issue #82 (open).
@@ -283,9 +283,9 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShe
 ### PHP
 - `use TraitName;` is recorded as `Implements`, because no mixin relation kind exists in `mct-core` (module docs in `crates/mct-lang-php/src/lib.rs`).
 - `use function` and `use const` add no file-level module relation. General computed includes such as `include $x` do not produce file-target evidence; `__DIR__ . '/x.php'` with a literal path is supported.
-- No `composer.json` manifest detection (`vendor/` is excluded).
+- `composer.json` `require` and `require-dev` are read (`crates/mct-index/src/manifests/composer.rs`); platform requirements are skipped, `composer.lock` is not a manifest, and `vendor/` is excluded.
 - Secret patterns for `wp-config.php` and `config/database.php` are not implemented (`ROADMAP.md` §2, `internal/checklist.md` open decision #2).
-- No token source and no framework module (Laravel, WordPress).
+- A token source exists (`build_token_sources`). The Laravel module is `src/libraries/laravel/` (see the [CONTRIBUTING framework table](../../../CONTRIBUTING.md#frameworklibrary-coverage-beyond-the-language-table)); there is no WordPress module.
 
 ### Lua
 - **Classes and inheritance** are recognized from syntax only. `Extends` is emitted for a table-valued `__index` (`setmetatable({}, { __index = Base })`, `setmetatable(T, Base)`), for `class(...)` helpers and for `Base:extend()` / `Base:subclass()`; the helper must be provable (`class` is not defined in the file, and the base or receiver is an imported module or a class of the file). A base reached through `require` links to the required module's `Module` symbol (resolved by package and file name), or to the named field of it (`require("m").Base`). The index cannot know which class a module exports, so an `Extends` points at the module, not at a `Class` inside it. A functional `__index` that is exactly `return T[key]` is a `References` relation, not inheritance; any other `__index` function proves nothing and records nothing.
@@ -337,8 +337,8 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShe
 ## 6. Cross-cutting gaps
 
 - **Duplicate analysis** works only for Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShell (`crates/mct-languages/src/lib.rs`, `build_token_sources`).
-- **Dependency manifests** cover 5 ecosystems: Cargo, npm (`package.json`), pip (`requirements.txt`, `pyproject.toml`, `Pipfile`), Go modules and LuaRocks (`*.rockspec`). The persisted `dependencies` table holds name and version for every ecosystem and is what the CLI and web read; LuaRocks detail lives in `rockspec_items` and is exposed only through the MCP tools `get_indexing_status` and `get_dependency_graph` (the CLI and web were deliberately not changed). There is no detection for Maven/Gradle, NuGet, CMake/vcpkg/Conan, or Composer.
-- **Framework modules** under `src/libraries/` (Django, Flask, React, Bootstrap, Tailwind) are test modules only. Production extraction goes through the shared parser. Vue and Svelte are not supported (issue #51).
+- **Dependency manifests** cover 8 ecosystems (`manifest_language` in `crates/mct-index/src/manifests.rs`): Cargo, npm (`package.json`), pip (`requirements.txt`, `pyproject.toml`, `Pipfile`), Go modules, LuaRocks (`*.rockspec`), Composer (`composer.json`), NuGet `PackageReference` items in `*.csproj`, and Godot editor plugins (`project.godot`). The persisted `dependencies` table holds name and version for every ecosystem and is what the CLI and web read; LuaRocks detail lives in `rockspec_items` and is exposed only through the MCP tools `get_indexing_status` and `get_dependency_graph` (the CLI and web were deliberately not changed). There is no detection for Maven/Gradle, CMake/vcpkg/Conan, NuGet files other than `.csproj` (`Directory.Packages.props`, `packages.config`), or `composer.lock`.
+- **Framework modules** under `src/libraries/` (Django, Flask, React, Bootstrap, Tailwind) are test modules only. Production extraction goes through the shared parser. The JS/TS parser reads Vue single-file components (`.vue`, partial; see the [CONTRIBUTING framework table](../../../CONTRIBUTING.md#frameworklibrary-coverage-beyond-the-language-table)). Svelte is not supported (issue #51).
 - **`CallableSpan` (`callables` in `TokenizedFile`)** is defined in `mct-core` and filled by the shared `mct_tree_sitter::tokenize_source` (`crates/mct-tree-sitter/src/tokens.rs`), which the Rust and Python token sources use; the Lua token source calls `tokenize_tree` directly so it can add the callables that `tokenize_source` cannot name (`M.f = function() end`). The other 14 crates have no token source.
 - **Symbol kinds `Asset`, `ModelNode`, `Material`, `Animation` and `Finding`** exist in `mct-core`. No code-language crate emits them. `Asset` is emitted by `crates/mct-index/src/indexer.rs`, and the names also appear in `mct-corpus` and `crates/mct-index/tests/assets.rs`.
 - **Fuzzing** does not run on Windows. The reason is documented in the comment above the `fuzz-smoke` job in `.github/workflows/ci.yml`.

@@ -56,7 +56,8 @@ feature set, so it lives in the markup file.
 ## Common requirements
 
 Each requirement names its source. **[Rec]** marks a recommendation of this
-spec that no repository rule states yet.
+spec that no repository rule states yet. How to read the Source column:
+[Rules and recommendations](../../README.md#rules-and-recommendations).
 
 | ID | Requirement | Source | Verify |
 |---|---|---|---|
@@ -99,7 +100,7 @@ Sources: [CONTRIBUTING framework table](../../../CONTRIBUTING.md#frameworklibrar
 |---|---|---|---|
 | LSX-01 | One parser owns the file (LS-01). It handles every section it models. No parser on `main` hands a section to another registered parser, so a change that needs this is a design decision for the change spec. | LS-01; observed on `main` | Review |
 | LSX-02 | An embedded section is parsed at the file's own line numbers, so ranges and relations point at the real file. | Vue and Astro rows above | Parser test with a section that does not start at line 1 |
-| LSX-03 | Each modeled section meets the requirements of its own category: a script section the programming-language file, a template the markup file. | This spec | The change spec lists the category of each section |
+| LSX-03 | **[Rec]** Each modeled section meets the requirements of its own category: a script section the programming-language file, a template the markup file. | This spec | The change spec lists the category of each section |
 | LSX-04 | A section that holds data stays data (Astro keeps `<script type="application/ld+json">` as data). | [library support](../../../docs/01-architecture/library-support.md) | Parser test |
 | LSX-05 | The change spec lists the sections it does not model, and the same list goes into the coverage record. | CONTRIBUTING framework table | Review |
 | LSX-06 | A file that is both a manifest and a source goes through both paths: dependencies from the manifest module, symbols from the parser that claims its extension. Invalid UTF-8 drops its symbols and keeps the last good dependency list. | [ADR-051](../../../docs/01-architecture/adrs/051-language-parser-hooks.md) | `crates/mct-index/tests/parser_hooks.rs` |

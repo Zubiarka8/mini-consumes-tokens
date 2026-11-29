@@ -1354,11 +1354,11 @@ Done 9 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 5
 - [x] JS/TS: `package.json` counted
 - [ ] Java: `pom.xml` not counted
 - [ ] Kotlin: `build.gradle.kts` is not reported as a dependency manifest
-- [ ] C#: `.csproj` `PackageReference` not read
+- [x] C#: `.csproj` `PackageReference` counted (attribute or `<Version>` element); `Directory.Packages.props` and `packages.config` are not read
 - [ ] C++: `CMakeLists.txt` is not reported as a dependency manifest
 - [x] Go: `go.mod` counted
-- [ ] PHP: `composer.json` not read
-- [ ] Lua: `.rockspec` not counted
+- [x] PHP: `composer.json` `require` and `require-dev` counted
+- [x] Lua: `.rockspec` `dependencies` counted; the `lua` interpreter entry is skipped
 - [x] GDScript: `get_indexing_status` lists the editor plugins `project.godot` enables. Godot declares no package versions.
 - — Bash: Bash scripts have no package manifest
 - [ ] PowerShell: `.psd1` module manifest is not reported by status
@@ -1370,7 +1370,7 @@ Done 9 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 5
 
 *Done when:* `get_indexing_status` reads the language's manifest.
 
-Done 5 · Partial 0 · Not done 7 · Not verified 0 · Not applicable 6
+Done 8 · Partial 0 · Not done 4 · Not verified 0 · Not applicable 6
 
 ## Markup and style features
 

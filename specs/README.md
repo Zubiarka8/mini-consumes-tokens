@@ -13,8 +13,26 @@ Why this directory exists, and how it relates to `docs/design/`, is in
 | Change spec | `changes/<capability>/YYYY-MM-DD-<slug>/` | Written before the work, closed with a status line (spec-first) | What one addition decides: the categories it applies, its examples, specific requirements, decisions, limits, plan, tasks and risks |
 
 A change spec cites capability requirement IDs. It never copies their text.
-When a change finds a requirement that every future addition needs, it moves
-that requirement into the capability spec in the same PR.
+When a change finds a requirement that every future addition needs, propose it
+for the capability spec, in the same PR or a later one.
+
+## Rules and recommendations
+
+`specs/` adds no repository rule ([ADR-053](../docs/01-architecture/adrs/053-capability-specs.md)
+is Proposed). It collects rules that already exist and adds recommendations.
+The Source column of each requirement says which is which:
+
+| Source names | Meaning |
+|---|---|
+| AGENTS.md or CONTRIBUTING.md | A repository rule. It applies whether or not a change spec exists |
+| An ADR | A decision in force for the area that ADR covers |
+| "Observed on `main`", a test, or ADR history | Current behavior or practice, written down so a change does not break it by accident |
+| **[Rec]** | A recommendation of `specs/` that no repository rule states |
+
+The change folder, its templates, the requirement IDs, the status line and the
+[INDEX.md](INDEX.md) row are conventions of `specs/`, not repository rules. No
+approval, review or file is required beyond what AGENTS.md and CONTRIBUTING.md
+already require.
 
 ## Layout
 
@@ -22,7 +40,7 @@ that requirement into the capability spec in the same PR.
 specs/
 ├── README.md                  this file
 ├── INDEX.md                   every spec, its ID prefix and its status
-├── templates/                 copied into a change folder
+├── templates/                 copied into a change folder as needed
 │   ├── spec.md
 │   ├── examples.md
 │   ├── plan.md
@@ -43,7 +61,8 @@ specs/
 │           └── examples.md
 └── changes/
     ├── language-support/
-    └── library-support/
+    ├── library-support/
+    └── code-analysis/           created with the first analysis change
 ```
 
 The language categories follow the two feature sets in
@@ -64,11 +83,13 @@ until a parser or a manifest module gives it some.
    [parser checklists](../docs/02-crates/parsers/checklists/by-language.md),
    the [framework table](../CONTRIBUTING.md#frameworklibrary-coverage-beyond-the-language-table)
    and open PRs.
-4. Copy `templates/` into `changes/<capability>/YYYY-MM-DD-<slug>/`. Keep only
-   the files the change's size needs (see [Sizes](#sizes)).
+4. Create `changes/<capability>/YYYY-MM-DD-<slug>/` and copy `spec.md` into
+   it, plus only the other templates the change needs (see [Sizes](#sizes)).
+   List them on the `Files:` line of `spec.md`.
 5. Fill in `spec.md` first: the capability requirements that apply, by ID; the
-   specific requirements; examples; decisions; limits. Then `plan.md` and
-   `tasks.md`.
+   specific requirements; examples; decisions; limits. Mark a field that does
+   not apply `Not applicable: <reason>` instead of deleting it. Then the plan
+   and tasks, if the change has them.
 6. Implement with tests first ([TDD](../docs/08-methodologies/tdd.md)). Update
    the records the capability spec names (checklists, coverage tables) in the
    same PR.
@@ -78,13 +99,28 @@ until a parser or a manifest module gives it some.
 ## Sizes
 
 The [methodology guides](../docs/08-methodologies/README.md#sizes) define S, M
-and H. A change folder is worth writing for M and H work.
+and H, and only say to *consider* a spec for M and H work. The table below is
+**[Rec]**: what is usually worth writing, not a requirement.
 
-| Size | Change folder |
+| Size | Recommended change folder |
 |---|---|
-| S (one pattern, one or two files, a pinning test) | None. The PR description names the requirement IDs it meets |
-| M (a new library module, a new manifest format, a language feature group) | `spec.md` and `examples.md`; `tasks.md` when there are more than three tasks |
-| H (a new language crate, a new hook, a schema migration, a published MCP output change) | Every template, and an issue first for the cross-cutting changes in [AGENTS.md](../AGENTS.md#cross-cutting-changes) |
+| S (one pattern, one or two files, a pinning test) | None. The PR description can name the requirement IDs it meets |
+| M (a new library module, a new manifest format, a language feature group) | `spec.md`, with examples inline or in `examples.md`; `tasks.md` when there are more than three tasks |
+| H (a new language crate, a new hook, a schema migration, a published MCP output change) | `spec.md` and `examples.md`, plus `plan.md`, `tasks.md` and `risks.md` as the work needs them |
+
+Only one requirement in this table is a repository rule: the three
+cross-cutting changes (trait, SQLite schema, published MCP signature) need an
+issue first ([AGENTS.md](../AGENTS.md#cross-cutting-changes)).
+
+How to combine files:
+
+- `spec.md` is the only file every change folder has. The other templates link
+  only to it, so a file you do not create leaves no broken link.
+- `examples.md`, `plan.md`, `tasks.md` and `risks.md` can each be a section of
+  `spec.md` (`## Examples`, `## Plan`, `## Tasks`, `## Risks`) when they are
+  short.
+- The `Files:` line of `spec.md` lists what the folder holds, so a reader knows
+  what to open.
 
 ## Requirement IDs
 

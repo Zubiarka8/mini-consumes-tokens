@@ -1,7 +1,9 @@
 # Risks: <what is added>
 
-<!-- Format of the risk-driven guide (docs/08-methodologies/risk-driven.md).
-     L and I are 1-3, coarse ordering aids, not data. -->
+<!-- Optional. Worth a file for H work; a few risks can be a "## Risks"
+     section of spec.md instead. Format of the risk-driven guide
+     (docs/08-methodologies/risk-driven.md). L and I are 1-3, coarse ordering
+     aids, not data. -->
 
 Spec: [spec.md](spec.md)
 
@@ -21,7 +23,7 @@ Check each one; delete the rows that do not apply.
 - A grammar rejects valid code and the file drops out of the index (LS-12).
 - A relation is claimed on a name alone and lands on the wrong symbol (LS-10).
 - A missed use creates false dead-code candidates (DC-03).
-- A schema migration forces a reparse of every file (LSO-08).
+- A schema migration reparses more files than the change needs, or its cost is not measured (LSO-08; ADR-027 reparsed every file, ADR-043 only JS/TS files and measured the cost).
 - A snapshot changes for a reason nobody explained (LIB-11).
 
 ## Residual risks

@@ -1509,18 +1509,18 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 6 | 0 | 6 |
+| 8 | 0 | 4 | 0 | 6 |
 
 - [x] Rust: `get_indexing_status` reports `serde 1.0.0` from `Cargo.toml`
 - [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
 - [x] JS/TS: `package.json` counted
 - [ ] Java: `pom.xml` not counted
 - [ ] Kotlin: `build.gradle.kts` is not reported as a dependency manifest
-- [ ] C#: `.csproj` `PackageReference` not read
+- [x] C#: `.csproj` `PackageReference` counted (attribute or `<Version>` element); `Directory.Packages.props` and `packages.config` are not read
 - [ ] C++: `CMakeLists.txt` is not reported as a dependency manifest
 - [x] Go: `go.mod` counted
 - [x] PHP: `composer.json` `require` and `require-dev` counted
-- [ ] Lua: `.rockspec` not counted
+- [x] Lua: `.rockspec` `dependencies` counted; the `lua` interpreter entry is skipped
 - [x] GDScript: `get_indexing_status` lists the editor plugins `project.godot` enables. Godot declares no package versions.
 - — Bash: Bash scripts have no package manifest
 - [ ] PowerShell: `.psd1` module manifest is not reported by status
