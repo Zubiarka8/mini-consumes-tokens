@@ -119,13 +119,16 @@ change to the SQLite schema is H.
 ### Where artifacts live
 
 The guides reuse the repository's existing locations. They do not add new
-directories for artifacts.
+directories for artifacts. Language, library and analysis capabilities have
+their own directory, `specs/` ([ADR-053](../01-architecture/adrs/053-capability-specs.md)).
 
 | Artifact | Location |
 |---|---|
 | Need, bug report, cross-cutting proposal | GitHub issue |
-| Spec or design | `docs/design/YYYY-MM-DD-<topic>-design.md` |
-| Plan and task list | `docs/plans/YYYY-MM-DD-<topic>.md` |
+| Shared requirements for adding a language, library or analysis | [`specs/capabilities/`](../../specs/README.md) |
+| Spec, examples, plan, tasks and risks of one language or library addition | `specs/changes/<capability>/YYYY-MM-DD-<slug>/` |
+| Any other spec or design | `docs/design/YYYY-MM-DD-<topic>-design.md` |
+| Any other plan and task list | `docs/plans/YYYY-MM-DD-<topic>.md` |
 | Decision | `docs/01-architecture/adrs/NNN-<title>.md` from the [ADR template](../06-templates/adr-template.md) |
 | Tests | `crates/<crate>/tests/*.rs` (black-box) or an inline `mod tests` (unit) |
 | Parser examples | `crates/mct-lang-<name>/tests/corpus/`, see [CONTRIBUTING](../../CONTRIBUTING.md#language-corpus-testscorpus) |

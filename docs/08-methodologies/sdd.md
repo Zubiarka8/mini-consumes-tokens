@@ -83,7 +83,9 @@ implementation differs.
 - Specifying internal structure (function names, module layout) instead of
   behavior and boundaries.
 - Approving a spec with untestable criteria ("fast", "clean").
-- A second spec format next to `docs/design/` (`SPEC.md`, `tasks/`).
+- A second spec format next to `docs/design/` (`SPEC.md`, `tasks/`). The one
+  exception is `specs/` for language, library and analysis capabilities
+  ([ADR-053](../01-architecture/adrs/053-capability-specs.md)).
 - Editing code first and the spec "later".
 
 ## 3. Process

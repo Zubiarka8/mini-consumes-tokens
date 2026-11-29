@@ -268,6 +268,7 @@ Reuse IDs the repository already has before inventing new ones.
 | `R-n` | Risk | Spec or ADR |
 | `ADR-NNN Dn` | Decision `n` of an ADR (existing convention, e.g. ADR-052 D1) | `docs/01-architecture/adrs/` |
 | `FN01`, … | Parser feature | [features.md](../02-crates/parsers/features.md) (existing) |
+| `LS-nn`, `LIB-nn`, `DC-nn`, … | Capability requirement shared by every addition of its kind | [specs/](../../specs/README.md#requirement-ids) |
 | `ERR-NNN` | Observed failure | [errors/REGISTRY.md](../../errors/REGISTRY.md) (existing) |
 | `path::test_name` | Test that proves an `AC-n` or `FR-n` | The test file |
 
