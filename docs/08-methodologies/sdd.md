@@ -85,8 +85,8 @@ implementation differs.
 
 | Phase | Input | Activity | Who | Output | Gate |
 |---|---|---|---|---|---|
-| 0. Scope check | Request, issue | If the request bundles independently testable capabilities, draw a capability map | Contributor | Map: module ids, dependencies, build order | Maintainer approves the map |
-| 1. Specify | Requirements ([guide](requirements-driven.md)), issue, code | List assumptions; write objective, boundaries, success criteria `AC-n`, open questions | Contributor | Design doc in `docs/design/` | Maintainer approves (M, H) |
+| 0. Scope check | Request, issue | If the request bundles independently testable capabilities, consider a capability map | Contributor | Map where useful | Review if needed |
+| 1. Specify | Requirements ([guide](requirements-driven.md)), issue, code | List assumptions; write objective, boundaries, success criteria `AC-n`, open questions | Contributor | Design doc in `docs/design/` | Resolve genuinely blocking questions |
 | 2. Plan | Approved spec | Components, order, risks, checkpoints | Contributor | Plan in `docs/plans/` (or a section of the spec for M) | Maintainer reviews for H |
 | 3. Tasks | Plan | Tasks of at most ~5 files, each with acceptance and verification | Contributor | Task list in the plan | None for M; reviewed for H |
 | 4. Implement | Tasks | TDD per task ([guide](tdd.md)); update spec status when reality differs | Contributor | Code, tests, updated spec | PR review |
@@ -113,7 +113,8 @@ let the code silently become the new spec.
 
 **Agents.** An agent may write the whole spec. It lists its assumptions at
 the top, does not mark the spec approved itself, and implements only after
-the maintainer approves an M or H spec.
+any genuinely blocking decision has been resolved; maintainer approval is not
+required solely by the size label.
 
 ## 4. Artifacts
 
