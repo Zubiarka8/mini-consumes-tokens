@@ -129,7 +129,8 @@ was seen failing before its code existed.
 1. Reproduce outside the tests (the CLI, the MCP tool, `parse-probe.sh`).
 2. Write the smallest test that fails for the reported reason. Name it after
    the correct behavior, not after the bug.
-3. Fix. The test goes green; no other test's expectation may change.
+3. Fix. The test goes green. Review any changed existing expectations and
+   explain changes that reflect corrected behavior or changed requirements.
 4. If the bug is too large to fix in this PR, keep the test with
    `#[ignore = "#NN: what is wrong"]` asserting the correct behavior
    **[Repo]** ([CONTRIBUTING](../../CONTRIBUTING.md#language-corpus-testscorpus)).
@@ -150,7 +151,7 @@ system's actual behavior, not check for the behavior you wish your system had"
 
 **Requirement changes mid-cycle.** Stop at the next green. Update the
 requirement or `AC-n` first, then the test list, then continue. A test whose
-expected value changes because the requirement changed is fine; record why in
+expected value changes because a requirement or incorrect expectation changed is fine; record why in
 the PR. A test changed to match an implementation is not.
 
 **Unexpected results.** A test that fails on another OS, or only in CI, is
@@ -301,7 +302,8 @@ the second item hits `RED` with reason "case", and the refactor step extracts
 
 **Evidence and its limits.** The `check.sh` summary proves the suite passes
 now; it does not prove each test was red first. Red evidence (quoted failure
-messages) or a reviewer reverting the fix locally is the only proof of that.
+messages), a test-first commit or a reviewer reproducing the failure on the
+base can provide evidence; none alone establishes every step of the process.
 Coverage is not tracked in this repository; do not claim a coverage figure.
 
 **Common failures and how to spot them.**
