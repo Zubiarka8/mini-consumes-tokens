@@ -10,11 +10,13 @@ specs/templates/ makes unambiguous:
   specs/README.md) are defined once, in the file that table names, and every
   reference to one is defined;
 - specs/INDEX.md lists every capability spec file and every change folder;
-- each change folder has a spec.md whose `Files:` line matches the folder;
+- each change folder (changes/<capability>/YYYY-MM-DD-<slug>/, with a nested
+  capability such as code-analysis/dead-code allowed) has a spec.md whose
+  `Files:` line matches the folder;
 - an optional template links only to spec.md, so a change folder that omits
   a template keeps no broken link;
 - a change spec's `Status:` uses the template's forms, and its INDEX row shows
-  the same state.
+  the same state, with the same PR number for `Implemented in #PR`.
 
 It does not judge whether a requirement is right, whether its source says
 what the spec claims, or whether a test named in a Verify cell exists. Those
@@ -43,10 +45,13 @@ SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 ID_PREFIX_ROW = re.compile(r"^\|\s*`([A-Z]+)-nn`\s*\|\s*\[[^\]]*\]\(([^)#\s]+)")
 FILES_LINE = re.compile(r"^Files:\*?\s*(.*)$", re.M)
 STATUS_LINE = re.compile(r"^Status:\*?\s*(.*?)\s*$", re.M)
+CHANGE_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-.")
+# A form's capture groups are values the INDEX row must repeat: the PR number.
+# The other forms take free text, which a row may shorten.
 STATUS_FORMS = (
     ("Draft", re.compile(r"^Draft\b")),
     ("Reviewed", re.compile(r"^Reviewed by \S.* on \S+")),
-    ("Implemented", re.compile(r"^Implemented in #\d+")),
+    ("Implemented", re.compile(r"^Implemented in #(\d+)")),
     ("Partly", re.compile(r"^Partly: \S")),
     ("Withdrawn", re.compile(r"^Withdrawn: \S")),
 )
@@ -275,12 +280,25 @@ class Checker:
                 self.problems.add(path, None, f"not listed in {rel(self.root, index)}")
 
     def change_folders(self) -> list[Path]:
+        """Folders under changes/<capability>/, where a capability can be nested
+        (code-analysis/dead-code). Below the first level, a folder is a change
+        folder when it has the template's YYYY-MM-DD-<slug> name or holds a .md
+        file besides README.md. Any other folder is a capability folder. Change
+        folders are not searched further."""
         changes = self.specs / "changes"
         if not changes.is_dir():
             return []
-        return sorted(
-            folder for capability in changes.iterdir() if capability.is_dir()
-            for folder in capability.iterdir() if folder.is_dir())
+        found: list[Path] = []
+        pending = [p for p in changes.iterdir() if p.is_dir()]
+        while pending:
+            parent = pending.pop()
+            for folder in (p for p in parent.iterdir() if p.is_dir()):
+                if CHANGE_NAME.match(folder.name) or any(
+                        p.name != "README.md" for p in folder.glob("*.md")):
+                    found.append(folder)
+                else:
+                    pending.append(folder)
+        return sorted(found)
 
     def check_change_folders(self, listed: dict[Path, int]) -> None:
         index = self.specs / "INDEX.md"
@@ -319,8 +337,9 @@ class Checker:
             return None
         value = match.group(1)
         for state, form in STATUS_FORMS:
-            if form.match(value):
-                return state, value
+            matched = form.match(value)
+            if matched:
+                return state, value, matched.groups()
         line = text.count("\n", 0, match.start()) + 1
         self.problems.add(spec, line, f"Status: {value!r} is not one of {STATUS_HELP}")
         return None
@@ -339,8 +358,9 @@ class Checker:
             return
         cells = [cell.strip() for cell in lines[line - 1].strip().strip("|").split("|")]
         shown = cells[header.index("Status")] if header.index("Status") < len(cells) else ""
-        state, value = status
-        if not dict(STATUS_FORMS)[state].match(shown):
+        state, value, details = status
+        matched = dict(STATUS_FORMS)[state].match(shown)
+        if not matched or matched.groups() != details:
             self.problems.add(index, line, f"status {shown!r} but the spec says {value!r} ({rel(self.root, spec)})")
 
     def check_templates(self) -> None:

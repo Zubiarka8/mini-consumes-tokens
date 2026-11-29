@@ -307,6 +307,53 @@ class CheckSpecs(unittest.TestCase):
                    "# Tasks\n")
         self.assert_fails("specs/changes/alpha/2026-12-01-ruby: change folder has no spec.md")
 
+    # Change folder paths: changes/<capability>/YYYY-MM-DD-<slug>/, where a
+    # capability can be nested (code-analysis/dead-code).
+
+    def list_change(self, link, capability, status="Draft"):
+        self.edit("specs/INDEX.md", "| | None yet | | |",
+                  f"| 2026-12-01 | [change]({link}) | {capability} | {status} |\n"
+                  "| | None yet | | |")
+
+    def test_language_and_library_change_folders_pass(self):
+        for capability, slug in (("language-support", "ruby"),
+                                 ("library-support", "svelte")):
+            folder = f"specs/changes/{capability}/2026-12-01-{slug}"
+            self.write(f"specs/changes/{capability}/README.md", "# Changes\n")
+            self.write(f"{folder}/spec.md", change_spec())
+            self.list_change(f"changes/{capability}/2026-12-01-{slug}/spec.md",
+                             capability)
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 change folders", out)
+
+    def test_nested_analysis_change_folder_passes(self):
+        folder = "specs/changes/code-analysis/dead-code/2026-12-01-unused-exports"
+        self.write(f"{folder}/spec.md", change_spec())
+        self.list_change(
+            "changes/code-analysis/dead-code/2026-12-01-unused-exports/spec.md",
+            "code-analysis/dead-code")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 change folders", out)
+
+    def test_nested_analysis_change_folder_missing_from_index_is_reported(self):
+        folder = "specs/changes/code-analysis/dead-code/2026-12-01-unused-exports"
+        self.write(f"{folder}/spec.md", change_spec())
+        self.assert_fails(f"{folder}/spec.md: not listed in specs/INDEX.md")
+
+    def test_nested_change_folder_without_spec_is_reported(self):
+        folder = "specs/changes/code-analysis/dead-code/2026-12-01-unused-exports"
+        self.write(f"{folder}/tasks.md", "# Tasks\n")
+        out = self.assert_fails(f"{folder}: change folder has no spec.md")
+        # The capability folders above it are not change folders.
+        self.assertNotIn("specs/changes/code-analysis/dead-code:", out)
+        self.assertNotIn("specs/changes/code-analysis:", out)
+
+    def test_undated_folder_holding_files_is_still_a_change_folder(self):
+        self.write("specs/changes/alpha/ruby/tasks.md", "# Tasks\n")
+        self.assert_fails("specs/changes/alpha/ruby: change folder has no spec.md")
+
     def test_optional_template_linking_another_optional_template_is_reported(self):
         self.write("specs/templates/plan.md", "# Plan\n\nSpec: [spec.md](spec.md)\n")
         self.edit("specs/templates/tasks.md", "Spec: [spec.md](spec.md)",
@@ -329,6 +376,42 @@ class CheckSpecs(unittest.TestCase):
         self.add_change(status="Implemented in #700",
                         index_status="Implemented in #700")
         self.assert_ok()
+
+    def test_index_status_with_the_same_pr_and_extra_text_passes(self):
+        self.add_change(status="Implemented in #700",
+                        index_status="Implemented in #700 (2026-12-03)")
+        self.assert_ok()
+
+    def test_index_status_with_a_different_pr_is_reported(self):
+        self.add_change(status="Implemented in #700",
+                        index_status="Implemented in #701")
+        self.assert_fails("specs/INDEX.md:", "status 'Implemented in #701' but the "
+                          "spec says 'Implemented in #700'")
+
+    def test_index_status_with_a_longer_pr_number_is_reported(self):
+        self.add_change(status="Implemented in #700",
+                        index_status="Implemented in #7001")
+        self.assert_fails("status 'Implemented in #7001' but the spec says "
+                          "'Implemented in #700'")
+
+    def test_other_states_match_by_state_only(self):
+        # Only "Implemented in #PR" carries a value the INDEX row must repeat.
+        # The other forms take free text, which a row may shorten.
+        cases = (
+            ("Draft", "Draft"),
+            ("Reviewed by J. Doe on 2026-12-02", "Reviewed by J. Doe on 2026-12-02"),
+            ("Partly: parser only, hooks later", "Partly: parser only"),
+            ("Withdrawn: superseded by #702", "Withdrawn: superseded"),
+        )
+        for status, index_status in cases:
+            with self.subTest(status=status):
+                self.write("specs/INDEX.md", INDEX)
+                self.add_change(status=status, index_status=index_status)
+                self.assert_ok()
+
+    def test_other_state_shown_as_a_different_state_is_reported(self):
+        self.add_change(status="Partly: parser only", index_status="Draft")
+        self.assert_fails("status 'Draft' but the spec says 'Partly: parser only'")
 
 
 if __name__ == "__main__":

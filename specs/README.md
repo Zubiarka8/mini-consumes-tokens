@@ -169,9 +169,9 @@ failure and exits 1. Its tests are in `scripts/tests/test_check_specs.py`.
 | Every relative link and `#anchor` in `specs/**/*.md` resolves, with the exact case of each path component, and stays inside the repository. Links inside code blocks, inline code and HTML comments are not links | GitHub renders links that way |
 | A requirement ID is defined once, as the first cell of a table row in a file under `capabilities/`, and in the file the [Requirement IDs](#requirement-ids) table names for its prefix. Every ID cited anywhere in `specs/`, comments included, is defined | [Requirement IDs](#requirement-ids) |
 | `INDEX.md` links every file under `capabilities/` and every change folder | "Every spec in this directory" ([INDEX.md](INDEX.md)) |
-| A change folder has a `spec.md` whose `Files:` line names exactly the `.md` files the folder holds. An optional file left out is fine as long as nothing links to it | [Sizes](#sizes) |
+| A change folder has a `spec.md` whose `Files:` line names exactly the `.md` files the folder holds. An optional file left out is fine as long as nothing links to it. A change folder is a `YYYY-MM-DD-<slug>/` folder, or a folder holding `.md` files other than `README.md`, under `changes/<capability>/`. The capability can be nested, as in `changes/code-analysis/dead-code/` | [Sizes](#sizes) |
 | An optional template links only to `spec.md` | [Sizes](#sizes) |
-| A change spec's `Status:` uses one of the forms on the template's status line, and its `INDEX.md` row shows the same state | [templates/spec.md](templates/spec.md) |
+| A change spec's `Status:` uses one of the forms on the template's status line, and its `INDEX.md` row shows the same state. For `Implemented in #PR` the row also shows the same PR number. The other forms take free text, which the row may shorten | [templates/spec.md](templates/spec.md) |
 
 What it does not check, so a reviewer still does:
 
