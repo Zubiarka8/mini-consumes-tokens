@@ -36,7 +36,7 @@ The dashboard front end has its own tests. See [`crates/mct-cli/web-ui/README.md
 ## Working on a change
 
 1. Start a branch in its own worktree, cut from `origin/main`: `scripts/unix/branch-worktree.sh <type>/<short-name>`. Types in use are `feat`, `fix`, `perf`, `docs`, `refactor`, `test`, `ci` and `chore`.
-2. Keep the change small enough to review. A bug fix gets a test that fails without the fix.
+2. Keep the change small enough to review. A bug fix gets a test that fails without the fix. The [selection guide](docs/08-methodologies/selection-guide.md) says which development methodologies (TDD, a spec, acceptance tests, a risk register…) a change of this type and size needs; most small changes need only a failing test first.
 3. Write commit messages in English, as `type(scope): what changed`.
 4. Open the pull request with `scripts/unix/publish-branch.sh <branch>`. `scripts/unix/pr-body.sh` drafts a description whose verification section comes from your last `check.sh` run.
 5. When the branch is merged, remove its worktree.
