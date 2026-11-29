@@ -4,7 +4,7 @@ How to choose, combine and apply development methodologies in this
 repository. Each methodology has its own guide. The
 [selection guide](selection-guide.md) says which ones a task needs.
 
-**Rule zero: apply the fewest methodologies that cover the task's risk.**
+**Guiding principle: choose practices proportionate to the task's risk.**
 Every guide below is written in full so it can be applied without outside
 help. That does not mean every task uses every guide. Most small changes need
 one acceptance line and a test written first ([TDD](tdd.md)). The guides add
@@ -21,11 +21,16 @@ those files win, and the guide is the one to fix.
    [Sizes](#sizes)).
 2. Open only the guides it selects. Each guide has the same eight sections, so
    you can jump to "Process" or "Checklist" directly.
-3. Record what you applied in the [traceability block](selection-guide.md#5-traceability)
-   of the PR description, or in the spec for M and H tasks.
+3. Record useful decisions and verification evidence in the PR or spec; adapt
+   the [traceability block](selection-guide.md#5-traceability) to the task.
 
-An agent reads this page and the selection guide, then the selected guides.
-It does not load the others.
+These guides recommend practices, not additional mandatory gates. Existing
+repository rules and explicit instructions apply independently. Examples,
+checklists and words such as "required" inside the guides describe a complete
+illustrative application of that method, not a new repository-wide obligation.
+Maintainer input is needed when a decision is genuinely outside the contributor's
+authority or a repository rule requires it; do not block independent work.
+Read only the sections relevant to the change.
 
 ## Guides
 
@@ -76,7 +81,7 @@ where the difference matters:
 
 | Role | Who | Responsibilities in these guides |
 |---|---|---|
-| Maintainer | The person who owns the repository | Approves specs and acceptance criteria for M and H tasks, decides blocked items, signs off cross-cutting changes, authorizes merges |
+| Maintainer | The person who owns the repository | Decides matters reserved to the maintainer, resolves genuinely blocked decisions, reviews changes and authorizes merges where required |
 | Contributor | A person or an agent making the change | Writes the artifacts, the tests and the code, runs the checks, reports what could not be checked |
 | Reviewer | A person or an agent reading the PR | Compares the diff with the artifacts and the checklist of each applied guide |
 
@@ -92,8 +97,8 @@ what does not depend on the answer.
 | Size | Signals | Weight of the artifacts |
 |---|---|---|
 | S, small | One behavior, one or two files, no published contract changes, easy to revert | A line of acceptance in the PR, tests, no separate document |
-| M, medium | A new feature or a change to one crate's public behavior, several files | A short spec or design doc, acceptance criteria approved before code |
-| H, high risk | Cross-cutting change (trait, schema, published MCP signature), hostile-input path, stored data format, security, a claim about measured performance, anything hard to revert | Issue first, risk register, spec and ADR, risk-first slices, maintainer sign-off at each gate |
+| M, medium | A new feature or a change to one crate's public behavior, several files | Consider a short spec or design doc and testable acceptance criteria |
+| H, high risk | Cross-cutting change (trait, schema, published MCP signature), hostile-input path, stored data format, security, a claim about measured performance, anything hard to revert | Consider an issue, risk record, spec or ADR and risk-first slices; follow the issue-first rule for the three cross-cutting changes named in AGENTS.md |
 
 A task's size is the highest size any of its signals reaches. A two-line
 change to the SQLite schema is H.
