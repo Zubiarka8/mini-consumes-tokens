@@ -118,8 +118,8 @@ diff lines it explains.
 | Artifact | Required | Purpose |
 |---|---|---|
 | Example map | M, H | Rules, examples, counter-examples, questions |
-| Example table | Required | The executable specification |
-| Focused tests | Required | One per row |
+| Example table | Recommended | A concrete specification; executable only when connected to automated tests |
+| Focused tests | Recommended | Cover the relevant examples; parameterized tests can cover multiple rows |
 | Corpus scenario | Parser and framework work | Realistic, golden coverage |
 | Reviewed snapshot diff | When `expected.snap` changes | Evidence that each change is intended |
 
