@@ -13,7 +13,9 @@ parts get the lightest process.
 
 **Core concepts.**
 - *Risk*: an uncertain event with an impact: "if X happens, then Y".
-- *Likelihood × impact*: a coarse score that orders risks (here 1-3 each).
+- *Likelihood × impact*: an optional qualitative prioritization aid (here 1-3
+  each), not a measured probability or a precise ranking. Record the basis and
+  uncertainty; handle unknown likelihood explicitly rather than inventing a score.
 - *Technique*: an action that reduces a risk (a test, a spike, a fuzz run, a
   migration rehearsal, a design change, a decision to accept).
 - *Risk-first slicing*: the slice that tests the riskiest assumption is built
@@ -60,7 +62,7 @@ size check *is* the lightweight form of risk-driven development: it asks
 |---|---|
 | S | The size check only: no H signal → no register |
 | M | Two or three risks in the spec's Risks section, each with a test |
-| H | Full register; risk-first slices; spike for any risk with unknown likelihood; maintainer accepts residual risks |
+| H | Consider a risk register, risk-first slices and appropriate review of residual risks; investigate consequential unknowns when useful |
 
 **Benefits.** Effort proportional to danger; early failure of bad
 assumptions; explicit, reviewable acceptance of what remains.
@@ -81,7 +83,7 @@ judgments, not measurements; do not present them as data.
 | Step | Input | Activity | Who | Output |
 |---|---|---|---|---|
 | 1. Identify | Spec draft, ADRs, advisories, error registry | Walk the categories below; write each risk as "if … then …" | Contributor | Risk list |
-| 2. Rate | Risk list | Likelihood 1-3, impact 1-3, score = product; unknown likelihood = mark "spike" | Contributor | Ordered register |
+| 2. Rate | Risk list | If useful, use qualitative likelihood and impact 1-3 with a stated basis; keep unknown likelihood unscored and prioritize by impact and uncertainty | Contributor | Prioritized register |
 | 3. Select techniques | Register | For each risk with score ≥ 4 or impact 3, pick techniques from the catalog | Contributor | Technique per risk |
 | 4. Slice risk-first | Techniques | Order slices so the highest unknown is tested first | Contributor | Slice plan |
 | 5. Gate | Register, plan | Maintainer reviews the register and the order | Maintainer | Approved plan |
@@ -114,9 +116,9 @@ judgments, not measurements; do not present them as data.
 | Writer lock | Concurrency | `review-decisions.lock`; [ADR-021](../01-architecture/adrs/021-index-writer-and-generations.md) writer ownership |
 | Version stop | Older binary on newer data | "An older binary stops on the newer migration count" ([ADR-052](../01-architecture/adrs/052-path-catalog.md)) |
 | Contract tests | Compatibility | [Design by Contract](design-by-contract.md); `cli_mcp_parity.rs` |
-| Spike | Unknown likelihood | Throwaway branch; result written into the register |
+| Investigation or spike | Consequential unknown | Gather feasible evidence; record remaining uncertainty |
 | Measurement | Performance claims | [Evaluation-driven](evaluation-driven.md) |
-| Issue first and maintainer gate | Process, cross-cutting | `AGENTS.md` |
+| Issue first | Changes to `LanguageParser`, SQLite schema or a published MCP signature | `AGENTS.md` |
 | Accept explicitly | Residual risk | Register entry with date and maintainer |
 
 **Decision points.**
