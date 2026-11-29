@@ -1,6 +1,6 @@
 # MCP tools reference
 
-Full reference for exploring this repository with its own MCP tools. The short version is in the Dogfooding section of [rules.md](../../rules.md#dogfooding-exploring-this-repositorys-source).
+Full reference for exploring this repository with its own MCP tools. The short version is in the Dogfooding section of [AGENTS.md](../../AGENTS.md#dogfooding-exploring-this-repositorys-source).
 
 ## Skills and prompts
 

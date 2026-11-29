@@ -11,14 +11,14 @@ review checklist: `CONTRIBUTING.md`, "Language corpus".
 > lines columns below were re-counted against `crates/mct-lang-*/tests/corpus/`
 > (excluding `expected.snap` and `malformed/`) and match for all 17 languages.
 > Symbol and relation counts were not re-run. The closing step in the next
-> paragraph is still partly pending: `rules.md` still mentions #74 in its command
+> paragraph is still partly pending: `AGENTS.md` still mentions #74 in its command
 > list, and this file is still read by `repo_ledgers.rs`. Related issues #79,
 > #82, #115 and #116 were confirmed open on the same date.
 
 **Keep this file current until the issue is closed.** Every corpus PR updates
 its language row in the same PR (status, PR number, counts, and bugs); after
 merge, set its status to **Done**. When no rows remain pending, close #74 and
-remove the corresponding rule from `rules.md`.
+remove the corresponding rule from `AGENTS.md`.
 
 The file/line and symbol/relation columns, along with the summary, are filled
 by `scripts/unix/corpus-report.sh <language> --update-progress` (use

@@ -113,7 +113,7 @@ See [Troubleshooting](docs/INSTALL.md#troubleshooting).
 | [Roadmap](ROADMAP.md) | What is planned |
 | [Changelog](CHANGELOG.md) | What changed in each release, with upgrade steps |
 | [Contributing](CONTRIBUTING.md) | Clone, build, test, open a pull request, add a language |
-| [Project rules for agents](rules.md) | The single rules file that `AGENTS.md` and `CLAUDE.md` point to |
+| [Project rules for agents](AGENTS.md) | The single rules file; `CLAUDE.md` points to it |
 | [Security](SECURITY.md) | How to report a vulnerability privately |
 | [Third-party notices](THIRD_PARTY_NOTICES.md) | Licenses of bundled components |
 

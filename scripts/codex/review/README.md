@@ -34,7 +34,7 @@ scripts and their effects before running them. The original instructions
 specified Codex CLI 0.162.1 or later and the `gpt-5.6-sol` model; current
 availability and compatibility have not been verified. Record the repository
 state before review and follow the current model and delegation policy in
-`rules.md`.
+`AGENTS.md`.
 
 Output is written to `.review-output/aggregated.md`, with individual reports
 in `.review-output/reports/` and logs in `.review-output/logs/`. The intended

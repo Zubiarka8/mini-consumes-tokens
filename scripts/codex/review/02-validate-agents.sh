@@ -33,12 +33,12 @@ done
 echo "=== Checking config.toml limits ==="
 grep -E "max_depth|max_threads|multi_agent" .codex/config.toml || echo "  (no limits found)"
 
-echo "=== Checking conflicts with rules.md ==="
-if [[ -f "rules.md" ]]; then
-  CONFLICTS=$(grep -c -i "delegate\|MCP\|sandbox\|approval" rules.md 2>/dev/null || echo "0")
-  echo "rules.md mentions: $CONFLICTS"
+echo "=== Checking conflicts with AGENTS.md ==="
+if [[ -f "AGENTS.md" ]]; then
+  CONFLICTS=$(grep -c -i "delegate\|MCP\|sandbox\|approval" AGENTS.md 2>/dev/null || echo "0")
+  echo "AGENTS.md mentions: $CONFLICTS"
   if [[ "$CONFLICTS" -gt 0 ]]; then
-    grep -n -i "delegate\|MCP\|sandbox\|approval" rules.md | head -10
+    grep -n -i "delegate\|MCP\|sandbox\|approval" AGENTS.md | head -10
   fi
 fi
 
