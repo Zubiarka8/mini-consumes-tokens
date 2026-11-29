@@ -49,8 +49,18 @@ The three share one scan (`scan_dead_code`) and one review-suppression policy
 ## Boundaries
 
 - Always: treat a candidate as a heuristic in docs, tool text and examples.
-- Ask first: a new output field or parameter (published MCP signature), a new
-  table or migration (schema), a new exclusion rule. Open an issue first.
+- Ask first: a new output field or parameter of `find_dead_code` (published
+  MCP signature), a new table, column or migration (SQLite schema), or a new
+  or changed `LanguageParser` hook. These are the cross-cutting changes of
+  [AGENTS.md](../../../../AGENTS.md#cross-cutting-changes): open an issue
+  first. A new exclusion rule needs that issue when it makes one of them, as
+  the declared join points of DC-05 did: they are stored through migrations 20
+  and 21 ([ADR-038](../../../../docs/01-architecture/adrs/038-declared-join-points.md),
+  issues #561 and #566).
+- **[Rec]** A new exclusion rule that makes none of those changes, and only
+  hides candidates through existing storage and fields, still changes what
+  every caller sees, so discuss it in an issue before the PR. No repository
+  rule requires that issue.
 - Never: report a framework convention as proof that code runs; hide a
   candidate without a matching decision; delete code on the strength of a
   candidate alone.
@@ -61,7 +71,11 @@ An analysis change lives in `specs/changes/<capability>/` (create
 `changes/code-analysis/` with the first one). A language or library change
 covers dead code inside its own change spec: which uses become relations,
 which conventions become hints or join points, and which known false
-candidates remain.
+candidates remain. A manifest change also says which `possible_entry_point`
+notes its dependencies show or hide (DC-06), because a manifest-only edit
+changes the output without reparsing source
+(`crates/mct-index/tests/entry_points.rs`,
+`editing_only_the_manifest_changes_whether_the_hint_is_shown`).
 
 ## Commands
 

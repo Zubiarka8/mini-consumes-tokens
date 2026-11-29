@@ -1,7 +1,7 @@
 # Category: programming language
 
 Status: Draft, not reviewed yet (2026-11-29). Applies with the
-[common requirements](spec.md) `LS-01`–`LS-16`.
+[common requirements](spec.md) `LS-01`–`LS-17`.
 
 A programming language is a language whose files declare callable code and
 types: Rust, Python, JS/TS, Java, Kotlin, C#, C++, Go, PHP, Lua, GDScript, Bash

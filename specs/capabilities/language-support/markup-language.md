@@ -1,7 +1,7 @@
 # Category: markup and style language
 
 Status: Draft, not reviewed yet (2026-11-29). Applies with the
-[common requirements](spec.md) `LS-01`–`LS-16`.
+[common requirements](spec.md) `LS-01`–`LS-17`.
 
 A markup or style language describes structure, content or presentation and
 does not model functions, classes or variables: HTML, CSS, XML, XAML and

@@ -88,12 +88,21 @@ Not applicable: <ID> (<reason>), …
 - Not modeled: <construct> (<reason>)
 - Upstream rejection: <construct> (<repro>, <upstream issue>)
 
-## Dead-code consequences (when the change adds, removes or changes symbols, relations, entry-point hints or join points)
+## Dead-code consequences (when the change adds, removes or changes symbols, relations, entry-point hints, join points, the dependencies a manifest yields, or the evidence relations resolve with)
 
 <!-- Which uses become relations, which conventions become hints or join
-     points, which false candidates remain (DC-03, DC-05, DC-06). A manifest
-     format or a change that stores no symbol or relation writes
-     "Not applicable". -->
+     points, which false candidates remain (DC-03, DC-05, DC-06).
+     A manifest change can change the output without storing a symbol or a
+     relation: a `possible_entry_point` note is shown only while the
+     dependency its rule requires is in `dependencies` with a major not below
+     `min_major` (an unreadable major keeps it), evaluated at read time
+     (ADR-027, DC-06). Name the rules whose
+     requirement reads that manifest file and say which notes appear or
+     disappear, including for a malformed file (LSO-03). Project
+     configuration stored as resolution evidence (LSO-08) can change where
+     references resolve, and so which symbols are candidates (DC-02).
+     Write "Not applicable: <reason>" only when none of these holds, for
+     example a manifest file that no rule's requirement names. -->
 
 ## Boundaries*
 

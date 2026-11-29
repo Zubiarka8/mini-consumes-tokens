@@ -1,12 +1,16 @@
 # Category: other format
 
-Status: Draft, not reviewed yet (2026-11-29). Applies with the
-[common requirements](spec.md) that concern parsing (`LS-03`, `LS-04`,
-`LS-10`, `LS-12`) and, when a `LanguageParser` claims the format, all of them.
-A manifest format module is not a `LanguageParser`, so for it `LS-04` means no
-panic: malformed input returns no dependencies instead of
-`ParseError::Syntax` (`malformed_manifest_returns_empty_not_panic`,
-`malformed_csproj_returns_empty_not_panic` in `manifests.rs`).
+Status: Draft, not reviewed yet (2026-11-29). Which
+[common requirements](spec.md) apply depends on the component that reads the
+file:
+
+| Component | Common requirements | Input it cannot read |
+|---|---|---|
+| A `LanguageParser` that claims the extension | All of them | `ParseError::Syntax` (LS-17) |
+| A manifest format module in `mct-index` | `LS-03`, `LS-04`, `LS-10`, `LS-12` | No dependencies, never a panic and never `ParseError::Syntax` (LSO-03) |
+| A query-time reader (LuaRocks) | `LS-03`, `LS-04`, `LS-10`, `LS-12` | An unknown or incomplete answer (LSO-03) |
+
+`LS-04`, no panic, holds for all three.
 
 An other format is a file that is neither source code nor markup but that the
 index reads: dependency manifests and lockfiles, project and engine files, and
@@ -36,7 +40,7 @@ names each format module.
 |---|---|---|---|
 | LSO-01 | The change spec names its route from the table above. Dependencies go to a manifest module; symbols go to a parser that claims the extension; resolution evidence goes to `mct-index`, and LSO-08 says when that is a schema change. | [library support](../../../docs/01-architecture/library-support.md), ADR-043 to ADR-051 | Review |
 | LSO-02 | Reading never runs, installs or fetches anything. A file that is code in another language (a rockspec is Lua) is read as data: exact constants are folded and anything else stops the reader. | [library support](../../../docs/01-architecture/library-support.md) | Manifest unit tests with a non-constant expression |
-| LSO-03 | An unreadable or partly readable input makes the answer unknown or incomplete, never absent. A rockspec section the reader cannot fold is marked `incomplete`. | [library support](../../../docs/01-architecture/library-support.md), issue #267 | Manifest unit tests |
+| LSO-03 | What unreadable input yields depends on the reader. A rockspec section the reader cannot fold is marked `incomplete`, and a LuaRocks source read at query time that cannot be read makes the answer unknown or incomplete, never absent. Observed on `main` for the formats with tests (`Cargo.toml`, `package.json`, `.csproj`): a file that does not parse yields no dependencies and replaces the stored list, while a file that cannot be read (over the size cap) keeps the last good list and is reported as a read failure. Because a requirement is checked against `dependencies` at read time, a malformed manifest hides the `possible_entry_point` notes that need it (ADR-027, DC-06). | [library support](../../../docs/01-architecture/library-support.md), issue #267; ADR-027 | `malformed_manifest_returns_empty_not_panic` and `malformed_csproj_returns_empty_not_panic` (`crates/mct-index/src/manifests.rs`); `oversized_manifest_keeps_last_good_dependencies_and_reports_failure` (`crates/mct-mcp-server/tests/audit_regressions.rs`); rockspec unit tests |
 | LSO-04 | Declared versions are stored as written. A lockfile never replaces the declared version, and nothing predicts the installed version; `luarocks.lock` is read at query time only to report the pin (LSO-05). `composer.lock` is not a manifest. | [library support](../../../docs/01-architecture/library-support.md) | `crates/mct-index/tests/manifests.rs` |
 | LSO-05 | Files read at query time go through the exclusion rules, root containment and size caps. | [library support](../../../docs/01-architecture/library-support.md) (LuaRocks) | Tests of the query-time reader |
 | LSO-06 | A format module returns `ManifestDependency` values and does not touch SQLite. Routing and deduplication stay in `manifests.rs`. The indexer does not learn an ecosystem's syntax. | [library support](../../../docs/01-architecture/library-support.md#extending-support-safely) | Review; manifest unit tests |
@@ -49,4 +53,8 @@ names each format module.
 - a complete file and the dependencies or symbols it yields;
 - each section or table the format can hold, read or skipped;
 - a value the reader cannot fold, and the `incomplete` or unknown answer;
-- a malformed file, and what the index keeps from the last good version.
+- a malformed file, and what the index keeps from the last good version
+  (LSO-03);
+- when an entry-point rule's requirement names the manifest file, a
+  manifest-only edit and the `possible_entry_point` note it shows or hides
+  (ADR-027).
