@@ -14,14 +14,16 @@ parts get the lightest process.
 **Core concepts.**
 - *Risk*: an uncertain event with an impact: "if X happens, then Y".
 - *Likelihood × impact*: an optional qualitative prioritization aid (here 1-3
-  each), not a measured probability or a precise ranking. Record the basis and
-  uncertainty; handle unknown likelihood explicitly rather than inventing a score.
+  each), not a measured probability or a precise ranking. Both ratings are
+  ordinal, so their product is only a sort key: a 6 is not "twice" a 3, and
+  different risks can tie. Record the basis and uncertainty; handle unknown
+  likelihood explicitly rather than inventing a score.
 - *Technique*: an action that reduces a risk (a test, a spike, a fuzz run, a
   migration rehearsal, a design change, a decision to accept).
 - *Risk-first slicing*: the slice that tests the riskiest assumption is built
   first, so a bad assumption is found before other work depends on it.
-- *Residual risk*: what remains after the techniques; the maintainer accepts
-  it explicitly.
+- *Residual risk*: what remains after the techniques. It is listed in the PR
+  with its evidence; accepting it is part of the maintainer's PR review.
 
 **What it solves.** Uniform process that is too heavy for small changes and
 too light for dangerous ones; late discovery that the riskiest assumption was
@@ -29,7 +31,7 @@ wrong.
 
 **Expected results.** A risk register for H changes, a technique and an
 evidence item per significant risk, slices ordered by risk, and residual risks
-accepted in writing.
+stated in writing for the reviewer.
 
 **Not to be confused with:**
 - *Security review alone*: security is one risk category. Data loss,
@@ -40,7 +42,7 @@ accepted in writing.
 
 ## 2. Applicability
 
-**Use it** for every H change: stored formats and schemas, published MCP
+**Use it** **[Rec]** for H changes: stored formats and schemas, published MCP
 signatures and the `LanguageParser` trait, code over hostile input, writer
 and lock behavior, migrations, security, and any PR that will claim a
 measured improvement. **[Repo]** The repository already applies risk-based
@@ -86,10 +88,10 @@ judgments, not measurements; do not present them as data.
 | 2. Rate | Risk list | If useful, use qualitative likelihood and impact 1-3 with a stated basis; keep unknown likelihood unscored and prioritize by impact and uncertainty | Contributor | Prioritized register |
 | 3. Select techniques | Register | For each risk with score ≥ 4 or impact 3, pick techniques from the catalog | Contributor | Technique per risk |
 | 4. Slice risk-first | Techniques | Order slices so the highest unknown is tested first | Contributor | Slice plan |
-| 5. Gate | Register, plan | Maintainer reviews the register and the order | Maintainer | Approved plan |
+| 5. Share | Register, plan | Put the register and the order in the spec, ADR or issue; ask only about a risk you cannot handle (step "Decision points") | Contributor | Reviewable plan |
 | 6. Apply | Slices | Run spikes, write tests, change design | Contributor | Evidence per risk |
 | 7. Evaluate | Evidence | Re-rate each risk; mark mitigated, accepted, retired or still open | Contributor | Updated register |
-| 8. Accept | Residual risks | Maintainer accepts or asks for more | Maintainer | Signed-off residual risks |
+| 8. Accept | Residual risks | The PR lists them; the maintainer accepts them in review or asks for more | Maintainer | Accepted residual risks, or changes requested |
 
 **Risk categories for this repository.**
 
@@ -119,7 +121,7 @@ judgments, not measurements; do not present them as data.
 | Investigation or spike | Consequential unknown | Gather feasible evidence; record remaining uncertainty |
 | Measurement | Performance claims | [Evaluation-driven](evaluation-driven.md) |
 | Issue first | Changes to `LanguageParser`, SQLite schema or a published MCP signature | `AGENTS.md` |
-| Accept explicitly | Residual risk | Register entry with date and maintainer |
+| Accept explicitly | Residual risk | Register entry with who accepted it and when, filled in only after it happened |
 
 **Decision points.**
 - A risk has impact 3 and no technique: stop and ask; the change may need a
@@ -146,13 +148,13 @@ a measurement, and stops for security findings as `SECURITY.md` says.
 | Risk register `R-n` | H; a short Risks section for M | The ordered list with techniques and evidence |
 | Slice plan | H | Order of work by risk |
 | Spike notes | When a spike ran | What was tried, what it showed |
-| Residual-risk acceptance | H | Maintainer's written acceptance |
+| Residual-risk list | H | What remains, for the reviewer to accept or reject |
 
 **Template: risk register** (in the spec or the ADR's Consequences).
 
 ```markdown
 ## Risk register
-Reviewed by <maintainer> on YYYY-MM-DD.
+Reviewed by <who> on YYYY-MM-DD | not reviewed yet.
 
 | ID | Risk (if … then …) | Category | L | I | Score | Technique | Evidence | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -190,21 +192,27 @@ CLI, MCP) for later auditing. That means a new field in
 | R-5 | If the store grows noticeably, then dashboard load slows | performance | 1 | 1 | 1 | Accept; measure only if the PR claims anything |
 
 **Risk-first slices.**
-1. Spike for R-1 *(invented result)*: the current binary refuses an unknown
-   version and reports store health, which (per ADR-023) means findings stay
-   visible but decisions are not applied, and the store is **not** rewritten.
+1. Spike for R-1 *(invented result)*: the current binary treats the unknown
+   version as an unreadable file. Per
+   [ADR-019](../01-architecture/adrs/019-shared-review-decisions.md), that is
+   degraded mode: "nothing is hidden and every save is refused", so the store
+   is **not** rewritten. (Whether an unknown version really counts as
+   unreadable is what the spike checks; neither ADR says so.)
    L becomes 1, score 3; the residual risk is "an older binary ignores
    decisions until upgraded", which needs an upgrade note.
 2. Conversion with the R-4 property test, on a copy of a real store.
 3. The new field written by each surface; R-2 and R-3 tests.
 4. Upgrade note in the docs ([documentation-driven](documentation-driven.md)).
 
-**Gate.** The maintainer approves the order and the register; asks for the
-upgrade note to name the command to run.
+**Review.** The register and the order go in the ADR draft. In the PR review
+*(invented)* the maintainer asks for the upgrade note to name the command to
+run.
 
-**Evaluate and accept.** R-1 mitigated to residual (accepted by the
-maintainer, dated); R-2, R-3, R-4 mitigated with test names as evidence; R-5
-accepted with no measurement and no performance claim in the PR.
+**Evaluate and accept.** R-1 reduced to a residual risk; R-2, R-3, R-4
+mitigated with test names as evidence; R-5 left without a technique and with
+no performance claim in the PR. The PR lists R-1 and R-5 as residual; the
+maintainer accepts them in the review, and only then does the register record
+"accepted (<maintainer>, <date>)".
 
 ## 6. Pseudocode
 
@@ -224,7 +232,7 @@ PROCEDURE risk_driven(change)
     IF r.techniques = [] THEN ASK maintainer "redesign or accept?"
 
   slices ← order_by_risk(register)                     # unknowns first
-  REPEAT review(register, slices) WITH maintainer UNTIL approved
+  record register, slices IN spec OR ADR               # reviewable, not a gate
 
   FOR EACH slice IN slices
     evidence ← apply(slice.techniques)                 # spike, test, fuzz, rehearsal
@@ -235,14 +243,14 @@ PROCEDURE risk_driven(change)
     IF new risk observed THEN register.add(it); log tool errors IN errors/REGISTRY.md
     IF security finding THEN STOP; follow SECURITY.md
 
-  FOR EACH r IN register WHERE r.status = open
-    decision ← ASK maintainer TO accept r OR require more work
-    record decision WITH date
+  residual ← { r IN register WHERE r.status = open }
+  list residual IN pr_draft WITH evidence              # accepted in the PR review
   RETURN register
 ```
 
 For the example: R-1 starts with unknown likelihood and goes first; the spike
-lowers it; R-5 is accepted without a technique; all decisions are dated.
+lowers it; R-5 has no technique and is listed as residual; acceptances are
+dated when the review makes them.
 
 ## 7. Verification and quality
 
@@ -251,7 +259,8 @@ lowers it; R-5 is accepted without a technique; all decisions are dated.
   acceptance.
 - The first slice addresses the riskiest unknown.
 - Every "mitigated" has evidence (a test name, a spike note, a measurement).
-- Residual risks carry the maintainer's dated acceptance.
+- Residual risks are listed in the PR; an "accepted" status names who accepted
+  it and when.
 
 **Evidence and limits.** Tests and spikes reduce specific risks; the register
 cannot cover what nobody thought of. Scores are judgments.
@@ -270,9 +279,9 @@ cannot cover what nobody thought of. Scores are judgments.
 - [ ] Size check done; H signals listed
 - [ ] Risks written as "if … then …", rated, ordered
 - [ ] Technique per significant risk, from the catalog
-- [ ] Risk-first slice order approved
+- [ ] Risk-first slice order recorded
 - [ ] Evidence recorded per mitigated risk
-- [ ] Residual risks accepted by the maintainer, dated
+- [ ] Residual risks listed in the PR; any "accepted" names who and when
 
 ## 8. Relation to other methodologies
 

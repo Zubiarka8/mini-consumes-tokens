@@ -67,7 +67,7 @@ only adds symbols of existing kinds, bug fixes, and changes with no new term.
 |---|---|
 | S | Use existing glossary terms; no new ones without a definition |
 | M | Check the context map for the crates touched; add glossary terms; place new logic in the owning context |
-| H | As M, plus an explicit model of the entities, value objects and aggregate invariants in the spec or ADR; context relationships reviewed by the maintainer |
+| H | As M, plus an explicit model of the entities, value objects and aggregate invariants in the spec or ADR, reviewed with the PR |
 
 **Benefits.** Fewer misunderstandings; changes land in the right crate;
 invariants protected once.
@@ -93,7 +93,7 @@ little beyond boundaries.
 | 2. Locate the context | Term list, context map | Decide which context owns each concept | Contributor | Owner per concept |
 | 3. Check relationships | Context map | Which contexts consume it; through which interface | Contributor | Interfaces touched |
 | 4. Model | Concepts | Entity or value? identity? invariants? aggregate root? | Contributor | Model sketch |
-| 5. Review | Sketch, terms | Maintainer confirms names and boundaries (M, H) | Maintainer | Agreed model |
+| 5. Review | Sketch, terms | Put names and boundaries in the spec or PR; ask the maintainer only when two meanings conflict or a concept fits no context | Contributor, reviewer | Reviewable model |
 | 6. Implement | Model | Types in the owning crate; conversions at the boundary; tests for invariants | Contributor | Code, tests |
 | 7. Update language | Agreed terms | Glossary, docs, tool descriptions in the same PR | Contributor | Glossary diff |
 
@@ -101,7 +101,7 @@ little beyond boundaries.
 
 | Context | Crates / modules | Core terms | Relationship |
 |---|---|---|---|
-| Source model | `mct-core` | `SourceFile`, `ParsedFile`, symbol, relation, `LanguageParser` | Shared kernel: every other crate depends on it; changes need an issue |
+| Source model | `mct-core` | `SourceFile`, `ParsedFile`, symbol, relation, `LanguageParser` | Shared kernel: every other crate depends on it; a `LanguageParser` change needs an issue first |
 | Parsing | `mct-lang-*`, `mct-tree-sitter`, `mct-languages` | parser, grammar, walker, registry | Downstream of the source model; one context per language, sharing grammar-neutral helpers |
 | Indexing | `mct-index` (schema, reindex, queries, path catalog) | index, generation, writer, resolution, catalog row | Downstream of the source model; upstream of every surface |
 | Manifests | `mct-index/src/manifests/` | manifest, dependency, ecosystem | Anti-corruption layer: each ecosystem format is translated into `ManifestDependency` |
@@ -113,8 +113,9 @@ little beyond boundaries.
 **Decision points.**
 - A concept fits no context: question the concept, or propose a context in an
   ADR.
-- A change needs a shared-kernel change (`mct-core` model, trait): issue first
-  **[Repo]**.
+- A change to the `LanguageParser` trait: issue first **[Repo]**. Another
+  change to the `mct-core` model reaches every crate, so consider an issue
+  **[Rec]**; it is not a repository rule.
 - Two contexts need the same concept with different rules: keep two types and
   translate at the boundary.
 
@@ -228,8 +229,10 @@ PROCEDURE ddd_change(change)
   FOR EACH concept IN concepts(change)
     concept.owner ← context_map.owner_of(concept)
     IF concept.owner = none THEN ASK "new context, or wrong concept?"
-    IF concept.owner = "source model"
-      RAISE "shared kernel change: issue first"
+    IF concept changes the LanguageParser trait
+      RAISE "cross-cutting change: issue first"   # AGENTS.md
+    ELSE IF concept.owner = "source model"
+      note "shared kernel: consider an issue"
 
     concept.kind ← IF identity matters THEN entity ELSE value
     concept.invariants ← rules_that_must_always_hold(concept)
@@ -275,7 +278,7 @@ model is *right* is a judgment for the maintainer.
 
 - [ ] Terms looked up; conflicts resolved with the maintainer
 - [ ] Owning context chosen from the context map
-- [ ] No shared-kernel change without an issue
+- [ ] No `LanguageParser` change without an issue; other shared-kernel changes considered for one
 - [ ] Entities, values, aggregate and invariants named (H)
 - [ ] Boundary translations instead of leaked types
 - [ ] Glossary and docs updated in the same PR

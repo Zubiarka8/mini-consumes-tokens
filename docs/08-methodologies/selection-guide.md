@@ -137,7 +137,8 @@ require escalation.
 1. Requirements from the issue: numbered, EARS wording, open questions listed
    ([Requirements](requirements-driven.md)).
 2. Spec in `docs/design/` with objective, boundaries, `AC-n`
-   ([SDD](sdd.md)). **Gate:** maintainer approves the spec.
+   ([SDD](sdd.md)). Record who reviewed it, if anyone did; otherwise the PR
+   review covers it. Ask first only about questions that block an `AC-n`.
 3. If user- or agent-visible: draft the doc and tool description first
    ([Documentation-driven](documentation-driven.md)); write scenarios for the
    key behaviors ([BDD](bdd.md)).
@@ -156,15 +157,20 @@ require escalation.
 1. Reproduce. Record the exact command, input and output. If the failure came
    from an MCP tool, log it in [errors/REGISTRY.md](../../errors/REGISTRY.md)
    as `AGENTS.md` requires.
-2. Decide whether it is a bug: does a spec, doc, test or contract promise the
-   other behavior? If nothing does, it is a feature request: switch flows.
+2. Decide whether it is a bug: is the behavior unintended? A spec, doc, test
+   or contract that promises the other behavior settles it. If none exists,
+   judge from the code's evident intent (a crash, a panic on repository
+   content, results that contradict the tool's own description). Switch to
+   the feature flow only when the expected behavior is genuinely new; if
+   that is unclear, say so in the PR or ask.
 3. Write the reproduction test. It must fail for the reported reason
    ([TDD](tdd.md#bug-fixes-prove-it-first)).
 4. Fix the smallest cause. Never edit the test's expectation to match the bug.
 5. Look for the same defect in sibling code (other `mct-lang-*` crates often
    share a shape); add tests there or record them as follow-ups.
-6. Done when the reproduction test passes, no other test changed its
-   expectation, and the registry entry is updated if one exists.
+6. Done when the reproduction test passes, every other changed expectation is
+   explained in the PR (corrected behavior, not a fit to the fix), and the
+   registry entry is updated if one exists.
 
 ### 4.4 Refactor
 
@@ -181,18 +187,25 @@ require escalation.
 
 ### 4.5 High-risk change (H)
 
-1. Open the issue first and wait for the maintainer's direction.
+1. For a change to the `LanguageParser` trait, the SQLite schema or a
+   published MCP tool signature, open the issue first and wait for the
+   maintainer's direction on that part ([AGENTS.md](../../AGENTS.md#cross-cutting-changes)).
+   Other H signals need no issue first; open one when the decision is
+   expensive to reverse and you want it discussed before the PR.
 2. Risk register: list risks, rate them, pick a technique per risk
    ([Risk-driven](risk-driven.md)).
-3. Spec plus ADR (next free number), with the risk register in the ADR's
-   Consequences or Verification ([SDD](sdd.md)). **Gate:** maintainer sign-off.
+3. Spec plus ADR (next free number) when a decision is expensive to reverse,
+   with the risk register in the ADR's Consequences or Verification
+   ([SDD](sdd.md)). Record who reviewed them; the PR review is the default.
 4. Slice risk-first: the slice that proves the riskiest assumption goes first
    (for example, the migration on a copy of a real store).
 5. Then the feature or bug flow for each slice, with contracts and
    property-based or fuzz tests where input is hostile.
 6. Measured claims go through [Evaluation-driven](evaluation-driven.md).
-7. Done when every high risk is mitigated or explicitly accepted by the
-   maintainer, and the ADR's Verification section lists the evidence.
+7. Done when every high risk is mitigated or listed as residual in the PR
+   with its evidence, and the ADR's Verification section lists the evidence.
+   Accepting a residual risk is part of the maintainer's PR review; do not
+   record an acceptance that did not happen.
 
 ### 4.6 Flow pseudocode
 
@@ -203,12 +216,14 @@ PROCEDURE run_change(task)
   methods, size, reasons ← select_methodologies(task)
   record classification IN pr_draft                 # type, size, methods, reasons
 
-  FOR EACH gate IN gates_for(methods, size)         # e.g. spec approved, AC agreed
-    artifact ← produce(gate.artifact)
-    IF size ∈ {M, H}
-      decision ← ASK maintainer TO review artifact
-      IF decision = "change"  THEN revise artifact; REPEAT gate
-      IF decision = "stop"    THEN STOP with report
+  IF task touches LanguageParser trait OR SQLite schema OR published MCP signature
+    open issue; wait for direction ON that part      # the only required gate
+  FOR EACH artifact IN artifacts_for(methods, size)  # spec, AC list, register
+    produce(artifact); record reviewer OR "not reviewed yet"
+    IF artifact has a question that blocks what is built
+      decision ← ASK maintainer
+      IF decision = "stop" THEN STOP with report
+      continue independent work while waiting
 
   FOR EACH slice IN plan(task, order = risk_first IF size = H ELSE dependency_order)
     REPEAT
@@ -248,6 +263,7 @@ Reuse IDs the repository already has before inventing new ones.
 |---|---|---|
 | `#N` | Need or bug | GitHub issue |
 | `FR-n`, `NFR-n` | Functional and non-functional requirement | Spec in `docs/design/` (existing convention) |
+| `C-n` | Constraint quoted from its source | Spec ([requirements guide](requirements-driven.md#4-artifacts)) |
 | `AC-n` | Acceptance criterion | Spec, or PR description for S tasks |
 | `R-n` | Risk | Spec or ADR |
 | `ADR-NNN Dn` | Decision `n` of an ADR (existing convention, e.g. ADR-052 D1) | `docs/01-architecture/adrs/` |
@@ -270,7 +286,7 @@ not apply.
 - Classification: <type>, <S|M|H>; methodologies: <list>; skipped: <list and why>
 - Requirements: FR-1, FR-2, NFR-1 (docs/design/<file>.md)
 - Decisions: ADR-NNN D1
-- Risks: R-1 mitigated by <test or technique>; R-2 accepted by the maintainer on <date>
+- Risks: R-1 mitigated by <test or technique>; R-2 residual, <accepted by who on date | awaiting PR review>
 - Acceptance: AC-1 → crates/<crate>/tests/<file>.rs::<test>; AC-2 → manual check <what>
 - Evidence: check.sh summary (pr-body.sh), mct-eval result, checklist rows updated
 - Not checked: <anything that could not be run, and why>
@@ -335,9 +351,10 @@ see the [acceptance record](../01-architecture/dashboard-review-acceptance.md)).
 - Methodologies: risk-driven → requirements → DDD (the review decision is a
   domain concept with an identity) → SDD with ADR → ATDD → contracts → TDD →
   property-based (round trip).
-- Flow 4.5: issue first; risk register (data loss, downgrade, lock contention);
+- Flow 4.5: risk register (data loss, downgrade, lock contention);
   the first slice proves read-v3/write-v4/read-back on a copy of a real store;
-  ADR with risks in Consequences; maintainer sign-off before the format ships.
+  ADR with risks in Consequences; residual risks listed for the PR review.
+  The issue is optional here: the store is a file, not the SQLite schema.
 
 The risk-driven guide works through this task in detail.
 
@@ -350,7 +367,7 @@ The risk-driven guide works through this task in detail.
 | Example-driven snapshots (`expected.snap`) vs. characterization of bugs | A snapshot may only record correct behavior or a labelled `Known limit:`. A bug gets `#[ignore = "#NN: …"]` ([CONTRIBUTING](../../CONTRIBUTING.md#language-corpus-testscorpus)). |
 | Risk-driven wants more checks; S tasks want speed | Size decides. If an H signal exists the task is H, whatever its line count. |
 | DDD wants new types; the code base uses plain structs | Introduce a type only when it carries an invariant a caller would otherwise break. |
-| Documentation-driven wants docs first; the design is still moving | Write the doc draft in the spec, not in `README.md`, until the spec is approved. |
+| Documentation-driven wants docs first; the design is still moving | Write the doc draft in the spec, not in `README.md`, until the design settles. |
 
 ## 8. Pending decisions
 

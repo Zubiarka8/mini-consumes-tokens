@@ -18,7 +18,10 @@ the general form described below.
 - *Analysis*: splitting, removing contradictions, spotting gaps.
 - *Specification*: writing each requirement so it is singular, unambiguous
   and verifiable.
-- *Validation*: the maintainer confirms the requirements describe the need.
+- *Validation*: the person who owns the need (issue author, maintainer, or the
+  user who gave an agent the task) confirms the requirements describe it. In
+  this repository that is a recommendation; without it, the PR review
+  validates the list.
 - *Management*: IDs, status, changes, traceability.
 - *Kinds*: functional (`FR-n`, what the system does), non-functional
   (`NFR-n`, quality: limits, performance, portability), constraints (`C-n`,
@@ -69,7 +72,7 @@ that statement instead).
 |---|---|
 | S | One sentence of need in the PR, citing the issue |
 | M | A requirement list (`FR`, `NFR`, `C`) in the spec, EARS wording, priorities |
-| H | As M, plus the constraints quoted verbatim from their source, a validation step with the maintainer, and a traceability matrix |
+| H | As M, plus the constraints quoted verbatim from their source, validation by the need's owner when available, and a traceability matrix |
 
 **Benefits.** Fewer misunderstandings; constraints survive; requirements
 become test lists.
@@ -97,7 +100,7 @@ rule is hard to state in words.
 | 3. Classify | Need | Split into `FR`, `NFR`, `C`; quote constraints verbatim | Contributor | Draft list |
 | 4. Write | Draft | One requirement per line, EARS pattern, ID, priority, source | Contributor | Requirement list |
 | 5. Analyze | List | Check each for singular, unambiguous, verifiable, feasible; find conflicts and gaps | Contributor | Revised list, issues |
-| 6. Validate | Revised list | Maintainer confirms or corrects | Maintainer | Validated list (date) |
+| 6. Validate | Revised list | The need's owner confirms or corrects, when available; otherwise record "not validated yet" and continue | Need's owner | List with its validation status |
 | 7. Trace | Validated list | Link each to spec sections, `AC-n`, tests, checklist IDs | Contributor | Traceability matrix |
 | 8. Manage | Changes | New IDs for new requirements; "withdrawn" or "changed on <date>" for old ones | Contributor | Current list |
 
@@ -149,7 +152,7 @@ design doc).
 <problem, for whom, why now; source #N>
 
 ## Requirements
-Validated by <maintainer> on YYYY-MM-DD.
+Validated by <who> on YYYY-MM-DD | not validated yet.
 
 | ID | Requirement (EARS) | Kind | Priority | Source | Status |
 |---|---|---|---|---|---|
@@ -210,7 +213,8 @@ components.
   [ADR-027](../01-architecture/adrs/027-possible-entry-points.md); feasible
   without a schema change, so NFR-1 holds.
 - "Fast enough" was proposed and rejected as unverifiable; no performance
-  requirement, since the existing benchmark gate applies.
+  requirement, since the existing `mct-eval` gate (latency budget and token
+  cost per case) applies.
 
 **Open questions.** Is `<svelte:component this={X}>` a `renders` of `X`?
 Should `{#each}` blocks' expressions count as references?
@@ -250,11 +254,11 @@ PROCEDURE requirements_from(sources)
     FOR EACH other IN draft
       IF conflicts(r, other) THEN add question(r, other)
 
-  REPEAT
-    answer ← ASK maintainer TO validate draft, questions
+  FOR EACH q IN questions WHERE q blocks what is built
+    answer ← ASK owner_of_need q                      # keep working on the rest
     apply answer                                      # keep IDs; mark withdrawn, never renumber
-  UNTIL answer = validated
-  RETURN draft WITH date, traceability_matrix(draft)
+  draft.status ← "validated by <who>, <date>" IF it happened ELSE "not validated yet"
+  RETURN draft, traceability_matrix(draft)
 ```
 
 For the example: FR-3 was rewritten by the ambiguity check, the performance
@@ -265,7 +269,8 @@ statement was demoted, FR-4 was withdrawn by validation with its ID kept.
 **Criteria.**
 - Each requirement passes the six checks.
 - Constraints are verbatim and sourced.
-- The list carries a validation date before implementation for M and H.
+- The list states its validation status truthfully (who and when, or "not
+  validated yet").
 - Each must requirement traces to at least one `AC-n` and test.
 
 **Evidence and limits.** A validated list shows agreement on intent. The
@@ -287,7 +292,7 @@ is complete.
 - [ ] Current behavior checked before writing requirements
 - [ ] One requirement per row, EARS pattern, ID, kind, priority, source
 - [ ] Constraints quoted verbatim
-- [ ] Open questions listed; list validated by the maintainer (M, H)
+- [ ] Open questions listed; validation status recorded
 - [ ] Each must requirement traced to an `AC-n` and a test
 
 ## 8. Relation to other methodologies

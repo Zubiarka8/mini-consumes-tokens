@@ -10,7 +10,8 @@ Agile Alliance defines it as "a synthesis and refinement of practices stemming
 from Test Driven Development" and ATDD **[Fact, AA-BDD]**. Dan North
 documented the approach in 2006 **[Fact, AA-BDD; North-BDD not read]**. BDD
 takes the idea of a *ubiquitous language* from Domain-Driven Design
-**[Fact, secondary: Wikipedia "Behavior-driven development"]**.
+**[secondary: Wikipedia "Behavior-driven development"; not checked in a
+primary source]**.
 
 **Core concepts.**
 - *Scenario*: one concrete example of behavior, in three parts. **Given** the
@@ -63,7 +64,7 @@ S bug fixes whose expected behavior is already written down.
 |---|---|
 | S | One scenario in the PR description, mapped to one test |
 | M | A scenario list per rule in the spec; each scenario becomes a black-box test |
-| H | As M, plus scenarios for degraded states (unreadable store, stale index, concurrent writers) and a review of the wording by the maintainer |
+| H | As M, plus scenarios for degraded states (unreadable store, stale index, concurrent writers); the wording is reviewed with the PR |
 
 **[Rec] Automation without a new dependency.** Scenarios live as text in the
 spec. Each one is automated as a plain Rust test whose name states the
@@ -311,7 +312,7 @@ behaviors.
 ## 8. Relation to other methodologies
 
 - **[ATDD](atdd.md)**: scenarios refine the `AC-n` list; ATDD decides
-  acceptance, BDD phrases it. Order: AC agreed → scenarios → tests.
+  acceptance, BDD phrases it. Order: AC written → scenarios → tests.
 - **[Example-driven](example-driven.md)**: example mapping is the discovery
   step; an Outline's `Examples` table is an example table.
 - **[DDD](domain-driven-design.md)** owns the vocabulary BDD uses.

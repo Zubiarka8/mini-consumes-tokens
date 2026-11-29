@@ -61,7 +61,7 @@ or for behavior with no meaningful input variety.
 |---|---|
 | S | Three to five rows inside the test file's doc comment, one test per row |
 | M | Example map (rules, examples, counter-examples, questions) in the spec; focused tests; a corpus scenario for parser work |
-| H | As M, plus examples for degraded and adversarial inputs and a maintainer review of the table before code |
+| H | As M, plus examples for degraded and adversarial inputs; share the table for review before code when the rows encode a product decision |
 
 **Benefits.** Precise agreement; tests come for free; reviewers check rows
 instead of prose.
@@ -87,7 +87,7 @@ hide bugs if blessed without review.
 | 1. Story | Requirement | Write the behavior in one line (yellow card) | Contributor | Story |
 | 2. Rules | Story | List the rules it follows (blue cards) | Contributor, maintainer | Rule list |
 | 3. Examples | Rules | Under each rule: a key example, its edges and at least one counter-example (green) | Contributor | Example map |
-| 4. Questions | Map | Anything nobody can answer becomes a question (red) | Contributor | Questions for the maintainer |
+| 4. Questions | Map | Anything not yet answered becomes a question (red). Answer questions of fact from the language spec, the tool or the code; send product decisions to the maintainer | Contributor | Answered or open questions |
 | 5. Decide readiness | Map | Many reds or many rules: split or ask; few reds: proceed | Contributor, maintainer | Go / split / ask |
 | 6. Table | Map | Turn each example into a row: input, expected output, rule | Contributor | Example table |
 | 7. Tests | Table | One focused test per row; red first ([TDD](tdd.md)) | Contributor | Failing tests |
@@ -108,8 +108,9 @@ code. A new edge found in review becomes a new row.
 **[Repo]** keep it out of `project/`, reproduce with `parse-probe.sh`, and
 record it as an upstream rejection, not a parser bug.
 
-**Agents.** An agent may build the whole map. It sends red cards to the
-maintainer as questions, writes fixtures as owned application code with
+**Agents.** An agent may build the whole map. It answers red cards that are
+questions of fact with cited evidence and sends product decisions to the
+maintainer, writes fixtures as owned application code with
 named dependency versions, and never blesses a snapshot without listing the
 diff lines it explains.
 
@@ -177,10 +178,15 @@ Questions:
   local function debounce later in the file. Which wins? (blocks R1 edge)
 ```
 
-**Readiness.** Two rules, one red card. The maintainer answers: JavaScript
-scoping decides; a local declaration in the same scope is a redeclaration
-error, so the case is a syntax or scope error and stays as today. The red card
-becomes row 5.
+**Readiness.** Two rules, one red card. It is a question of fact, not a
+product decision, so the language answers it: a function declaration with the
+same name as an import in the same module scope is an early error. Node
+v24.12.0 `node --check` on that two-line module reports
+`SyntaxError: Identifier 'debounce' has already been declared`, and the same
+for a `const … = require(…)` binding redeclared as a function. Tree-sitter
+still produces a tree for such a file, so the parser's behavior stays as
+today. The red card becomes row 5. A declaration in a *nested* scope shadows
+the import instead; that is a separate row if the story needs it.
 
 **Example table.**
 
@@ -225,7 +231,8 @@ PROCEDURE example_driven(story)
   IF count(map.rules) > 4 OR count(map.questions) > 3
     RETURN "split the story OR resolve questions first"
   FOR EACH q IN map.questions WHERE q blocks a must rule
-    answer ← ASK maintainer q; convert q TO example WITH answer
+    answer ← evidence(q) IF q is a question of fact ELSE ASK maintainer q
+    convert q TO example WITH answer
 
   table ← rows(map)                                   # input, expected, rule
   FOR EACH row IN table

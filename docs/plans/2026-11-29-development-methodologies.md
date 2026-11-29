@@ -44,6 +44,12 @@ vault). Templates live inside each guide; the vault index, `AGENTS.md` and
 - [x] T7 Verification: every guide has the eight sections, pseudocode and an
   example; every relative link resolves; no file outside the docs changed.
 
+- [x] T8 Second audit: approvals and gates that no repository rule requires
+  now say "record who reviewed it, or not reviewed yet" (rule in the
+  overview); issue-first limited to the three cross-cutting changes; the
+  merge rule attributed to the tracker, not AGENTS.md; source claims for
+  fuzzing and nightly verified.
+
 Acceptance for each guide: the eight sections in the same order (definition,
 applicability, process, artifacts, example, pseudocode, verification,
 relations), a repository-specific example with invented data marked, and

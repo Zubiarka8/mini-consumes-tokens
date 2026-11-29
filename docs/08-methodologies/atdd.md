@@ -14,9 +14,14 @@ advance of implementing the corresponding functionality" **[Fact, AA-ATDD]**.
   accepted, observable from outside the code.
 - *Acceptance test*: an automated (or, when automation is not possible, a
   recorded manual) check of one criterion at the system boundary.
-- *Agreement before work*: the maintainer accepts the criteria before
-  implementation starts. A change is done when its acceptance tests pass, not
-  when the code "looks complete".
+- *Agreement before work*: the criteria are written before implementation and
+  agreed with whoever owns the need (the issue author, the maintainer, or the
+  user who gave an agent the task) when that person is available. In this
+  repository that agreement is a recommendation, not a gate: if nobody has
+  reviewed the list, record it as "not reviewed yet", continue, and let the PR
+  review accept or correct it ([overview](README.md#development-methodologies)).
+  A change is done when its acceptance tests pass, not when the code "looks
+  complete".
 - *Outer loop*: the acceptance test stays red while TDD cycles run inside it.
 
 **The boundaries in this repository.** Acceptance is observed where users
@@ -33,8 +38,8 @@ manual check per criterion, and a PR that shows every criterion met.
 
 **Not to be confused with:**
 - *TDD* ([guide](tdd.md)): unit-level, one behavior at a time, driven by the
-  contributor. ATDD is boundary-level and its criteria are agreed with the
-  maintainer.
+  contributor. ATDD is boundary-level and its criteria are written to be
+  shared and agreed.
 - *BDD* ([guide](bdd.md)): BDD phrases behavior as scenarios in shared
   language. ATDD may use scenarios, a list or a table; its point is the prior
   agreement and the test at the boundary.
@@ -43,8 +48,9 @@ manual check per criterion, and a PR that shows every criterion met.
 
 ## 2. Applicability
 
-**Use it** for every new feature and every M or H change, and whenever the
-maintainer's idea of "done" may differ from the contributor's. **[Repo]**
+**Use it** **[Rec]** for new features and M or H changes with behavior seen at
+a boundary, and whenever the maintainer's idea of "done" may differ from the
+contributor's. **[Repo]**
 `AGENTS.md` already asks contributors to "Record acceptance criteria, verify
 the behavior you changed when allowed, and report any check you could not
 run". The [dashboard acceptance record](../01-architecture/dashboard-review-acceptance.md)
@@ -59,14 +65,15 @@ covered by the existing suite.
 | Size | Form |
 |---|---|
 | S | One `AC-1` line in the PR; checked by the TDD test |
-| M | `AC-n` list in the spec, agreed before code; one black-box test per criterion |
-| H | As M, plus criteria for degraded and upgrade paths, an acceptance record for manual checks with their limits, and maintainer sign-off on the results |
+| M | `AC-n` list in the spec, written before code; one black-box test per criterion |
+| H | As M, plus criteria for degraded and upgrade paths and an acceptance record for manual checks with their limits |
 
 **Benefits.** Shared definition of done; scope fixed early; tests at the
 boundary survive internal refactors.
 
 **Costs.** Black-box tests are slower and need fixtures (a temporary project,
-an index). Agreement takes a round trip with the maintainer.
+an index). Agreement, when sought, takes a round trip with the person who
+owns the need.
 
 **Limitations.** Acceptance tests cover the agreed criteria only. Some
 criteria cannot be automated here (visual checks of the dashboard, behavior
@@ -86,13 +93,13 @@ limit.
 | Step | Input | Activity | Who | Output |
 |---|---|---|---|---|
 | 1. Draft criteria | Requirements, spec | Write `AC-n`: observable, one condition each, with the verification method | Contributor | Draft `AC-n` list |
-| 2. Discuss | Draft | Walk through each criterion; collect questions; add degraded paths | Contributor, maintainer | Questions, answers |
-| 3. Agree | Revised list | Maintainer accepts the list | Maintainer | Agreed `AC-n` (date in the spec) |
+| 2. Discuss | Draft | Walk through each criterion; collect questions; add degraded paths | Contributor, with the need's owner when available | Questions, answers |
+| 3. Record | Revised list | Record who reviewed the list and when, or "not reviewed yet"; ask only questions that block what is built | Contributor | `AC-n` list with its review status |
 | 4. Write acceptance tests | Agreed list | One black-box test per automatable criterion; see it fail | Contributor | Red acceptance tests |
 | 5. Plan manual checks | Non-automatable criteria | Steps, environment, expected observation | Contributor | Acceptance record draft |
 | 6. Implement | Red tests | TDD inside ([guide](tdd.md)) until the acceptance tests pass | Contributor | Green acceptance tests |
 | 7. Run manual checks | Record draft | Run, record observations and limits | Contributor | Acceptance record |
-| 8. Accept | Results | Maintainer reviews the results against the list | Maintainer | Accepted or rejected |
+| 8. Accept | Results | The PR review compares the results with the list | Reviewer, maintainer | Accepted or changes requested |
 
 **Black-box test locations [Repo].** `crates/mct-cli/tests/` (CLI, including
 `cli_mcp_parity.rs` for CLI and MCP agreement), `crates/mct-mcp-server/tests/`
@@ -106,9 +113,9 @@ the dashboard's web tests ([web-ui README](../../crates/mct-cli/web-ui/README.md
 - An acceptance test passes before implementation: the criterion is already
   met or the test does not observe it; inspect.
 
-**Changes of requirements.** Renegotiate the affected `AC-n` with the
-maintainer, record the date, then change the test. Do not change an agreed
-criterion silently in the PR.
+**Changes of requirements.** Update the affected `AC-n` with a dated note
+(and tell whoever agreed it, if anyone did), then change the test. Do not
+change a criterion silently in the PR.
 
 **Unexpected results.** A manual check that shows something outside the
 criteria (a slow page, a confusing message) goes into the acceptance record as
@@ -123,7 +130,7 @@ behalf, and its report lists every check it could not run.
 
 | Artifact | Required | Purpose |
 |---|---|---|
-| `AC-n` list | Required (M, H); one line for S | The agreed definition of done; shared with SDD success criteria |
+| `AC-n` list | M, H; one line for S | The definition of done; shared with SDD success criteria |
 | Acceptance tests | Required for automatable criteria | Executable proof at the boundary |
 | Acceptance record | When manual checks exist | What was run, on what, what it showed, its limits |
 | Results in the PR | Required | `AC-n` → test or record entry |
@@ -133,7 +140,7 @@ success criteria).
 
 ```markdown
 ## Acceptance criteria
-Agreed with <maintainer> on YYYY-MM-DD.
+Reviewed by <who> on YYYY-MM-DD | not reviewed yet.
 
 | ID | Criterion (observable at the boundary) | Verify | Status |
 |---|---|---|---|
@@ -200,9 +207,9 @@ expected (ERR-003). AC-1 as drafted would fail every run on this repository.
 
 **Acceptance tests.** Each test builds a temporary project (one valid file,
 plus one malformed file for AC-1), runs the built `mct-cli` binary, and
-asserts the exit status and output. All three fail before the flag exists
-(AC-1 and AC-2 with "unknown argument", AC-3 passes already and is kept as the
-guard it is meant to be; the PR says so).
+asserts the exit status and output. Before the flag exists, AC-1 and AC-2
+fail with "unknown argument"; AC-3 passes already and is kept as the guard it
+is meant to be, and the PR says so.
 
 **Implementation.** TDD inside: flag parsing, the failure count from the
 status report, the exit path.
@@ -224,13 +231,10 @@ PROCEDURE atdd(requirements)
     IF r has no observable condition
       move r TO design notes                        # not a criterion
 
-  REPEAT
-    questions ← review_with(maintainer, draft)
-    FOR EACH q IN questions
-      answer ← ASK maintainer q
-      revise affected criteria; record (q, answer, date)
-  UNTIL maintainer agrees draft
-  agreed ← draft WITH date
+  FOR EACH q IN questions(draft) WHERE q blocks what is built
+    answer ← ASK owner_of_need q                    # keep working on the rest
+    revise affected criteria; record (q, answer, date)
+  agreed ← draft WITH review_status                 # "<who>, <date>" OR "not reviewed yet"
 
   FOR EACH ac IN agreed WHERE ac.verify is automated
     t ← black_box_test(ac)                          # real binary or server, temp project
@@ -247,9 +251,9 @@ PROCEDURE atdd(requirements)
     record(ac, steps, expected, observation, limits)
 
   IF requirement changes during work
-    renegotiate affected ac WITH maintainer; update tests; CONTINUE
+    update affected ac WITH dated note; update tests; CONTINUE
 
-  RETURN results_table(agreed)                      # maintainer accepts or rejects
+  RETURN results_table(agreed)                      # judged in the PR review
 ```
 
 For the example: the first review loop changed AC-1 after the ERR-003
@@ -258,7 +262,8 @@ question, AC-3 was marked a guard, AC-4 is the manual entry.
 ## 7. Verification and quality
 
 **Criteria.**
-- The `AC-n` list carries an agreement date earlier than the implementation.
+- The `AC-n` list was written before the implementation and states its review
+  status truthfully.
 - Each criterion is observable at a boundary and has one verification method.
 - Each automated criterion has a black-box test seen red (or marked as a guard).
 - Each manual criterion has a record entry with build, observation and limits.
@@ -271,7 +276,7 @@ its "Not covered" section is part of the evidence.
 
 | Failure | Signal |
 |---|---|
-| Criteria written after the fact | No agreement date, or a date after the first commit |
+| Criteria written after the fact | The list first appears after the code it describes |
 | White-box "acceptance" | Tests call internal functions instead of the binary, server or HTTP endpoint |
 | Lenient verification | The verify method changed during the PR to something easier |
 | Unrun manual checks reported as done | No observation text, or text copied from the expected column |
@@ -279,7 +284,7 @@ its "Not covered" section is part of the evidence.
 ### Checklist
 
 - [ ] `AC-n` observable, one condition each, verification method fixed
-- [ ] Agreed by the maintainer before implementation (date recorded)
+- [ ] Written before implementation; review status recorded (who and date, or "not reviewed yet")
 - [ ] Degraded and upgrade paths covered (H)
 - [ ] Black-box tests red first, or marked as guards
 - [ ] Manual checks recorded with limits

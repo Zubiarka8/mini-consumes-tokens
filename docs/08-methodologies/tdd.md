@@ -18,7 +18,7 @@ refactor both new and old code **[Fact, Fowler-TDD]**.
 |---|---|---|
 | Red | Write one test for the next behavior on the test list | It compiles (or fails to compile only because the code is missing) and fails for the reason you expect |
 | Green | Write the least code that makes it pass | This test and all earlier tests pass |
-| Refactor | Improve names and structure of test and code | All tests still pass; no behavior changed |
+| Refactor (optional per cycle) | Improve names and structure of test and code | All tests still pass; no behavior changed |
 
 **What it solves.** It stops "seems right" from counting as done, keeps each
 step small enough to debug, and leaves a regression test behind for every
@@ -35,7 +35,7 @@ at the edges).
   is not TDD. TDD takes one test at a time and lets the next test be informed
   by the last one.
 - *ATDD* ([guide](atdd.md)): ATDD starts from acceptance criteria agreed with
-  the maintainer, tested at the boundary (CLI, MCP tool). TDD works below that,
+  whoever owns the need, tested at the boundary (CLI, MCP tool). TDD works below that,
   one unit behavior at a time. ATDD's outer test usually stays red while
   several TDD cycles run inside it.
 - *BDD* ([guide](bdd.md)): BDD is about shared wording for behavior. A BDD
@@ -43,11 +43,14 @@ at the edges).
 
 ## 2. Applicability
 
-**Use it** for every behavior change and every bug fix. This is the default in
-this repository: **[Repo]** "A bug fix gets a test that fails without the fix"
+**Use it** for behavior changes and bug fixes **[Rec]**. The repository rules
+are narrower: **[Repo]** "A bug fix gets a test that fails without the fix"
 ([CONTRIBUTING](../../CONTRIBUTING.md#working-on-a-change)), and the phase 2-3
-tracker lists "TDD for every defect fix and parser change"
-([tracker](../plans/2026-11-10-phase-2-3-tracker.md)).
+tracker, for the work it tracks, lists "TDD for every defect fix and parser
+change" ([tracker](../plans/2026-11-10-phase-2-3-tracker.md#rules-in-force)).
+Outside those rules, TDD is this guide's recommended default, not an
+obligation; a test written after the code is still better than none, but it
+is not TDD and must not be reported as such.
 
 **Full use is not justified** for pure documentation, formatting, a dependency
 bump with no code change, or generated bundles whose source has its own tests
@@ -160,7 +163,7 @@ it as a bug fix.
 
 **Agents.** An agent may run the whole loop. It reports the red it saw (the
 failure message) for each item in its summary, never claims a red it did not
-run, and asks the maintainer before deleting or ignoring an existing test.
+run, and explains in the PR any existing test it deletes or ignores **[Rec]**.
 
 ## 4. Artifacts
 
@@ -296,8 +299,8 @@ the second item hits `RED` with reason "case", and the refactor step extracts
 **Criteria.**
 - Every behavior in the PR has a test that fails without the change.
 - Bug fixes include a reproduction test named after the correct behavior.
-- No existing expectation changed except where a requirement changed, and the
-  PR says which requirement.
+- No existing expectation changed except where a requirement or an incorrect
+  expectation changed, and the PR says which.
 - `check.sh` is green, including the CI Clippy flags.
 
 **Evidence and its limits.** The `check.sh` summary proves the suite passes

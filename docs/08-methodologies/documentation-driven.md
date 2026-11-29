@@ -38,7 +38,7 @@ behavior at merge, and checks that keep them matched where possible.
 
 **Not to be confused with:**
 - *SDD* ([guide](sdd.md)): a spec is for builders. DocDD writes for users and
-  agents. A spec can hold the doc draft until it is approved.
+  agents. A spec can hold the doc draft until the design settles.
 - *ADRs*: an ADR explains a decision to future maintainers (Diátaxis
   "explanation"); it is not user documentation.
 - *Generated API docs*: rustdoc output documents code for Rust callers; it does
@@ -60,7 +60,7 @@ any user-visible text changes.
 |---|---|
 | S | Edit the affected doc line in the same PR; reviewer reads it first |
 | M | Doc draft (help text, tool description, usage section) in the spec; reviewed before code; final doc in the PR |
-| H | As M, plus a migration or upgrade note (for example `reinstall.sh --reindex` after a migration), and the maintainer approves the wording |
+| H | As M, plus a migration or upgrade note (for example `reinstall.sh --reindex` after a migration); the wording is reviewed with the PR |
 
 **Benefits.** Design problems found in prose; docs ready at merge; one
 vocabulary between docs, tool descriptions and tests.
@@ -86,7 +86,7 @@ review.
 | 1. Find the readers | Requirement | Who reads what: user (CLI, USAGE), agent (tool description), contributor (CONTRIBUTING) | Contributor | Reader list |
 | 2. Pick the forms | Reader list | Diátaxis form per reader; existing file to extend rather than a new one | Contributor | Doc plan |
 | 3. Draft | Doc plan | Write the doc as if the feature existed; include an example of use | Contributor | Draft (in the spec for M, H) |
-| 4. Review the draft | Draft | Can a reader use the feature from this alone? Is anything awkward to explain? | Maintainer, reviewer | Accepted draft, design changes |
+| 4. Review the draft | Draft | Can a reader use the feature from this alone? Is anything awkward to explain? A self-review is enough; share it earlier only when it raises a design question | Contributor, reviewer | Reviewed draft, design changes |
 | 5. Derive tests | Draft | Each promise in the draft becomes a test or an acceptance criterion | Contributor | Test list items |
 | 6. Implement | Tests | TDD ([guide](tdd.md)) | Contributor | Code |
 | 7. Reconcile | Code, draft | Update the draft to final; check every example runs as written | Contributor | Final docs |
@@ -219,8 +219,8 @@ PROCEDURE documentation_driven(change)
     IF uses_undefined_term(paragraph)
       RAISE "add glossary term first"
 
-  IF size ∈ {M, H}
-    REPEAT review(draft) WITH maintainer UNTIL accepted
+  self_review(draft)                                 # can a reader use it alone?
+  IF a design question blocks the draft THEN ASK maintainer
 
   promises ← sentences_that_state_behavior(draft)
   FOR EACH p IN promises
@@ -243,7 +243,7 @@ four promises became four checks, the reference table is the final doc.
 ## 7. Verification and quality
 
 **Criteria.**
-- For M and H, the draft predates the code and was reviewed.
+- For M and H, the draft predates the code and was at least self-reviewed.
 - Every behavioral sentence in the final doc has a check or is explicitly a
   limit.
 - Every command example was run, or the PR says it was not.
@@ -265,7 +265,7 @@ evidence.
 ### Checklist
 
 - [ ] Readers and Diátaxis forms chosen; existing files extended
-- [ ] Draft written before code and reviewed (M, H)
+- [ ] Draft written before code and self-reviewed (M, H)
 - [ ] Each promise mapped to a test or `AC-n`
 - [ ] Examples run as written
 - [ ] Checklists, coverage tables, tool descriptions updated in the same PR
@@ -273,7 +273,7 @@ evidence.
 
 ## 8. Relation to other methodologies
 
-- **[SDD](sdd.md)**: the draft lives in the spec until approval.
+- **[SDD](sdd.md)**: the draft lives in the spec until the design settles.
 - **[BDD](bdd.md)**: scenario wording becomes doc wording.
 - **[Design by Contract](design-by-contract.md)**: TTC `PRE`/`POST` and doc
   comments are contract and documentation at once.

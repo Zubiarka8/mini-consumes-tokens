@@ -32,6 +32,17 @@ Maintainer input is needed when a decision is genuinely outside the contributor'
 authority or a repository rule requires it; do not block independent work.
 Read only the sections relevant to the change.
 
+**Review, agreement and acceptance.** The repository requires one decision
+before work: an issue for a change to the `LanguageParser` trait, the SQLite
+schema or a published MCP tool signature
+([AGENTS.md](../../AGENTS.md#cross-cutting-changes)). Everything else is
+reviewed in the PR. When a guide says a spec, criteria, requirements, a risk
+or a wording is "agreed", "validated", "accepted" or "reviewed", record who
+reviewed it and when in the spec or PR, or write "not reviewed yet". Never
+record an approval that did not happen, and never wait for one that no rule
+requires. Ask before work only when the answer changes what you build and
+you cannot find it in the code, the docs or the sources.
+
 ## Guides
 
 | Guide | Use it when | Main artifact in this repository |
@@ -81,16 +92,18 @@ where the difference matters:
 
 | Role | Who | Responsibilities in these guides |
 |---|---|---|
-| Maintainer | The person who owns the repository | Decides matters reserved to the maintainer, resolves genuinely blocked decisions, reviews changes and authorizes merges where required |
+| Maintainer | The person who owns the repository | Answers issues for cross-cutting changes, resolves genuinely blocked decisions, reviews PRs and merges them |
 | Contributor | A person or an agent making the change | Writes the artifacts, the tests and the code, runs the checks, reports what could not be checked |
 | Reviewer | A person or an agent reading the PR | Compares the diff with the artifacts and the checklist of each applied guide |
 
 Agents follow [AGENTS.md](../../AGENTS.md) in every guide: repository content
-in English, this project's MCP tools for exploring `crates/`, an issue before a
-change to the `LanguageParser` trait, the SQLite schema or a published MCP
-tool signature, and no merge without the maintainer. When a guide reaches a
-decision that belongs to the maintainer, the agent asks and keeps working on
-what does not depend on the answer.
+in English, this project's MCP tools for exploring `crates/`, and an issue
+before a change to the `LanguageParser` trait, the SQLite schema or a
+published MCP tool signature. Agents do not merge PRs: AGENTS.md has no merge
+rule, but the [phase 2-3 tracker](../plans/2026-11-10-phase-2-3-tracker.md#rules-in-force)
+says "No hagas merges automáticos" (do not merge automatically). When a guide
+reaches a decision that belongs to the maintainer, the agent asks and keeps
+working on what does not depend on the answer.
 
 ### Sizes
 
@@ -98,7 +111,7 @@ what does not depend on the answer.
 |---|---|---|
 | S, small | One behavior, one or two files, no published contract changes, easy to revert | A line of acceptance in the PR, tests, no separate document |
 | M, medium | A new feature or a change to one crate's public behavior, several files | Consider a short spec or design doc and testable acceptance criteria |
-| H, high risk | Cross-cutting change (trait, schema, published MCP signature), hostile-input path, stored data format, security, a claim about measured performance, anything hard to revert | Consider an issue, risk record, spec or ADR and risk-first slices; follow the issue-first rule for the three cross-cutting changes named in AGENTS.md |
+| H, high risk | Cross-cutting change (trait, schema, published MCP signature), hostile-input path, stored data format, security, a claim about measured performance, anything hard to revert | Consider a risk record, spec or ADR and risk-first slices. An issue first is required only for the three cross-cutting changes named in AGENTS.md; for other H signals it is optional |
 
 A task's size is the highest size any of its signals reaches. A two-line
 change to the SQLite schema is H.
@@ -153,6 +166,7 @@ citations as unverified.
 | Diataxis | Diátaxis, <https://diataxis.fr/> | Verified: tutorials, how-to guides, reference, explanation |
 | Fairbanks | George Fairbanks, *Just Enough Software Architecture*, 2010, <https://www.georgefairbanks.com/book/> | Verified: identify and prioritize risks, select and apply techniques, evaluate risk reduction |
 | Proptest | proptest book, <https://proptest-rs.github.io/proptest/intro.html> | Verified: QuickCheck family, shrinking to a minimal failing case |
-| CargoFuzz | Rust Fuzz Book, cargo-fuzz, <https://rust-fuzz.github.io/book/cargo-fuzz.html> | Verified: a tool that invokes libFuzzer |
+| CargoFuzz | Rust Fuzz Book, cargo-fuzz, <https://rust-fuzz.github.io/book/cargo-fuzz.html> and its setup page <https://rust-fuzz.github.io/book/cargo-fuzz/setup.html> | Verified: a tool that invokes libFuzzer; "requires the nightly compiler" |
+| LibFuzzer | LLVM, "libFuzzer", <https://llvm.org/docs/LibFuzzer.html> | Verified: "an in-process, coverage-guided, evolutionary fuzzing engine"; `-max_total_time` in seconds |
 | Wayne-PBT | Hillel Wayne, "Property Tests + Contracts = Integration Tests", 2017-12-17, <https://www.hillelwayne.com/post/pbt-contracts/> | Verified: contracts serve as property-test invariants |
 | Feathers-CT | Michael Feathers, "Characterization Testing", 2016-08-08, <https://michaelfeathers.silvrback.com/characterization-testing> | Verified: document actual behavior, not wished-for behavior |

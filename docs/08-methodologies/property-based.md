@@ -11,8 +11,9 @@ class and checks it against many generated inputs. Proptest, the main Rust
 library, is "a property testing framework (i.e., the QuickCheck family)" that,
 when it finds a failure, "automatically finds the minimal test case to
 reproduce the problem" (shrinking) **[Fact, Proptest]**. Fuzzing feeds
-arbitrary bytes, guided by coverage, to find crashes; `cargo-fuzz` "is itself
-not a fuzzer, but a tool to invoke a fuzzer", libFuzzer **[Fact, CargoFuzz]**.
+arbitrary bytes to find crashes; `cargo-fuzz` "is itself not a fuzzer, but a
+tool to invoke a fuzzer", libFuzzer **[Fact, CargoFuzz]**, which is "an
+in-process, coverage-guided, evolutionary fuzzing engine" **[Fact, LibFuzzer]**.
 Contracts make good properties: "your code doesn't violate any contracts"
 counts as a property-test invariant **[Fact, Wayne-PBT]**.
 
@@ -114,7 +115,7 @@ are a smoke check, not a campaign.
 | 6. Shrink and record | Failure | Minimal input; new example test that fails; fix with [TDD](tdd.md) | Contributor | Regression test, fix |
 | 7. Keep | Green | Property tests stay in the suite; fuzz crash inputs saved | Contributor | Suite |
 
-**Commands [Fact, CargoFuzz; Repo for layout].**
+**Commands [Fact, CargoFuzz, LibFuzzer; Repo for layout].**
 
 ```sh
 cd crates/mct-lang-lua/fuzz && cargo +nightly fuzz run parse_lua -- -max_total_time=300
@@ -122,10 +123,11 @@ cargo test -p mct-index property_      # run tests whose names start with proper
 ```
 
 The `fuzz/` directory is a standalone workspace, kept out of the root
-workspace **[Repo]**. The `+nightly` above reflects common `cargo-fuzz` use
-and was not verified in this guide's sources; check the Rust Fuzz Book and the
-`fuzz-smoke` job in `.github/workflows/ci-nightly.yml` for the toolchain they
-use. The `property_` name prefix is a suggestion **[Rec]**, not an existing
+workspace **[Repo]**. `+nightly` is needed: the Rust Fuzz Book says
+cargo-fuzz "requires the nightly compiler" **[Fact, CargoFuzz]**, and the
+`fuzz-smoke` job in `.github/workflows/ci-nightly.yml` installs the `nightly`
+toolchain **[Repo]**. `-max_total_time` is in seconds **[Fact, LibFuzzer]**.
+The `property_` name prefix is a suggestion **[Rec]**, not an existing
 convention.
 
 **Decision points.**
