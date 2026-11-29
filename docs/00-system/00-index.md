@@ -39,6 +39,7 @@ Central map of this vault. Start here.
 - [[limits-spec]] — recursion/fuzzing/benchmark limits
 - [[sec-001-php-stack-overflow]] — security advisory
 - [[roadmap]] — backlog
+- [[selection-guide]] — which development methodologies a task needs; one guide per methodology in [docs/08-methodologies](../08-methodologies/README.md)
 
 ## Extension → Crate map
 
