@@ -19,7 +19,7 @@ Proposed (2026-11-29).
 - An addition starts from a short list of IDs to meet instead of five documents to reread. A missed requirement shows up as an ID that is neither applied nor marked not applicable.
 - Two places hold specs. The rule in D4 decides which one; the methodology guides point to both.
 - The capability specs describe `main` on 2026-11-29 and add no new mandatory rule. A requirement marked **[Rec]** is a recommendation until AGENTS.md or CONTRIBUTING.md adopts it.
-- The specs drift if a PR changes behavior without updating them. The status line and the "home wins" rule limit the damage; no script checks the links yet.
+- The specs drift if a PR changes behavior without updating them. The status line and the "home wins" rule limit the damage. `scripts/check-specs.py` checks links, anchors, requirement IDs, `INDEX.md` rows and change folders; it cannot tell whether a requirement still matches the code ([checks](../../../specs/README.md#checks)).
 
 ## Alternatives rejected
 - One design doc per addition in `docs/design/`: repeats the shared requirements in every doc.
@@ -27,6 +27,6 @@ Proposed (2026-11-29).
 - A `SPEC.md` and `tasks/` at the root, as the generic skills default to: no place for the shared requirements, and a second format next to `docs/design/`.
 
 ## Verification
-Links in `specs/` were checked with a local link check when the directory was added. No change spec exists yet. The first language or library addition that uses the templates is the test of D1 and D2.
+Links in `specs/` were checked with a local link check when the directory was added. `python3 scripts/check-specs.py` now repeats that check and the structural ones; run on the commit that added this directory (`2b8fe290`), it reports the link from `tasks.md` to an omitted `plan.md` that the dry run below found by hand, and three more links of the same kind. No change spec exists yet. The first language or library addition that uses the templates is the test of D1 and D2.
 
 On 2026-11-29 the templates were walked through once with an illustrative M change (reading `Directory.Packages.props` for C#), kept outside the repository and not planned work. It found a link from `tasks.md` to an omitted `plan.md`, an examples table that only fit parser output, parser-only fields marked required, and a requirement range that hid IDs from a search. The templates were changed for each. Citing every applicable ID showed six that the dry run had neither applied nor marked not applicable, which is the check D1 relies on. A real change is still the test of D1 and D2.

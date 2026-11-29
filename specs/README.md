@@ -158,6 +158,39 @@ Each of these has one home already. A spec links to it.
 When a capability spec and one of these homes disagree, the home wins and the
 spec is the one to fix.
 
+## Checks
+
+`python3 scripts/check-specs.py` checks only what the conventions in this
+directory make unambiguous. It prints one `file:line: problem` line for each
+failure and exits 1. Its tests are in `scripts/tests/test_check_specs.py`.
+
+| Check | Convention it relies on |
+|---|---|
+| Every relative link and `#anchor` in `specs/**/*.md` resolves, with the exact case of each path component, and stays inside the repository. Links inside code blocks, inline code and HTML comments are not links | GitHub renders links that way |
+| A requirement ID is defined once, as the first cell of a table row in a file under `capabilities/`, and in the file the [Requirement IDs](#requirement-ids) table names for its prefix. Every ID cited anywhere in `specs/`, comments included, is defined | [Requirement IDs](#requirement-ids) |
+| `INDEX.md` links every file under `capabilities/` and every change folder | "Every spec in this directory" ([INDEX.md](INDEX.md)) |
+| A change folder has a `spec.md` whose `Files:` line names exactly the `.md` files the folder holds. An optional file left out is fine as long as nothing links to it | [Sizes](#sizes) |
+| An optional template links only to `spec.md` | [Sizes](#sizes) |
+| A change spec's `Status:` uses one of the forms on the template's status line, and its `INDEX.md` row shows the same state | [templates/spec.md](templates/spec.md) |
+
+What it does not check, so a reviewer still does:
+
+- whether a requirement is right, and whether its Source says what it claims;
+- whether a test or command named in a Verify cell exists and checks the
+  requirement;
+- whether a capability spec still describes `main`, and its status line,
+  which has no fixed vocabulary;
+- IDs and links in files outside `specs/`, such as the methodology guides;
+- anchors GitHub derives differently from the heading text (setext headings,
+  emphasis written with underscores). The script approximates GitHub's rule.
+
+It runs on its own, like `check-parser-checklists.py`, not in
+`scripts/unix/check.sh` (the Rust gate, scoped by crate) or in CI. Adding it
+to CI changes `.github/`, which the
+[CI policy](../scripts/ci/ci_policy.toml) treats as its highest risk level,
+so that is a separate decision. **[Rec]** Run it in a PR that touches
+`specs/`, or renames a heading that `specs/` links to.
+
 ## For agents
 
 - Read this file, then only the capability spec and category file the task
