@@ -4,6 +4,13 @@ Which methodologies a task needs, in which order, and how their artifacts
 connect. Read [the overview](README.md) first for the labels, roles and sizes
 used here.
 
+This guide offers a decision aid, not a policy that creates approval gates or
+requires every listed artifact. The existing rules in AGENTS.md and
+CONTRIBUTING.md still apply. In the workflows below, gates, classifications,
+checklists and approvals are illustrative unless an existing rule or an explicit
+instruction independently requires them. Record assumptions and continue work
+that is not blocked by a genuinely unresolved decision.
+
 Developing every methodology does not mean applying every methodology. A task
 gets the ones its signals select, and nothing else. When in doubt, pick fewer
 and say in the PR what you left out and why.
@@ -14,8 +21,8 @@ Answer four questions. Write the answers in the PR description; for M and H
 tasks also in the spec.
 
 1. **Type.** Small change, new feature, bug fix, refactor, or one of these at
-   high risk. A refactor changes no behavior. A bug fix restores behavior that
-   a spec, doc or test already promised; anything else is a feature.
+   high risk. A refactor changes no behavior. A bug fix addresses unintended behavior; an existing spec, doc or test can
+   establish intent, but their absence does not automatically make it a feature.
 2. **Size.** S, M or H from the [size table](README.md#sizes). The highest
    signal wins.
 3. **Signals.** Which of the triggers in the table below are present.
@@ -24,7 +31,7 @@ tasks also in the spec.
 
 ## 2. Selection matrix
 
-**Base set by type** (always applied for that type):
+**Suggested starting set by type** (adapt to the change):
 
 | Type | Base set |
 |---|---|
@@ -34,7 +41,7 @@ tasks also in the spec.
 | Refactor | Characterization tests ([TDD](tdd.md#refactoring-and-characterization-tests)) before the change, [DDD](domain-driven-design.md) when names or boundaries move |
 | High risk (H) | [Risk-driven](risk-driven.md) first, then [SDD](sdd.md) with an ADR, then the type's base set |
 
-**Triggers that add a methodology** (any type, any size):
+**Signals for considering a methodology** (any type, any size):
 
 | Signal in the task | Add | Why |
 |---|---|---|
@@ -92,7 +99,7 @@ PROCEDURE select_methodologies(task)
 
   remove_duplicates(selected)
   IF count(selected) > 4 AND size ≠ H
-    ASK maintainer "is this task really M, or should it be split?"
+    reconsider scope and whether the task should be split; ask only if a decision is blocked
 
   RETURN selected IN canonical_order, size, reasons
 
@@ -122,8 +129,8 @@ steps reference the guide that owns the detail.
 5. Done when the acceptance line holds, the test exists and fails without the
    change, and the checks are green.
 
-**Escalate** to the feature flow when the change grows past two files, or to
-the high-risk flow when any H signal appears.
+Reassess scope and risk when the change grows; file count alone does not
+require escalation.
 
 ### 4.2 New feature (M)
 
