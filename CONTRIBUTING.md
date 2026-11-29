@@ -41,16 +41,16 @@ The dashboard front end has its own tests. See [`crates/mct-cli/web-ui/README.md
 4. Open the pull request with `scripts/unix/publish-branch.sh <branch>`. `scripts/unix/pr-body.sh` drafts a description whose verification section comes from your last `check.sh` run.
 5. When the branch is merged, remove its worktree.
 
-Repository content (code, comments, docs, commit messages, issues and pull requests) is written in English. The full working rules are in [`rules.md`](rules.md). Security reports go through [SECURITY.md](SECURITY.md), not a public issue.
+Repository content (code, comments, docs, commit messages, issues and pull requests) is written in English. The full working rules are in [`AGENTS.md`](AGENTS.md). Security reports go through [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Working with an AI assistant
 
-Any editor or assistant works, and none is required. The project rules for agents live in one file, [rules.md](rules.md). It covers the English-only rule, how to explore this repository's source with its own MCP tools, the build and check commands, and the architecture rules. Longer references are in [docs/07-agents/](docs/07-agents/) and an agent opens them only when it needs them.
+Any editor or assistant works, and none is required. The project rules for agents live in one file, [AGENTS.md](AGENTS.md). It covers the English-only rule, how to explore this repository's source with its own MCP tools, the build and check commands, and the architecture rules. Longer references are in [docs/07-agents/](docs/07-agents/) and an agent opens them only when it needs them.
 
-- `AGENTS.md` and `CLAUDE.md` in the repository root are one-line pointers to `rules.md`. Codex reads `AGENTS.md` and Claude Code reads `CLAUDE.md`. Check your tool's documentation for the instruction file it loads, since some tools also read `AGENTS.md`.
-- If your tool reads another file (for example `.cursorrules`, `.github/copilot-instructions.md` or `GEMINI.md`), keep that file to a pointer too, along the lines of "Read `rules.md` at the start of each session". Do not copy rules into it. Copies drift, and `rules.md` stays the single source of truth.
-- Change a rule in `rules.md`, never in a pointer file. Keep `rules.md` short: it is read at the start of every session, so put long reference material in `docs/07-agents/` and link to it.
-- For instructions that apply only to your checkout, use a `LOCAL_INSTRUCTIONS.md`. It is optional, it never blocks a contribution, and it cannot override `rules.md`.
+- Codex and other tools read `AGENTS.md` directly. `CLAUDE.md` in the repository root is a one-line pointer to `AGENTS.md`, because Claude Code reads `CLAUDE.md`. Check your tool's documentation for the instruction file it loads.
+- If your tool reads another file (for example `.cursorrules`, `.github/copilot-instructions.md` or `GEMINI.md`), keep that file to a pointer too, along the lines of "Read `AGENTS.md` at the start of each session". Do not copy rules into it. Copies drift, and `AGENTS.md` stays the single source of truth.
+- Change a rule in `AGENTS.md`, never in a pointer file. Keep `AGENTS.md` short: it is read at the start of every session, so put long reference material in `docs/07-agents/` and link to it.
+- For instructions that apply only to your checkout, use a `LOCAL_INSTRUCTIONS.md`. It is optional, it never blocks a contribution, and it cannot override `AGENTS.md`.
 - Do not put personal model choices, subscription limits or private agent state in shared files.
 
 ## What is already implemented

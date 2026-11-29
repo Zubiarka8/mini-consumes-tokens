@@ -8,7 +8,7 @@ Accepted (2026-10-10). Issue: [#165](https://github.com/Zubiarka8/mini-consumes-
 - `SymbolKind` has 14 values and `RelationKind` has 5. Both are stored as TEXT (`symbol_kind_str`/`relation_kind_str`) and read back as plain strings. `kind_heading` falls back to `"<kind>s"`, and the `kind` param of `list_symbols` is a free string (`find_symbol` and `search_symbols` have none). A new kind needs no SQL migration, but MCP clients can see it.
 - Precedents already in the code: `manifests.rs` matches file names in `mct-index` and parses `package.json`/`Cargo.toml` with serde/toml, outside `LanguageParser`. HTML `class` → CSS `Rule` sets `RelationTarget.language`. Every source read is capped by `read_repository_file` (16 MiB, `MCT_MAX_FILE_BYTES`). `index_file` stores only canonical paths inside the root.
 - Lang crates depend on sibling lang crates only as dev-dependencies, for integration tests (`mct-lang-html` → `mct-lang-css`, `mct-lang-xaml` → `mct-lang-csharp`).
-- The schema has 10 migrations. A newer migration count stops an older binary at startup (`CONNECTION_CLOSED`, see [rules.md](../../../rules.md#dogfooding-exploring-this-repositorys-source)).
+- The schema has 10 migrations. A newer migration count stops an older binary at startup (`CONNECTION_CLOSED`, see [AGENTS.md](../../../AGENTS.md#dogfooding-exploring-this-repositorys-source)).
 
 ## Decision
 
@@ -87,7 +87,7 @@ No new tools. The only signature change lands in P0b.
 | `build_context_pack` | New role values `asset` (assets the packed symbol or its callees reference), `style` (CSS `rule`s referenced), `package` (manifest dependencies matching the file's bare imports) | P6 | Role names are free text in both text and TOON. Same columns. |
 | `list_symbols` | The accessibility report is `list_symbols(path, kind="finding")`. Finding names: `pointer-without-keyboard`, `motion-without-reduced-motion`, `pointer-without-touch`. | P7 | No param change. One description line naming the findings. Limits go in the js-ts parser spec. |
 
-*Why:* rules.md keeps the tool count small. Every change is either additive or a new row value in an existing shape.
+*Why:* AGENTS.md keeps the tool count small. Every change is either additive or a new row value in an existing shape.
 
 ### D6 Shared fixture
 `crates/mct-mcp-server/tests/fixtures/portfolio-3d-app/`. P0b creates the part marked P0b. Each phase adds only its own files and at least one case in a new `crates/mct-eval/suite-portfolio-3d.json` (own baseline). P0b teaches `mct-eval` to run that second suite (dev-only crate).

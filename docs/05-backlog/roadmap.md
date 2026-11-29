@@ -33,7 +33,7 @@ Ordered in [ADR-025](../01-architecture/adrs/025-prioritized-improvement-candida
 - [ ] **1. Secret exclusions for Ruby, PHP and Swift:** `wp-config.php`, `config/database.php`, `config/master.key`, `config/credentials.yml.enc`, `*.xcconfig`, `GoogleService-Info.plist` (`crates/mct-index/src/exclude.rs`). Highest priority.
 - [ ] **2. Relation resolution state in tool output:** confirm every relation tool shows `resolved`, `ambiguous` or `unresolved`, and document the meaning.
 - [ ] **3. `mct-cli report`:** one architecture report combining most-used symbols, import cycles, duplicates and dead-code candidates. Reuse the existing modules; avoid duplicating the web overview.
-- [ ] **4. Instruction-file installer:** idempotent, delimited block for `AGENTS.md` and `CLAUDE.md` pointing to `rules.md`. Must never delete user content.
+- [ ] **4. Instruction-file installer:** idempotent, delimited block for `CLAUDE.md` and other instruction files pointing to `AGENTS.md`. Must never delete user content.
 - [ ] **5. Query log and token-savings tracking:** metadata only, never source text. Covers the observability item above.
 - [ ] **6. `NOTE`, `WHY` and `TODO` annotations** queryable from `find_symbol` and `build_context_pack`. Schema change; issue first.
 - [ ] **7. Module community detection.** Deferred; needs a deterministic algorithm.

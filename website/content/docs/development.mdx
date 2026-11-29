@@ -43,8 +43,8 @@ Each tool needs a description block in `tools.ttc` and wiring in several places.
 
 ## Working with an AI assistant
 
-`rules.md` at the repository root is the single source of rules for AI assistants. It holds the architecture limits, the commands and the rule to explore this repository through its own MCP tools instead of grepping `crates/`.
+`AGENTS.md` at the repository root is the single source of rules for AI assistants. It holds the architecture limits, the commands and the rule to explore this repository through its own MCP tools instead of grepping `crates/`.
 
-Point your tool at it and do not copy rules into the tool's own file. `AGENTS.md` and `CLAUDE.md` are one-line pointers to `rules.md`. For Cursor, Copilot or any other tool, make its rules file say to read `rules.md` at the start of each session. Put personal notes that do not belong to the project in `LOCAL_INSTRUCTIONS.md`.
+Point your tool at it and do not copy rules into the tool's own file. `CLAUDE.md` is a one-line pointer to `AGENTS.md`. For Cursor, Copilot or any other tool, make its rules file say to read `AGENTS.md` at the start of each session. Put personal notes that do not belong to the project in `LOCAL_INSTRUCTIONS.md`.
 
 Data that agents, scripts or reports produce or read uses TOON, not JSON, unless an outside format such as `.mcp.json` requires JSON. The MCP tools take `format: toon`.

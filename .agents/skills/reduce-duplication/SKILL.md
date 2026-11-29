@@ -28,12 +28,12 @@ This repository is a Rust workspace organized around strict crate boundaries:
 - `mct-mcp-server` exposes MCP tools and composes the index and language registry.
 - `mct-cli` owns command-line workflows; `mct-eval` owns development-only quality evaluation.
 
-Treat `rules.md` as authoritative. In particular, changing `LanguageParser`, the SQLite schema, or a published MCP tool signature is a cross-cutting change that requires an issue first. Do not use a shared helper to blur crate ownership or create a dependency in the wrong direction.
+Treat `AGENTS.md` as authoritative. In particular, changing `LanguageParser`, the SQLite schema, or a published MCP tool signature is a cross-cutting change that requires an issue first. Do not use a shared helper to blur crate ownership or create a dependency in the wrong direction.
 
 ## Workflow
 
 1. **Preserve the starting state.** Inspect the current branch and working tree. Do not overwrite, revert, stage, or reformat unrelated work. Keep changes limited to the requested scope.
-2. **Explore with project tools.** For source-code discovery, follow the dogfooding rules in `rules.md`: use this project's MCP tools and `mct-cli`, not broad shell searches or file dumps. Start with `get_project_overview` or `get_file_tree` when needed, then use `list_symbols`, `get_file_skeleton`, `build_context_pack`, and relation tools to inspect candidates. Use `batch` for known independent lookups. Read files only as needed for editing or when the project rules allow it.
+2. **Explore with project tools.** For source-code discovery, follow the dogfooding rules in `AGENTS.md`: use this project's MCP tools and `mct-cli`, not broad shell searches or file dumps. Start with `get_project_overview` or `get_file_tree` when needed, then use `list_symbols`, `get_file_skeleton`, `build_context_pack`, and relation tools to inspect candidates. Use `batch` for known independent lookups. Read files only as needed for editing or when the project rules allow it.
 3. **Check index reliability.** Use `get_indexing_status` before relying on indexed results. If the index is stale or its freshness cannot be established without writes, report that limitation. Do not reindex or mutate the index unless the user authorizes it.
 4. **Inventory candidates before editing.** Look for repeated blocks, near-identical functions, parallel match logic, and repeated validation or formatting. Record each candidate's locations, behavior, callers, and apparent ownership.
 5. **Classify the repetition.** Call it genuine duplication only when the copies encode the same rule and are expected to change together. Use code behavior, requirements, call relationships, and available history as evidence; history is useful but not mandatory or conclusive. Treat similar-looking code as coincidental when its owners or reasons to change differ. State uncertainty instead of guessing.
@@ -47,14 +47,14 @@ Treat `rules.md` as authoritative. In particular, changing `LanguageParser`, the
    - `scripts/unix/corpus-report.sh <lang>` (or `scripts/windows/corpus-report.ps1`) only when a parser change affects that language's long-fixture corpus and the user has asked for the corresponding check. Do not use `--bless` or `--update-progress` as part of a behavior-preserving refactor without explicit authorization.
    - `scripts/unix/new-tool-check.sh` and `scripts/unix/new-language-check.sh` (and their Windows counterparts) are for adding a tool or language, not routine deduplication. If the proposed extraction starts to require either workflow, stop and reassess scope and architecture.
 
-   Follow `rules.md` and the user's verification request if they differ from these examples. Do not add or run tests, builds, benchmarks, or other checks unless the user asks for verification. Report exact commands and outcomes; never claim an unrun check passed.
+   Follow `AGENTS.md` and the user's verification request if they differ from these examples. Do not add or run tests, builds, benchmarks, or other checks unless the user asks for verification. Report exact commands and outcomes; never claim an unrun check passed.
 10. **Review the resulting diff.** Confirm that only the intended files changed, no unrelated work was disturbed, the abstraction stays within the correct crate boundary, and the moved code preserves each caller's behavior.
 
 ## Constraints
 
 - Do not make behavior changes as part of a duplication-only refactor.
 - Do not merge coincidental duplication; briefly explain why it should stay separate.
-- Do not modify public MCP signatures, `LanguageParser`, or the SQLite schema as a drive-by refactor. Follow the issue-first rule in `rules.md`.
+- Do not modify public MCP signatures, `LanguageParser`, or the SQLite schema as a drive-by refactor. Follow the issue-first rule in `AGENTS.md`.
 - Never introduce `unwrap()` or `panic!` on paths that process repository input. Parsers handle arbitrary third-party source.
 - Avoid unrelated cleanup, formatting churn, dependency changes, and scope expansion.
 - Write all repository content in English, including identifiers, comments, and documentation.

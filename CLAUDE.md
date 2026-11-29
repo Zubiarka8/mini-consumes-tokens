@@ -1,1 +1,1 @@
-Read [rules.md](rules.md) at the start of each session. It is short on purpose. Open the files in [docs/07-agents/](docs/07-agents/) only when a task needs them (MCP tools reference, troubleshooting). Do not copy rules into this file.
+Read [AGENTS.md](AGENTS.md) at the start of each session. It is short on purpose. Open the files in [docs/07-agents/](docs/07-agents/) only when a task needs them (MCP tools reference, troubleshooting). Do not copy rules into this file.
