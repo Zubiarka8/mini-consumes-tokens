@@ -14,6 +14,15 @@ The MCP server keeps the index up to date by itself:
 
 Only changed files are parsed again. A file counts as changed when its **content** changes, not its modification date, so `touch` alone does nothing.
 
+### What the background watcher also does
+
+- **Periodic reconciliation.** While the watcher runs, every **5 minutes** the server also compares the whole project with the index, to catch any change the watcher did not report. Change the interval with `--reconcile-interval-seconds` or `MCT_REINDEX_RECONCILE_SECS` (minimum 60).
+- **Sleeping when idle.** `--maintenance-idle 10m` stops the watcher and the periodic scan after 10 minutes without a request that uses the index. The next request waits for one reconciliation before it is answered. It is off by default.
+- **Exiting when idle.** `--exit-idle 30m` ends the server process after that much idle time. Most clients don't restart a server that has exited, so only use it if your client reconnects. It is off by default.
+- **Ignore rules.** Editing `.mctignore` or `.gitignore` is picked up by the server right away; it reloads the rules and reindexes. See [Excluding files](/docs/exclusion#when-changes-take-effect).
+
+All of these are listed in [Environment and options](/docs/options#mct-mcp-server-flags).
+
 ## Reindexing by hand
 
 You only need to reindex by hand when:

@@ -1,0 +1,108 @@
+---
+title: Environment and options
+description: Every server flag and environment variable, their defaults, and what each folder in .mct-index holds.
+---
+
+Most people never set anything here. The defaults work for an interactive session on one project. This page is the reference for the cases that need a change: a large repository, a slow disk, a CI run, or a semantic-search model.
+
+Precedence is the same everywhere: a command-line flag wins over an environment variable, and an environment variable wins over the default.
+
+## `mct-mcp-server` flags
+
+Your client passes these after the command (see [AI clients](/docs/clients)).
+
+| Flag | Meaning | Default |
+| --- | --- | --- |
+| `--root <PATH>` | Project to index. Use an absolute path. | the current directory |
+| `--reindex-delay <VALUE>` | Quiet time without file changes before the index updates itself. Presets `15s`, `30s`, `45s`, `1m`. Custom `<N>s`, `<N>m` or `<N>ms`, for example `90s`, `2m`, `500ms`. `off` disables automatic updates. Conflicts with `--reindex-debounce-ms`. | `15s` |
+| `--reindex-debounce-ms <MS>` | The same delay in milliseconds. `0` turns the background watcher off, restoring the startup-only behavior. | `15000` |
+| `--reconcile-interval-seconds <S>` | While the watcher runs, how often a full scan of the project checks for changes the watcher missed. Minimum 60. | `300` |
+| `--maintenance-idle <VALUE>` | Put background maintenance to sleep after this long without an index-using request. The watcher and the periodic scan stop, and the next request waits for one reconciliation. | `off` |
+| `--exit-idle <VALUE>` | Exit the whole process after this long without an index-using request. Most clients do not restart a server that has exited, so use this only if your client reconnects. | `off` |
+| `--no-obsidian` | Don't regenerate the Obsidian vault after each reindex. | vault written |
+| `--rebuild-embeddings` | Reindex, drop every stored embedding, embed every symbol again with the build's model, and exit without serving. Needs the `semantic` build. | off |
+
+`--help` on `mct-mcp-server` prints the same list.
+
+## Environment variables
+
+### Indexing and the server
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `MCT_REINDEX_DEBOUNCE_MS` | Same as `--reindex-debounce-ms`. | `15000` |
+| `MCT_REINDEX_RECONCILE_SECS` | Same as `--reconcile-interval-seconds`. An invalid value uses the default. | `300` |
+| `MCT_MAINTENANCE_IDLE` | Same as `--maintenance-idle`. | `off` |
+| `MCT_EXIT_IDLE` | Same as `--exit-idle`. | `off` |
+| `MCT_MAX_FILE_BYTES` | Largest file the indexer reads, in bytes. Larger files are not read. | 16 MiB |
+| `MCT_INDEX_WORKERS` | Threads that parse files during indexing. `1` parses on the writing thread. | the machine's cores, up to 8 |
+| `MCT_TOOL_ATTENTION` | Set to `1` to list only `select_tools` first. See [MCP tools](/docs/tools#select_tools). | off |
+| `RUST_LOG` | Log level. Logs go to stderr, for example `RUST_LOG=debug mct-mcp-server --root .`. | unset |
+
+### Query cache
+
+These only tune the cache of `search_symbols_like` and `hybrid_search_like`. Almost nobody needs them.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `MCT_CACHE` | `off` turns every cache off. | on |
+| `MCT_SEMANTIC_CACHE` | `off` keeps only the exact cache, with no "similar question" matching. | on |
+| `MCT_CACHE_THRESHOLD` | How similar a question must be (0.5 to 1.0) to reuse an answer. | `0.95` |
+| `MCT_CACHE_MARGIN` | The smallest gap between the best and second-best match. | `0.02` |
+| `MCT_CACHE_RESPONSE` | `reference` (a short note) or `full` (always repeat the answer). | `reference` |
+| `MCT_CACHE_MAX_ENTRIES` | Entries kept before the oldest is dropped. | `256` |
+
+### Semantic search
+
+Only used by a build with the `semantic` feature. See [Semantic search](#semantic-search) below.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `MCT_EMBEDDING_MODEL` | Which embedding model to use. One of the names in the table below. | `bge-small-en-v1.5` |
+| `FASTEMBED_CACHE_DIR` | Where the downloaded model is kept. | `<root>/.mct-index/models` |
+
+### Installing
+
+| Variable | Meaning |
+| --- | --- |
+| `INSTALL_DIR` | Install folder for the macOS and Linux installer. Set it on `bash`, not on `curl`: `curl ... \| INSTALL_DIR=/usr/local/bin bash`. |
+| `MCT_INSTALL_DIR` | Install folder for the Windows installer. |
+
+## Semantic search [#semantic-search]
+
+[`hybrid_search_like`](/docs/tools#hybrid_search_like) and [`semantic_search`](/docs/tools#semantic_search) use embeddings only when the server is built with the `semantic` feature:
+
+```bash
+cargo install --path crates/mct-mcp-server --features semantic
+```
+
+Release binaries don't include it. Without the feature, quoted exact-phrase searches still work, and the other searches fall back to words only and say so.
+
+The model is downloaded on first use and loaded lazily, so a session that never asks for semantic search never pays for it. Symbol names are embedded locally and never leave the machine. The available models:
+
+| `MCT_EMBEDDING_MODEL` | Notes |
+| --- | --- |
+| `bge-small-en-v1.5` | Default. 384 dimensions. |
+| `all-MiniLM-L6-v2` | |
+| `all-MiniLM-L12-v2` | |
+| `snowflake-arctic-embed-xs` | |
+| `jina-embeddings-v2-base-code` | |
+
+Each stored vector remembers the model that made it. After you change `MCT_EMBEDDING_MODEL`, run `mct-mcp-server --rebuild-embeddings` to embed every symbol again with the new model.
+
+## What is in `.mct-index`
+
+Everything under `<root>/.mct-index/` is derived from your source, except the review decisions. `.mct-index/` is excluded from indexing and should be kept out of git ([`git-exclusions-init`](/docs/cli#git-exclusions-init)).
+
+| Path | What it is | Can it be deleted? |
+| --- | --- | --- |
+| `index.sqlite3` | The index. See [Database schema](/docs/schema). | Yes. It is rebuilt on the next start. |
+| `obsidian/` | The Obsidian vault. | Yes. `init` and `reindex` write it again. |
+| `dead-code-report.csv` | The last `dead-code` report. | Yes. |
+| `web-port`, `web-settings.json` | The dashboard's remembered port and its settings. | Yes, but the settings are lost. |
+| `review-decisions.toon`, `finding-numbers.tsv` | Your review decisions in the dashboard, and the numbers given to findings. | **No.** They cannot be rebuilt. `clean --all` keeps them unless you pass `--include-reviews`. |
+| `errors/` | A local log of tool failures and refusals, one small file per occurrence. Best effort. | Yes. |
+| `models/` | The downloaded embedding model. | Yes. It is downloaded again. |
+| lock files | Coordination between the server, the dashboard and the CLI. | Never remove them while a process is running. |
+
+Use [`mct-cli clean`](/docs/cli#clean) to see how much each one takes before you delete anything.

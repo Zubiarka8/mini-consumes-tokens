@@ -197,12 +197,17 @@ enum Command {
     /// tool is called with `--args`. With several roots the call runs on each
     /// and every result is labelled `== <root> ==`; a failure on one root is
     /// reported and the rest still run, then the exit status is non-zero.
-    /// Tool names: `list_symbols`, `get_file_skeleton`, `get_project_overview`,
-    /// `get_file_tree`, `find_symbol`, `search_symbols`, `hybrid_search`,
-    /// `find_references`, `find_calls`, `find_callers`, `impact_analysis`,
-    /// `build_context_pack`, `find_dead_code`, `batch`, `get_indexing_status`,
-    /// `reindex`. Add `"format":"toon"` to `--args` where a tool supports it
-    /// for the most compact output.
+    /// Tool names: `list_symbols`, `find_symbol`, `search_symbols_like`,
+    /// `hybrid_search_like`, `semantic_search`, `search_symbols` (deprecated),
+    /// `hybrid_search` (deprecated), `find_references`, `find_calls`,
+    /// `find_callers`, `impact_analysis`, `diff_impact`, `build_context_pack`,
+    /// `find_path`, `find_tests`, `type_hierarchy`, `reindex`,
+    /// `get_indexing_status`, `get_file_skeleton`, `get_project_overview`,
+    /// `find_dead_code`, `find_duplicate_code`, `get_dependency_graph`,
+    /// `get_file_tree`, `find_files`, `discover_tool_categories`,
+    /// `get_tool_schema`, `batch`, `select_tools` (only with
+    /// `MCT_TOOL_ATTENTION=1`). Add `"format":"toon"` to `--args` where a tool
+    /// supports it for the most compact output.
     #[command(
         after_help = "Examples:\n  cargo run -p mct-cli -- --root . call --tool get_indexing_status\n  cargo run -p mct-cli -- --root . call --tool list_symbols --args '{\"path\":\"src/main.rs\"}'\n  cargo run -p mct-cli -- --root . call --tool find_symbol --args-file query.json --json\n  echo '{\"symbol\":\"main\"}' | cargo run -p mct-cli -- --roots ../a,../b call --tool build_context_pack --args -"
     )]
@@ -233,15 +238,17 @@ enum Command {
     /// or on its own to check whether the index looks stale.
     #[command(after_help = "Example:\n  cargo run -p mct-cli -- --root . status")]
     Status,
-    /// Write (or update) `.mcp.json` so an MCP client can launch this server.
+    /// Write (or update) the MCP server entry of each AI agent you use.
     ///
-    /// Writes (or updates) `.mcp.json` at the project root so Claude Code
-    /// (or any other client reading that file) can launch `mct-mcp-server`
-    /// for this project. Merges into an existing file instead of
-    /// overwriting it, so other servers already configured there are left
+    /// Launches `mct-mcp-server` for this project from each detected client:
+    /// `.mcp.json` at the project root (Claude Code, GitHub Copilot, and the
+    /// legacy default when no agent is detected), `.cursor/mcp.json` (Cursor),
+    /// `opencode.json` (OpenCode), and with `--global` the user-level
+    /// `~/.codex/config.toml` (Codex). Every file is merged into, never
+    /// overwritten, so other servers already configured there are left
     /// untouched.
     #[command(
-        after_help = "Examples:\n  cargo run -p mct-cli -- --root . mcp-register\n  cargo run -p mct-cli -- --root . mcp-register --name my-project\n  cargo run -p mct-cli -- --root . mcp-register --reindex-delay 30s\n  cargo run -p mct-cli -- --root . mcp-register --reindex-delay off"
+        after_help = "Examples:\n  cargo run -p mct-cli -- --root . mcp-register\n  cargo run -p mct-cli -- --root . mcp-register --name my-project\n  cargo run -p mct-cli -- --root . mcp-register --reindex-delay 30s\n  cargo run -p mct-cli -- --root . mcp-register --reindex-delay off\n  cargo run -p mct-cli -- --root . mcp-register --agent claude,cursor --dry-run\n  cargo run -p mct-cli -- --root . mcp-register --agent codex --global"
     )]
     McpRegister {
         /// Server name (the key under `mcpServers`). Defaults to the root
@@ -255,13 +262,16 @@ enum Command {
         /// by later `mcp-register` runs that omit the flag.
         #[arg(long, value_name = "VALUE", value_parser = parse_reindex_delay)]
         reindex_delay: Option<String>,
-        /// Agents to configure: claude, codex, cursor, copilot, opencode.
+        /// Register only these agents (claude, codex, cursor, copilot,
+        /// opencode), comma-separated, instead of the ones detected.
         #[arg(long, value_delimiter = ',')]
         agent: Vec<String>,
-        /// Allow registration in Codex's user-level configuration.
+        /// Also write the user-level configuration: Codex's
+        /// `~/.codex/config.toml`.
         #[arg(long)]
         global: bool,
-        /// Show planned changes without writing files.
+        /// Print what was detected and which files would change, and write
+        /// nothing.
         #[arg(long)]
         dry_run: bool,
     },

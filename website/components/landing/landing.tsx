@@ -26,18 +26,18 @@ const subscribe = () => () => {};
 const repository = "https://github.com/Zubiarka8/mini-consumes-tokens";
 // Each FAQ answer points at the docs section that explains it in depth.
 const faqDocs = [
-  "/docs/schema/#overview",
-  "/docs/clients/",
+  "/docs/options/#what-is-in-mct-index",
+  "/docs/clients/#register-automatically",
   "/docs/limitations/",
-  "/docs/managing/#usually-you-do-nothing",
+  "/docs/managing/#what-the-background-watcher-also-does",
   "/docs/tools/#which-tool-for-which-question",
   "/docs/architecture/#language-crates",
   "/docs/installation/",
   "/docs/exclusion/#your-own-rules-mctignore",
-  "/docs/tools/#hybrid_search_like",
+  "/docs/options/#semantic-search",
   null,
-  "/docs/cli/#commands-at-a-glance",
-  "/docs/cli/#commands-at-a-glance",
+  "/docs/usage/#obsidian",
+  "/docs/dashboard/#pages",
 ];
 function DocsLink({
   children,

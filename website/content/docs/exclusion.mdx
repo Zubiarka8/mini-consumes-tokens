@@ -21,8 +21,10 @@ These are skipped in every project, at any depth. They live in `crates/mct-index
 | Java / Gradle | `gradle.properties` | |
 | Go config | `*.env.local`, `config/secrets.yaml` | |
 | Dependencies | | `node_modules/`, `vendor/` |
-| Git and build output | | `.git/`, `target/` |
+| Git and build output | | `.git/`, `target/`, `.next/` (Next.js output), `.godot/` (Godot's editor cache) |
 | Tool state | | `.mct-index/`, `.claude/`, `.claude-index/`, `.ccm-index/` |
+
+`.claude/` holds agent worktrees, which are full copies of the project. Indexing them would count every symbol two or three times, so it is excluded by default.
 
 <Callout type="info">
   Nothing in `.mctignore` can bring these back. A `!` line only re-includes what an earlier line of your own file excluded.
@@ -34,7 +36,10 @@ Create the file with comments that explain the syntax:
 
 ```bash
 mct-cli --root . init-mctignore
+mct-cli --root . init-mctignore --generated   # also add the generated-folders preset
 ```
+
+The starter file already contains `@import-gitignore` on its own line, so everything your `.gitignore` excludes is excluded too. Comment that line out to turn it off. You can also edit the file in the dashboard, on the Files page.
 
 Or write it by hand. Example:
 
@@ -86,7 +91,7 @@ docs/*
 
 ### Reusing `.gitignore`
 
-`@import-gitignore` (or `mct-cli init-mctignore --import-gitignore`) adds every line of `.gitignore`, `!` lines included, at the place where the directive stands. Without the directive, `.gitignore` is never read. If `.gitignore` doesn't exist, the line does nothing.
+`@import-gitignore` adds every line of `.gitignore`, `!` lines included, at the place where the directive stands. Without the directive, `.gitignore` is never read. If `.gitignore` doesn't exist, the line does nothing. Nested `.gitignore` files are included too. `mct-cli init-mctignore --import-gitignore` adds the directive to an existing file.
 
 ## When changes take effect
 

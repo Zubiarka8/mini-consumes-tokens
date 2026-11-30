@@ -3,7 +3,7 @@ title: The CLI
 description: Every mct-cli command, what it is for, and what it prints.
 ---
 
-`mct-cli` builds and inspects the index from a terminal. You don't need it for daily use: the MCP server indexes the project by itself when your client starts it. Use the CLI to build the index the first time, to check it, or from scripts and CI.
+`mct-cli` builds and inspects the index from a terminal. You don't need it for daily use: the MCP server indexes the project by itself when your client starts it. Use the CLI to build the index the first time, to check it, to answer a question without an assistant, or from scripts and CI.
 
 ```bash
 mct-cli [--root <PATH>] <COMMAND> [OPTIONS]
@@ -11,11 +11,11 @@ mct-cli [--root <PATH>] <COMMAND> [OPTIONS]
 
 | Option | Meaning |
 | --- | --- |
-| `--root <PATH>` | Project to work on. Defaults to the current directory. For `init` and `call`, repeat the flag or use `--roots a,b` for multiple projects. |
+| `--root <PATH>` | Project to work on. Defaults to the current directory. `init` and `call` also accept several roots: repeat the flag or use `--roots a,b`. |
 | `-v`, `--version` | Print the version. |
-| `-h`, `--help` | Print help. `mct-cli <command> --help` shows a command's own help and examples. |
+| `-h`, `--help` | Print help. `mct-cli <command> --help` shows a command's own options and examples. |
 
-The index always lives in `<root>/.mct-index/index.sqlite3`. The path can't be changed.
+The index always lives in `<root>/.mct-index/index.sqlite3`. The path can't be changed. Everything else the tools write (the Obsidian vault, reports, review decisions, the dashboard's settings) also lives in `.mct-index/`. See [Environment and options](/docs/options#what-is-in-mct-index).
 
 ## Commands at a glance
 
@@ -24,34 +24,44 @@ The index always lives in `<root>/.mct-index/index.sqlite3`. The path can't be c
 | [`init`](#init) | Build the index for the first time | writes |
 | [`reindex`](#reindex) | Update the index after changes | writes |
 | [`status`](#status) | Show what is indexed and what failed | opens; may create or migrate |
-| [`mcp-register`](#mcp-register) | Add the server to `.mcp.json` | no |
+| [`impact`](#impact) | What a Git change touches, with callers and tests | refreshes, then reads |
+| [`compare-index`](#compare-index) | Diff two index databases of the project | reads both, writes neither |
+| [`duplicates`](#duplicates) | Report candidate duplicate functions and methods | reads |
+| [`dead-code`](#dead-code) | Write a CSV of possibly unused symbols | reads |
+| [`files`](#files) | List files by path, name, category or format | reads |
+| [`call`](#call) | Run one MCP tool once and print its result | refreshes, then reads |
+| [`probe`](#probe) | Parse files without indexing them, to debug a parser | no |
+| [`obsidian`](#obsidian) | Regenerate the Obsidian vault from an existing index | opens; may migrate |
+| [`web`](#web) | Serve the local dashboard | refreshes while it runs |
+| [`mcp-register`](#mcp-register) | Write the server entry for your AI clients | no |
+| [`skills-register`](#skills-register) | Install the bundled `mct-*` skills for your AI clients | no |
 | [`init-mctignore`](#init-mctignore) | Create a starter `.mctignore` | no |
 | [`git-exclusions-init`](#git-exclusions-init) | Add `.mct-index/` to `.gitignore` | no |
-| [`dead-code`](#dead-code) | Write a CSV of possibly unused symbols | reads |
-| [`probe`](#probe) | Parse files without indexing them, to debug a parser | no |
-| `obsidian` | Regenerate the vault from an existing index | opens; may migrate |
-| [`web`](/docs/dashboard) | Serve the local dashboard | reads existing index |
-| `call` | Reindex and call an MCP tool once | writes |
-| `duplicates` | Report candidate duplicate functions | reads existing index |
-| `update` | Update the binaries from the latest release | no |
+| [`clean`](#clean) | Report or reclaim the storage of `.mct-index/` | takes the maintainer lease when applied |
+| [`update`](#update) | Update both binaries to the latest release | no |
 
-Commands marked "no" never create `.mct-index/`. Run `mct-cli <command> --help` for the full options of each command.
+Commands marked "no" never create `.mct-index/`. Commands marked "reads" need an index, so run `init` first.
 
 ## `init` [#init]
 
-Builds the index for the first time. It does exactly the same as `reindex`; it just has an obvious name for a fresh checkout.
+Builds the index for the first time. It does exactly what `reindex` does; it just has an obvious name for a fresh checkout.
 
 ```bash
 mct-cli --root . init
+mct-cli --roots ../a,../b init          # several projects, each with its own index
+mct-cli --root . init --force
 ```
 
 ```text
 Reindex complete: 155 parsed, 0 unchanged, 0 removed, 1272 symbols written.
 ```
 
-By default `init` and `reindex` also generate `.mct-index/obsidian/`; pass `--no-obsidian` to skip it. When generation succeeds without warnings, output includes `Obsidian vault: …`.
+| Option | Meaning |
+| --- | --- |
+| `--force` | Parse every supported file again, even if unchanged. A root whose index is already up to date is skipped unless you pass this. |
+| `--no-obsidian` | Don't write the Obsidian vault in `.mct-index/obsidian/`. |
 
-If some files could not be indexed, a list follows. A file that fails to parse doesn't stop the run; it is reported and skipped:
+If some files could not be indexed, a list follows. A file that fails to parse doesn't stop the run:
 
 ```text
 2 issue(s):
@@ -61,7 +71,7 @@ If some files could not be indexed, a list follows. A file that fails to parse d
 
 ## `reindex` [#reindex]
 
-Scans the project again and updates the index. Only files whose content changed are parsed again, so running it with nothing changed is fast and safe. Use it from a pre-commit hook or a CI step if you like.
+Scans the project again and updates the index. Only files whose content changed are parsed again, so a run with nothing changed is fast and safe. Use it from a pre-commit hook or a CI step if you like.
 
 ```bash
 mct-cli --root . reindex           # only changed files
@@ -70,9 +80,11 @@ mct-cli --root . reindex --force   # parse every file again
 
 | Option | Meaning |
 | --- | --- |
-| `--force` | Parse every supported file again, even if it hasn't changed. Only needed after upgrading mini-consumes-tokens or if the index looks wrong. |
+| `--force` | Parse every supported file again. Needed after upgrading, because a newer parser may extract more from the same files. |
+| `--no-obsidian` | Don't regenerate the Obsidian vault. |
+| `--summary` | Print the changed files, their symbols and the tests reached through the graph. |
 
-The output is the same as `init`. See [Reindexing](/docs/managing) for when you need it.
+See [Reindexing](/docs/managing) for when you need it.
 
 ## `status` [#status]
 
@@ -99,36 +111,217 @@ Dependencies detected:
     mct-core
 ```
 
-What each block means:
-
 | Block | Shown when |
 | --- | --- |
 | files and symbols total, last indexed time | always (`Never indexed yet.` before the first run) |
 | `Coverage by language` | at least one file is indexed |
-| `Languages seen but not yet supported` | the project has files in a language with no parser |
+| `Languages seen but not yet supported` | the project has files in a language with no parser (Swift and Ruby today) |
 | `file(s) failed to parse` | some files have syntax errors |
 | `path(s) could not be read` | some files could not be read; their old data may be stale |
-| `Dependencies detected` | a manifest (`Cargo.toml`, `package.json`, `requirements.txt`, `go.mod`) was found. A dependency without a version is a workspace or path dependency. |
+| `Dependencies detected` | a manifest was found (see [Libraries](/docs/libraries#manifests)). A dependency without a version is a workspace or path dependency. |
 
-## `mcp-register` [#mcp-register]
+The same list of files that need attention is in the dashboard, and the `get_indexing_status` tool returns it too.
 
-Adds this project's server to `.mcp.json` at the project root, so Claude Code (and any client that reads the same file) can start it.
+## `impact` [#impact]
+
+Reports what a Git change touches: the definitions it changes, their callers, the tests that reach them and the relations that may reach them without being proven. Use it before you open a pull request or review a branch.
 
 ```bash
-mct-cli --root . mcp-register
-mct-cli --root . mcp-register --name my-project
-```
-
-```text
-Registered `my-project` in /abs/path/to/project/.mcp.json
+mct-cli --root . impact --base main                       # this branch against main, uncommitted changes included
+mct-cli --root . impact --base origin/main --head HEAD    # committed changes only
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--name <NAME>` | Key under `mcpServers`. Defaults to the project folder's name. |
-| `--reindex-delay <VALUE>` | Set the watcher delay, e.g. `15s`, `1m` or `off`. Saved in server arguments and preserved on later registrations that omit it. |
+| `--base <REF>` | Base commit, branch or tag. The change runs from the merge base of `--base` and the head, so `--base main` reports only this branch's changes. |
+| `--head <REF>` | Head commit, branch or tag. The working tree when omitted. |
 
-It writes this entry, with the absolute project path:
+The index is refreshed first. Added lines are mapped through the current index. Removed lines are mapped through the base version of the file, so a deleted definition is still named. A file whose indexed bytes differ from the head is reported as stale, and the report is marked partial.
+
+Assistants get the same analysis from the [`diff_impact`](/docs/tools#diff_impact) tool.
+
+## `compare-index` [#compare-index]
+
+Compares two index databases of this project without changing either. Use it to see what a parser change or an upgrade did to the graph.
+
+```bash
+mct-cli --root . compare-index --before /tmp/old.sqlite3
+mct-cli --root . compare-index --before old.sqlite3 --after new.sqlite3 --examples 20
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--before <FILE>` | The index to compare from. Required. |
+| `--after <FILE>` | The index to compare to. Defaults to this project's `.mct-index/index.sqlite3`. |
+| `--examples <N>` | Examples listed per section. |
+
+Files are matched by path, symbols by path, kind, parent and name, and relations by their source symbol, kind and target name. Row ids are never used, because two indexes built at different times number their rows differently. The report lists what was added and removed, and how many relations were decided differently (for example `ambiguous -> resolved`). An index on an older schema is refused rather than migrated.
+
+## `duplicates` [#duplicates]
+
+Reports candidate duplicate functions and methods: groups whose token sequences are identical once identifiers and literals are normalized (Type-2 clones). Every group is a **candidate for review**. Matching structure does not prove that the code is redundant or behaves the same.
+
+```bash
+mct-cli --root . duplicates
+mct-cli --root . duplicates --min-lines 10 --min-tokens 80 --language rust
+mct-cli --root . duplicates --output duplicates.toon
+```
+
+The report is TOON. It runs on demand against the existing index and the current files. It never reindexes, so run `init` or `reindex` first. It reuses an exact-input report cache in `.mct-index`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--min-lines <N>` | `6` | Minimum token-bearing lines per candidate. |
+| `--min-tokens <N>` | `40` | Minimum source tokens per candidate. |
+| `--normalization <MODE>` | `broad` | `broad`, `consistent` (consistent identifier spelling) or `exact` (token text). |
+| `--ranking <MODE>` | `lines` | `lines` (lines times members) or `tokens` (tokens times additional copies, an estimate). |
+| `--trivial-calls <MODE>` | `demote` | Groups whose bodies are only flat calls: `demote` ranks them last, `keep` keeps the order. Never removes a group. |
+| `--path <PATH>` | whole project | Exact file or directory prefix. |
+| `--language <ID>` | all | Exact indexed language id. |
+| `--limit <N>` / `--offset <N>` | all / `0` | Page the ranked groups. Totals always describe all filtered groups. |
+| `--no-excerpts` | off | Omit source excerpts. |
+| `--partial-blocks` | off | Also report repeated token sequences shared by different functions, below the whole-function level. Bounded by the `--block-*` budgets. |
+| `--reviewed <show\|hide\|only>` | none | Apply the review decisions saved in the dashboard and list each group's review state. |
+| `--no-cache` | off | Skip the report cache. |
+| `--output <FILE>` | stdout | Write the report to a file. |
+
+Only languages with a token source are analyzed: Rust, Python, Lua, GDScript, JavaScript and TypeScript, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShell. The report names the rest as not analyzed. Candidates that cannot be analyzed are listed as skipped, and the report is marked partial.
+
+Assistants get the same report from the [`find_duplicate_code`](/docs/tools#find_duplicate_code) tool, and the dashboard shows it on the "Duplicate code" page.
+
+## `dead-code` [#dead-code]
+
+Writes a CSV of symbols that nothing in the index references. It is a hint, not proof: code called by reflection, by a framework or from outside the repository also shows up. Check each one before you delete it.
+
+```bash
+mct-cli --root . dead-code
+mct-cli --root . dead-code --path src/api --language python --output dead.csv
+mct-cli --root . dead-code --reviewed hide
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--path <PATH>` | File or folder to scan. Defaults to the whole project. |
+| `--language <ID>` | Only one language, for example `rust` or `python`. |
+| `--output <FILE>` | Where to write the CSV. Defaults to `.mct-index/dead-code-report.csv`. |
+| `--reviewed <show\|hide\|only>` | Apply the dashboard's review decisions and add a `review_state` column. `hide` leaves out findings that still need no person (false positives, and dismissed findings whose code hasn't changed). |
+
+Columns: `project_root,file,function,kind,language,start_line,end_line`.
+
+## `files` [#files]
+
+Lists indexed files by path, name, category or format, from the path catalog. It reads paths and metadata only, never file contents. Use it to find a logo, a PDF or a font without walking the tree.
+
+```bash
+mct-cli --root . files --query logo
+mct-cli --root . files --category image --limit 100
+mct-cli --root . files --format pdf --path docs
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--query <WORDS>` | Words that must all occur in the path, case-insensitive. |
+| `--path <PATH>` | A file or directory, and everything under it. |
+| `--category <NAME>` | `image`, `vector`, `video`, `audio`, `subtitle`, `document`, `spreadsheet`, `presentation`, `ebook`, `font`, `design`, `model3d`, `data`, `database`, `geospatial`, `archive`, `binary`, `email`, `source` or `other`. |
+| `--format <ID>` | A format id or extension alias (`pdf`, `jpg`, `tgz`), or a language id for source files. |
+| `--limit <N>` / `--offset <N>` | Page size, 1 to 200 (default 50). Pass the previous page's `next_offset` as `--offset`. |
+| `--output-format <toon\|text>` | `toon` by default. |
+
+## `call` [#call]
+
+Runs one MCP tool once and prints its result, in this process. There is no server to start and no JSON-RPC to write. Each root is brought up to date first, like the server's startup, and then the tool is called.
+
+```bash
+mct-cli --root . call --tool get_indexing_status
+mct-cli --root . call --tool list_symbols --args '{"path":"src"}'
+mct-cli --root . call --tool find_symbol --args-file query.json --json
+echo '{"symbol":"main"}' | mct-cli --roots ../a,../b call --tool build_context_pack --args -
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--tool <NAME>` | The tool to call. See [MCP tools](/docs/tools). Required. |
+| `--args <JSON>` | The arguments as one JSON object. `-` reads stdin. Defaults to `{}`. |
+| `--args-file <FILE>` | Read the arguments from a file. `-` is stdin. |
+| `--json` | Print the raw MCP result as JSON instead of its text. |
+| `--timeout <SECONDS>` | Give up on a root after this many seconds, indexing included. |
+
+With several roots the call runs on each one and every result is labelled `== <root> ==`. A failure on one root is reported and the others still run; the exit status is then non-zero.
+
+## `probe` [#probe]
+
+Parses files without indexing them and prints, per file, either its symbol and relation counts or the first syntax error with its line. Use it to find which construct a grammar rejects, or to test a parser while [adding a language](/docs/extending). No index is opened or written, and the files don't have to be inside the project.
+
+```bash
+mct-cli probe snippet.cpp other.cpp
+```
+
+```text
+ok   snippet.cpp: 12 symbols, 30 relations
+FAIL other.cpp:7: syntax error
+         7 | template <typename T> auto f() -> decltype(
+```
+
+The file extension picks the language. The command exits non-zero if any file fails.
+
+## `obsidian` [#obsidian]
+
+Regenerates the Obsidian vault in `.mct-index/obsidian/` from the existing index. It does not reindex, so run `init` or `reindex` first. The vault holds a directory map, one note per indexed file (imports and symbols with line ranges, no source text) and an entry index. Open the folder in Obsidian with "Open folder as vault". Your own notes and `.obsidian/` survive regeneration.
+
+```bash
+mct-cli --root . obsidian
+```
+
+`init`, `reindex` and `web` regenerate the vault unless you pass `--no-obsidian`.
+
+## `web` [#web]
+
+Serves the local dashboard. See [The local dashboard](/docs/dashboard) for what it shows.
+
+```bash
+mct-cli --root . web
+mct-cli --root ../app web --no-obsidian
+mct-cli web --port 9000     # exact port: fails if busy, and is not remembered
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--port <PORT>` | Use exactly this port (`0` = any free port). Omit it to reuse the port remembered for the project. |
+| `--no-obsidian` | Don't regenerate the vault. The dashboard still works. |
+| `--idle-timeout <MINUTES>` | Stop after this many minutes without use. `0` means never. Without it, the value saved in the dashboard's Settings applies, then 30. |
+
+`web` needs an existing index. While it runs it keeps that index up to date, like the MCP server does. It prints a stable `http://localhost:<port>/` URL and opens no browser. The port is remembered in `.mct-index/web-port` (first run: `8787`). It always binds `127.0.0.1` and refuses requests with a foreign `Host` or `Origin`.
+
+## `mcp-register` [#mcp-register]
+
+Writes the server entry that MCP clients use to launch `mct-mcp-server` for this project. It merges into each file and never overwrites other servers already configured there.
+
+```bash
+mct-cli --root . mcp-register
+mct-cli --root . mcp-register --name my-project --reindex-delay 30s
+mct-cli --root . mcp-register --agent claude,cursor --dry-run
+mct-cli --root . mcp-register --agent codex --global
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--name <NAME>` | The key under `mcpServers`. Defaults to the project folder's name. |
+| `--reindex-delay <VALUE>` | Quiet time before the index updates itself: `15s`, `30s`, `45s`, `1m`, `<N>s`, `<N>m`, `<N>ms`, or `off`. Saved in the server's arguments and kept by later runs that omit it. |
+| `--agent <LIST>` | Register only these agents (`claude`, `codex`, `cursor`, `copilot`, `opencode`), comma-separated. Otherwise, the agents detected in the project or your home directory. |
+| `--global` | Also write user-level configuration. Needed for Codex, whose entry lives in `~/.codex/config.toml`. |
+| `--dry-run` | Print what was detected and which files would change. Writes nothing. |
+
+What is written, by agent:
+
+| Agent | File |
+| --- | --- |
+| Claude Code | `.mcp.json` at the project root |
+| Cursor | `.cursor/mcp.json` |
+| OpenCode | `opencode.json`, under the `mcp` key |
+| Codex | `~/.codex/config.toml`, only with `--global` |
+| GitHub Copilot | `.mcp.json`. The VS Code and Copilot CLI files are described in [GitHub Copilot](/docs/clients/copilot). |
+
+With no agent detected, the command writes `.mcp.json`, as it always did. The entry it writes:
 
 ```json
 {
@@ -143,78 +336,80 @@ It writes this entry, with the absolute project path:
 }
 ```
 
-If `.mcp.json` already exists, only this one entry is added or replaced; other servers in the file are kept. For clients that use a different file, see [AI clients](/docs/clients).
+## `skills-register` [#skills-register]
 
-<span id="ignore-init" />
-
-## `init-mctignore` [#init-mctignore]
-
-The previous name `ignore-init` remains available as an alias.
-
-Creates a starter `.mctignore` at the project root, with comments that explain the syntax. Use it to keep extra files out of the index (docs, fixtures, generated code). See [Excluding files](/docs/exclusion).
+Installs the bundled `mct-*` skills for the AI agents you use, so an assistant knows which `mct` tool answers which question. See [Agent skills](/docs/skills).
 
 ```bash
-mct-cli --root . init-mctignore
-mct-cli --root . init-mctignore --import-gitignore
+mct-cli --root . skills-register --dry-run
+mct-cli --root . skills-register --agent claude,codex
+mct-cli skills-register --global
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--import-gitignore` | Also skip everything your `.gitignore` skips. Turns on the `@import-gitignore` line. |
-| `--generated` | Add an editable preset for generated directories and caches; review it because `bin` can contain source. |
+| `--agent <LIST>` | Skip detection and write for these agents, comma-separated. |
+| `--global` | Write to user-level skills directories instead of the project: `~/.agents/skills`, `~/.claude/skills` for Claude Code, and `~/.copilot/skills` for Copilot. |
+| `--dry-run` | Print what was detected and what would be written. |
+| `--force` | Overwrite skills you edited. Without it, an edited skill is kept. |
 
-If `.mctignore` already exists it is left alone. The `--import-gitignore` and `--generated` options can update an existing file.
+Project skills are copied to `.agents/skills/`, `.claude/skills/` for Claude Code, and `.github/skills/` for Copilot. A marked pointer block is added to `AGENTS.md` or `CLAUDE.md`.
 
-<span id="gitignore-init" />
+## `init-mctignore` [#init-mctignore]
+
+Creates a starter `.mctignore` at the project root, with comments that explain the syntax. Use it to keep extra files out of the index. See [Excluding files](/docs/exclusion).
+
+```bash
+mct-cli --root . init-mctignore
+mct-cli --root . init-mctignore --generated
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--import-gitignore` | Turns on `@import-gitignore`: everything `.gitignore` excludes is excluded too. The starter file already has this line enabled. |
+| `--generated` | Adds editable exclusions for `venv`, caches, `bin`, `obj`, `build` and `dist` at any depth. Review them: `bin` can contain source. |
+
+An existing `.mctignore` is left alone; the two options can still add their lines to it. The old name `ignore-init` remains an alias.
 
 ## `git-exclusions-init` [#git-exclusions-init]
 
-The previous name `gitignore-init` remains available as an alias.
-
-Adds `.mct-index/` to `.gitignore` (and creates the file if needed), so the index is never committed. It only appends; if the entry is already there, nothing changes.
+Adds `.mct-index/` to `.gitignore` (creating the file if needed), so the index is never committed. It only appends, and does nothing if the entry is already covered. The old name `gitignore-init` remains an alias.
 
 ```bash
 mct-cli --root . git-exclusions-init
 ```
 
-```text
-Added `.mct-index/` to /abs/path/to/project/.gitignore
-```
+## `clean` [#clean]
 
-## `dead-code` [#dead-code]
-
-Writes a CSV of symbols that nothing in the index references. It is a hint, not proof: code called by reflection, by a framework, or from outside the repository also shows up. Check each one before you delete it.
+Reports the storage of `.mct-index/` and, with `--yes`, reclaims it. It is a dry run by default and changes nothing without `--yes`.
 
 ```bash
-mct-cli --root . dead-code
-mct-cli --root . dead-code --path src/api --language python --output dead.csv
+mct-cli --root . clean                       # report only
+mct-cli --root . clean --yes                 # checkpoint and vacuum the database
+mct-cli --root . clean --yes --obsidian      # also delete the Obsidian vault
+mct-cli --root . clean --yes --all           # delete the folder except lock files and review decisions
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--path <PATH>` | File or folder to scan. Defaults to the whole project. |
-| `--language <ID>` | Only one language, for example `rust` or `python`. |
-| `--output <FILE>` | Where to write the CSV. Defaults to `.mct-index/dead-code-report.csv`. |
-| `--reviewed <VALUE>` | Apply review decisions using `show`, `hide` or `only` and include a `review_state` column. |
+| `--yes` | Perform the actions. |
+| `--obsidian` | Also delete the Obsidian vault. `init` and `reindex` write it again. |
+| `--all` | Delete `.mct-index/` except lock files and review decisions. The index is rebuilt on next use, but the dashboard's settings are deleted with it. |
+| `--include-reviews` | With `--all`, also delete the review decisions and finding numbers. These cannot be rebuilt. |
 
-Columns: `project_root,file,function,kind,language,start_line,end_line`.
+`clean` refuses to run while an MCP server or `mct-cli web` keeps the index up to date, or while another process has the index open. It never touches anything outside `.mct-index/`, and it removes symbolic links as links.
 
-## `probe` [#probe]
+## `update` [#update]
 
-Parses files and prints what was found, without opening or writing any index. The files don't have to be inside the project. Use it to find which line a parser rejects, or to test a parser while [adding a language](/docs/extending).
+Updates `mct-cli` and `mct-mcp-server` to the latest GitHub release, in the folder where they already live. It runs the official installer and needs network access, plus `curl` and `bash` on macOS and Linux.
 
 ```bash
-mct-cli probe snippet.cpp other.cpp
+mct-cli update
+mct-cli -u
 ```
 
-```text
-ok   snippet.cpp: 12 symbols, 30 relations
-FAIL other.cpp:7: syntax error
-         7 | template <typename T> auto f() -> decltype(
-```
-
-The file extension picks the language. The command exits with an error if any file fails.
+Release binaries are built without the `semantic` feature. If you installed from source with `--features semantic`, `update` replaces that build with the release one. On Windows, close your MCP client first: Windows can't overwrite a running `mct-mcp-server.exe`.
 
 ## Exit codes
 
-`0` on success. Non-zero on an I/O, database or migration error, or when `probe` finds a failing file. A file that fails to parse during `init` or `reindex` is **not** an error: it is listed and the run continues. Use [`status`](#status) to inspect reported failures.
+`0` on success. Non-zero on an I/O, database or migration error, when `probe` finds a failing file, or when `call` fails on any root. A file that fails to parse during `init` or `reindex` is **not** an error: it is listed and the run continues. Use [`status`](#status) to see the reported failures.

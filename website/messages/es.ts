@@ -302,7 +302,7 @@ const es: Record<keyof typeof en, string> = {
     "No. Solo entiende los lenguajes compatibles. Lo que solo se decide mientras el programa se ejecuta puede escaparse, y el código «sin uso» es una estimación, no una certeza. La documentación explica estos límites.",
   faq4: "¿Qué ocurre cuando edito un archivo?",
   answer4:
-    "Mientras el servidor está conectado, detecta los archivos modificados y actualiza el mapa cuando dejas de editar, y las notas de Obsidian lo siguen. También puedes pedir un nuevo análisis o comprobar la salud desde la línea de comandos.",
+    "Mientras el servidor está conectado, detecta los archivos modificados y actualiza el mapa unos 15 segundos después del último cambio, y las notas de Obsidian lo siguen. También puedes pedir un nuevo análisis o comprobar la salud desde la línea de comandos.",
   faq5: "¿En qué se diferencia de una búsqueda de texto normal?",
   answer5:
     "Una búsqueda de texto devuelve las líneas que coinciden. El mapa devuelve dónde se define cada cosa y cómo se conecta: qué usa una función, qué necesita y dónde se menciona. Tu asistente lee menos y entiende más.",
