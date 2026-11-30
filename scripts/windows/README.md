@@ -26,6 +26,15 @@ error). What each one does is in `../README.md`.
 | `check-many.ps1 [--toolchain T] [--timeout MIN] <worktree>... [-- check.ps1 options]` | `check-many.sh` |
 | `parse-probe.ps1 <files...>` | `parse-probe.sh` |
 | `install-hooks.ps1 [--uninstall]` | `install-hooks.sh` |
+| `branches-status.ps1 [--all]` | `branches-status.sh` |
+| `clean-merged-worktrees.ps1 [--dry-run]` | `clean-merged-worktrees.sh` |
+| `preview-branches.ps1 [--no-build] [--base-path P] [--port-start N] <branch>... \| --stop` | `preview-branches.sh` |
+| `publish-branch.ps1 <branch> [--title T] [--dry-run]` | `publish-branch.sh` |
+| `reindex-delay-smoke.ps1` | `reindex-delay-smoke.sh` |
+| `release.ps1 bump <x.y.z\|patch\|minor\|major>`, `dry-run [x.y.z]`, `publish [x.y.z]` | `release.sh` |
+| `review-compat.ps1 [<commit>]` | `review-compat.sh` |
+| `sync-skills.ps1 [<worktree>]` | `sync-skills.sh` |
+| `test-crates.ps1 [--toolchain T] [--isolated-target] [--test NAME]... <package>...` | `test-crates.sh` |
 
 ## Running them
 
@@ -65,6 +74,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\check.ps1 -p
   script (the Unix one adapted to `.exe` paths and to Windows paths in
   `CARGO_HOME`/`USERPROFILE`). `install-hooks.ps1` writes it with LF line
   endings, which that bash needs.
+- **`sync-skills.ps1` links with a junction**: `.claude\skills` is a directory
+  junction, because a symbolic link needs Developer Mode or admin rights.
+- **`clean-merged-worktrees.ps1` checks processes, not working directories**:
+  a worktree is busy when a running process executes from it or names it in
+  its command line (`Win32_Process`). A shell sitting in the worktree is not
+  seen, unlike the Unix `lsof` check. If the process list cannot be read, the
+  worktree is skipped.
+- **`release.ps1 dry-run` skips the installer test**: `scripts\unix\tests\test_install.py`
+  tests `install.sh`, and no Windows installer test exists.
+- **`review-compat.ps1` needs `tar.exe`**, which ships with Windows 10 and later.
 - **ASCII output**: the scripts print `->`, `-` and `...` where the Unix
   ones print `→`, `—` and `…`; Windows PowerShell 5.1 reads a BOM-less
   `.ps1` in the ANSI code page, so the sources stay ASCII-only.

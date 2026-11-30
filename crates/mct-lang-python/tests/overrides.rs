@@ -18,7 +18,7 @@
 
 use std::sync::Arc;
 
-use mct_core::{ParsedFile, RelationKind};
+use mct_core::ParsedFile;
 use mct_lang_python::PythonParser;
 
 const SOURCE: &str = r#"
@@ -91,36 +91,10 @@ fn parse(source: &str) -> ParsedFile {
     mct_corpus::parse_source(&PythonParser, "src/shapes.py", "Python", source)
 }
 
-/// `Parent.from -> to (qualifier[, external])` for every `Overrides`.
-fn overrides(parsed: &ParsedFile) -> Vec<String> {
-    parsed
-        .relations
-        .iter()
-        .enumerate()
-        .filter(|(_, r)| r.kind == RelationKind::Overrides)
-        .map(|(i, r)| {
-            let from = parsed.symbols.iter().find(|s| s.id == r.from).unwrap();
-            let target = parsed.relation_targets.iter().find(|t| t.relation == i);
-            let qualifier = target.and_then(|t| t.qualifier.clone()).unwrap_or_default();
-            let external = if target.is_some_and(|t| t.external) {
-                ", external"
-            } else {
-                ""
-            };
-            format!(
-                "{}.{} -> {} ({qualifier}{external})",
-                from.parent.as_deref().unwrap_or(""),
-                from.name,
-                r.to_name
-            )
-        })
-        .collect()
-}
-
 #[test]
 fn a_typing_override_names_every_base_and_nothing_else() {
     assert_eq!(
-        overrides(&parse(SOURCE)),
+        mct_corpus::override_summaries(&parse(SOURCE)),
         [
             "Square.area -> area (Shape)",
             "Square.area -> area (Named)",
@@ -157,13 +131,22 @@ class Square(make_base()):
 
 #[test]
 fn a_user_defined_override_decorator_is_not_evidence() {
-    assert_eq!(overrides(&parse(USER_DECORATOR)), Vec::<String>::new());
-    assert_eq!(overrides(&parse(OTHER_TYPING)), Vec::<String>::new());
+    assert_eq!(
+        mct_corpus::override_summaries(&parse(USER_DECORATOR)),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        mct_corpus::override_summaries(&parse(OTHER_TYPING)),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
 fn a_base_the_syntax_cannot_name_is_not_the_object_root() {
-    assert_eq!(overrides(&parse(UNNAMED_BASE)), Vec::<String>::new());
+    assert_eq!(
+        mct_corpus::override_summaries(&parse(UNNAMED_BASE)),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
