@@ -1,5 +1,7 @@
 # Error history
 
+2026-11-30, registry status sync: ERR-025, ERR-026 and ERR-032 changed from "RESOLVED (on `fix/dead-code-value-and-type-refs`, unmerged)" to "RESOLVED (PR #291, merged 2026-11-08; not re-verified on main)". ERR-027, ERR-029, ERR-030 and ERR-031 changed from "on `feat/php-indexing-improvements`, unmerged" to "PR #279, merged 2026-11-04; not re-verified on main". Both branches are gone from `origin` and both PRs are merged, so "unmerged" was wrong. A merge does not verify the fix on main, so these stay to be re-checked with a forced reindex. The database-coordination timeout recorded on 2026-11-03 as ERR-024 is renumbered ERR-033, because ERR-024 is the generated-CSS record; the 2026-11-03 entry below keeps its original label.
+
 2026-11-05: `get_indexing_status` on `4eacbcb` with local changes again reported the 16 expected malformed fixtures (ERR-003) and four existing unexpected parse failures (ERR-002, ERR-023, ERR-024). `scripts/unix/parse-probe.sh` reproduced the four unexpected `syntax error` diagnostics; statuses remain unchanged. Index timestamp: `1793870569`.
 
 ## 2026-11-04 — Language crate duplicate review
