@@ -317,7 +317,7 @@ What is written, by agent:
 | --- | --- |
 | Claude Code | `.mcp.json` at the project root |
 | Cursor | `.cursor/mcp.json` |
-| OpenCode | `opencode.json`, under the `opencode` key |
+| OpenCode | `opencode.json`, under the `mcp` key |
 | Codex | `~/.codex/config.toml`, only with `--global` |
 | GitHub Copilot | `.mcp.json`. The VS Code and Copilot CLI files are described in [GitHub Copilot](/docs/clients/copilot). |
 
@@ -349,11 +349,11 @@ mct-cli skills-register --global
 | Option | Meaning |
 | --- | --- |
 | `--agent <LIST>` | Skip detection and write for these agents, comma-separated. |
-| `--global` | Write to your home directory (`~/.agents/skills`, `~/.claude/skills`) instead of the project. |
+| `--global` | Write to user-level skills directories instead of the project: `~/.agents/skills`, `~/.claude/skills` for Claude Code, and `~/.copilot/skills` for Copilot. |
 | `--dry-run` | Print what was detected and what would be written. |
 | `--force` | Overwrite skills you edited. Without it, an edited skill is kept. |
 
-Skills are copied to `.agents/skills/`, and to `.claude/skills/` for Claude Code. A marked pointer block is added to `AGENTS.md` or `CLAUDE.md`.
+Project skills are copied to `.agents/skills/`, `.claude/skills/` for Claude Code, and `.github/skills/` for Copilot. A marked pointer block is added to `AGENTS.md` or `CLAUDE.md`.
 
 ## `init-mctignore` [#init-mctignore]
 

@@ -83,7 +83,7 @@ While indexing, every file whose **name** is a known manifest is read, and its d
 | `*.rockspec` | `lua` | LuaRocks dependencies, plus `luarocks.lock` and the local tree manifest, read statically. Nothing runs. |
 | `project.godot` | `gdscript` | The enabled editor plugins. Autoloads are symbols, parsed by the GDScript parser. |
 
-Only direct dependencies are recorded, never lock files. The version is kept as written (`^18.3.1`, `>=2.0,<3.0`), and is empty for path, git and workspace dependencies. Manifests inside excluded folders (`node_modules/`, `vendor/`…) are ignored.
+Only direct dependencies declared in manifests are recorded in the dependencies table. LuaRocks detail also reads `luarocks.lock` and the local tree at query time; lock files are not used for general dependency resolution. The version is kept as written (`^18.3.1`, `>=2.0,<3.0`), and is empty for path, git and workspace dependencies. Manifests inside excluded folders (`node_modules/`, `vendor/`…) are ignored.
 
 **Not read:** Java and Kotlin build files (Maven `pom.xml`, Gradle, which is code), C and C++ build and package files (CMake, Conan, vcpkg), `Directory.Packages.props` and `packages.config` for .NET, and `setup.py` and `setup.cfg` for Python. Shell scripts, PowerShell scripts and markup have no package manifest.
 

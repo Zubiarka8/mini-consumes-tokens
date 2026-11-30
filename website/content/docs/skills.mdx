@@ -15,7 +15,7 @@ mct-cli --root . skills-register             # for the agents detected in the pr
 mct-cli skills-register --global             # for the agents in your home directory
 ```
 
-`skills-register` detects Claude Code, Codex, Cursor, GitHub Copilot and OpenCode. It writes the skills to `.agents/skills/`, and to `.claude/skills/` for Claude Code. It adds a marked pointer block to `AGENTS.md` or `CLAUDE.md`. A skill you have edited is kept unless you pass `--force`. See [`skills-register`](/docs/cli#skills-register) for every option.
+`skills-register` detects Claude Code, Codex, Cursor, GitHub Copilot and OpenCode. It writes project skills to `.agents/skills/`, `.claude/skills/` for Claude Code, and `.github/skills/` for Copilot. With `--global`, the corresponding directories are `~/.agents/skills/`, `~/.claude/skills/`, and `~/.copilot/skills/`. It adds a marked pointer block to `AGENTS.md` or `CLAUDE.md`. A skill you have edited is kept unless you pass `--force`. See [`skills-register`](/docs/cli#skills-register) for every option.
 
 The MCP server offers the same workflows as [prompts](/docs/tools#prompts), for clients that don't read skill files.
 
