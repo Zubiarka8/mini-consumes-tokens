@@ -29,7 +29,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | JS/TS | 32 | 6 | 6 | 0 | 9 |
 | Java | 27 | 5 | 6 | 0 | 15 |
 | Kotlin | 30 | 9 | 7 | 0 | 7 |
-| C# | 27 | 11 | 8 | 0 | 7 |
+| C# | 28 | 11 | 7 | 0 | 7 |
 | C++ | 25 | 8 | 6 | 0 | 14 |
 | Go | 18 | 6 | 6 | 0 | 23 |
 | PHP | 30 | 5 | 6 | 0 | 12 |
@@ -432,7 +432,7 @@ Markup features (MK) do not apply to code languages.
 
 ## C# (`csharp`)
 
-Done 27 · Partial 11 · Not done 8 · Not verified 0 · Not applicable 7
+Done 28 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 7
 
 **Functions and methods**
 
@@ -493,7 +493,7 @@ Done 27 · Partial 11 · Not done 8 · Not verified 0 · Not applicable 7
 
 - [x] ST01 Import graph: `get_dependency_graph`
 - [x] ST02 File outline: `get_file_skeleton(src/Audit.cs)` returned the top-level outline
-- [ ] ST03 Declared dependencies: `.csproj` `PackageReference` not read
+- [x] ST03 Declared dependencies: `.csproj` `PackageReference` counted (attribute or `<Version>` element); `Directory.Packages.props` and `packages.config` are not read
 
 **Not applicable:**
 

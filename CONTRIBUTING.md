@@ -71,6 +71,9 @@ language and its files are not handled by an existing parser. Start with the
 [language crate template](docs/06-templates/lang-crate-base.md), then follow
 this checklist and finish with `scripts/unix/new-language-check.sh <name>`
 (PowerShell equivalent: `scripts\windows\new-language-check.ps1 <name>`).
+The shared requirements by category (programming, markup, other formats,
+mixed formats) and a change-spec template are in
+[`specs/`](specs/capabilities/language-support/spec.md).
 
 This is the extension point most contributions will touch, so it gets its own checklist:
 
@@ -100,7 +103,9 @@ Use the library path when the language parser already handles the source files
 and you are documenting or improving a framework-specific pattern. Start with
 the [library module template](docs/06-templates/library-module-template.md).
 That template distinguishes a focused regression test from actual production
-support: tests alone do not add extraction behavior.
+support: tests alone do not add extraction behavior. The shared requirements
+for libraries and frameworks are in
+[`specs/capabilities/library-support/`](specs/capabilities/library-support/spec.md).
 
 For dependency-manifest modules, JS/TS import/export modules, the boundary between package detection and framework parsing, and where framework tests go (`crates/mct-lang-<language>/src/libraries/<name>/`), see the [library support implementation map](docs/01-architecture/library-support.md). Update the table below in the same PR as any framework behavior change.
 

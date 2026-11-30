@@ -28,6 +28,15 @@ The CI planner, used by `.github/workflows/ci.yml` and `ci-recovery.yml`. It nee
 | `python3 scripts/ci/main.py cache-key --target T` | A cache key with the target and host arch. Fails when the runner's arch does not match a native target. |
 | `cd scripts/ci/tests && python3 -m unittest discover -t . -s .` | The planner's own tests. |
 
+## Documentation checks
+
+Python 3 standard library (`check-specs.py` needs 3.9+), any OS. Exit codes: 0 ok, 1 the check failed; `check-specs.py` also exits 2 on a usage error. Neither runs in `check.sh` or CI.
+
+| Command | What it does |
+|---|---|
+| `python3 scripts/check-parser-checklists.py` | The parser checklists agree with each other and with their totals. |
+| `python3 scripts/check-specs.py [--root DIR]` | Structure and cross-references of `specs/`: links and anchors, requirement IDs, `INDEX.md` rows, change folders, templates. One `file:line: problem` line each. What it checks and what it leaves to review: [specs/README.md](../specs/README.md#checks). Tests: `python3 scripts/tests/test_check_specs.py`. |
+
 ## unix/
 
 | Script | What it does |

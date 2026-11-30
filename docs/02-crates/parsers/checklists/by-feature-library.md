@@ -18,7 +18,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 4 | 0 | 7 |
+| 7 | 0 | 3 | 0 | 7 |
 
 
 *Done when:* The manifest is read and the package is stored in `dependencies` with its version as written.
@@ -31,7 +31,7 @@ Marks:
 - [x] Lua: LuaRocks rockspec, `luarocks.lock` and tree manifest, analysed without running the rockspec
 - [ ] Java: no manifest reader (`pom.xml`, Gradle files are not read)
 - [ ] Kotlin: no manifest reader (Gradle files are not read)
-- [ ] C#: no manifest reader (`.csproj`, NuGet files are not read)
+- [x] C#: `.csproj` `PackageReference`, version from the attribute or a `<Version>` element (tests: `csproj_reads_package_references_with_attribute_or_element_versions`, `csproj_package_references_appear_in_status_under_csharp`); `Directory.Packages.props` and `packages.config` are not read
 - [ ] C++: no manifest reader (CMake, Conan and vcpkg files are not read)
 - [x] PHP: `composer.json` `require` and `require-dev` (test: `composer_json_reads_packages_and_skips_platform_requirements`)
 - — Bash: Bash scripts have no package manifest.

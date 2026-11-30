@@ -225,3 +225,4 @@ Open these when the task needs them.
 | [mcp-tools-reference.md](docs/07-agents/mcp-tools-reference.md) | Full tool table with parameters, Markdown literal search, tool discovery |
 | [mcp-troubleshooting.md](docs/07-agents/mcp-troubleshooting.md) | Missing tools and `CONNECTION_CLOSED` |
 | [Development methodologies](docs/08-methodologies/README.md) | Which methodologies a task needs (TDD, SDD, BDD, ATDD, contracts, risk, DDD and more) and how to combine them; start with the [selection guide](docs/08-methodologies/selection-guide.md) |
+| [specs/](specs/README.md) | Shared requirements for adding a language (by category), a library or framework, or a dead-code change, and the change-spec templates |
