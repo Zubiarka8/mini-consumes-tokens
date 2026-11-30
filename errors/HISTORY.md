@@ -1,5 +1,7 @@
 # Error history
 
+2026-11-30: the project MCP server `mini-consumes-tokens` dropped mid-session ("failed to connect", then disconnected), with no diagnostic text. A fresh `scripts/unix/mcp-smoke.sh` on `origin/main` (`0912dbd4`) succeeded with 23 tools. `get_indexing_status` on `1259f481` reported 1,354 files, 68,256 symbols and 18 parse failures: 16 expected ERR-003 fixtures, ERR-002 and ERR-023. `scripts/unix/parse-probe.sh` parsed the ERR-002 and ERR-023 files on `origin/main` (exit 0), so the index snapshot appears to predate their fixes. Statuses unchanged; pending a forced reindex to verify.
+
 2026-11-05: `get_indexing_status` on `4eacbcb` with local changes again reported the 16 expected malformed fixtures (ERR-003) and four existing unexpected parse failures (ERR-002, ERR-023, ERR-024). `scripts/unix/parse-probe.sh` reproduced the four unexpected `syntax error` diagnostics; statuses remain unchanged. Index timestamp: `1793870569`.
 
 ## 2026-11-04 — Language crate duplicate review

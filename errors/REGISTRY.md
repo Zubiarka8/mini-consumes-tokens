@@ -1,5 +1,13 @@
 # Error registry
 
+## Observation on 2026-11-30
+
+During a working session the project MCP server `mini-consumes-tokens` dropped: the client reported that it failed to connect, then disconnected it, and its tools left the session. The client gave no diagnostic text, so the cause is not established. This is the same class as the 2026-11-06 `Transport closed` observation; no new ID.
+
+A fresh `scripts/unix/mcp-smoke.sh` on a worktree cut from `origin/main` (`0912dbd4`) succeeded: `mct-mcp-server` at `~/.cargo/bin`, 23 tools.
+
+`mct-cli --root . call --tool get_indexing_status` on the primary checkout (`1259f481`, local changes) reported 1,354 files, 68,256 symbols and 18 parse failures: the 16 expected malformed fixtures (ERR-003), `crates/mct-cli/web-ui/src/styles.css:12` (ERR-023) and `scripts/windows/review-check.ps1:29` (ERR-002). ERR-002 and ERR-023 are marked RESOLVED, but `scripts/unix/parse-probe.sh scripts/windows/review-check.ps1 crates/mct-cli/web-ui/src/styles.css scripts/windows/pr-status.ps1` parsed all three (exit 0) on `origin/main`. The index snapshot therefore appears to predate those fixes. Statuses are unchanged. Next: a forced reindex on a checkout that contains the fixes, then confirm the two diagnostics are gone before closing them.
+
 ## Observation on 2026-11-05
 
 On checkout `4eacbcb` with local changes, `get_indexing_status` (no arguments) returned index timestamp `1793870569`, 1,246 files, 47,263 symbols and 20 parse diagnostics. Sixteen deliberately malformed fixtures remain expected (ERR-003). The remaining diagnostics match ERR-002 (`scripts/windows/review-check.ps1: line 29: syntax error`), ERR-023 (`crates/mct-cli/web-ui/src/styles.css: line 12: syntax error`) and ERR-024 (both generated CSS files: `line 1: syntax error`). `scripts/unix/parse-probe.sh` reproduced all four unexpected rejections and exited 1; those files remain absent from parsed results. Next: investigate the recorded grammar limitations and verify a refreshed index before closing them. The index snapshot can predate local changes.
