@@ -72,20 +72,6 @@ fn body(factor: &str) -> String {
     )
 }
 
-fn members(report: &DuplicateReport) -> Vec<Vec<(String, String, String)>> {
-    report
-        .groups
-        .iter()
-        .map(|group| {
-            group
-                .members
-                .iter()
-                .map(|m| (m.path.clone(), m.symbol_name.clone(), m.symbol_kind.clone()))
-                .collect()
-        })
-        .collect()
-}
-
 fn member(path: &str, name: &str, kind: &str) -> (String, String, String) {
     (path.to_string(), name.to_string(), kind.to_string())
 }
@@ -129,7 +115,7 @@ fn functions_and_methods_group_across_files_despite_names_literals_and_comments(
     // The receiver `(o *Order)` is part of the method's tokens, so the
     // method is a shape of its own.
     assert_eq!(
-        members(&report),
+        mct_corpus::duplicate_members(&report),
         vec![vec![
             member("billing/cart.go", "CartTotal", "function"),
             member("billing/order.go", "OrderTotal", "function"),

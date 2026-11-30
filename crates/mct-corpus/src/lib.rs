@@ -1825,6 +1825,52 @@ pub fn assert_tokenizes_on_small_stack(
     assert!(handle.join().unwrap() > minimum);
 }
 
+/// Every duplicate group's `(path, symbol name, symbol kind)` members, with
+/// groups and members in report order.
+pub fn duplicate_members(
+    report: &mct_index::DuplicateReport,
+) -> Vec<Vec<(String, String, String)>> {
+    report
+        .groups
+        .iter()
+        .map(|group| {
+            group
+                .members
+                .iter()
+                .map(|m| (m.path.clone(), m.symbol_name.clone(), m.symbol_kind.clone()))
+                .collect()
+        })
+        .collect()
+}
+
+/// `Parent.from -> to (qualifier[, external])` for every `Overrides`, in
+/// relation order. The qualifier is empty when the relation has no target
+/// evidence or no qualifier; a missing `from` symbol fails the test.
+pub fn override_summaries(parsed: &ParsedFile) -> Vec<String> {
+    parsed
+        .relations
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.kind == RelationKind::Overrides)
+        .map(|(i, r)| {
+            let from = parsed.symbols.iter().find(|s| s.id == r.from).unwrap();
+            let target = parsed.relation_targets.iter().find(|t| t.relation == i);
+            let qualifier = target.and_then(|t| t.qualifier.clone()).unwrap_or_default();
+            let external = if target.is_some_and(|t| t.external) {
+                ", external"
+            } else {
+                ""
+            };
+            format!(
+                "{}.{} -> {} ({qualifier}{external})",
+                from.parent.as_deref().unwrap_or(""),
+                from.name,
+                r.to_name
+            )
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

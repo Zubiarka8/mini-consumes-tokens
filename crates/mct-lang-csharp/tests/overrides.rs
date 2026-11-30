@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use mct_core::{ParsedFile, RelationKind};
+use mct_core::ParsedFile;
 use mct_lang_csharp::CSharpParser;
 
 const SOURCE: &str = r#"
@@ -45,36 +45,10 @@ fn parsed() -> ParsedFile {
     mct_corpus::parse_source(&CSharpParser, "src/Shapes.cs", "C#", SOURCE)
 }
 
-/// `Parent.from -> to (qualifier[, external])` for every `Overrides`.
-fn overrides(parsed: &ParsedFile) -> Vec<String> {
-    parsed
-        .relations
-        .iter()
-        .enumerate()
-        .filter(|(_, r)| r.kind == RelationKind::Overrides)
-        .map(|(i, r)| {
-            let from = parsed.symbols.iter().find(|s| s.id == r.from).unwrap();
-            let target = parsed.relation_targets.iter().find(|t| t.relation == i);
-            let qualifier = target.and_then(|t| t.qualifier.clone()).unwrap_or_default();
-            let external = if target.is_some_and(|t| t.external) {
-                ", external"
-            } else {
-                ""
-            };
-            format!(
-                "{}.{} -> {} ({qualifier}{external})",
-                from.parent.as_deref().unwrap_or(""),
-                from.name,
-                r.to_name
-            )
-        })
-        .collect()
-}
-
 #[test]
 fn an_override_names_the_base_class_and_nothing_else() {
     assert_eq!(
-        overrides(&parsed()),
+        mct_corpus::override_summaries(&parsed()),
         [
             "Square.Run -> Run (Base)",
             "Square.Name -> Name (Base)",
