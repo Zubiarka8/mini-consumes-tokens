@@ -1,11 +1,13 @@
 ---
 title: MCP tools
-description: "The MCP tools the server gives your AI client, grouped by what they answer: 23 listed by default, 24 defined."
+description: "The MCP tools the server gives your AI client, grouped by what they answer: 28 listed by default, 29 defined."
 ---
 
-Your AI client calls these tools itself; you don't type them. This page tells you what each one answers, so you know what to ask for and can read the results.
+Your AI client calls these tools itself; you don't type them. This page tells you what each one answers, so you know what to ask for and can read the results. The same tools can be run from a terminal with [`mct-cli call`](/docs/cli#call).
 
-The server defines **24** tools. By default **23** are available and listed in `tools/list`; the opt-in tool, [`select_tools`](#select_tools), is available only when the `MCT_TOOL_ATTENTION=1` environment variable is set. With that variable set, the initial list is `select_tools` alone, and the tools listed afterwards depend on each request you pass to it. Tools that are available but not listed stay callable by name.
+The server defines **29** tools. By default **28** are listed in `tools/list`. The opt-in tool, [`select_tools`](#select_tools), is listed only when the `MCT_TOOL_ATTENTION=1` environment variable is set. With it, the first list is `select_tools` alone, and the tools listed afterwards depend on each request you pass to it. Tools that are available but not listed stay callable by name. See [Environment and options](/docs/options).
+
+The server also offers [prompts](#prompts): ready-made workflows that name the right tool calls for common questions.
 
 ## Which tool for which question
 
@@ -13,6 +15,7 @@ The server defines **24** tools. By default **23** are available and listed in `
 | --- | --- |
 | What is in this file, folder or project? | [`get_project_overview`](#get_project_overview), [`list_symbols`](#list_symbols), [`get_file_tree`](#get_file_tree) |
 | What does this file look like, without the bodies? | [`get_file_skeleton`](#get_file_skeleton) |
+| Which files are there (a PDF, a logo, a font)? | [`find_files`](#find_files) |
 | Where is `X` defined? | [`find_symbol`](#find_symbol) |
 | I know part of a function or type name | [`search_symbols_like`](#search_symbols_like) |
 | I know what I want the code to do, but not its name | [`hybrid_search_like`](#hybrid_search_like) |
@@ -21,44 +24,49 @@ The server defines **24** tools. By default **23** are available and listed in `
 | What does this function call? | [`find_calls`](#find_calls) |
 | Where is `X` used at all (calls, imports, inheritance)? | [`find_references`](#find_references) |
 | What breaks if I change `X`? | [`impact_analysis`](#impact_analysis) |
+| What does this branch or uncommitted change touch? | [`diff_impact`](#diff_impact) |
+| Is there a call chain from `A` to `B`? | [`find_path`](#find_path) |
+| Which tests cover `X`, or this folder? | [`find_tests`](#find_tests) |
+| What does this class inherit from, or what inherits from it? | [`type_hierarchy`](#type_hierarchy) |
 | Everything I need to work on `X`, in one call | [`build_context_pack`](#build_context_pack) |
 | What code may be unused? | [`find_dead_code`](#find_dead_code) |
 | What functions may be duplicates? | [`find_duplicate_code`](#find_duplicate_code) |
 | What does a module import, and are there cycles? | [`get_dependency_graph`](#get_dependency_graph) |
 | Is the index up to date? | [`get_indexing_status`](#get_indexing_status), [`reindex`](#reindex) |
 | Several of the above at once | [`batch`](#batch) |
-| Show only the tools one request needs (opt-in) | [`select_tools`](#select_tools) |
+| Which tools does this request need? (opt-in) | [`select_tools`](#select_tools) |
 
 ## Parameters most tools share
 
-These parameters are available on some tools, not every tool. Required fields,
-defaults and limits vary; use `get_tool_schema` for the exact contract.
+These parameters are available on some tools, not every tool. Required fields, defaults and limits vary; use `get_tool_schema` for the exact contract.
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `path` | Limit to one file (exact path) or a folder (a path with no extension, used as a prefix). Paths are relative to the project root, with `/` on every OS. Some tools require a path. | varies by tool |
+| `path` | Limit to one file (exact path) or a folder (a path with no extension, used as a prefix). Paths are relative to the project root, with `/` on every OS. | varies by tool |
 | `language` | Limit to one language id: `rust`, `python`, `go`, `javascript_typescript`… | every language |
 | `limit` | Maximum results. Search tools may use `top_k` instead. | varies by tool |
 | `offset` | Skip this many results first, to page. | 0 |
-| `depth` | How many hops to follow in the call/reference graph. `1` = direct only; `2` adds callers of callers, and so on. Max 32. | 1 for call/reference queries; 2 for `get_dependency_graph` |
-| `format` | `toon` for a compact table that costs fewer tokens on big results, or `text` for plain labelled text. Omitting it, sending `null`, or sending a blank string gives `toon`; unrecognized values are rejected. Changed from `text`: a client that parsed the old default output must now pass `"format":"text"`. | `toon` |
+| `depth` | How many hops to follow in the call or reference graph. `1` is direct only. Max 32. | varies by tool |
+| `format` | `toon` for a compact table that costs fewer tokens on big results, or `text` for plain labelled text. Omitting it gives `toon`; unrecognized values are rejected. | `toon` |
+| `max_tokens` | An estimated response budget. When it is tight, the answer lowers its detail or omits rows, and says what it cut. | varies by tool |
 
 Names are matched **exactly** (case-sensitive) unless the tool says otherwise. An empty name is rejected.
 
-Text-format result lists use a 24,000-byte body budget and report omitted entries; `toon` tables are limited by row count only. Headers and notices are additional, so this is not a hard cap on the whole response. Use `limit` (or `top_k`) and `offset` where the tool supports paging; `list_symbols` has no `offset`, so narrow `path` or `kind` for a large listing.
+Text results use a 24,000-byte body budget and report omitted entries. Use `limit` (or `top_k`) and `offset` where the tool supports paging. `list_symbols` has no `offset`, so narrow `path` or `kind` for a large listing.
+
 ## Discovery
 
 ### `get_project_overview` [#get_project_overview]
 
 A short, ranked summary of a project, folder or file: the most important declarations per file. Use it when you are new to a codebase and want the big picture for the fewest tokens.
 
-- `path` (optional; a file, or a folder relative to the project root, with `/` on every OS), `language` (limit to one language id such as `rust`, `python` or `go`), `max_symbols_per_module` (default 8), `include_relations` (default `false`; adds the top callers of each symbol, but makes the answer about four times bigger).
+- `path` (optional), `language`, `max_symbols_per_module` (default 8), `include_relations` (default `false`; adds the top callers of each symbol, at about four times the size).
 
 ### `list_symbols` [#list_symbols]
 
-Every definition in a file or folder: name, kind and line range. Use it when you don't know a name yet and want to see what a file or folder contains.
+Every definition in a file or folder: name, kind and line range. Use it when you don't know a name yet.
 
-- `path` (required; a file, or a folder given as a path with no extension), `limit` (maximum results, default 50), `format` (`toon` by default, a compact table that costs fewer tokens on big results, or `text`), `kind` (`function`, `method`, `class`, `struct`, `interface`, `enum`, `trait`, `type_alias`, `module`, `variable`, `constant`, `field`, `element`, `rule`, `asset`, `model_node`, `material`, `animation`, `finding`), `language`.
+- `path` (required; a file, or a folder given as a path with no extension), `limit` (default 50), `format`, `kind` (for example `function`, `method`, `class`, `struct`, `interface`, `enum`, `trait`, `type_alias`, `module`, `variable`, `constant`, `field`, `element`, `rule`, `asset`, `model_node`, `material`, `animation`, `finding`), `language`.
 
 ```text
 crates/mct-core/src/lib.rs:77-93 [rust] trait LanguageParser
@@ -66,24 +74,30 @@ crates/mct-core/src/lib.rs:77-93 [rust] trait LanguageParser
 
 ### `get_file_tree` [#get_file_tree]
 
-The folders and files under a path, with no symbol data. Use it when you only need the layout, before you know which folder to look at.
+The folders and files under a path, with no symbol data. Use it when you only need the layout.
 
 - `path` (a folder; optional), `depth` (default 3).
 
 ### `get_file_skeleton` [#get_file_skeleton]
 
-A file's top-level declarations with their bodies replaced by `// ...`. Use it when you need the shape of a file, not its code: often around 90% fewer tokens than reading the whole file.
+A file's top-level declarations with their bodies replaced by `// ...`. Often around 90% fewer tokens than reading the whole file.
 
-- `path` (one file, required).
-- Rust, Go, Java, C++, C#, PHP, JS/TS and Kotlin collapse the body exactly. Other languages show only the declaration line. Methods inside a class are not listed one by one.
+- `path` (one file, required). Rust, Go, Java, C++, C#, PHP, JS/TS and Kotlin collapse the body exactly. Other languages show only the declaration line.
+
+### `find_files` [#find_files]
+
+Finds any file by path, name, category or format, from the path catalog. Only metadata is returned, never contents. Use it for PDFs, images, audio, fonts and spreadsheets that the symbol tools don't see.
+
+- `query` (words that must all occur in the path), `path`, `category`, `format` (all filters are AND-ed), `limit` (1 to 200), `offset`.
+- Results come in path order, with category, format, size, a note when a classification is doubtful, and `next_offset`.
 
 ## Lookup
 
 ### `find_symbol` [#find_symbol]
 
-Where a symbol is defined. Use it when you know the name and want to jump to the definition. Names are matched exactly, including case, unless you pick another `match`. It can return several hits, for example every class that has a `parse` method.
+Where a symbol is defined. Names are matched exactly, including case, unless you pick another `match`. It can return several hits, for example every class that has a `parse` method.
 
-- `name` (required), `match`: `exact` (default), `prefix` (names that start with it) or `fuzzy` (names that contain it, any case). Also `path`, `language`, `limit` (default 50), `format`.
+- `name` (required), `match`: `exact` (default), `prefix` or `fuzzy` (names that contain it, any case). Also `path`, `language`, `limit` (default 50), `format`.
 
 ```text
 2 definition(s) of `LanguageParser`:
@@ -93,54 +107,49 @@ crates/mct-core/src/lib.rs:77:1 [rust] trait LanguageParser
 
 ### `search_symbols_like` [#search_symbols_like]
 
-Formerly `search_symbols`, still available as a deprecated alias for one version.
+Ranked search by words when you know part of a name. `parse request`, `parseReq` and `parse_request` all find `parse_request_body`, because names are split at camelCase, snake_case and kebab-case boundaries. Exact matches come first, and the ranking is BM25.
 
-Ranked search by words when you know part of a function or type name. `parse request`, `parseReq` and `parse_request` all find `parse_request_body`, because names are split at camelCase, snake_case and kebab-case boundaries. Exact matches come first.
+- `query` (required), `path`, `language`, `limit` (default 10, max 100), `offset`, `snippet_lines` (up to 50), `format`, `cache`.
+- `detail` (`overview`, `summary`, `detailed`) and `max_tokens` reduce the level of detail and, if needed, the number of hits.
 
-- `query` (required), `path`, `language`, `limit` (default 10, max 100), `offset`, `snippet_lines` (source lines to show per hit, max 50), `format`, `cache`.
-- `detail` (`overview`, `summary`, `detailed`) and `max_tokens` (an estimated response budget) can reduce the level of detail and, if needed, the number of hits. Explicit detail or a budget bypasses the query cache.
+Formerly `search_symbols`. That name is still accepted as a deprecated alias.
 
 ### `hybrid_search_like` [#hybrid_search_like]
 
-Formerly `hybrid_search`, still available as a deprecated alias for one version.
+Searches for functionality by describing its behavior. For example, `load config from disk` can find a symbol named `read_settings`. It combines word search with embeddings and fuses the two rankings. Results are ranked candidates, not an exhaustive inventory; use `build_context_pack` on a promising hit.
 
-Search for functionality by describing its behavior in plain language. For example, `load config from disk` can find a symbol named `read_settings`, even though the names don't share those words. It combines `search_symbols_like` with an embedding model, so it is useful when you don't know the symbol name yet. Results are ranked candidates, not an exhaustive inventory; use `build_context_pack` on a promising hit to inspect its definition and related code.
+- `query` (required). In double quotes (`"parse request"`) it becomes an exact phrase search: lexical only, and it also lists the string literals (error and log messages) that contain the phrase, with `path:line`.
+- `alpha`: `0` means words only, `1` means meaning only. If omitted, it is picked from the query: 0.1 for an identifier, 0.75 for a plain sentence, 0.5 otherwise.
+- `top_k` (default 10, max 100), `offset`, `path`, `language`, `snippet_lines`, `format`, `cache`, `detail`, `max_tokens`.
+- Without the `semantic` build, or if the embedding model is not available, the tool falls back to words only and says so in its first line. The model is downloaded once on first use. See [Options](/docs/options#semantic-search).
 
-- `query` (required). Put it in double quotes (`"parse request"`) for an exact phrase; quoted queries use lexical matching regardless of `alpha` and also list indexed prose literals containing the phrase. These include Rust string literals and Markdown paragraphs and table rows. Markdown headings are symbols; frontmatter and code blocks are excluded from prose literals. A literal must contain at least eight characters and two words containing letters, and suspected secrets are filtered out.
-- `alpha`: `0` = words only, `1` = meaning only. If you omit it, it is picked from the query: 0.1 for an identifier, 0.75 for a plain sentence, 0.5 otherwise.
-- `top_k` (default 10, max 100), `offset`, `path`, `language`, `snippet_lines`, `format`, `cache`.
-- `detail` and `max_tokens` control the response level and estimated budget as for `search_symbols_like`; explicit detail or a budget bypasses the query cache.
-- Quoted exact-phrase searches are lexical and work without the optional semantic feature. Other searches use embeddings when the server was built with `--features semantic`; without that feature, the tool falls back to words only and says so. The default model is downloaded on first use; `MCT_EMBEDDING_MODEL` selects another model.
-- Set `cache: false` on a query to skip cached replies and always get the full result.
+Formerly `hybrid_search`, still accepted as a deprecated alias.
 
 ### `semantic_search` [#semantic_search]
 
-Ranked search by embedding cosine similarity, without lexical name matching. Results include each symbol's signature and similarity score.
+Ranked search by embedding similarity only, with no name matching. Each hit shows its signature and similarity score.
 
-- `query` (required), `top_k` (default 10, clamped to 1–100), `path`, `language`.
-- Requires a server built with `--features semantic` and an available embedding model. The tool is available and listed either way. Without the feature, or if the model cannot load, the call does not fail: it returns the text `semantic_search unavailable` with the reason (for a build without the feature: "this build has no embedding model (rebuild mct-mcp-server with `--features semantic`)") and suggests `search_symbols_like` or `hybrid_search_like`.
-- It does not accept `offset`, `format`, `snippet_lines` or `cache`.
+- `query` (required), `top_k` (default 10, clamped to 1 to 100), `path`, `language`.
+- It needs a server built with `--features semantic`. Without it, the call does not fail: it returns a short note that semantic search is unavailable, and suggests `search_symbols_like` or `hybrid_search_like`.
 
 ## Relations
 
 ### `find_callers` [#find_callers]
 
-The functions that call this one: "who calls `X`?". Use it when you are about to change a function and want to know who depends on it.
+The functions that call this one: "who calls `X`?" Use it when you are about to change a function and want to know who depends on it.
 
-- `function` (required; the exact name, matched case-sensitively), `path` and `language` (narrow the search to a file or folder, or to one language), `limit` (maximum results, default 50), `offset` (skip this many results first, to page; default 0), `depth` (how many hops to follow: `1`, the default, is direct callers only; `2` adds callers of callers, and so on, up to 32), `format` (`text`, or `toon`, a compact table that costs fewer tokens on big results).
+- `function` (required; the exact name), `path`, `language`, `limit` (default 50), `offset`, `depth` (`1` = direct callers; `2` adds callers of callers, up to 32), `format`.
 
 ### `find_calls` [#find_calls]
 
-The functions this one calls: "what does `X` call?". Use it when you are reading a function and want to know what it depends on. The opposite of `find_callers`.
-
-- `function` (required), plus the same options as `find_callers`.
+The functions this one calls: "what does `X` call?" The opposite of `find_callers`. Takes `function` and the same options.
 
 ### `find_references` [#find_references]
 
-Every place a symbol is used: calls, imports, extends, implements and plain references. Broader than `find_callers`.
+Every place a symbol is used: calls, imports, `extends`, `implements`, `overrides` and plain references. Broader than `find_callers`.
 
 - `symbol` (required), plus the same options as `find_callers`.
-- `sort`: `relevance` (default, unchanged) or `execution`. `execution` orders the references by graph hop (`depth`), then file, then line, so references inside one function appear in source order. The index is static: this is an approximation of what runs first, not the real execution order (branches, loops, callbacks and call order across files are not modelled).
+- `sort`: `relevance` (default) or `execution`. `execution` orders the references by graph hop, then file, then line. It is a static approximation: branches, loops, callbacks and cross-file call order are not modelled.
 
 ```text
 3 reference(s):
@@ -149,80 +158,101 @@ src/cli.py:3:1 [python] cli --imports--> load_config
 ...
 ```
 
-With `depth` above 1, each hit beyond the first hop ends with `[depth N]`.
-
 ### `impact_analysis` [#impact_analysis]
 
-Everything a change to a symbol could break, in one call: its callers, all its references, and which of them look like tests (names that start with `test`).
+Everything a change to a symbol could break, in one call: its callers, all its references, and the references that look like tests.
 
-- `symbol` (required), `path`, `language`, `limit` and `offset` (applied to each section separately), `depth`, `format`.
+- `symbol` (required), `path`, `language`, `limit` and `offset` (applied to each section), `depth`, `format`.
 
-```text
-Impact analysis for `load_config`:
-  2 direct caller(s)
-  3 reference(s) total (calls/imports/extends/implements/plain)
-  1 likely affected test(s)
+### `diff_impact` [#diff_impact]
 
-Likely affected tests:
-  tests/test_config.py:8:1 [python] test_load_config
-...
-```
+What a branch or an uncommitted change touches, in one call: the changed definitions, their callers and the tests that reach them. Each test says why it was chosen, and whether the link is confirmed or only possible. Removed definitions are still named.
+
+- `base` (required; a commit, branch or tag, with the merge base used), `head` (omitted = the working tree).
+- Files whose indexed bytes differ from the head are reported as stale, and the answer is marked partial.
+- Needs a Git repository. Use `impact_analysis` for one symbol.
+
+The same analysis runs from the terminal with [`mct-cli impact`](/docs/cli#impact).
+
+### `find_path` [#find_path]
+
+Whether `from` reaches `to` through calls, and the shortest path, hop by hop.
+
+- `from`, `to` (exact names, required), `from_path` and `to_path` (to pick between homonyms), `language`, `direction` (`calls` or `references`), `max_depth` (default 6).
+- A path through ambiguous calls is shown as possible, and marked. Imports are never followed.
+
+### `find_tests` [#find_tests]
+
+The tests that cover a symbol, or every test under a path.
+
+- `symbol` (optional), `path`, `language`, `depth` (default 2, used with `symbol`).
+- Each test comes with its reason (a declared test syntax, its path or its name) and whether it is likely or only possible. Beyond the declared test syntax, detection is a path and name heuristic.
+
+### `type_hierarchy` [#type_hierarchy]
+
+The parents and children of a class, interface or trait.
+
+- `symbol` (required), `direction` (`parents`, `children` or `both`), `depth` (default 3).
+- Only `extends` and `implements` edges are followed. Each edge shows its level, relation and resolution.
 
 ### `build_context_pack` [#build_context_pack]
 
-Use it when you are about to edit one symbol and want everything around it in one call: its definition with the doc comment and source, and every caller, callee, dependency and related test, each listed once with its signature. It replaces `find_symbol` + `find_calls` + `find_callers` + `impact_analysis` + reading the files.
+Everything around one symbol before you edit it: its definition with the doc comment and source, and every caller, callee, dependency and related test, each listed once. It replaces several lookups and reading the files.
 
-- `symbol` (required), `path` and `language` (to pick one definition when the name is ambiguous), `depth`, `limit` (default 30), `source_lines` (default 40, max 200), `source_offset` (page past the cap, default 0), `format`.
-- `detail` (`overview`, `summary`, `detailed`) and `max_tokens` select the level of detail and an estimated response budget. When the budget is tight, the response can lower detail or omit rows and reports what was cut.
-- Related symbols merge their roles into one entry. File-level importers and unresolved callee names appear in footers; ambiguous callees are listed separately as uncertain instead of being guessed.
+- `symbol` (required), or `symbols`: up to 8 `{symbol, path?, language?}` objects, returned as one joint pack. `path` and `language` pick one definition when the name is ambiguous.
+- `detail` (`overview`, `summary`, `detailed`) and `max_tokens` control the level of detail. Ambiguous callees are listed apart as uncertain, not guessed.
+
+It is not a blast-radius tool; use `impact_analysis` for that.
 
 ## Maintenance
 
 ### `find_dead_code` [#find_dead_code]
 
-Top-level symbols that nothing in the index references. Use it when you are cleaning up unused code. A starting point for clean-up, not proof: check a hit with `find_references` before deleting it. The same scan is available as [`mct-cli dead-code`](/docs/cli#dead-code).
+Top-level symbols that nothing in the index references. A starting point for clean-up, not proof: check a hit with `find_references` before deleting it.
 
-- `path`, `language`, `limit`, `offset`, `format`, `include_reviewed` (default `false`) and `max_tokens` (estimated response budget, 512–16000; default 4000). Matching false-positive or dismissed reviews hide candidates before pagination; `include_reviewed` shows them as non-actionable. Counts and store health distinguish no candidates from suppressed candidates.
+- `path`, `language`, `limit`, `offset`, `format`, `include_reviewed` (default `false`) and `max_tokens` (512 to 16000, default 4000). Candidates that a review decision has dismissed are hidden before paging, unless `include_reviewed` is set.
 
 ### `find_duplicate_code` [#find_duplicate_code]
 
-Returns review-aware candidate duplicate function groups. Matching structure is not proof that code is redundant. Optional `path`, `language`, `normalization`, `min_lines`, `min_tokens`, `limit`, `offset`, `include_reviewed` and `max_tokens` control the report. Defaults are `broad` normalization, 6 token-bearing lines, 40 tokens, 10 groups and a 4,000-token estimated budget; `limit` accepts 1–100 and `max_tokens` accepts 512–16,000. Matching reviewed groups are suppressed before pagination unless requested.
+Groups of duplicate functions and methods, with the evidence for each group. Matching structure is not proof that code is redundant.
+
+- `path` (root-relative), `language`, `normalization` (`broad` by default, `consistent` or `exact`), `min_lines` (default 6), `min_tokens` (default 40), `limit` (1 to 100, default 10), `offset`, `include_reviewed`, `max_tokens` (default 4000).
+- Groups with a matching review decision are hidden before paging, unless `include_reviewed` is set.
+- To page a group with a long list of members, use `group_id` with `member_offset`. `expected_snapshot` from the previous response rejects a request whose inputs or results have changed.
 
 ### `get_dependency_graph` [#get_dependency_graph]
 
-Returns a module-level import graph with resolved edges, cycles and external imports. `module` is a required project-relative file or directory; optional `depth` (default 2), `limit` (default 50), `format` and `export` (`dot` or `mermaid`) control the result.
+The module import graph from a file or folder: resolved edges, cycles, external imports and, for Lua, where each `require` comes from (a rock, a rockspec declaration, or unknown).
+
+- `module` (required, repo-relative), `depth` (default 2), `limit` (default 50), `format`, `export` (`dot` or `mermaid`).
 
 ### `get_indexing_status` [#get_indexing_status]
 
-Use it to check that the index is healthy: files and symbols per language, last run, files that failed to parse, unsupported languages and dependencies. The same as [`mct-cli status`](/docs/cli#status).
+Checks that the index is healthy: files and symbols per language, the last run, files that failed to parse, unsupported languages and dependencies.
 
-- `verbose_dependencies` (default `false`; list every dependency instead of a one-line summary); `dependency` (an exact package name; list manifests that declare it).
-
-When either parameter is set and the project has `*.rockspec` files, the response also carries a LuaRocks detail section: per rockspec, each declared entry with its scope, constraint and platform, set against what the project-local `lua_modules` trees list and what `luarocks.lock` pins, plus the rockspec's `build.modules` and `build.install.lua` maps. Everything is read statically; nothing is installed, executed or fetched. "Not found" means not found in the project-local trees, and an unreadable, oversized, corrupt or excluded tree or lockfile is reported as incomplete or unknown, never as absent. [`get_dependency_graph`](#get_dependency_graph) also marks where each Lua `require` comes from: a rock, a rockspec declaration or unknown.
+- `verbose_dependencies` (default `false`; lists every dependency instead of a summary), `dependency` (an exact package name; lists the manifests that declare it).
+- For `.rockspec` projects, setting either parameter adds a LuaRocks section: what is declared, installed and pinned. Everything is read statically; nothing is installed or run.
 
 ### `reindex` [#reindex]
 
-Use it to update the index right now, for example after a big change you want to query immediately. You rarely need it: the server indexes at startup and again in the background a moment after files change. See [Reindexing](/docs/managing).
+Updates the index now. You rarely need it: the server indexes at startup and again in the background a moment after files change. See [Reindexing](/docs/managing).
 
 - `force` (default `false`): parse every file again, even unchanged ones.
+- Refused inside `batch`.
 
 ## Meta
 
 ### `discover_tool_categories` [#discover_tool_categories]
 
-Use it when your client loads tool details only when needed: it lists every tool with a one-line purpose, grouped by category, without the input schemas.
+Lists every tool with a one-line purpose, grouped by category, without the input schemas. Useful as the first call of a session when your client loads tool details only when needed.
 
 ### `get_tool_schema` [#get_tool_schema]
 
-Use it to get the full input schema and description of one tool, by exact name.
-
-- `name` (required).
-
-These discovery tools are optional. By default the standard MCP `tools/list` handshake still returns every listed tool's full schema, so existing clients work as before.
+Returns the full input schema, description and contract of one tool, by exact name. An unknown name is an error, not a fuzzy match.
 
 ### `batch` [#batch]
 
-Use it when you already know several queries to run: pass them as `queries`, a list of `{ tool, args }` objects. It runs up to 25 read-only queries in one call. Each result comes under its own `[n] tool` header, and a failing query doesn't stop the others. `reindex`, `select_tools` and `batch` itself are not allowed inside.
+Runs several read-only queries in one call. Pass them as `queries`, a list of `{ tool, args }` objects; up to 25 are allowed. Each result appears under its own `[n] tool` header, and a failing query doesn't stop the others.
 
 ```json
 {
@@ -233,43 +263,35 @@ Use it when you already know several queries to run: pass them as `queries`, a l
 }
 ```
 
+`reindex`, `select_tools` and `batch` itself are not allowed inside a batch.
+
 ### `select_tools` [#select_tools]
 
-Opt-in Tool Attention, available only when the server runs with `MCT_TOOL_ATTENTION=1`. Without that variable the tool is not available, and calling it is an error. With it, `tools/list` starts with `select_tools` alone. Call it first with the user's request: it picks the tools that request needs (all of them when the request is unclear), narrows `tools/list` to those plus `select_tools`, sends a `tools/list_changed` notification, and returns the chosen tool names with argument hints. It never runs the chosen tools, and every tool stays callable by name even when it is not listed.
+Opt-in Tool Attention, available only when the server runs with `MCT_TOOL_ATTENTION=1`. Without that variable the tool is not listed. With it, `tools/list` starts with `select_tools` alone. Call it first with the user's request: it picks the tools that request needs (the full list when the request is unclear), narrows `tools/list` to those, and returns their names with argument hints. It never runs the chosen tools, and every tool stays callable by name.
 
 - `query` (required, not empty).
 
-## Server options
+## Prompts [#prompts]
 
-Your client starts `mct-mcp-server` with these flags:
+The server also offers MCP prompts, for clients that list prompts. Each one names the tool calls of the matching [skill](/docs/skills). Asking for a prompt runs nothing and reads no index.
 
-| Flag | Meaning | Default |
-| --- | --- | --- |
-| `--root <PATH>` | Project to index. | current directory |
-| `--reindex-debounce-ms <MS>` | Quiet time after the last file change before the background reindex runs. `0` turns the background watcher off. | 15000 |
+| Prompt | Workflow |
+| --- | --- |
+| `overview` | Orient yourself in a project. |
+| `tree`, `skeleton`, `symbols` | Look at the layout, a file's shape or a folder's definitions. |
+| `find`, `search`, `meaning` | Find a definition by exact name, by words or by meaning. |
+| `callers`, `calls`, `refs`, `impact` | Follow the relations of one symbol. |
+| `context`, `deps` | Build a context pack, or read a module's imports. |
+| `dead-code`, `duplicates` | Review cleanup candidates. |
+| `status`, `reindex` | Check the index and refresh it. |
 
 ## Query cache
 
-`search_symbols_like` and `hybrid_search_like` cache their rankings. If your client repeats a search with the same output options and the result is unchanged, the second answer is a short note ("unchanged") instead of the full result, which saves tokens. Both tools accept `cache: false` to bypass the cache and return the full result for that call. Their deprecated aliases share the same behavior.
+`search_symbols_like` and `hybrid_search_like` cache their rankings. If your client repeats a search with the same options and the result is unchanged, the second answer is a short note ("unchanged") instead of the full result, which saves tokens. Both tools accept `cache: false` to bypass the cache for one call. Their deprecated aliases share the same behavior.
 
 ```text
 1st call: search_symbols_like load_config  ->  the full ranked results
 2nd call: search_symbols_like load_config  ->  an "unchanged" note
 ```
 
-Almost nobody needs to touch it. It is on by default and works without any setup.
-
-### Optional tuning
-
-Only if you want to change the cache. Set these as environment variables in your client's `env` block:
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `MCT_CACHE` | `off` turns every cache off. | on |
-| `MCT_SEMANTIC_CACHE` | `off` keeps only the exact cache, no "similar question" matching. | on |
-| `MCT_CACHE_THRESHOLD` | How similar (0.5–1.0) a question must be to reuse an answer. | 0.95 |
-| `MCT_CACHE_MARGIN` | Minimum gap between the best and second-best match. | 0.02 |
-| `MCT_CACHE_RESPONSE` | `reference` (short note) or `full` (always repeat the answer). | `reference` |
-| `MCT_CACHE_MAX_ENTRIES` | Entries kept before the oldest is dropped. | 256 |
-
-Logs go to stderr; set `RUST_LOG=debug` to see more.
+The cache is on by default and needs no setup. The variables that tune it are listed in [Environment and options](/docs/options#query-cache).

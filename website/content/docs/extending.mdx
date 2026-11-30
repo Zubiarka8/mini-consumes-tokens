@@ -119,7 +119,7 @@ The output shows node kinds such as `function_declaration` and `call_expression`
 
 ## 3. Implement the parser
 
-`src/lib.rs` implements `mct_core::LanguageParser`, which has three methods:
+`src/lib.rs` implements `mct_core::LanguageParser`. Three methods are required, and two more have defaults that most languages keep (`rooted_paths` for a path scheme rooted at the project, and `file_is_class` for a file that is one class, as in GDScript). The required ones are:
 
 ```rust title="crates/mct-lang-<name>/src/lib.rs"
 //! `LanguageParser` implementation for <Name>, via `tree-sitter-<name>`.
@@ -351,10 +351,11 @@ Until this step, no binary knows the parser exists. The CLI, the MCP server and 
 | `crates/mct-languages/Cargo.toml` | add `mct-lang-<name>.workspace = true` |
 | `crates/mct-languages/src/lib.rs` → `build_registry` | one line: `registry.register(Arc::new(mct_lang_<name>::<Name>Parser));` |
 | `crates/mct-languages/src/lib.rs` → tests | add an `("<ext>", "<name>")` pair to `a_representative_extension_resolves_for_each_language` |
-| `.github/workflows/ci.yml` → `fuzz-smoke` | add `- mct-lang-<name>` to `matrix.crate` |
+| `crates/mct-languages/src/lib.rs` → `build_token_sources` | only if the language should support [`duplicates`](/docs/cli#duplicates): one line, `registry.register(Arc::new(mct_lang_<name>::<Name>TokenSource));`. The crate then implements `mct_core::TokenSource` too. |
+| `.github/workflows/ci-nightly.yml` → `fuzz-smoke` | add `- mct-lang-<name>` to `matrix.crate` |
 | `internal/checklist.md` | add the language to the coverage table |
 
-`cargo test -p mct-languages` fails if a `mct-lang-*` crate in the workspace is not a dependency of `mct-languages`, or if an extension resolves to no parser.
+`cargo test -p mct-languages` fails if a `mct-lang-*` crate in the workspace is not a dependency of `mct-languages`, or if an extension resolves to no parser. Its tests also check that every language with a token source is a registered parser.
 
 ## 8. Check everything
 
@@ -375,7 +376,7 @@ cargo run -p mct-cli -- --root /path/to/project reindex
 cargo run -p mct-cli -- --root /path/to/project status   # the language should appear under "Coverage by language"
 ```
 
-On Windows, each script has a `.ps1` twin in `scripts/windows/`.
+On Windows, use the PowerShell counterpart of each script in `scripts/windows/`, for example `scripts\windows\new-language-check.ps1 <name>`.
 
 ## Next
 

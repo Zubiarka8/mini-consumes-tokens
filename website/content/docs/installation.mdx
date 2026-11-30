@@ -47,10 +47,16 @@ cargo install --path crates/mct-mcp-server
 
 Both binaries land in `~/.cargo/bin` (`%USERPROFILE%\.cargo\bin` on Windows).
 
+To build the semantic search too, add the feature to the server (see [Semantic search](/docs/options#semantic-search)):
+
+```bash
+cargo install --path crates/mct-mcp-server --features semantic
+```
+
 </Tab>
 </Tabs>
 
-Prebuilt archives cover Linux x86\_64/arm64, macOS Intel/Apple Silicon and Windows x86\_64. You can also download them by hand from the [GitHub Releases page](https://github.com/Zubiarka8/mini-consumes-tokens/releases).
+Prebuilt archives cover Linux x86\_64/arm64, macOS Intel/Apple Silicon and Windows x86\_64. You can also download them by hand from the [GitHub Releases page](https://github.com/Zubiarka8/mini-consumes-tokens/releases). Release binaries don't include the `semantic` feature.
 
 ## Verify
 
@@ -59,7 +65,15 @@ mct-cli --help
 mct-mcp-server --help
 ```
 
-If either command is not found, add the install directory to your `PATH`.
+If either command is not found, add the install directory to your `PATH`. The installers take `INSTALL_DIR` (macOS and Linux) or `MCT_INSTALL_DIR` (Windows) to choose another folder; see [Environment and options](/docs/options#installing).
+
+## Update
+
+```bash
+mct-cli update
+```
+
+This replaces both binaries with the latest release, where they already are. On Windows, close your MCP client first. See [`update`](/docs/cli#update).
 
 ## Next step
 

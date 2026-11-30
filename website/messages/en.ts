@@ -298,7 +298,7 @@ const en = {
     "No. It only understands the supported languages. Things decided only while the program runs may be missed, and “unused” code is a guess, not a certainty. The docs explain these limits.",
   faq4: "What happens when I edit a file?",
   answer4:
-    "While the server is connected, it notices changed files and updates the map once you stop editing, and the Obsidian notes follow. You can also ask for a rescan or check health from the command line.",
+    "While the server is connected, it notices changed files and updates the map about 15 seconds after the last change, and the Obsidian notes follow. You can also ask for a rescan or check health from the command line.",
   faq5: "How is this different from a normal text search?",
   answer5:
     "A text search returns matching lines. The map returns where things are defined and how they connect: what uses a function, what it needs and where it is mentioned. Your assistant reads less and understands more.",

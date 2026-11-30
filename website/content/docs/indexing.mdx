@@ -1,20 +1,37 @@
 ---
 title: "How indexing actually works"
+description: The steps of a reindex, from the walk to the deletion sweep, and what each step records.
 ---
 
-Step by step, from `crates/mct-index/src/indexer.rs::reindex`:
+A reindex runs the same way from the CLI (`init`, `reindex`), from the MCP server at startup and in the background, and from the dashboard. The steps below are from `crates/mct-index/src/indexer.rs::reindex`.
 
 1.  **Walk** the project root with `walkdir::WalkDir`, skipping directories.
-2.  **Symlink/escape guard:** each entry is `canonicalize()`d; failure (broken symlink, race) or a canonical path outside the root — both skipped silently. A symlink can never make the indexer read outside the project root.
-3.  **Path normalization:** the relative path is rebuilt with forward slashes on every OS, so the index is portable between a Windows checkout and a Linux CI runner.
-4.  **Exclusion check** ([File exclusion rules](/docs/exclusion)) — excluded paths are skipped but kept in `seen_paths`, so a previously-indexed row is cleaned up if exclude patterns later change.
-5.  **Extension lookup** via `registry.for_extension(ext)`. No parser registered? If the extension is in `KNOWN_PENDING_LANGUAGES` (`swift`, `rb`→ruby), it's recorded as an `unsupported_language` issue. Other unrecognized extensions are skipped without an unsupported-language record. Lua is registered and `.lua` files are parsed.
-6.  **Read + hash:** I/O error → skip. Content hash is a **git blob SHA-1** via `git2::Oid::hash_object(ObjectType::Blob, &bytes)` — works outside an actual git repo; it's just git's hashing algorithm reused for change detection.
-7.  **Incremental skip:** if the stored hash for this path matches and `--force`/`force:true` wasn't passed, count as `files_unchanged` and skip entirely — no re-parse, no writes.
-8.  **UTF-8 check:** invalid UTF-8 (binary file sharing a supported extension) is skipped silently, not recorded as a syntax error.
-9.  **Parse** via the matching `LanguageParser`. Success → written in one transaction (below). `ParseError::Syntax` → recorded as a `syntax_error` issue with line/message; the old file row and its symbols are removed until the file parses successfully again.
-10.  **Per-file write transaction** (`write_parsed_file`): upsert the `files` row; delete existing `symbols` for that `file_id` (cascades to `relations`) and any stale `index_issues` row; insert every symbol, building a local-id→row-id map; insert each relation and its available target evidence; commit. Candidate definitions are derived at query time and can remain unresolved or ambiguous.
-11.  **Deletion sweep** after the whole walk: any `files` row not in `seen_paths` this run is deleted (cascades), plus orphaned `index_issues` rows — this is how a deleted or moved file disappears from the index.
-12.  **Timestamp:** `index_meta.last_indexed_at` upserted with the current Unix time.
+2.  **Symlink and escape guard.** Each entry is `canonicalize()`d. If that fails (a broken symlink, a race) or the canonical path is outside the root, the entry is skipped silently. A symlink can never make the indexer read outside the project root.
+3.  **Path normalization.** The relative path is rebuilt with forward slashes on every OS, so an index is portable between a Windows checkout and a Linux CI runner.
+4.  **Exclusion check** ([File exclusion rules](/docs/exclusion)). Excluded paths are skipped, but kept in `seen_paths`, so a previously indexed row is cleaned up if the rules change later.
+5.  **Classify the file.** Every admitted file enters the **path catalog** (see below), whether it is parsed or not. Then the extension is looked up with `registry.for_extension(ext)`:
+    - a known manifest name (`Cargo.toml`, `package.json`, `pyproject.toml`, `*.csproj`…) is not parsed as code. Its dependencies are read instead, in step 9;
+    - no parser registered: if the extension is one of the known pending languages (`swift`, and `rb` for Ruby), it is recorded as an `unsupported_language` issue. Other unrecognized extensions are skipped without a record.
+6.  **Read and hash.** The read is bounded by `MCT_MAX_FILE_BYTES` (16 MiB by default), and the limit is enforced even if the file grows after it was measured. An I/O error skips the file and keeps its old data. The content hash is a **git blob SHA-1** computed with `git2::Oid::hash_object`. It works outside an actual Git repository; it is git's hashing algorithm reused for change detection.
+7.  **Incremental skip.** If the stored hash for this path matches, and `--force` was not passed, the file counts as unchanged and is not parsed again. No writes happen.
+8.  **UTF-8 check.** Invalid UTF-8 (a binary file that shares a supported extension) is skipped silently, not recorded as a syntax error.
+9.  **Parse.** Files are parsed on worker threads, `MCT_INDEX_WORKERS` of them (by default the machine's cores, up to 8), while the walk continues. Results are written by one writer, so the database has a single writer. A `ParseError::Syntax` is recorded as a `syntax_error` issue with its line and message. The file's old rows are removed until it parses again.
+10. **Per-file write transaction** (`write_parsed_file`). It upserts the `files` row with its **role** (`production`, `test`, `fixture` or `generated`, decided from the path and the first lines), then deletes the file's old symbols (which cascades to its relations and details) and any stale issue. It inserts every symbol and its details and parameters, then every relation with its target evidence, and then the framework records: **entry points** (what a framework calls by convention) and **join points** (literals one side declares and another uses, such as HTTP routes). A dependency manifest is written in the same way. The transaction commits once per file.
+11. **Candidate definitions are derived at query time.** Nothing stores which symbol a relation points to. The `relation_candidates` view computes it on each read, so the result can't go stale. A relation can end up resolved, ambiguous or unresolved.
+12. **Deletion sweep.** After the whole walk, any `files`, `path_catalog`, `index_issues`, `dependencies` or `rockspec_items` row whose path was not seen in this run is deleted, with its dependents. This is how a deleted or moved file disappears from the index.
+13. **Timestamp.** `index_meta.last_indexed_at` is set to the current Unix time.
+14. **Obsidian vault.** Unless disabled, the vault in `.mct-index/obsidian/` is regenerated from the new index.
 
-**Concurrency:** the MCP server wraps the whole `Index` in a `tokio::sync::Mutex` — one query or reindex at a time, no concurrent access from overlapping tool calls.
+## The path catalog
+
+Step 5 records every admitted file in `path_catalog`: its **category** (image, document, font, source…), its canonical **format**, and the **evidence** for both (the extension, and for a conflicting extension, a short signature read from the first bytes). A doubtful classification carries a note. Only metadata is stored. [`find_files`](/docs/tools#find_files) and [`mct-cli files`](/docs/cli#files) read it. The catalog has its own rules version, so a change to the rules re-classifies the files.
+
+## Concurrency
+
+The MCP server, the dashboard and the CLI take a **maintainer lease** before they reindex. Only one of them reindexes at a time. Readers take a snapshot, so a query started during a reindex sees one consistent generation. Lock files live in `.mct-index/` and are never removed while a process is running.
+
+The MCP server wraps the `Index` in a `tokio::sync::Mutex`, so tool calls run one at a time against it. The parallel parse is inside a single reindex.
+
+## Incidents
+
+When a tool call fails, or the server refuses a call, the failure is recorded as one small file in `.mct-index/errors/`. These records are a local history. They carry selected, sanitized fields only, and they never block the operation that produced them. The index's own file problems are listed by `status`, not by this log.

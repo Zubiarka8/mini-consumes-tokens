@@ -91,7 +91,18 @@ Other clients: [AI clients](/docs/clients). Restart the client afterwards.
 mct-cli --root . reindex           # update after changes (the server does this by itself)
 mct-cli --root . reindex --force   # parse everything again, e.g. after upgrading
 mct-cli --root . dead-code         # CSV of possibly unused symbols
+mct-cli --root . duplicates        # candidate duplicate functions, as TOON
+mct-cli --root . impact --base main   # what this branch changes, with callers and tests
+mct-cli --root . files --query logo   # find non-source files by path
+mct-cli --root . web               # the local dashboard
 mct-cli probe path/to/file.py      # why does this file fail to parse?
+```
+
+Assistant skills, and the same questions as MCP prompts:
+
+```bash
+mct-cli --root . skills-register   # install the mct-* skills for the agents detected here
+mct-cli --root . clean             # report the storage of .mct-index/ (add --yes to reclaim it)
 ```
 
 ### 9. Start over

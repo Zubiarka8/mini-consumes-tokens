@@ -20,6 +20,10 @@ description: Connect mct-mcp-server to the assistant you use.
 1. [Install the binaries](/docs/installation) and check that `mct-mcp-server --help` works.
 2. Have the **absolute** path of the repository you want indexed. A relative `--root` resolves against whatever directory the client spawns the process from, which is rarely the repo.
 
+## Register automatically
+
+`mct-cli --root . mcp-register` writes the entry for every client it detects in the project or your home directory: Claude Code, Cursor, OpenCode and, with `--global`, Codex. Use `--agent` to choose them yourself and `--dry-run` to see the changes first. The pages below describe each file by hand, for when you prefer that or the command doesn't cover your client. See [`mcp-register`](/docs/cli#mcp-register).
+
 ## Rules that apply to every client
 
 - At launch the server opens (or creates) the index in `<root>/.mct-index/` and runs an **incremental** reindex. The first start on a fresh checkout parses the whole repo; later starts only re-parse changed files.
