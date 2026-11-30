@@ -72,20 +72,6 @@ fn body(factor: &str) -> String {
     )
 }
 
-fn members(report: &DuplicateReport) -> Vec<Vec<(String, String, String)>> {
-    report
-        .groups
-        .iter()
-        .map(|group| {
-            group
-                .members
-                .iter()
-                .map(|m| (m.path.clone(), m.symbol_name.clone(), m.symbol_kind.clone()))
-                .collect()
-        })
-        .collect()
-}
-
 fn member(path: &str, name: &str, kind: &str) -> (String, String, String) {
     (path.to_string(), name.to_string(), kind.to_string())
 }
@@ -126,7 +112,7 @@ fn functions_and_methods_group_across_files_despite_names_literals_and_comments(
     let report = project.report();
     assert!(report.skipped.is_empty(), "{:?}", report.skipped);
     assert_eq!(
-        members(&report),
+        mct_corpus::duplicate_members(&report),
         vec![vec![
             member("billing/Cart.kt", "cartTotal", "method"),
             member("billing/Order.kt", "orderTotal", "function"),
@@ -150,7 +136,7 @@ fn named_lambdas_group_with_their_whole_binding() {
     let report = project.report();
     assert!(report.skipped.is_empty(), "{:?}", report.skipped);
     assert_eq!(
-        members(&report),
+        mct_corpus::duplicate_members(&report),
         vec![vec![
             member("a/A.kt", "cartTotal", "function"),
             member("b/B.kt", "orderTotal", "function"),
