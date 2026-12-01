@@ -24,6 +24,7 @@ members = [
     "crates/mct-lang-php",
     "crates/mct-lang-md",
     "crates/mct-lang-kotlin",
+    "crates/mct-lang-c",
     "crates/mct-eval",
     "crates/mct-corpus",
     "crates/mct-tree-sitter",
@@ -64,6 +65,7 @@ mct-lang-md = { path = "crates/mct-lang-md", version = "0.3.2" }
 mct-lang-kotlin = { path = "crates/mct-lang-kotlin", version = "0.3.2" }
 mct-lang-lua = { path = "crates/mct-lang-lua", version = "0.3.2" }
 mct-lang-gdscript = { path = "crates/mct-lang-gdscript", version = "0.3.2" }
+mct-lang-c = { path = "crates/mct-lang-c", version = "0.3.2" }
 # Test-only (publish = false): path-only, so `cargo publish` strips it from
 # the dev-dependencies of every crate that uses it.
 mct-corpus = { path = "crates/mct-corpus" }
