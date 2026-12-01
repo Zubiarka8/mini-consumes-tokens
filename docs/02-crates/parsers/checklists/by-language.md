@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 19 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 20 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -38,6 +38,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Bash | 11 | 4 | 3 | 0 | 35 |
 | PowerShell | 11 | 4 | 13 | 0 | 25 |
 | C | 13 | 0 | 6 | 7 | 27 |
+| Objective-C | 23 | 0 | 8 | 7 | 15 |
 | HTML | 3 | 1 | 3 | 0 | 0 |
 | CSS | 3 | 1 | 3 | 0 | 0 |
 | XML | 2 | 0 | 5 | 0 | 0 |
@@ -1127,6 +1128,83 @@ Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
 - — RE07 Interface extends interface / supertrait: C has no interface inheritance
 - — RE08 Decorator / annotation / attribute: C has no decorators or attributes
 - — RE09 Struct / type embedding: C has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Objective-C (`objc`)
+
+Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: C function definitions and prototypes through the C walker
+- [ ] FN03 Lambda or closure assigned to a name: a block assigned to a variable is a variable, not a function
+- [x] FN04 Method: method named by selector, parent is the class or protocol
+- [x] FN08 Abstract / pure virtual method: a method declared in an `@protocol` is a `method` of the protocol
+- [x] FN09 Property accessors (get/set): `@property` is one `field`; its accessors are synthesized
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `@interface` and `@implementation` give one `class`; an `@implementation` alone (a class private to a `.m` file) declares it
+- [x] TY03 Struct: C `struct` through the C walker
+- [x] TY04 Union: C `union`, indexed as `struct`
+- [x] TY05 Interface / protocol: `@protocol` as `interface`
+- [x] TY06 Interface members: protocol methods and properties as `method` and `field`
+- [x] TY08 Enum: C `enum`
+- [x] TY09 Enum members: enumerators as `constant`
+- [x] TY13 Partial class: a category's methods are indexed under the class it extends, with no row of its own
+- [x] TY15 Type alias: `typedef` as `type_alias`
+- [x] TY16 Module / namespace / package: file `module`
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: `@property` and instance variables as `field` of the class
+- [x] DA03 Constant (module or global): enumerators and object-like `#define` as `constant`
+- [x] DA04 Global / module-level variable: file-scope C variable
+- [ ] DA05 Local variable: local variables are not symbols
+- [ ] DA06 Parameter: parameters are not symbols
+- [x] DA07 Macro / preprocessor define: `#define` as `constant`, function-like as `function`
+**Relations**
+
+- [x] RE01 Calls: message `[o sel:a other:b]` calls `sel:other:`; a C call calls its name
+- [x] RE04 Imports: `#import` and `#include` give `imports` with the path as written
+- [x] RE05 Class extends class: `@interface A : B` gives `extends B`
+- [x] RE06 Implements interface / trait: `@interface A : B <P>` gives `implements P`
+- [x] RE07 Interface extends interface / supertrait: `@protocol P <Q>` gives `extends Q`
+- [ ] RE08 Decorator / annotation / attribute: `__attribute__` and availability macros are not recorded
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: no manifest the index reads (CocoaPods, Swift Package Manager)
+
+**Not applicable:**
+
+- — FN02 Nested function: Objective-C has no nested functions
+- — FN05 Constructor: `init` is an ordinary method; there is no constructor syntax
+- — FN06 Destructor / finalizer: `dealloc` is an ordinary method; there is no destructor syntax
+- — FN07 Operator overload: Objective-C has no operator overloading
+- — FN10 Overloads kept apart: selectors differ by their keyword parts, so there are no overloads
+- — TY02 Abstract class: Objective-C has no abstract classes
+- — TY07 Trait / mixin: Objective-C has no traits or mixins; categories are TY13
+- — TY10 Record / data class: Objective-C has no records or data classes
+- — TY11 Nested / inner class: Objective-C has no nested classes
+- — TY12 Anonymous class: Objective-C has no anonymous classes
+- — TY14 Singleton / companion object: Objective-C has no singleton or companion object syntax
+- — DA02 Constructor-promoted field: Objective-C has no constructor-promoted fields
+- — RE02 Constructor call: `[[A alloc] init]` is two messages (RE01)
+- — RE03 Super / base constructor call: `[super init]` is a message (RE01)
+- — RE09 Struct / type embedding: Objective-C has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 

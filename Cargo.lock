@@ -1641,6 +1641,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mct-lang-objc"
+version = "0.3.2"
+dependencies = [
+ "mct-core",
+ "mct-lang-c",
+ "mct-tree-sitter",
+ "tree-sitter",
+ "tree-sitter-objc",
+]
+
+[[package]]
 name = "mct-lang-php"
 version = "0.3.2"
 dependencies = [
@@ -1731,6 +1742,7 @@ dependencies = [
  "mct-lang-kotlin",
  "mct-lang-lua",
  "mct-lang-md",
+ "mct-lang-objc",
  "mct-lang-php",
  "mct-lang-powershell",
  "mct-lang-python",
@@ -3281,6 +3293,16 @@ dependencies = [
 [[package]]
 name = "tree-sitter-md"
 version = "0.5.3"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-objc"
+version = "3.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ca8bb556423fc176f0535e79d525f783a6684d3c9da81bf9d905303c129e1d2"
 dependencies = [
  "cc",
  "tree-sitter-language",
