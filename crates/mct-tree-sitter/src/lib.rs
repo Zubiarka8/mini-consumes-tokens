@@ -13,10 +13,12 @@ use tree_sitter::Node;
 
 mod attributes;
 mod literals;
+mod parse;
 mod tokens;
 
 pub use attributes::unquote_attribute_value;
 pub use literals::{collect_literals, LiteralGrammar, StringStyle};
+pub use parse::{parse_tree, ParseBuilder};
 
 pub use tokens::{
     tokenize_source, tokenize_source_with_callables, tokenize_tree, tokenize_tree_with_callables,
