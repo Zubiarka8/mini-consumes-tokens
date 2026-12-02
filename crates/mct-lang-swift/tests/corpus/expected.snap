@@ -1,0 +1,876 @@
+# language=swift files=5 symbols=318 relations=547 name_matched_across_files=99
+
+== Sources/Shop/Inventory.swift (308 lines)
+S 1-308 module Inventory
+S 11-31 struct StockLevel
+S 12-12 field StockLevel::onHand
+S 13-13 field StockLevel::reserved
+S 14-14 field StockLevel::reorderPoint
+S 15-15 field StockLevel::reorderQuantity
+S 17-22 method StockLevel::init
+S 24-26 field StockLevel::available
+S 28-30 field StockLevel::needsReorder
+S 33-42 struct Reservation
+S 34-34 field Reservation::id
+S 35-35 field Reservation::sku
+S 36-36 field Reservation::quantity
+S 37-37 field Reservation::expiresAt
+S 39-41 method Reservation::isExpired
+S 44-47 interface InventoryObserver
+S 45-45 method InventoryObserver::inventory
+S 46-46 method InventoryObserver::inventory
+S 49-64 enum StockMovement
+S 50-50 constant StockMovement::received
+S 51-51 constant StockMovement::reserved
+S 52-52 constant StockMovement::released
+S 53-53 constant StockMovement::shipped
+S 54-54 constant StockMovement::adjusted
+S 56-63 field StockMovement::sku
+S 66-227 class Inventory
+S 67-67 field Inventory::reservationLifetime
+S 69-69 field Inventory::products
+S 70-70 field Inventory::levels
+S 71-71 field Inventory::reservations
+S 72-72 field Inventory::movements
+S 73-73 field Inventory::observer
+S 75-75 method Inventory::init
+S 79-90 method Inventory::register
+S 92-97 method Inventory::product
+S 99-101 method Inventory::level
+S 103-108 method Inventory::search
+S 112-131 method Inventory::reserve
+S 133-139 method Inventory::release
+S 141-149 method Inventory::commit
+S 151-158 method Inventory::expireReservations
+S 162-167 method Inventory::receive
+S 169-175 method Inventory::adjust
+S 177-182 method Inventory::restockPlan
+S 184-191 method Inventory::applyRestockPlan
+S 195-199 method Inventory::stockValue
+S 201-204 method Inventory::movements
+S 206-212 method Inventory::lowStockReport
+S 214-219 method Inventory::record
+S 221-226 method Inventory::notifyIfLow
+S 233-262 method Inventory::importCSV
+S 264-272 method Inventory::exportCSV
+S 277-294 class LowStockLog
+S 278-278 field LowStockLog::entries
+S 280-280 method LowStockLog::init
+S 282-284 method LowStockLog::inventory
+S 286-288 method LowStockLog::inventory
+S 290-293 method LowStockLog::drain
+S 297-303 method Inventory::availability
+S 305-307 method Inventory::categories
+R 9:1 imports Inventory -> Foundation
+R 11:27 implements StockLevel -> Equatable
+R 25:9 calls StockLevel -> max
+R 33:28 implements Reservation -> Identified (name-matched: Sources/Shop/Models.swift)
+R 33:40 implements Reservation -> Hashable
+R 44:36 extends InventoryObserver -> AnyObject
+R 49:28 implements StockMovement -> Equatable
+R 81:15 calls Inventory::register -> isValidSKU (name-matched: Sources/Shop/Models.swift)
+R 82:19 calls Inventory::register -> invalidSKU (name-matched: Sources/Shop/Models.swift)
+R 84:9 calls Inventory::register -> products
+R 85:12 calls Inventory::register -> levels
+R 86:13 calls Inventory::register -> levels
+R 86:35 calls Inventory::register -> StockLevel
+R 88:9 calls Inventory::register -> record
+R 93:29 calls Inventory::product -> products
+R 93:38 calls Inventory::product -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 94:19 calls Inventory::product -> unknownProduct (name-matched: Sources/Shop/Models.swift)
+R 100:9 calls Inventory::level -> levels
+R 100:16 calls Inventory::level -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 104:9 calls Inventory::search -> sorted
+R 104:9 calls Inventory::search -> filter
+R 104:9 calls Inventory::search -> filter
+R 106:34 calls Inventory::search -> matches (name-matched: Sources/Shop/Models.swift)
+R 112:64 calls Inventory::reserve -> Date
+R 113:27 calls Inventory::reserve -> product
+R 114:9 calls Inventory::reserve -> expireReservations
+R 115:27 calls Inventory::reserve -> levels
+R 116:29 calls Inventory::reserve -> levels
+R 117:19 calls Inventory::reserve -> insufficientStock (name-matched: Sources/Shop/Models.swift)
+R 120:9 calls Inventory::reserve -> levels
+R 121:27 calls Inventory::reserve -> Reservation
+R 122:17 calls Inventory::reserve -> UUID
+R 125:24 calls Inventory::reserve -> addingTimeInterval
+R 127:9 calls Inventory::reserve -> reservations
+R 128:9 calls Inventory::reserve -> record
+R 129:9 calls Inventory::reserve -> notifyIfLow
+R 134:15 calls Inventory::release -> removeValue
+R 137:9 calls Inventory::release -> levels
+R 138:9 calls Inventory::release -> record
+R 142:15 calls Inventory::commit -> removeValue
+R 143:19 calls Inventory::commit -> insufficientStock (name-matched: Sources/Shop/Models.swift)
+R 145:9 calls Inventory::commit -> levels
+R 146:9 calls Inventory::commit -> levels
+R 147:9 calls Inventory::commit -> record
+R 148:9 calls Inventory::commit -> notifyIfLow
+R 153:23 calls Inventory::expireReservations -> filter
+R 153:67 calls Inventory::expireReservations -> isExpired
+R 155:13 calls Inventory::expireReservations -> release
+R 163:27 calls Inventory::receive -> product
+R 164:9 calls Inventory::receive -> levels
+R 164:38 calls Inventory::receive -> StockLevel
+R 165:9 calls Inventory::receive -> record
+R 166:9 calls Inventory::receive -> inventory
+R 170:27 calls Inventory::adjust -> product
+R 171:23 calls Inventory::adjust -> levels
+R 172:9 calls Inventory::adjust -> levels
+R 172:38 calls Inventory::adjust -> StockLevel
+R 172:70 calls Inventory::adjust -> max
+R 173:9 calls Inventory::adjust -> record
+R 174:9 calls Inventory::adjust -> notifyIfLow
+R 178:9 calls Inventory::restockPlan -> sorted
+R 178:9 calls Inventory::restockPlan -> map
+R 178:9 calls Inventory::restockPlan -> filter
+R 186:21 calls Inventory::applyRestockPlan -> restockPlan
+R 187:17 calls Inventory::applyRestockPlan -> receive
+R 196:9 calls Inventory::stockValue -> sum (name-matched: Sources/Shop/Models.swift)
+R 196:13 calls Inventory::stockValue -> compactMap
+R 197:13 calls Inventory::stockValue -> map
+R 197:13 calls Inventory::stockValue -> products
+R 197:44 calls Inventory::stockValue -> times (name-matched: Sources/Shop/Models.swift)
+R 202:19 calls Inventory::movements -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 203:16 calls Inventory::movements -> filter
+R 207:9 calls Inventory::lowStockReport -> map
+R 207:9 calls Inventory::lowStockReport -> restockPlan
+R 208:24 calls Inventory::lowStockReport -> products
+R 209:29 calls Inventory::lowStockReport -> levels
+R 215:9 calls Inventory::record -> append
+R 217:13 calls Inventory::record -> removeFirst
+R 222:27 calls Inventory::notifyIfLow -> levels
+R 225:9 calls Inventory::notifyIfLow -> inventory
+R 236:30 calls Inventory::importCSV -> enumerated
+R 236:30 calls Inventory::importCSV -> split
+R 237:26 calls Inventory::importCSV -> map
+R 237:26 calls Inventory::importCSV -> split
+R 238:16 calls Inventory::importCSV -> hasPrefix
+R 238:39 calls Inventory::importCSV -> trimmingCharacters
+R 242:17 calls Inventory::importCSV -> append
+R 245:34 calls Inventory::importCSV -> Category (name-matched: Sources/Shop/Models.swift)
+R 245:53 calls Inventory::importCSV -> lowercased
+R 245:53 calls Inventory::importCSV -> fields
+R 246:17 calls Inventory::importCSV -> append
+R 246:70 calls Inventory::importCSV -> fields
+R 249:31 calls Inventory::importCSV -> Money (name-matched: Sources/Shop/Models.swift)
+R 249:46 calls Inventory::importCSV -> fields
+R 249:71 calls Inventory::importCSV -> Int
+R 249:75 calls Inventory::importCSV -> fields
+R 250:17 calls Inventory::importCSV -> append
+R 253:27 calls Inventory::importCSV -> Product (name-matched: Sources/Shop/Models.swift)
+R 253:40 calls Inventory::importCSV -> fields
+R 253:57 calls Inventory::importCSV -> fields
+R 255:21 calls Inventory::importCSV -> register
+R 258:17 calls Inventory::importCSV -> append
+R 266:24 calls Inventory::exportCSV -> sorted
+R 267:26 calls Inventory::exportCSV -> levels
+R 268:25 calls Inventory::exportCSV -> String
+R 268:48 calls Inventory::exportCSV -> Double
+R 269:13 calls Inventory::exportCSV -> append
+R 271:16 calls Inventory::exportCSV -> joined
+R 277:33 implements LowStockLog -> InventoryObserver
+R 283:9 calls LowStockLog::inventory -> append
+R 287:9 calls LowStockLog::inventory -> append
+R 291:9 calls LowStockLog::drain -> defer
+R 291:17 calls LowStockLog::drain -> removeAll
+R 300:13 calls Inventory::availability -> result
+R 300:20 calls Inventory::availability -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 300:41 calls Inventory::availability -> level
+R 306:9 calls Inventory::categories -> mapValues
+R 306:9 calls Inventory::categories -> Dictionary
+
+== Sources/Shop/Models.swift (310 lines)
+S 1-310 module Models
+S 10-10 type_alias SKU
+S 11-11 type_alias Cents
+S 13-13 constant defaultCurrency
+S 14-14 variable roundingIncrement
+S 18-88 struct Money
+S 19-19 type_alias Money::Amount
+S 21-21 field Money::cents
+S 22-22 field Money::currency
+S 24-27 method Money::init
+S 29-45 method Money::init
+S 47-49 field Money::zero
+S 51-53 field Money::isNegative
+S 55-60 field Money::description
+S 62-64 method Money::<
+S 66-69 method Money::+
+S 71-74 method Money::-
+S 76-78 method Money::times
+S 80-83 method Money::percent
+S 85-87 method Money::clamped
+S 90-99 function roundToIncrement
+S 101-103 function sum
+S 107-128 enum Category
+S 108-108 constant Category::grocery
+S 109-109 constant Category::household
+S 110-110 constant Category::electronics
+S 111-111 constant Category::clothing
+S 112-112 constant Category::books
+S 114-123 field Category::taxRate
+S 125-127 field Category::label
+S 130-145 enum Unit
+S 131-131 constant Unit::piece
+S 132-132 constant Unit::kilogram
+S 133-133 constant Unit::pack
+S 135-144 method Unit::describe
+S 147-150 interface Identified
+S 149-149 field Identified::id
+S 152-155 interface Describable
+S 153-153 field Describable::summary
+S 154-154 method Describable::detailLines
+S 158-160 field Describable::description
+S 162-164 method Describable::detailLines
+S 167-221 struct Product
+S 168-168 field Product::sku
+S 169-169 field Product::name
+S 170-170 field Product::category
+S 171-171 field Product::listPrice
+S 172-172 field Product::unit
+S 173-173 field Product::tags
+S 175-182 method Product::init
+S 184-186 field Product::id
+S 188-190 field Product::priceWithTax
+S 192-194 field Product::summary
+S 196-202 method Product::detailLines
+S 204-212 method Product::matches
+S 214-216 method Product::==
+S 218-220 method Product::hash
+S 223-227 function normalizeSKU
+S 229-236 function isValidSKU
+S 240-275 enum ShopError
+S 241-241 constant ShopError::unknownProduct
+S 242-242 constant ShopError::invalidSKU
+S 243-243 constant ShopError::insufficientStock
+S 244-244 constant ShopError::orderClosed
+S 245-245 constant ShopError::emptyOrder
+S 246-246 constant ShopError::paymentDeclined
+S 248-263 field ShopError::description
+S 265-274 field ShopError::exitCode
+S 279-302 struct BusinessDay
+S 280-280 field BusinessDay::year
+S 281-281 field BusinessDay::month
+S 282-282 field BusinessDay::day
+S 284-288 method BusinessDay::init
+S 290-293 method BusinessDay::init
+S 295-297 field BusinessDay::key
+S 299-301 method BusinessDay::<
+S 304-310 function parseBusinessDay
+R 8:1 imports Models -> Foundation
+R 18:22 implements Money -> Equatable
+R 18:33 implements Money -> Comparable
+R 18:45 implements Money -> Hashable
+R 18:55 implements Money -> CustomStringConvertible
+R 30:23 calls Money::init -> trimmingCharacters
+R 31:21 calls Money::init -> split
+R 32:45 calls Money::init -> Int
+R 32:49 calls Money::init -> parts
+R 37:26 calls Money::init -> String
+R 37:33 calls Money::init -> prefix
+R 37:33 calls Money::init -> parts
+R 38:31 calls Money::init -> Int
+R 43:33 calls Money::init -> hasPrefix
+R 44:9 calls Money::init -> init
+R 48:9 calls Money -> Money
+R 57:25 calls Money -> abs
+R 58:24 calls Money -> String
+R 67:9 calls Money::+ -> precondition
+R 68:16 calls Money::+ -> Money
+R 72:9 calls Money::- -> precondition
+R 73:16 calls Money::- -> Money
+R 77:9 calls Money::times -> Money
+R 81:19 calls Money::percent -> Double
+R 82:16 calls Money::percent -> Money
+R 82:29 calls Money::percent -> roundToIncrement
+R 82:46 calls Money::percent -> Int
+R 82:50 calls Money::percent -> rounded
+R 86:9 calls Money::clamped -> Money
+R 86:22 calls Money::clamped -> min
+R 86:26 calls Money::clamped -> max
+R 102:5 calls sum -> reduce
+R 107:23 implements Category -> String
+R 107:31 implements Category -> CaseIterable
+R 107:45 implements Category -> Codable
+R 130:19 implements Unit -> Equatable
+R 152:30 extends Describable -> CustomStringConvertible
+R 167:24 implements Product -> Identified
+R 167:36 implements Product -> Describable
+R 167:49 implements Product -> Hashable
+R 176:20 calls Product::init -> normalizeSKU
+R 189:9 calls Product -> percent
+R 199:13 calls Product::detailLines -> append
+R 199:26 calls Product::detailLines -> joined
+R 199:26 calls Product::detailLines -> sorted
+R 205:22 calls Product::matches -> lowercased
+R 209:16 calls Product::matches -> contains
+R 209:16 calls Product::matches -> lowercased
+R 210:16 calls Product::matches -> lowercased
+R 211:16 calls Product::matches -> contains
+R 219:9 calls Product::hash -> combine
+R 224:5 calls normalizeSKU -> filter
+R 224:5 calls normalizeSKU -> uppercased
+R 230:17 calls isValidSKU -> split
+R 234:12 calls isValidSKU -> parts
+R 234:35 calls isValidSKU -> allSatisfy
+R 234:35 calls isValidSKU -> parts
+R 235:12 calls isValidSKU -> parts
+R 235:35 calls isValidSKU -> allSatisfy
+R 235:35 calls isValidSKU -> parts
+R 240:24 implements ShopError -> Error
+R 240:31 implements ShopError -> Equatable
+R 240:42 implements ShopError -> CustomStringConvertible
+R 279:28 implements BusinessDay -> Comparable
+R 279:40 implements BusinessDay -> Hashable
+R 291:21 calls BusinessDay::init -> dateComponents
+R 292:9 calls BusinessDay::init -> init
+R 296:9 calls BusinessDay -> String
+R 305:17 calls parseBusinessDay -> compactMap
+R 305:17 calls parseBusinessDay -> split
+R 305:57 calls parseBusinessDay -> Int
+R 306:29 calls parseBusinessDay -> contains
+R 306:47 calls parseBusinessDay -> parts
+R 306:58 calls parseBusinessDay -> contains
+R 306:76 calls parseBusinessDay -> parts
+R 309:12 calls parseBusinessDay -> BusinessDay
+R 309:30 calls parseBusinessDay -> parts
+R 309:47 calls parseBusinessDay -> parts
+R 309:62 calls parseBusinessDay -> parts
+
+== Sources/Shop/Orders.swift (303 lines)
+S 1-303 module Orders
+S 11-34 enum OrderState
+S 12-12 constant OrderState::open
+S 13-13 constant OrderState::checkedOut
+S 14-14 constant OrderState::paid
+S 15-15 constant OrderState::shipped
+S 16-16 constant OrderState::cancelled
+S 18-20 field OrderState::isClosed
+S 22-33 method OrderState::canMove
+S 36-40 struct OrderLine
+S 37-37 field OrderLine::sku
+S 38-38 field OrderLine::quantity
+S 39-39 field OrderLine::reservation
+S 42-45 interface PaymentGateway
+S 43-43 method PaymentGateway::charge
+S 44-44 method PaymentGateway::refund
+S 47-72 class FakeGateway
+S 48-48 field FakeGateway::charges
+S 49-49 field FakeGateway::declineAbove
+S 50-50 field FakeGateway::counter
+S 52-54 method FakeGateway::init
+S 56-64 method FakeGateway::charge
+S 66-71 method FakeGateway::refund
+S 74-186 class Order
+S 75-75 field Order::number
+S 76-76 field Order::customer
+S 77-77 field Order::state
+S 78-78 field Order::lines
+S 79-79 field Order::quote
+S 80-80 field Order::transaction
+S 81-81 field Order::couponCode
+S 82-82 field Order::inventory
+S 84-88 method Order::init
+S 90-92 field Order::isEmpty
+S 94-96 field Order::unitCount
+S 98-111 method Order::add
+S 113-121 method Order::remove
+S 123-127 method Order::basket
+S 129-137 method Order::checkout
+S 139-142 method Order::reopen
+S 144-154 method Order::pay
+S 156-162 method Order::ship
+S 164-172 method Order::cancel
+S 174-178 method Order::requireState
+S 180-185 method Order::move
+S 190-263 class OrderBook
+S 191-191 field OrderBook::inventory
+S 192-192 field OrderBook::pricing
+S 193-193 field OrderBook::gateway
+S 194-194 field OrderBook::orders
+S 195-195 field OrderBook::nextNumber
+S 197-201 method OrderBook::init
+S 203-208 method OrderBook::open
+S 210-212 method OrderBook::order
+S 214-218 method OrderBook::orders
+S 221-231 method OrderBook::complete
+S 233-244 method OrderBook::cancelStale
+S 246-248 method OrderBook::revenue
+S 250-262 method OrderBook::topProducts
+S 268-270 field Order::summary
+S 272-282 method Order::detailLines
+S 285-288 function renderReceipt
+S 292-302 method OrderBook::customers
+R 9:1 imports Orders -> Foundation
+R 11:25 implements OrderState -> String
+R 11:33 implements OrderState -> Codable
+R 11:42 implements OrderState -> Equatable
+R 36:26 implements OrderLine -> Equatable
+R 47:27 implements FakeGateway -> PaymentGateway
+R 58:19 calls FakeGateway::charge -> paymentDeclined (name-matched: Sources/Shop/Models.swift)
+R 62:9 calls FakeGateway::charge -> charges
+R 67:29 calls FakeGateway::refund -> charges
+R 68:19 calls FakeGateway::refund -> paymentDeclined (name-matched: Sources/Shop/Models.swift)
+R 70:9 calls FakeGateway::refund -> charges
+R 95:9 calls Order -> reduce
+R 98:64 calls Order::add -> Date
+R 99:13 calls Order::add -> requireState
+R 100:19 calls Order::add -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 101:31 calls Order::add -> reserve (name-matched: Sources/Shop/Inventory.swift)
+R 102:24 calls Order::add -> firstIndex
+R 103:13 calls Order::add -> release (name-matched: Sources/Shop/Inventory.swift)
+R 103:31 calls Order::add -> lines
+R 104:30 calls Order::add -> reserve (name-matched: Sources/Shop/Inventory.swift)
+R 104:63 calls Order::add -> lines
+R 105:13 calls Order::add -> release (name-matched: Sources/Shop/Inventory.swift)
+R 106:13 calls Order::add -> lines
+R 107:13 calls Order::add -> lines
+R 109:13 calls Order::add -> append
+R 109:26 calls Order::add -> OrderLine
+R 114:13 calls Order::remove -> requireState
+R 115:19 calls Order::remove -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 116:27 calls Order::remove -> firstIndex
+R 117:19 calls Order::remove -> unknownProduct (name-matched: Sources/Shop/Models.swift)
+R 119:9 calls Order::remove -> release (name-matched: Sources/Shop/Inventory.swift)
+R 119:27 calls Order::remove -> lines
+R 120:9 calls Order::remove -> remove
+R 124:13 calls Order::basket -> map
+R 125:13 calls Order::basket -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
+R 125:37 calls Order::basket -> product (name-matched: Sources/Shop/Inventory.swift)
+R 133:13 calls Order::checkout -> move
+R 134:22 calls Order::checkout -> quote
+R 134:40 calls Order::checkout -> basket
+R 140:13 calls Order::reopen -> move
+R 148:13 calls Order::pay -> requireState
+R 149:33 calls Order::pay -> charge
+R 151:17 calls Order::pay -> redeem (name-matched: Sources/Shop/Pricing.swift)
+R 151:17 calls Order::pay -> coupon (name-matched: Sources/Shop/Pricing.swift)
+R 153:13 calls Order::pay -> move
+R 157:13 calls Order::ship -> requireState
+R 159:17 calls Order::ship -> commit (name-matched: Sources/Shop/Inventory.swift)
+R 161:13 calls Order::ship -> move
+R 166:23 calls Order::cancel -> refund
+R 169:13 calls Order::cancel -> release (name-matched: Sources/Shop/Inventory.swift)
+R 176:19 calls Order::requireState -> orderClosed (name-matched: Sources/Shop/Models.swift)
+R 181:15 calls Order::move -> canMove
+R 182:19 calls Order::move -> orderClosed (name-matched: Sources/Shop/Models.swift)
+R 205:21 calls OrderBook::open -> Order
+R 206:9 calls OrderBook::open -> orders
+R 211:9 calls OrderBook::order -> orders
+R 215:9 calls OrderBook::orders -> sorted
+R 215:9 calls OrderBook::orders -> filter
+R 222:25 calls OrderBook::complete -> checkout
+R 224:23 calls OrderBook::complete -> pay
+R 226:17 calls OrderBook::complete -> reopen
+R 229:13 calls OrderBook::complete -> ship
+R 235:22 calls OrderBook::cancelStale -> orders
+R 237:27 calls OrderBook::cancelStale -> cancel
+R 247:9 calls OrderBook::revenue -> sum (name-matched: Sources/Shop/Models.swift)
+R 247:13 calls OrderBook::revenue -> compactMap
+R 247:13 calls OrderBook::revenue -> orders
+R 252:22 calls OrderBook::topProducts -> orders
+R 254:17 calls OrderBook::topProducts -> units
+R 257:16 calls OrderBook::topProducts -> map
+R 257:16 calls OrderBook::topProducts -> prefix
+R 257:16 calls OrderBook::topProducts -> sorted
+R 257:16 calls OrderBook::topProducts -> map
+R 267:18 implements Orders -> Describable (name-matched: Sources/Shop/Models.swift)
+R 274:9 calls Order::detailLines -> append
+R 274:32 calls Order::detailLines -> map
+R 276:13 calls Order::detailLines -> append
+R 276:36 calls Order::detailLines -> map
+R 276:36 calls Order::detailLines -> split
+R 279:13 calls Order::detailLines -> append
+R 286:16 calls renderReceipt -> String
+R 287:12 calls renderReceipt -> joined
+R 287:13 calls renderReceipt -> detailLines
+R 295:26 calls OrderBook::customers -> orders
+R 296:17 calls OrderBook::customers -> counts
+R 299:16 calls OrderBook::customers -> sorted
+R 299:16 calls OrderBook::customers -> map
+
+== Sources/Shop/Pricing.swift (301 lines)
+S 1-301 module Pricing
+S 12-24 struct BasketLine
+S 13-13 field BasketLine::product
+S 14-14 field BasketLine::quantity
+S 16-19 method BasketLine::init
+S 21-23 field BasketLine::subtotal
+S 26-33 struct Adjustment
+S 27-27 field Adjustment::label
+S 28-28 field Adjustment::amount
+S 30-32 field Adjustment::description
+S 35-39 interface DiscountRule
+S 36-36 field DiscountRule::label
+S 37-37 method DiscountRule::isActive
+S 38-38 method DiscountRule::discount
+S 42-44 method DiscountRule::isActive
+S 47-59 struct PercentOffCategory
+S 48-48 field PercentOffCategory::category
+S 49-49 field PercentOffCategory::rate
+S 51-53 field PercentOffCategory::label
+S 55-58 method PercentOffCategory::discount
+S 61-77 struct BuyXGetY
+S 62-62 field BuyXGetY::sku
+S 63-63 field BuyXGetY::buy
+S 64-64 field BuyXGetY::free
+S 66-68 field BuyXGetY::label
+S 70-76 method BuyXGetY::discount
+S 79-92 struct SeasonalSale
+S 80-80 field SeasonalSale::label
+S 81-81 field SeasonalSale::from
+S 82-82 field SeasonalSale::until
+S 83-83 field SeasonalSale::rate
+S 85-87 method SeasonalSale::isActive
+S 89-91 method SeasonalSale::discount
+S 94-105 struct ThresholdDiscount
+S 95-95 field ThresholdDiscount::minimum
+S 96-96 field ThresholdDiscount::off
+S 98-100 field ThresholdDiscount::label
+S 102-104 method ThresholdDiscount::discount
+S 107-130 class Coupon
+S 108-108 field Coupon::code
+S 109-109 field Coupon::rule
+S 110-110 field Coupon::maxUses
+S 111-111 field Coupon::uses
+S 113-117 method Coupon::init
+S 119-121 field Coupon::isExhausted
+S 123-129 method Coupon::redeem
+S 132-159 struct Quote
+S 133-133 field Quote::lines
+S 134-134 field Quote::adjustments
+S 135-135 field Quote::tax
+S 137-139 field Quote::subtotal
+S 141-143 field Quote::discountTotal
+S 145-148 field Quote::total
+S 150-158 field Quote::description
+S 161-236 class PricingEngine
+S 162-162 field PricingEngine::rules
+S 163-163 field PricingEngine::coupons
+S 164-164 field PricingEngine::maxDiscountRate
+S 166-168 method PricingEngine::init
+S 170-172 method PricingEngine::add
+S 174-176 method PricingEngine::addCoupon
+S 178-180 method PricingEngine::coupon
+S 182-192 method PricingEngine::quote
+S 194-196 method PricingEngine::activeRules
+S 198-204 method PricingEngine::adjustment
+S 208-220 method PricingEngine::cap
+S 224-235 method PricingEngine::tax
+S 240-243 enum RuleParseError
+S 241-241 constant RuleParseError::unknownKind
+S 242-242 constant RuleParseError::missingField
+S 246-270 function parseRule
+S 272-283 function parseRules
+S 288-296 method PricingEngine::explain
+S 298-300 method PricingEngine::bestRule
+R 10:1 imports Pricing -> Foundation
+R 12:27 implements BasketLine -> Hashable
+R 22:9 calls BasketLine -> times (name-matched: Sources/Shop/Models.swift)
+R 26:27 implements Adjustment -> Equatable
+R 26:38 implements Adjustment -> CustomStringConvertible
+R 47:35 implements PercentOffCategory -> DiscountRule
+R 52:12 calls PercentOffCategory -> Int
+R 56:24 calls PercentOffCategory::discount -> filter
+R 57:16 calls PercentOffCategory::discount -> sum (name-matched: Sources/Shop/Models.swift)
+R 57:20 calls PercentOffCategory::discount -> map
+R 57:43 calls PercentOffCategory::discount -> percent (name-matched: Sources/Shop/Models.swift)
+R 61:25 implements BuyXGetY -> DiscountRule
+R 71:26 calls BuyXGetY::discount -> first
+R 75:16 calls BuyXGetY::discount -> times (name-matched: Sources/Shop/Models.swift)
+R 79:29 implements SeasonalSale -> DiscountRule
+R 90:9 calls SeasonalSale::discount -> percent (name-matched: Sources/Shop/Models.swift)
+R 90:9 calls SeasonalSale::discount -> sum (name-matched: Sources/Shop/Models.swift)
+R 90:13 calls SeasonalSale::discount -> map
+R 94:34 implements ThresholdDiscount -> DiscountRule
+R 103:9 calls ThresholdDiscount::discount -> sum (name-matched: Sources/Shop/Models.swift)
+R 103:13 calls ThresholdDiscount::discount -> map
+R 114:21 calls Coupon::init -> uppercased
+R 132:22 implements Quote -> CustomStringConvertible
+R 138:9 calls Quote -> sum (name-matched: Sources/Shop/Models.swift)
+R 138:13 calls Quote -> map
+R 142:9 calls Quote -> sum (name-matched: Sources/Shop/Models.swift)
+R 142:13 calls Quote -> map
+R 151:19 calls Quote -> map
+R 154:9 calls Quote -> append
+R 154:32 calls Quote -> map
+R 155:9 calls Quote -> append
+R 156:9 calls Quote -> append
+R 157:16 calls Quote -> joined
+R 171:9 calls PricingEngine::add -> append
+R 175:9 calls PricingEngine::addCoupon -> coupons
+R 179:9 calls PricingEngine::coupon -> coupons
+R 179:17 calls PricingEngine::coupon -> uppercased
+R 183:27 calls PricingEngine::quote -> compactMap
+R 183:27 calls PricingEngine::quote -> activeRules
+R 184:13 calls PricingEngine::quote -> adjustment
+R 186:48 calls PricingEngine::quote -> coupon
+R 187:24 calls PricingEngine::quote -> adjustment
+R 188:13 calls PricingEngine::quote -> append
+R 188:32 calls PricingEngine::quote -> Adjustment
+R 190:22 calls PricingEngine::quote -> cap
+R 190:49 calls PricingEngine::quote -> sum (name-matched: Sources/Shop/Models.swift)
+R 190:53 calls PricingEngine::quote -> map
+R 191:16 calls PricingEngine::quote -> Quote
+R 191:62 calls PricingEngine::quote -> tax
+R 195:9 calls PricingEngine::activeRules -> filter
+R 195:32 calls PricingEngine::activeRules -> isActive
+R 199:22 calls PricingEngine::adjustment -> discount
+R 203:16 calls PricingEngine::adjustment -> Adjustment
+R 209:22 calls PricingEngine::cap -> percent (name-matched: Sources/Shop/Models.swift)
+R 215:26 calls PricingEngine::cap -> clamped (name-matched: Sources/Shop/Models.swift)
+R 216:13 calls PricingEngine::cap -> append
+R 216:25 calls PricingEngine::cap -> Adjustment
+R 225:24 calls PricingEngine::tax -> sum (name-matched: Sources/Shop/Models.swift)
+R 225:28 calls PricingEngine::tax -> map
+R 229:24 calls PricingEngine::tax -> sum (name-matched: Sources/Shop/Models.swift)
+R 229:28 calls PricingEngine::tax -> map
+R 230:16 calls PricingEngine::tax -> sum (name-matched: Sources/Shop/Models.swift)
+R 230:20 calls PricingEngine::tax -> map
+R 231:25 calls PricingEngine::tax -> Double
+R 231:25 calls PricingEngine::tax -> Double
+R 232:23 calls PricingEngine::tax -> Int
+R 232:49 calls PricingEngine::tax -> rounded
+R 232:50 calls PricingEngine::tax -> Double
+R 233:20 calls PricingEngine::tax -> percent (name-matched: Sources/Shop/Models.swift)
+R 233:20 calls PricingEngine::tax -> Money (name-matched: Sources/Shop/Models.swift)
+R 240:29 implements RuleParseError -> Error
+R 240:36 implements RuleParseError -> Equatable
+R 247:17 calls parseRule -> map
+R 247:17 calls parseRule -> split
+R 249:15 calls parseRule -> missingField
+R 253:48 calls parseRule -> Category (name-matched: Sources/Shop/Models.swift)
+R 253:67 calls parseRule -> words
+R 253:89 calls parseRule -> Double
+R 253:96 calls parseRule -> words
+R 254:19 calls parseRule -> missingField
+R 256:16 calls parseRule -> PercentOffCategory
+R 258:43 calls parseRule -> Int
+R 258:47 calls parseRule -> words
+R 258:69 calls parseRule -> Int
+R 258:73 calls parseRule -> words
+R 259:19 calls parseRule -> missingField
+R 261:16 calls parseRule -> BuyXGetY
+R 261:30 calls parseRule -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 261:43 calls parseRule -> words
+R 263:47 calls parseRule -> Money (name-matched: Sources/Shop/Models.swift)
+R 263:62 calls parseRule -> words
+R 263:83 calls parseRule -> Money (name-matched: Sources/Shop/Models.swift)
+R 263:98 calls parseRule -> words
+R 264:19 calls parseRule -> missingField
+R 266:16 calls parseRule -> ThresholdDiscount
+R 268:15 calls parseRule -> unknownKind
+R 275:17 calls parseRules -> split
+R 277:13 calls parseRules -> append
+R 277:30 calls parseRules -> parseRule
+R 277:40 calls parseRules -> String
+R 279:13 calls parseRules -> append
+R 289:9 calls PricingEngine::explain -> map
+R 290:19 calls PricingEngine::explain -> isActive
+R 293:25 calls PricingEngine::explain -> discount
+R 299:9 calls PricingEngine::bestRule -> max
+R 299:9 calls PricingEngine::bestRule -> activeRules
+R 299:48 calls PricingEngine::bestRule -> discount
+R 299:75 calls PricingEngine::bestRule -> discount
+
+== Sources/ShopCLI/main.swift (303 lines)
+S 1-303 module main
+S 14-14 constant version
+S 16-21 enum ExitCode
+S 17-17 constant ExitCode::ok
+S 18-18 constant ExitCode::usage
+S 19-19 constant ExitCode::data
+S 20-20 constant ExitCode::io
+S 23-29 struct Options
+S 24-24 field Options::stockPath
+S 25-25 field Options::rulesPath
+S 26-26 field Options::day
+S 27-27 field Options::command
+S 28-28 field Options::arguments
+S 31-33 struct UsageError
+S 32-32 field UsageError::description
+S 35-64 function parseOptions
+S 66-68 function readFile
+S 70-72 function warn
+S 76-271 class ShopApp
+S 77-77 field ShopApp::inventory
+S 78-78 field ShopApp::pricing
+S 79-79 field ShopApp::gateway
+S 80-80 field ShopApp::lowStock
+S 81-81 field ShopApp::options
+S 82-82 field ShopApp::book
+S 84-87 method ShopApp::init
+S 89-101 method ShopApp::load
+S 103-118 method ShopApp::run
+S 120-152 method ShopApp::dispatch
+S 156-164 method ShopApp::search
+S 166-173 method ShopApp::show
+S 175-180 method ShopApp::quote
+S 182-192 method ShopApp::buy
+S 194-199 method ShopApp::restock
+S 201-208 method ShopApp::explainRules
+S 210-224 method ShopApp::report
+S 226-231 method ShopApp::listCustomers
+S 233-241 method ShopApp::cancelStale
+S 245-250 method ShopApp::argument
+S 254-264 method ShopApp::parseItemPairs
+S 266-270 method ShopApp::parseItems
+S 273-290 function printUsage
+S 294-294 constant exitCode
+S 296-296 constant options
+R 11:1 imports main -> Foundation
+R 12:1 imports main -> Shop
+R 16:16 implements ExitCode -> Int32
+R 26:15 calls Options -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 26:33 calls Options -> Date
+R 31:20 implements UsageError -> Error
+R 31:27 implements UsageError -> CustomStringConvertible
+R 36:19 calls parseOptions -> Options
+R 37:16 calls parseOptions -> dropFirst
+R 38:34 calls parseOptions -> hasPrefix
+R 39:16 calls parseOptions -> dropFirst
+R 41:19 calls parseOptions -> UsageError
+R 43:16 calls parseOptions -> dropFirst
+R 50:29 calls parseOptions -> parseBusinessDay (name-matched: Sources/Shop/Models.swift)
+R 51:23 calls parseOptions -> UsageError
+R 55:19 calls parseOptions -> UsageError
+R 59:15 calls parseOptions -> UsageError
+R 62:25 calls parseOptions -> Array
+R 62:31 calls parseOptions -> dropFirst
+R 67:9 calls readFile -> String
+R 71:5 calls warn -> write
+R 71:36 calls warn -> Data
+R 77:21 calls ShopApp -> Inventory (name-matched: Sources/Shop/Inventory.swift)
+R 78:19 calls ShopApp -> PricingEngine (name-matched: Sources/Shop/Pricing.swift)
+R 79:19 calls ShopApp -> FakeGateway (name-matched: Sources/Shop/Orders.swift)
+R 79:45 calls ShopApp -> Money (name-matched: Sources/Shop/Models.swift)
+R 80:20 calls ShopApp -> LowStockLog (name-matched: Sources/Shop/Inventory.swift)
+R 82:21 calls ShopApp -> OrderBook (name-matched: Sources/Shop/Orders.swift)
+R 90:34 calls ShopApp::load -> importCSV (name-matched: Sources/Shop/Inventory.swift)
+R 90:58 calls ShopApp::load -> readFile
+R 91:9 calls ShopApp::load -> forEach
+R 93:19 calls ShopApp::load -> UsageError
+R 96:39 calls ShopApp::load -> parseRules (name-matched: Sources/Shop/Pricing.swift)
+R 96:54 calls ShopApp::load -> readFile
+R 97:13 calls ShopApp::load -> forEach
+R 98:13 calls ShopApp::load -> forEach
+R 100:9 calls ShopApp::load -> addCoupon (name-matched: Sources/Shop/Pricing.swift)
+R 100:27 calls ShopApp::load -> Coupon (name-matched: Sources/Shop/Pricing.swift)
+R 100:57 calls ShopApp::load -> ThresholdDiscount (name-matched: Sources/Shop/Pricing.swift)
+R 100:84 calls ShopApp::load -> Money (name-matched: Sources/Shop/Models.swift)
+R 100:109 calls ShopApp::load -> Money (name-matched: Sources/Shop/Models.swift)
+R 105:17 calls ShopApp::run -> load
+R 106:30 calls ShopApp::run -> dispatch
+R 108:13 calls ShopApp::run -> warn
+R 109:20 calls ShopApp::run -> ExitCode
+R 111:13 calls ShopApp::run -> warn
+R 112:13 calls ShopApp::run -> printUsage
+R 115:13 calls ShopApp::run -> warn
+R 123:20 calls ShopApp::dispatch -> search
+R 123:27 calls ShopApp::dispatch -> joined
+R 125:24 calls ShopApp::dispatch -> show
+R 125:33 calls ShopApp::dispatch -> argument
+R 127:24 calls ShopApp::dispatch -> quote
+R 129:30 calls ShopApp::dispatch -> buy
+R 129:48 calls ShopApp::dispatch -> argument
+R 129:86 calls ShopApp::dispatch -> Array
+R 129:92 calls ShopApp::dispatch -> dropFirst
+R 131:24 calls ShopApp::dispatch -> restock
+R 133:13 calls ShopApp::dispatch -> forEach
+R 133:13 calls ShopApp::dispatch -> lowStockReport (name-matched: Sources/Shop/Inventory.swift)
+R 133:50 calls ShopApp::dispatch -> print
+R 136:20 calls ShopApp::dispatch -> explainRules
+R 138:20 calls ShopApp::dispatch -> report
+R 140:20 calls ShopApp::dispatch -> listCustomers
+R 142:26 calls ShopApp::dispatch -> cancelStale
+R 142:42 calls ShopApp::dispatch -> argument
+R 144:13 calls ShopApp::dispatch -> print
+R 144:19 calls ShopApp::dispatch -> exportCSV (name-matched: Sources/Shop/Inventory.swift)
+R 147:13 calls ShopApp::dispatch -> print
+R 150:19 calls ShopApp::dispatch -> UsageError
+R 157:24 calls ShopApp::search -> search
+R 159:29 calls ShopApp::search -> level (name-matched: Sources/Shop/Inventory.swift)
+R 160:13 calls ShopApp::search -> print
+R 162:9 calls ShopApp::search -> print
+R 167:27 calls ShopApp::show -> product (name-matched: Sources/Shop/Inventory.swift)
+R 168:9 calls ShopApp::show -> forEach
+R 168:9 calls ShopApp::show -> detailLines (name-matched: Sources/Shop/Models.swift)
+R 168:41 calls ShopApp::show -> print
+R 169:25 calls ShopApp::show -> suffix
+R 169:25 calls ShopApp::show -> movements (name-matched: Sources/Shop/Inventory.swift)
+R 170:13 calls ShopApp::show -> print
+R 176:25 calls ShopApp::quote -> parseItems
+R 177:22 calls ShopApp::quote -> quote
+R 178:9 calls ShopApp::quote -> print
+R 183:21 calls ShopApp::buy -> open (name-matched: Sources/Shop/Orders.swift)
+R 184:36 calls ShopApp::buy -> parseItemPairs
+R 185:17 calls ShopApp::buy -> add (name-matched: Sources/Shop/Orders.swift)
+R 187:28 calls ShopApp::buy -> map
+R 187:28 calls ShopApp::buy -> first
+R 187:42 calls ShopApp::buy -> hasPrefix
+R 187:74 calls ShopApp::buy -> String
+R 187:81 calls ShopApp::buy -> dropFirst
+R 188:23 calls ShopApp::buy -> complete (name-matched: Sources/Shop/Orders.swift)
+R 189:9 calls ShopApp::buy -> print
+R 189:15 calls ShopApp::buy -> renderReceipt (name-matched: Sources/Shop/Orders.swift)
+R 190:9 calls ShopApp::buy -> forEach
+R 190:9 calls ShopApp::buy -> drain (name-matched: Sources/Shop/Inventory.swift)
+R 190:36 calls ShopApp::buy -> print
+R 195:25 calls ShopApp::restock -> applyRestockPlan (name-matched: Sources/Shop/Inventory.swift)
+R 196:9 calls ShopApp::restock -> print
+R 197:9 calls ShopApp::restock -> forEach
+R 197:9 calls ShopApp::restock -> drain (name-matched: Sources/Shop/Inventory.swift)
+R 197:36 calls ShopApp::restock -> print
+R 202:27 calls ShopApp::explainRules -> parseItems
+R 203:9 calls ShopApp::explainRules -> forEach
+R 203:9 calls ShopApp::explainRules -> explain (name-matched: Sources/Shop/Pricing.swift)
+R 203:59 calls ShopApp::explainRules -> print
+R 204:23 calls ShopApp::explainRules -> bestRule (name-matched: Sources/Shop/Pricing.swift)
+R 205:13 calls ShopApp::explainRules -> print
+R 211:9 calls ShopApp::report -> print
+R 211:31 calls ShopApp::report -> stockValue (name-matched: Sources/Shop/Inventory.swift)
+R 212:9 calls ShopApp::report -> print
+R 212:27 calls ShopApp::report -> revenue (name-matched: Sources/Shop/Orders.swift)
+R 213:29 calls ShopApp::report -> topProducts (name-matched: Sources/Shop/Orders.swift)
+R 214:30 calls ShopApp::report -> product (name-matched: Sources/Shop/Inventory.swift)
+R 215:13 calls ShopApp::report -> print
+R 217:25 calls ShopApp::report -> customers (name-matched: Sources/Shop/Orders.swift)
+R 218:13 calls ShopApp::report -> print
+R 220:34 calls ShopApp::report -> sorted
+R 220:34 calls ShopApp::report -> categories (name-matched: Sources/Shop/Inventory.swift)
+R 221:13 calls ShopApp::report -> print
+R 227:25 calls ShopApp::listCustomers -> customers (name-matched: Sources/Shop/Orders.swift)
+R 228:9 calls ShopApp::listCustomers -> forEach
+R 228:29 calls ShopApp::listCustomers -> print
+R 229:9 calls ShopApp::listCustomers -> print
+R 234:28 calls ShopApp::cancelStale -> Int
+R 235:13 calls ShopApp::cancelStale -> warn
+R 238:31 calls ShopApp::cancelStale -> cancelStale
+R 239:9 calls ShopApp::cancelStale -> print
+R 247:19 calls ShopApp::argument -> UsageError
+R 249:16 calls ShopApp::argument -> args
+R 255:9 calls ShopApp::parseItemPairs -> map
+R 255:13 calls ShopApp::parseItemPairs -> filter
+R 256:25 calls ShopApp::parseItemPairs -> split
+R 257:23 calls ShopApp::parseItemPairs -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 257:36 calls ShopApp::parseItemPairs -> String
+R 257:43 calls ShopApp::parseItemPairs -> parts
+R 258:19 calls ShopApp::parseItemPairs -> isValidSKU (name-matched: Sources/Shop/Models.swift)
+R 259:23 calls ShopApp::parseItemPairs -> invalidSKU (name-matched: Sources/Shop/Models.swift)
+R 261:47 calls ShopApp::parseItemPairs -> Int
+R 261:51 calls ShopApp::parseItemPairs -> parts
+R 262:26 calls ShopApp::parseItemPairs -> max
+R 267:9 calls ShopApp::parseItems -> map
+R 267:13 calls ShopApp::parseItems -> parseItemPairs
+R 268:13 calls ShopApp::parseItems -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
+R 268:37 calls ShopApp::parseItems -> product (name-matched: Sources/Shop/Inventory.swift)
+R 288:5 calls printUsage -> warn
+R 289:5 calls printUsage -> forEach
+R 289:24 calls printUsage -> warn
+R 296:23 calls main -> parseOptions
+R 297:16 calls main -> run
+R 297:22 calls main -> ShopApp
+R 299:5 calls main -> warn
+R 300:5 calls main -> printUsage
+R 303:1 calls main -> exit

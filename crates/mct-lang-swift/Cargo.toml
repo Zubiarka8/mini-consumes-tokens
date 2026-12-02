@@ -13,3 +13,7 @@ mct-core.workspace = true
 mct-tree-sitter.workspace = true
 tree-sitter.workspace = true
 tree-sitter-swift = "0.7.4"
+
+[dev-dependencies]
+mct-corpus.workspace = true
+mct-index.workspace = true
