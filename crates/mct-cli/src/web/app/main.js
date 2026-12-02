@@ -14,7 +14,7 @@ import {
   toast,
   fmt,
 } from "./core.js";
-import { icon, loading, errorBox } from "./components.js";
+import { icon, loading, errorBox, vaultSkippedText } from "./components.js";
 import { createGlobalSearch, pageCommands } from "./palette.js";
 import { openIssues } from "./issues.js";
 import { t, getLang, setLang, LANGUAGES } from "./i18n.js";
@@ -87,6 +87,8 @@ function computeNotices(meta, summary) {
   if (summary && !summary.duplicates.complete)
     list.push({ tone: "warn", text: t("notice.incomplete", { n: summary.duplicates.skipped }) });
   if (meta.vault.truncated) list.push({ tone: "info", text: t("notice.vaultTruncated") });
+  const skipped = vaultSkippedText(meta.vault.skipped);
+  if (skipped) list.push({ tone: "info", text: skipped });
   return list;
 }
 

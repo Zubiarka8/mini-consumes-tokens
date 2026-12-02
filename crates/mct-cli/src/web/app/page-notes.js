@@ -30,6 +30,7 @@ import {
   loading,
   errorBox,
   note,
+  vaultSkippedText,
   emptyState,
   drawerButton,
   selectBox,
@@ -304,6 +305,8 @@ export async function render({ root, params: initial }) {
         return;
       }
       if (data.truncated) listHost.append(note(t("obs.truncated"), "warn", "alert"));
+      const skipped = vaultSkippedText(data.skipped);
+      if (skipped) listHost.append(note(skipped, "warn", "alert"));
       if (!data.total) {
         listHost.append(noResults({ onClear: clearAll }));
         return;
