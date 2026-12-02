@@ -1,0 +1,53 @@
+symbols[24]{file,name,kind,parent}:
+  Coverage.m,Coverage,module,
+  Coverage.m,gCounter,variable,
+  Coverage.m,kGreeting,variable,
+  Coverage.m,ResetCounter,function,
+  Coverage.m,AddNumbers,function,
+  Coverage.m,Speaker,interface,
+  Coverage.m,speak,method,Speaker
+  Coverage.m,whisper:,method,Speaker
+  Coverage.m,Animal,class,
+  Coverage.m,_age,field,Animal
+  Coverage.m,name,field,Animal
+  Coverage.m,legs,field,Animal
+  Coverage.m,animalNamed:,method,Animal
+  Coverage.m,initWithName:legs:,method,Animal
+  Coverage.m,speak,method,Animal
+  Coverage.m,describe,method,Animal
+  Coverage.m,Dog,class,
+  Coverage.m,fetch:times:,method,Dog
+  Coverage.m,speak,method,Dog
+  Coverage.m,groom,method,Animal
+  Coverage.m,Mood,enum,
+  Coverage.m,MoodHappy,constant,Mood
+  Coverage.m,Trait,enum,
+  Coverage.m,TraitLoyal,constant,Trait
+relations[13]{file,from,kind,to}:
+  Coverage.m,Coverage,imports,Foundation/Foundation.h
+  Coverage.m,Coverage,imports,Coverage.h
+  Coverage.m,Speaker,extends,NSObject
+  Coverage.m,Animal,extends,NSObject
+  Coverage.m,Animal,implements,Speaker
+  Coverage.m,Dog,extends,Animal
+  Coverage.m,animalNamed:,calls,initWithName:legs:
+  Coverage.m,animalNamed:,calls,alloc
+  Coverage.m,initWithName:legs:,calls,init
+  Coverage.m,describe,calls,speak
+  Coverage.m,describe,calls,ResetCounter
+  Coverage.m,fetch:times:,calls,AddNumbers
+  Coverage.m,groom,calls,describe
+details[8]{file,name,params,returns}:
+  Coverage.m,ResetCounter,,void
+  Coverage.m,AddNumbers,a|b,NSInteger
+  Coverage.m,animalNamed:,name,instancetype
+  Coverage.m,initWithName:legs:,name|legs,instancetype
+  Coverage.m,describe,,void
+  Coverage.m,fetch:times:,item|times,void
+  Coverage.m,groom,,void
+  Coverage.m,speak,,NSString *
+absent[4]{file,name}:
+  Coverage.m,sum
+  Coverage.m,line
+  Coverage.m,i
+  Coverage.m,self

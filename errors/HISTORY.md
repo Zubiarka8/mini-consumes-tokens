@@ -1,5 +1,7 @@
 # Error history
 
+2026-12-02, ERR-034 (RESOLVED, `test/indexing-coverage`): the indexing coverage fixture for Objective-C needed `NS_ENUM`. The parser now rewrites a one-line `typedef NS_ENUM(T, Name)` or `NS_OPTIONS` header to `enum Name : T` of the same byte length before parsing, so positions stay exact. The pinning test now checks the enum and its constants are indexed.
+
 2026-12-01, ERR-034 (KNOWN_LIMITATION, `feat/lang-objc`): while adding the Objective-C parser, `typedef NS_ENUM(NSInteger, Color) { Red, Green };` parsed with `syntax error` at line 1 through `ObjcParser` on `tree-sitter-objc` 3.0.2. No workaround in the parser; the gap is documented in `crates/mct-lang-objc/src/lib.rs`, `internal/checklist.md` and pinned by a test.
 
 2026-11-30, registry status sync: ERR-025, ERR-026 and ERR-032 changed from "RESOLVED (on `fix/dead-code-value-and-type-refs`, unmerged)" to "RESOLVED (PR #291, merged 2026-11-08; not re-verified on main)". ERR-027, ERR-029, ERR-030 and ERR-031 changed from "on `feat/php-indexing-improvements`, unmerged" to "PR #279, merged 2026-11-04; not re-verified on main". Both branches are gone from `origin` and both PRs are merged, so "unmerged" was wrong. A merge does not verify the fix on main, so these stay to be re-checked with a forced reindex. The database-coordination timeout recorded on 2026-11-03 as ERR-024 is renumbered ERR-033, because ERR-024 is the generated-CSS record; the 2026-11-03 entry below keeps its original label.

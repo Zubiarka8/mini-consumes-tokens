@@ -219,12 +219,57 @@ fn a_syntax_error_is_reported_with_its_line() {
 }
 
 #[test]
-fn ns_enum_typedefs_are_a_known_grammar_gap() {
-    // ERR-034: tree-sitter-objc rejects macro-built typedefs. When this test
-    // fails the grammar has caught up: index them and update the registry.
-    let result = ObjcParser.parse(&SourceFile {
-        relative_path: "a.m".to_string(),
-        contents: "typedef NS_ENUM(NSInteger, Color) { Red, Green };\n".to_string(),
-    });
-    assert!(matches!(result, Err(ParseError::Syntax { line: 1, .. })));
+fn ns_enum_and_ns_options_typedefs_are_enums() {
+    // ERR-034: tree-sitter-objc rejects macro-built typedefs, so the parser
+    // rewrites them to `enum Name : Type` before parsing.
+    let parsed = parse(
+        "typedef NS_ENUM(NSInteger, Color) { Red, Green };\n\
+         typedef NS_OPTIONS(NSUInteger, Flags) { FlagA = 1 << 0 };\n\
+         void after(void) {}\n",
+    );
+    assert_eq!(symbol(&parsed, "Color").kind, SymbolKind::Enum);
+    assert_eq!(symbol(&parsed, "Green").parent.as_deref(), Some("Color"));
+    assert_eq!(symbol(&parsed, "Flags").kind, SymbolKind::Enum);
+    // The rewrite keeps every byte where it was.
+    assert_eq!(symbol(&parsed, "after").location.line, 3);
+}
+
+#[test]
+fn a_method_records_its_parameters_and_return_type() {
+    let parsed = parse(
+        "@implementation A\n+ (instancetype)named:(NSString *)name count:(NSInteger)n {\n    return nil;\n}\n- go {}\n@end\n",
+    );
+    let detail = |name: &str| {
+        let id = symbol(&parsed, name).id;
+        parsed
+            .symbol_details
+            .iter()
+            .find(|d| d.symbol == id)
+            .expect("method has details")
+    };
+    let named = detail("named:count:");
+    let params: Vec<_> = named
+        .parameters
+        .iter()
+        .map(|p| {
+            (
+                p.name.as_deref(),
+                p.type_text.as_ref().map(|t| t.text.as_str()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        params,
+        [
+            (Some("name"), Some("NSString *")),
+            (Some("n"), Some("NSInteger"))
+        ]
+    );
+    assert_eq!(
+        named.return_type.as_ref().map(|t| t.text.as_str()),
+        Some("instancetype")
+    );
+    assert_eq!(named.modifiers, [mct_core::Modifier::Static]);
+    // No written `(Type)`: the implicit `id` is not inferred.
+    assert_eq!(detail("go").return_type, None);
 }
