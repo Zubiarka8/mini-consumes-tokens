@@ -1,0 +1,238 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use mct_core::{
+    LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolKind, SymbolRecord,
+};
+use mct_lang_swift::SwiftParser;
+
+fn parse(source: &str) -> ParsedFile {
+    SwiftParser
+        .parse(&SourceFile {
+            relative_path: "App/Zoo.swift".to_string(),
+            contents: source.to_string(),
+        })
+        .unwrap()
+}
+
+fn symbol<'a>(parsed: &'a ParsedFile, name: &str) -> &'a SymbolRecord {
+    parsed
+        .symbols
+        .iter()
+        .find(|s| s.name == name)
+        .unwrap_or_else(|| panic!("no symbol `{name}` in {:?}", parsed.symbols))
+}
+
+fn relations<'a>(parsed: &'a ParsedFile, from: &str, kind: RelationKind) -> Vec<&'a str> {
+    let id = symbol(parsed, from).id;
+    parsed
+        .relations
+        .iter()
+        .filter(|r| r.from == id && r.kind == kind)
+        .map(|r| r.to_name.as_str())
+        .collect()
+}
+
+const ZOO: &str = "\
+import Foundation
+import struct Foo.Bar
+protocol Greeter: Named { func greet(name: String) -> String; var title: String { get } }
+class Animal: Base, Greeter {
+    var name: String
+    static let shared = Animal(name: \"x\")
+    init(name: String) { self.name = name; super.init() }
+    deinit { print(\"bye\") }
+    func greet(name: String) -> String { return helper(name) + self.other() }
+    subscript(i: Int) -> Int { return i }
+    struct Inner { var z: Int }
+}
+struct Point { var x: Int }
+enum Dir: String { case up, down(Int) }
+extension Animal: Other { func extra() { run() } }
+actor Counter { var n = 0 }
+typealias Label = String
+func helper(_ s: String) -> String { let local = s; return local }
+let limit = 3
+var counter = 0
+";
+
+#[test]
+fn registers_swift_sources_only() {
+    assert_eq!(SwiftParser.language_id(), "swift");
+    assert_eq!(SwiftParser.file_extensions(), &["swift"]);
+}
+
+#[test]
+fn type_declarations_get_their_kind() {
+    let parsed = parse(ZOO);
+    let kinds = [
+        ("Animal", SymbolKind::Class),
+        ("Counter", SymbolKind::Class),
+        ("Point", SymbolKind::Struct),
+        ("Dir", SymbolKind::Enum),
+        ("Greeter", SymbolKind::Interface),
+        ("Label", SymbolKind::TypeAlias),
+    ];
+    for (name, kind) in kinds {
+        assert_eq!(symbol(&parsed, name).kind, kind, "{name}");
+    }
+}
+
+#[test]
+fn inherited_types_are_implements_and_protocol_parents_are_extends() {
+    let parsed = parse(ZOO);
+    assert_eq!(
+        relations(&parsed, "Animal", RelationKind::Implements),
+        ["Base", "Greeter"]
+    );
+    assert_eq!(
+        relations(&parsed, "Greeter", RelationKind::Extends),
+        ["Named"]
+    );
+}
+
+#[test]
+fn methods_belong_to_their_type_and_functions_to_the_file() {
+    let parsed = parse(ZOO);
+    for (name, parent) in [
+        ("greet", "Animal"),
+        ("init", "Animal"),
+        ("deinit", "Animal"),
+    ] {
+        let method = parsed
+            .symbols
+            .iter()
+            .find(|s| s.name == name && s.parent.as_deref() == Some(parent))
+            .unwrap_or_else(|| panic!("no {parent}.{name}"));
+        assert_eq!(method.kind, SymbolKind::Method);
+    }
+    assert_eq!(symbol(&parsed, "subscript").kind, SymbolKind::Method);
+    assert_eq!(symbol(&parsed, "helper").kind, SymbolKind::Function);
+    assert_eq!(symbol(&parsed, "helper").parent, None);
+}
+
+#[test]
+fn protocol_requirements_are_members_of_the_protocol() {
+    let parsed = parse(ZOO);
+    let requirement = parsed
+        .symbols
+        .iter()
+        .find(|s| s.name == "greet" && s.parent.as_deref() == Some("Greeter"))
+        .unwrap();
+    assert_eq!(requirement.kind, SymbolKind::Method);
+    let title = symbol(&parsed, "title");
+    assert_eq!(
+        (title.kind, title.parent.as_deref()),
+        (SymbolKind::Field, Some("Greeter"))
+    );
+}
+
+#[test]
+fn properties_cases_and_file_scope_bindings() {
+    let parsed = parse(ZOO);
+    for (name, kind, parent) in [
+        ("name", SymbolKind::Field, Some("Animal")),
+        ("shared", SymbolKind::Field, Some("Animal")),
+        ("z", SymbolKind::Field, Some("Inner")),
+        ("up", SymbolKind::Constant, Some("Dir")),
+        ("down", SymbolKind::Constant, Some("Dir")),
+        ("limit", SymbolKind::Constant, None),
+        ("counter", SymbolKind::Variable, None),
+    ] {
+        let s = symbol(&parsed, name);
+        assert_eq!((s.kind, s.parent.as_deref()), (kind, parent), "{name}");
+    }
+}
+
+#[test]
+fn locals_are_not_symbols() {
+    let parsed = parse(ZOO);
+    assert!(parsed.symbols.iter().all(|s| s.name != "local"));
+}
+
+#[test]
+fn an_extension_adds_members_to_its_type_without_a_new_symbol() {
+    let parsed = parse(ZOO);
+    let extra = parsed.symbols.iter().find(|s| s.name == "extra").unwrap();
+    assert_eq!(extra.parent.as_deref(), Some("Animal"));
+    let animals = parsed.symbols.iter().filter(|s| s.name == "Animal").count();
+    assert_eq!(animals, 1);
+    assert_eq!(relations(&parsed, "extra", RelationKind::Calls), ["run"]);
+}
+
+#[test]
+fn calls_attach_to_the_enclosing_function() {
+    let parsed = parse(ZOO);
+    // `greet` is also a protocol requirement; the call belongs to the class's.
+    let greet = parsed
+        .symbols
+        .iter()
+        .find(|s| s.name == "greet" && s.parent.as_deref() == Some("Animal"))
+        .unwrap();
+    let mut callees: Vec<&str> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.from == greet.id && r.kind == RelationKind::Calls)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    // `helper(name) + self.other()`: both calls, in the grammar's order.
+    callees.sort_unstable();
+    assert_eq!(callees, ["helper", "other"]);
+    assert_eq!(relations(&parsed, "deinit", RelationKind::Calls), ["print"]);
+    assert_eq!(relations(&parsed, "init", RelationKind::Calls), ["init"]);
+}
+
+#[test]
+fn imports_are_recorded_on_the_module() {
+    let parsed = parse(ZOO);
+    assert_eq!(
+        relations(&parsed, "Zoo", RelationKind::Imports),
+        ["Foundation", "Foo.Bar"]
+    );
+    assert_eq!(symbol(&parsed, "Zoo").kind, SymbolKind::Module);
+}
+
+#[test]
+fn a_closure_call_belongs_to_the_function_around_it() {
+    let parsed = parse("func run() { items.forEach { item in handle(item) } }\n");
+    assert_eq!(
+        relations(&parsed, "run", RelationKind::Calls),
+        ["forEach", "handle"]
+    );
+}
+
+#[test]
+fn deeply_nested_input_does_not_overflow_the_stack() {
+    let depth = 5_000;
+    let source = format!("let x = {}1{}\n", "(".repeat(depth), ")".repeat(depth));
+    let _ = SwiftParser.parse(&SourceFile {
+        relative_path: "deep.swift".to_string(),
+        contents: source,
+    });
+}
+
+#[test]
+fn a_syntax_error_is_reported_with_its_line() {
+    let err = SwiftParser
+        .parse(&SourceFile {
+            relative_path: "bad.swift".to_string(),
+            contents: "func ok() {}\nfunc broken( {\n".to_string(),
+        })
+        .unwrap_err();
+    assert!(matches!(err, ParseError::Syntax { line: 2, .. }));
+}
+
+#[test]
+fn nested_types_closures_and_initializer_calls() {
+    let parsed = parse(
+        "class Outer {\n    struct Inner { var z: Int }\n    static let shared = Outer()\n}\nlet double = { (x: Int) in x * 2 }\n",
+    );
+    let inner = symbol(&parsed, "Inner");
+    assert_eq!(
+        (inner.kind, inner.parent.as_deref()),
+        (SymbolKind::Struct, Some("Outer"))
+    );
+    // A closure bound to a file-scope name is a symbol of its own.
+    assert_eq!(symbol(&parsed, "double").kind, SymbolKind::Constant);
+    // `Outer()` calls the initializer, recorded as a call to the type name.
+    assert_eq!(relations(&parsed, "Outer", RelationKind::Calls), ["Outer"]);
+}

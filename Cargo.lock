@@ -1704,6 +1704,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mct-lang-swift"
+version = "0.3.2"
+dependencies = [
+ "mct-core",
+ "mct-tree-sitter",
+ "tree-sitter",
+ "tree-sitter-swift",
+]
+
+[[package]]
 name = "mct-lang-xaml"
 version = "0.3.2"
 dependencies = [
@@ -1751,6 +1761,7 @@ dependencies = [
  "mct-lang-powershell",
  "mct-lang-python",
  "mct-lang-rust",
+ "mct-lang-swift",
  "mct-lang-xaml",
  "mct-lang-xml",
 ]
@@ -3345,6 +3356,16 @@ name = "tree-sitter-rust"
 version = "0.24.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "439e577dbe07423ec2582ac62c7531120dbfccfa6e5f92406f93dd271a120e45"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-swift"
+version = "0.7.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2688c06564afa397313e0db17d140a73e2c6a47f3884794614246167c9dd5dfd"
 dependencies = [
  "cc",
  "tree-sitter-language",
