@@ -236,3 +236,14 @@ fn nested_types_closures_and_initializer_calls() {
     // `Outer()` calls the initializer, recorded as a call to the type name.
     assert_eq!(relations(&parsed, "Outer", RelationKind::Calls), ["Outer"]);
 }
+
+#[test]
+fn a_type_alias_in_a_type_belongs_to_it() {
+    let parsed = parse("struct Box {\n    typealias Item = Int\n}\ntypealias Boxes = [Box]\n");
+    let item = symbol(&parsed, "Item");
+    assert_eq!(
+        (item.kind, item.parent.as_deref()),
+        (SymbolKind::TypeAlias, Some("Box"))
+    );
+    assert_eq!(symbol(&parsed, "Boxes").parent, None);
+}

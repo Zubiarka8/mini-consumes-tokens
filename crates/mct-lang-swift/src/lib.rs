@@ -103,7 +103,7 @@ impl<'a> Walker<'a> {
             "property_declaration" | "protocol_property_declaration" if !ctx.local => {
                 self.property(node, ctx, depth)
             }
-            "typealias_declaration" if !ctx.local => self.type_alias(node),
+            "typealias_declaration" if !ctx.local => self.type_alias(node, ctx),
             "enum_entry" if !ctx.local => self.enum_entry(node, ctx),
             "call_expression" => {
                 self.call(node, ctx);
@@ -270,13 +270,13 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn type_alias(&mut self, node: Node<'a>) {
+    fn type_alias(&mut self, node: Node<'a>, ctx: Ctx<'a>) {
         if let Some(name) = node.child_by_field_name("name") {
             self.out.push_symbol(
                 self.text(name).to_string(),
                 SymbolKind::TypeAlias,
                 location(node),
-                None,
+                ctx.parent.map(str::to_string),
             );
         }
     }
