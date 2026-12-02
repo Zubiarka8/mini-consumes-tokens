@@ -801,3 +801,18 @@ test('the Obsidian graph draws edges sent as positions in the node list', async 
   assert.equal(env.root.querySelectorAll('svg line').length, 2);
   cleanup();
 });
+
+test('vault files the dashboard could not read are listed with their reasons', async () => {
+  const skipped = { tooDeep: 1, tooLarge: 2 };
+  const env = harness({ hash: '#/obsidian', fetch: url => url.pathname.endsWith('/notes')
+    ? { items: [], total: 0, all: 3, page: 0, size: 40, facets: { folder: [], tag: [] }, truncated: false, skipped }
+    : defaultApi(url) });
+  const { render } = await env.load('page-notes.js');
+  const cleanup = await render({ root: env.root, params: new URLSearchParams() });
+  await settle();
+  const alert = [...env.root.querySelectorAll('.banner')].map(el => el.textContent).join(' ');
+  assert.match(alert, /Some vault content is not shown/);
+  assert.match(alert, /folders nested more than 64 levels deep: 1/);
+  assert.match(alert, /notes over 256 KB: 2/);
+  cleanup();
+});

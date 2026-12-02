@@ -267,6 +267,17 @@ export function emptyState({ title, text, actions = [], iconName = "search" }) {
 export const note = (text, tone = "", iconName = "info") =>
   h("div", { class: `banner ${tone}` }, icon(iconName), h("div", {}, text));
 
+/** What the vault scan could not read (`skipped`: reason -> count), or "" when nothing. */
+export function vaultSkippedText(skipped) {
+  const reasons = Object.entries(skipped || {})
+    .filter(([, n]) => n > 0)
+    .map(([reason, n]) => {
+      const key = `obs.skip.${reason}`;
+      return `${hasKey(key) ? t(key) : reason}: ${fmt(n)}`;
+    });
+  return reasons.length ? t("obs.skipped", { reasons: reasons.join(", ") }) : "";
+}
+
 export function tabsBar({ tabs, active, onSelect, label }) {
   const bar = h(
     "div",

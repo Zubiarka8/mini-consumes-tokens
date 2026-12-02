@@ -12,7 +12,10 @@ use std::path::{Component, Path};
 
 const MAX_NOTES: usize = 20_000;
 const MAX_NOTE_BYTES: u64 = 256 * 1024;
-const MAX_DEPTH: usize = 16;
+/// Deepest folder nesting read below the vault. Generated notes stay far
+/// below it; the bound only stops a runaway user tree. Folders past it are reported as
+/// `tooDeep`, never dropped silently.
+const MAX_DEPTH: usize = 64;
 
 #[derive(Clone)]
 pub(super) struct Note {
@@ -117,7 +120,9 @@ pub(super) struct Vault {
     pub backlinks: BTreeMap<String, Vec<String>>,
     pub truncated: bool,
     /// Files that look like notes but were not read, by reason
-    /// (`tooLarge`, `notUtf8`, `unreadable`, `extension`).
+    /// (`tooLarge`, `notUtf8`, `unreadable`, `extension`), plus the folders
+    /// not opened because they are nested deeper than the walk reads
+    /// (`tooDeep`).
     pub skipped: BTreeMap<&'static str, usize>,
     /// When this scan started.
     scanned_at: std::time::SystemTime,
@@ -144,15 +149,14 @@ fn find_ascii_ci(haystack: &[u8], needle_lower: &[u8]) -> Option<usize> {
 }
 
 /// Visits the files below `dir` in name order, skipping hidden directories,
-/// until `visit` breaks.
+/// until `visit` breaks. Counts in `too_deep` the folders nested deeper than
+/// [`MAX_DEPTH`], which it does not open.
 fn walk(
     dir: &Path,
     depth: usize,
+    too_deep: &mut usize,
     visit: &mut dyn FnMut(&Path, &str) -> ControlFlow<()>,
 ) -> ControlFlow<()> {
-    if depth > MAX_DEPTH {
-        return ControlFlow::Continue(());
-    }
     let Ok(entries) = fs::read_dir(dir) else {
         return ControlFlow::Continue(());
     };
@@ -165,7 +169,11 @@ fn walk(
             continue;
         };
         if kind.is_dir() && !name.starts_with('.') {
-            walk(&entry.path(), depth + 1, visit)?;
+            if depth + 1 > MAX_DEPTH {
+                *too_deep += 1;
+                continue;
+            }
+            walk(&entry.path(), depth + 1, too_deep, visit)?;
         } else if kind.is_file() {
             visit(&entry.path(), &name)?;
         }
@@ -567,7 +575,8 @@ fn scan_with_limit(vault: &Path, limit: usize, previous: Option<&Vault>) -> Vaul
     let mut parsed: Vec<Note> = Vec::new();
     let mut skipped: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut truncated = false;
-    let _ = walk(vault, 0, &mut |file, name| {
+    let mut too_deep = 0;
+    let _ = walk(vault, 0, &mut too_deep, &mut |file, name| {
         if !name.ends_with(".md") {
             // `.MD` and the like: not notes here, but reported.
             if without_md(name).len() < name.len() {
@@ -596,6 +605,9 @@ fn scan_with_limit(vault: &Path, limit: usize, previous: Option<&Vault>) -> Vaul
         }
         ControlFlow::Continue(())
     });
+    if too_deep > 0 {
+        skipped.insert("tooDeep", too_deep);
+    }
     let known: BTreeSet<String> = parsed.iter().map(|note| note.path.clone()).collect();
     let wiki_index = WikiIndex::new(known.iter());
     let mut backlinks: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -801,6 +813,23 @@ mod tests {
         let over = scan_with_limit(dir.path(), 3, None);
         assert_eq!(over.notes.len(), 3);
         assert!(over.truncated);
+    }
+
+    #[test]
+    fn deep_notes_are_read_and_folders_past_the_depth_limit_are_reported() {
+        let folders = |depth: usize| (1..=depth).map(|n| format!("d{n}/")).collect::<String>();
+        let deep = format!("{}deep.md", folders(20));
+        let at_limit = format!("{}last.md", folders(MAX_DEPTH));
+        let beyond = format!("{}lost.md", folders(MAX_DEPTH + 1));
+        let dir = vault_of(&[
+            (deep.as_str(), b"deep"),
+            (at_limit.as_str(), b"last"),
+            (beyond.as_str(), b"lost"),
+        ]);
+        let vault = scan(dir.path(), None);
+        let paths: BTreeSet<&str> = vault.notes.iter().map(|note| note.path.as_str()).collect();
+        assert_eq!(paths, BTreeSet::from([deep.as_str(), at_limit.as_str()]));
+        assert_eq!(vault.skipped, BTreeMap::from([("tooDeep", 1)]));
     }
 
     /// Everything a scan exposes, to compare two scans.
