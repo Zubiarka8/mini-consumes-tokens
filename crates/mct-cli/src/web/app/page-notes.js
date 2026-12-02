@@ -41,14 +41,21 @@ import { glGraph } from "./graph-loader.js";
 import { t } from "./i18n.js";
 
 const VIEWS = ["notas", "grafo", "etiquetas", "backlinks", "codigo"];
-const REL = ["with-code", "no-code", "with-backlinks", "no-backlinks", "duplicates", "dead-code"];
+// Each relation group holds options that exclude each other, so it is a single choice.
+const REL_GROUPS = {
+  code: ["with-code", "no-code", "duplicates", "dead-code"],
+  backlinks: ["with-backlinks", "no-backlinks"],
+};
 const DAYS = ["0", "7", "30"];
+// Facets an older or partial response may leave out.
+const NO_FACETS = { folder: [], kind: [], tag: [] };
 // The "Related code" and "Backlinks" views are the note list with one relation filter preset.
 const REL_BY_VIEW = new Map([
   ["codigo", ["with-code"]],
   ["backlinks", ["with-backlinks"]],
 ]);
 const CHIP_LABEL = {
+  kind: (kind) => t(`obs.kind.${kind}`),
   tag: (tag) => `#${tag}`,
   rel: (rel) => t(`obs.rel.${rel}`),
 };
@@ -104,7 +111,7 @@ export async function render({ root, params: initial }) {
   const chipsHost = h("div", { class: "notes-only" });
   const center = h("div", {});
   const drawer = { current: null };
-  let facets = { folder: [], tag: [] };
+  let facets = NO_FACETS;
   let selected = initial.get("note") || null;
   const previews = new Map();
   let lastQuery = "";
@@ -118,6 +125,7 @@ export async function render({ root, params: initial }) {
     return {
       q: params.get("q") || "",
       folder: listParam(params, "folder"),
+      kind: listParam(params, "kind"),
       tag: listParam(params, "tag"),
       rel: [...listParam(params, "rel"), ...(REL_BY_VIEW.get(v) || [])],
       days: params.get("days") || "",
@@ -129,7 +137,16 @@ export async function render({ root, params: initial }) {
   };
   const clearAll = () => {
     forget("obsidian");
-    patchQuery({ q: null, folder: null, tag: null, rel: null, days: null, sort: null, order: null });
+    patchQuery({
+      q: null,
+      folder: null,
+      kind: null,
+      tag: null,
+      rel: null,
+      days: null,
+      sort: null,
+      order: null,
+    });
   };
 
   function drawFilters(params) {
@@ -179,6 +196,13 @@ export async function render({ root, params: initial }) {
           h("button", { class: "btn ghost sm", onclick: clearAll }, t("filters.clear")),
         ),
         filterGroup({
+          id: "kind",
+          label: t("obs.kind"),
+          options: facets.kind.map(([value, count]) => ({ value, label: t(`obs.kind.${value}`), count })),
+          selected: listParam(params, "kind"),
+          onChange: (x) => patchQuery({ kind: x }),
+        }),
+        filterGroup({
           id: "folder",
           label: t("obs.folder"),
           options: facets.folder.map(([value, count]) => ({ value, label: value, count })),
@@ -186,22 +210,17 @@ export async function render({ root, params: initial }) {
           onChange: (x) => patchQuery({ folder: x }),
           search: true,
         }),
-        filterGroup({
-          id: "tag",
-          label: t("obs.tags"),
-          options: facets.tag.map(([value, count]) => ({ value, label: `#${value}`, count })),
-          selected: listParam(params, "tag"),
-          onChange: (x) => patchQuery({ tag: x }),
-          search: true,
-        }),
-        filterGroup({
-          id: "rel",
-          label: t("obs.relation"),
-          options: REL.map((value) => ({ value, label: t(`obs.rel.${value}`) })),
-          selected: listParam(params, "rel"),
-          onChange: (x) => patchQuery({ rel: x }),
-          open: false,
-        }),
+        // Generated notes carry no tags; the group only shows when some note has one.
+        (facets.tag.length > 0 || listParam(params, "tag").length > 0) &&
+          filterGroup({
+            id: "tag",
+            label: t("obs.tags"),
+            options: facets.tag.map(([value, count]) => ({ value, label: `#${value}`, count })),
+            selected: listParam(params, "tag"),
+            onChange: (x) => patchQuery({ tag: x }),
+            search: true,
+          }),
+        Object.entries(REL_GROUPS).map(([group, options]) => relationSelect(params, group, options)),
         h(
           "details",
           { class: "fgroup", open: false },
@@ -220,9 +239,28 @@ export async function render({ root, params: initial }) {
     );
   }
 
+  // A view that already presets this group (Related code, Backlinks) hides it.
+  function relationSelect(params, group, options) {
+    if ((REL_BY_VIEW.get(view(params)) || []).some((rel) => options.includes(rel))) return null;
+    const chosen = listParam(params, "rel");
+    const others = chosen.filter((rel) => !options.includes(rel));
+    return h(
+      "div",
+      { class: "fgroup", "data-group": `rel-${group}` },
+      h("span", { class: "fgroup-label" }, t(`obs.relGroup.${group}`)),
+      selectBox({
+        label: t(`obs.relGroup.${group}`),
+        value: chosen.find((rel) => options.includes(rel)) || "",
+        options: [["", t("obs.any")], ...options.map((rel) => [rel, t(`obs.rel.${rel}`)])],
+        onChange: (x) => patchQuery({ rel: x ? [...others, x] : others }),
+        cls: "wide",
+      }),
+    );
+  }
+
   function drawChips(params) {
     const chips = [];
-    for (const key of ["folder", "tag", "rel"])
+    for (const key of ["kind", "folder", "tag", "rel"])
       for (const v of listParam(params, key))
         chips.push({
           label: (CHIP_LABEL[key] || String)(v),
@@ -263,7 +301,7 @@ export async function render({ root, params: initial }) {
   async function ensureFacets(params) {
     if (facets.folder.length || facets.tag.length) return;
     try {
-      facets = (await api("notes", { size: 1 }, "facets")).facets;
+      facets = { ...NO_FACETS, ...(await api("notes", { size: 1 }, "facets")).facets };
       drawFilters(q());
     } catch {
       /* filters stay empty */
@@ -295,7 +333,7 @@ export async function render({ root, params: initial }) {
     try {
       const data = await api("notes", listQuery(params), "notes");
       if (generation !== listGeneration) return;
-      facets = data.facets;
+      facets = { ...NO_FACETS, ...data.facets };
       drawFilters(q());
       clear(listHost);
       if (!data.all) {
@@ -359,6 +397,7 @@ export async function render({ root, params: initial }) {
         "notes-graph",
         {
           folder: listParam(params, "folder"),
+          kind: listParam(params, "kind"),
           tag: listParam(params, "tag"),
           focus: params.get("focus") || "",
           depth: params.get("depth") || 2,

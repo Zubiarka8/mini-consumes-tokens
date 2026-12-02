@@ -1032,6 +1032,57 @@ fn an_uppercase_identity_is_not_a_review_key_and_the_file_is_kept() {
 }
 
 #[test]
+fn note_folder_filter_includes_subfolders_and_type_splits_generated_notes() {
+    let root = project();
+    let vault = root.path().join(".mct-index/obsidian");
+    for note in ["notes/a/x.md", "notes/a/b/y.md", "notes/c/z.md"] {
+        let path = vault.join(note);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "# user note\n").unwrap();
+    }
+    let server = Server::start(root.path(), false);
+    let paths = |query: &str| {
+        let mut paths: Vec<String> = server.json(&format!("api/notes?size=500&{query}"))["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|note| note["path"].as_str().unwrap().to_string())
+            .collect();
+        paths.sort();
+        paths
+    };
+    assert_eq!(paths("folder=notes/a"), ["notes/a/b/y.md", "notes/a/x.md"]);
+    assert_eq!(paths("folder=notes").len(), 3);
+    assert_eq!(paths("folder=notes/a/b"), ["notes/a/b/y.md"]);
+
+    let facets = server.json("api/notes?size=1")["facets"].clone();
+    for (folder, count) in [("notes", 3), ("notes/a", 2), ("notes/a/b", 1)] {
+        assert!(
+            facets["folder"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!([folder, count])),
+            "{folder}: {facets}"
+        );
+    }
+    // One note per source file, one per source directory, the rest are other notes.
+    let files = paths("kind=file");
+    assert_eq!(files.len(), 2, "{files:?}");
+    assert!(files.iter().all(|path| path.starts_with("files/")));
+    assert!(paths("kind=folder")
+        .iter()
+        .all(|path| path.starts_with("directories/")));
+    let others = paths("kind=note");
+    assert!(
+        others.contains(&"notes/a/x.md".to_string()) && others.contains(&"index.md".to_string())
+    );
+    assert!(facets["kind"]
+        .as_array()
+        .unwrap()
+        .contains(&serde_json::json!(["file", 2])));
+}
+
+#[test]
 fn note_filters_and_sorts_keep_their_results_and_order() {
     let root = project();
     let server = Server::start(root.path(), false);

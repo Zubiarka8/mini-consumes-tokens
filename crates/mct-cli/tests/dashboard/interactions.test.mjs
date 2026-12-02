@@ -816,3 +816,23 @@ test('vault files the dashboard could not read are listed with their reasons', a
   assert.match(alert, /notes over 256 KB: 2/);
   cleanup();
 });
+
+test('note filters offer only choices that can match: relations are single choice and empty tags are hidden', async () => {
+  const facets = { folder: [['crates', 3]], kind: [['file', 2], ['folder', 1]], tag: [] };
+  const env = harness({ hash: '#/obsidian?rel=no-code,no-backlinks', fetch: url => url.pathname.endsWith('/notes')
+    ? { items: [], total: 0, all: 3, page: 0, size: 40, facets, truncated: false }
+    : defaultApi(url) });
+  const { render } = await env.load('page-notes.js');
+  const cleanup = await render({ root: env.root, params: urlParams(env) });
+  await settle();
+  assert.equal(env.root.querySelector('[data-group="tag"]'), null, 'no tag group without tags');
+  const kinds = [...env.root.querySelectorAll('[data-group="kind"] .opt')].map(el => el.textContent);
+  assert.deepEqual(kinds, ['Files2', 'Folders1']);
+  const code = env.root.querySelector('[data-group="rel-code"] select');
+  assert.equal(code.value, 'no-code');
+  code.value = 'duplicates';
+  code.dispatchEvent(env.event('change'));
+  assert.deepEqual(urlParams(env).get('rel').split(',').sort(), ['duplicates', 'no-backlinks'],
+    'picking a code relation replaces the previous one and keeps the backlinks choice');
+  cleanup();
+});

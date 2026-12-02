@@ -512,6 +512,10 @@ more exist) and reports, under `skipped`, files it did not read: larger than
 Wiki links resolve as in Obsidian: by name or path, ignoring case, `.md`,
 `|alias`, `#heading` and `^block`, preferring a note in the linking note's
 folder, then the shortest path. Links and headings inside code are ignored.
+Notes filter by type (source file, source folder, other note), by folder,
+which includes its subfolders and names generated notes by the source folder
+they mirror, by tag when any note has tags, and by one code relation and one
+backlink relation at a time.
 
 Pages come from a snapshot held in memory; browser reload does not rerun
 analysis. Saved files are reindexed automatically, and the next snapshot is

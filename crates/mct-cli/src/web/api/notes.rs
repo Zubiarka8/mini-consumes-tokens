@@ -16,8 +16,40 @@ const DAY: u64 = 86_400;
 const MAX_GRAPH_NODES: usize = 5000;
 const MAX_SYMBOLS: usize = 30;
 
+/// The folder a note belongs to. A generated note is placed by the source
+/// folder its vault path mirrors (without `files/` or `directories/`); any
+/// other note by its own vault folder.
 fn folder(note: &Note) -> &str {
-    note.path.rsplit_once('/').map_or("(root)", |(dir, _)| dir)
+    let path = note
+        .path
+        .strip_prefix("files/")
+        .or_else(|| note.path.strip_prefix("directories/"))
+        .unwrap_or(&note.path);
+    path.rsplit_once('/').map_or("(root)", |(dir, _)| dir)
+}
+
+/// `file` for a source-file note, `folder` for a source-directory note,
+/// `note` for the atlas index and notes the user wrote.
+fn kind(note: &Note) -> &'static str {
+    if note.path.starts_with("files/") {
+        "file"
+    } else if note.path.starts_with("directories/") {
+        "folder"
+    } else {
+        "note"
+    }
+}
+
+/// `folder` and every folder above it.
+fn folder_and_parents(folder: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(folder), |folder| {
+        folder.rsplit_once('/').map(|(parent, _)| parent)
+    })
+}
+
+/// A folder filter matches notes in the chosen folders and in their subfolders.
+fn in_folders(note: &Note, folders: &[&str]) -> bool {
+    folders.is_empty() || folder_and_parents(folder(note)).any(|f| folders.contains(&f))
 }
 
 fn backlink_count(site: &Site, note: &Note) -> usize {
@@ -51,7 +83,7 @@ fn dead_files(site: &Site) -> BTreeSet<&str> {
 
 fn note_row(site: &Site, note: &Note) -> Value {
     json!({
-        "path": note.path, "title": note.title, "tags": note.tags, "folder": folder(note),
+        "path": note.path, "title": note.title, "tags": note.tags, "folder": folder(note), "kind": kind(note),
         "modified": note.modified, "bytes": note.bytes,
         "codePath": code_file(site, note),
         "symbolCount": note.symbol_count(),
@@ -63,6 +95,7 @@ fn note_row(site: &Site, note: &Note) -> Value {
 pub(super) fn list(site: &Site, params: &Params) -> Value {
     let query = text(params, "q");
     let folders = csv(params, "folder");
+    let kinds = csv(params, "kind");
     let tags = csv(params, "tag");
     let relations = csv(params, "rel");
     let days = uint(params, "days", 0) as u64;
@@ -78,7 +111,8 @@ pub(super) fn list(site: &Site, params: &Params) -> Value {
         })
         .collect();
     let facets = json!({
-        "folder": facet(base.iter().map(|note| folder(note))),
+        "folder": facet(base.iter().flat_map(|note| folder_and_parents(folder(note)))),
+        "kind": facet(base.iter().map(|note| kind(note))),
         "tag": facet(base.iter().flat_map(|note| note.tags.iter().map(String::as_str))),
     });
     // Built once per request, and only when the filter asks for it.
@@ -90,7 +124,8 @@ pub(super) fn list(site: &Site, params: &Params) -> Value {
     let mut notes: Vec<&Note> = base
         .into_iter()
         .filter(|note| {
-            (folders.is_empty() || folders.contains(&folder(note)))
+            in_folders(note, &folders)
+                && (kinds.is_empty() || kinds.contains(&kind(note)))
                 && (tags.is_empty() || note.tags.iter().any(|tag| tags.contains(&tag.as_str())))
                 && (days == 0 || note.modified + days * DAY >= now)
                 && relations.iter().all(|relation| match *relation {
@@ -197,6 +232,7 @@ pub(super) fn detail(site: &Site, params: &Params) -> Result<Value, (u16, &'stat
 
 pub(super) fn graph(site: &Site, params: &Params) -> Value {
     let folders = csv(params, "folder");
+    let kinds = csv(params, "kind");
     let tags = csv(params, "tag");
     let focus = text(params, "focus");
     let hops = uint(params, "depth", 2).clamp(1, 6);
@@ -214,7 +250,8 @@ pub(super) fn graph(site: &Site, params: &Params) -> Value {
         .collect();
     let degree = |note: &Note| note.links.len() + backlink_count(site, note);
     let eligible = |note: &&Note| {
-        (folders.is_empty() || folders.contains(&folder(note)))
+        in_folders(note, &folders)
+            && (kinds.is_empty() || kinds.contains(&kind(note)))
             && (tags.is_empty() || note.tags.iter().any(|tag| tags.contains(&tag.as_str())))
             && match orphans {
                 "only" => degree(note) == 0,

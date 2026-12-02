@@ -1282,6 +1282,13 @@ label.field {
 .fgroup:not([open]) > summary::after {
   content: "▸";
 }
+.fgroup-label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 2px 0;
+  margin-bottom: 6px;
+}
 .opt {
   display: flex;
   align-items: center;
@@ -1290,6 +1297,7 @@ label.field {
   cursor: pointer;
 }
 .opt input {
+  flex-shrink: 0;
   accent-color: var(--primary);
   width: 15px;
   height: 15px;
