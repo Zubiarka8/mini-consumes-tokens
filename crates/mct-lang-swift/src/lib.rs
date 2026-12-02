@@ -19,6 +19,9 @@ use mct_core::{
     MAX_TRAVERSAL_DEPTH,
 };
 mod details;
+pub mod tokens;
+
+pub use tokens::SwiftTokenSource;
 
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
 use tree_sitter::Node;

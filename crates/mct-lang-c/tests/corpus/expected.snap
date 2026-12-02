@@ -2,9 +2,9 @@
 
 == src/arena.c (346 lines)
 S 1-346 module arena
-S 17-18 constant ARENA_MIN_BLOCK
-S 18-19 constant ARENA_ALIGN
-S 19-20 function ALIGN_UP
+S 17-17 constant ARENA_MIN_BLOCK
+S 18-18 constant ARENA_ALIGN
+S 19-19 function ALIGN_UP
 S 21-26 struct arena_block
 S 22-22 field arena_block::next
 S 23-23 field arena_block::capacity
@@ -152,9 +152,9 @@ R 342:15 calls arena_describe -> snprintf
 
 == src/codec.c (304 lines)
 S 1-304 module codec
-S 15-16 constant CODEC_MAX_KEY
-S 16-17 constant CODEC_MAX_LINE
-S 17-18 function HEX_DIGIT
+S 15-15 constant CODEC_MAX_KEY
+S 16-16 constant CODEC_MAX_LINE
+S 17-17 function HEX_DIGIT
 S 19-25 enum op_kind
 S 20-20 constant op_kind::OP_SET
 S 21-21 constant op_kind::OP_DEL
@@ -264,9 +264,9 @@ R 303:12 calls encode_record -> encode_op
 
 == src/journal.c (310 lines)
 S 1-310 module journal
-S 16-17 constant JOURNAL_MAGIC
-S 17-18 constant JOURNAL_SYNC_EVERY
-S 18-19 constant JOURNAL_TMP_SUFFIX
+S 16-16 constant JOURNAL_MAGIC
+S 17-17 constant JOURNAL_SYNC_EVERY
+S 18-18 constant JOURNAL_TMP_SUFFIX
 S 20-27 struct journal
 S 21-21 field journal::file
 S 22-22 field journal::path
@@ -453,9 +453,9 @@ R 290:40 references journal_replayed -> journal
 
 == src/main.c (325 lines)
 S 1-325 module main
-S 22-23 constant DEFAULT_JOURNAL
-S 23-24 constant MAX_LISTED
-S 24-25 constant EXIT_USAGE
+S 22-22 constant DEFAULT_JOURNAL
+S 23-23 constant MAX_LISTED
+S 24-24 constant EXIT_USAGE
 S 26-31 struct store
 S 27-27 field store::arena
 S 28-28 field store::table
@@ -664,11 +664,11 @@ R 323:5 calls main -> store_close
 
 == src/table.c (340 lines)
 S 1-340 module table
-S 14-15 constant TABLE_MIN_CAPACITY
-S 15-16 constant TABLE_MAX_LOAD_PERCENT
-S 16-17 constant TABLE_TOMBSTONE
-S 17-18 constant FNV_OFFSET
-S 18-19 constant FNV_PRIME
+S 14-14 constant TABLE_MIN_CAPACITY
+S 15-15 constant TABLE_MAX_LOAD_PERCENT
+S 16-16 constant TABLE_TOMBSTONE
+S 17-17 constant FNV_OFFSET
+S 18-18 constant FNV_PRIME
 S 20-27 struct record
 S 21-21 field record::key
 S 22-22 field record::value
