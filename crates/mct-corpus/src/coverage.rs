@@ -51,13 +51,30 @@
 //!
 //! A `dead` row must be reported unused, an `alive` row must not, and every
 //! other candidate is printed as `extra`.
+//!
+//! [`check_duplicates`] does the same for duplicate code over
+//! `tests/duplicates/`: each `clones` group must come out as exactly one
+//! duplicate group, a `distinct` name must be in none, and no function may
+//! be skipped (a skip means the token source's callable span does not match
+//! the indexed symbol):
+//!
+//! ```text
+//! clones[2]{group,file,name}:
+//!   1,a.py,total
+//!   1,b.py,sum_all
+//! distinct[1]{file,name}:
+//!   a.py,average
+//! ```
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::Arc;
 
-use mct_core::{JoinRole, LanguageParser, ParsedFile, SourceFile, SymbolRecord};
+use mct_core::{
+    JoinRole, LanguageParser, ParsedFile, SourceFile, SymbolRecord, TokenSource,
+    TokenSourceRegistry,
+};
 
 use crate::{kind_str, open_fixture_indexed, relation_str};
 
@@ -220,6 +237,107 @@ pub fn check_dead_code(parser: Arc<dyn LanguageParser>, crate_dir: &str) {
     let _ = writeln!(text, "== {missing} missing");
     println!("{text}");
     assert!(missing == 0, "{missing} dead-code row(s) disagree:\n{text}");
+}
+
+/// Thresholds for `tests/duplicates/`: small enough for short fixture
+/// functions, large enough that a one-line helper is never a clone.
+const FIXTURE_MIN_LINES: usize = 4;
+const FIXTURE_MIN_TOKENS: usize = 20;
+
+/// Indexes `<crate_dir>/tests/duplicates/` with `parser`, runs duplicate
+/// detection with `tokens`, compares the groups with its `expected.toon`,
+/// and panics listing each row that disagrees.
+pub fn check_duplicates(
+    parser: Arc<dyn LanguageParser>,
+    tokens: Arc<dyn TokenSource>,
+    crate_dir: &str,
+) {
+    let dir = Path::new(crate_dir).join("tests/duplicates");
+    let manifest = std::fs::read_to_string(dir.join("expected.toon"))
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.join("expected.toon").display()));
+    let tables = parse_toon(&manifest);
+    let index = open_fixture_indexed(&dir, parser);
+    let mut sources = TokenSourceRegistry::new();
+    sources.register(tokens);
+    let report = mct_index::find_duplicate_groups(
+        &index,
+        &sources,
+        mct_index::DuplicateOptions {
+            min_lines: FIXTURE_MIN_LINES,
+            min_tokens: FIXTURE_MIN_TOKENS,
+            ..mct_index::DuplicateOptions::default()
+        },
+    )
+    .unwrap();
+    let groups: Vec<Vec<(String, String)>> = report
+        .groups
+        .iter()
+        .map(|g| {
+            let mut members: Vec<(String, String)> = g
+                .members
+                .iter()
+                .map(|m| (m.path.clone(), m.symbol_name.clone()))
+                .collect();
+            members.sort();
+            members
+        })
+        .collect();
+    let mut text = String::new();
+    let mut missing = 0;
+    let mut expected: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
+    if let Some(table) = tables.get("clones") {
+        for row in &table.rows {
+            expected.entry(table.cell(row, "group")).or_default().push((
+                table.cell(row, "file").to_string(),
+                table.cell(row, "name").to_string(),
+            ));
+        }
+    }
+    let _ = writeln!(text, "== clones");
+    for (id, members) in &mut expected {
+        members.sort();
+        let found = groups.contains(members);
+        if !found {
+            missing += 1;
+        }
+        let verdict = if found { "ok     " } else { "MISSING" };
+        let names: Vec<String> = members.iter().map(|(f, n)| format!("{f}:{n}")).collect();
+        let _ = writeln!(text, "  {verdict}  group {id}: {}", names.join(", "));
+    }
+    let _ = writeln!(text, "== distinct");
+    if let Some(table) = tables.get("distinct") {
+        for row in &table.rows {
+            let member = (
+                table.cell(row, "file").to_string(),
+                table.cell(row, "name").to_string(),
+            );
+            let grouped = groups.iter().any(|g| g.contains(&member));
+            if grouped {
+                missing += 1;
+            }
+            let verdict = if grouped { "MISSING" } else { "ok     " };
+            let _ = writeln!(text, "  {verdict}  {}: {}", member.0, member.1);
+        }
+    }
+    let _ = writeln!(text, "== groups not listed");
+    for group in &groups {
+        if !expected.values().any(|e| e == group) {
+            let names: Vec<String> = group.iter().map(|(f, n)| format!("{f}:{n}")).collect();
+            let _ = writeln!(text, "  extra    {}", names.join(", "));
+        }
+    }
+    let _ = writeln!(text, "== skipped");
+    for skip in &report.skipped {
+        missing += 1;
+        let _ = writeln!(
+            text,
+            "  MISSING  {}:{} {} ({:?}: {})",
+            skip.path, skip.start_line, skip.symbol_name, skip.reason, skip.detail
+        );
+    }
+    let _ = writeln!(text, "== {missing} missing");
+    println!("{text}");
+    assert!(missing == 0, "{missing} duplicate row(s) disagree:\n{text}");
 }
 
 /// What [`compare`] found: the printed report and how many rows failed.

@@ -18,6 +18,9 @@
 
 mod details;
 mod ns_enum;
+pub mod tokens;
+
+pub use tokens::ObjcTokenSource;
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
@@ -164,7 +167,7 @@ fn defines(walker: &Walker, interface: Node, class: &str, selector_name: &str) -
         for definition in definitions {
             let mut items = definition.walk();
             let found = definition.named_children(&mut items).any(|item| {
-                item.kind() == "method_definition" && selector(walker, item) == selector_name
+                item.kind() == "method_definition" && selector(walker.source, item) == selector_name
             });
             if found {
                 return true;
@@ -176,7 +179,7 @@ fn defines(walker: &Walker, interface: Node, class: &str, selector_name: &str) -
 
 fn method_definition<'a>(walker: &mut Walker<'a>, node: Node<'a>, class: &str, depth: u32) {
     let id = walker.out.push_symbol(
-        selector(walker, node),
+        selector(walker.source, node),
         SymbolKind::Method,
         location(node),
         Some(class.to_string()),
@@ -245,7 +248,7 @@ fn members<'a>(
     for child in children {
         match child.kind() {
             "method_declaration" => {
-                let name = selector(walker, child);
+                let name = selector(walker.source, child);
                 if skip(walker, &name) {
                     continue;
                 }
@@ -294,12 +297,14 @@ fn fields<'a>(walker: &mut Walker<'a>, node: Node<'a>, class: &str) {
 
 /// The selector of a method declaration or definition: its keyword parts,
 /// each followed by `:` when it takes an argument (`setX:y:`, `shared`).
-fn selector(walker: &Walker, node: Node) -> String {
+pub(crate) fn selector(source: &str, node: Node) -> String {
     let mut selector = String::new();
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
         match child.kind() {
-            "identifier" => selector.push_str(walker.text(child)),
+            "identifier" => {
+                selector.push_str(source.get(child.byte_range()).unwrap_or_default());
+            }
             "method_parameter" => selector.push(':'),
             _ => {}
         }

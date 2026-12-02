@@ -2,9 +2,9 @@
 
 == Sources/Book.m (313 lines)
 S 1-313 module Book
-S 12-13 constant LBR_ISBN_LENGTH
-S 13-14 constant LBR_MAX_AUTHORS
-S 14-15 constant LBR_SHELF_PREFIX
+S 12-12 constant LBR_ISBN_LENGTH
+S 13-13 constant LBR_MAX_AUTHORS
+S 14-14 constant LBR_SHELF_PREFIX
 S 16-22 enum CopyCondition
 S 17-17 constant CopyCondition::CopyConditionNew
 S 18-18 constant CopyCondition::CopyConditionGood
@@ -166,8 +166,8 @@ R 310:12 calls Book::sortKey -> stringByAppendingString:
 
 == Sources/Catalog.m (307 lines)
 S 1-307 module Catalog
-S 12-13 constant LBR_MIN_WORD_LENGTH
-S 13-14 constant LBR_SEARCH_LIMIT
+S 12-12 constant LBR_MIN_WORD_LENGTH
+S 13-13 constant LBR_SEARCH_LIMIT
 S 15-19 enum CatalogSort
 S 16-16 constant CatalogSort::CatalogSortTitle
 S 17-17 constant CatalogSort::CatalogSortYear
@@ -370,8 +370,8 @@ R 304:64 calls Catalog::mostLentCopies: -> count
 
 == Sources/LoanDesk.m (313 lines)
 S 1-313 module LoanDesk
-S 13-14 constant LBR_SECONDS_PER_DAY
-S 14-15 constant LBR_HOLD_DAYS
+S 13-13 constant LBR_SECONDS_PER_DAY
+S 14-14 constant LBR_HOLD_DAYS
 S 16-25 enum LoanResult
 S 17-17 constant LoanResult::LoanResultOK
 S 18-18 constant LoanResult::LoanResultUnknownMember
@@ -560,9 +560,9 @@ R 308:26 calls LoanDesk::loansPerTier -> unsignedIntegerValue
 
 == Sources/Member.m (308 lines)
 S 1-308 module Member
-S 12-13 constant LBR_FINE_PER_DAY_CENTS
-S 13-14 constant LBR_BLOCKING_FINE_CENTS
-S 14-15 constant LBR_MEMBER_ID_LENGTH
+S 12-12 constant LBR_FINE_PER_DAY_CENTS
+S 13-13 constant LBR_BLOCKING_FINE_CENTS
+S 14-14 constant LBR_MEMBER_ID_LENGTH
 S 16-21 enum MemberTier
 S 17-17 constant MemberTier::MemberTierStudent
 S 18-18 constant MemberTier::MemberTierStandard
@@ -749,10 +749,10 @@ R 303:85 calls MemberDirectory::csvRepresentation -> fineCents
 
 == Sources/main.m (305 lines)
 S 1-305 module main
-S 14-15 constant LBR_VERSION
-S 15-16 constant LBR_DEFAULT_CATALOG
-S 16-17 constant LBR_EXIT_USAGE
-S 17-18 constant LBR_EXIT_DATA
+S 14-14 constant LBR_VERSION
+S 15-15 constant LBR_DEFAULT_CATALOG
+S 16-16 constant LBR_EXIT_USAGE
+S 17-17 constant LBR_EXIT_DATA
 S 19-19 type_alias LBRCommandHandler
 S 21-26 struct LBRCommand
 S 22-22 field LBRCommand::name

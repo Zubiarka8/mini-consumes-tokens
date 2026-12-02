@@ -1,0 +1,9 @@
+clones[6]{group,file,name}:
+  1,Orders.swift,orderTotal
+  1,Invoices.swift,invoiceSum
+  2,Orders.swift,weight
+  2,Invoices.swift,volume
+  3,Orders.swift,init
+  3,Invoices.swift,init
+distinct[1]{file,name}:
+  Orders.swift,average

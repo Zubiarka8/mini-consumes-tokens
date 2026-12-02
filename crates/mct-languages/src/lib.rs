@@ -50,6 +50,9 @@ pub fn build_token_sources() -> TokenSourceRegistry {
     registry.register(Arc::new(mct_lang_php::PhpTokenSource));
     registry.register(Arc::new(mct_lang_bash::BashTokenSource));
     registry.register(Arc::new(mct_lang_powershell::PowerShellTokenSource));
+    registry.register(Arc::new(mct_lang_c::CTokenSource));
+    registry.register(Arc::new(mct_lang_objc::ObjcTokenSource));
+    registry.register(Arc::new(mct_lang_swift::SwiftTokenSource));
     registry
 }
 
@@ -135,6 +138,7 @@ mod tests {
             sources.language_ids(),
             [
                 "bash",
+                "c",
                 "cpp",
                 "csharp",
                 "gdscript",
@@ -143,10 +147,12 @@ mod tests {
                 "javascript_typescript",
                 "kotlin",
                 "lua",
+                "objc",
                 "php",
                 "powershell",
                 "python",
-                "rust"
+                "rust",
+                "swift"
             ]
         );
         // A token source is selected by an indexed file's `language`, which

@@ -13,16 +13,19 @@
 //! - `.h` files are claimed by the C++ parser, so this parser owns only `.c`.
 //!   A C header is indexed as C++, which parses it unchanged.
 
+use std::collections::HashSet;
+
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
     MAX_TRAVERSAL_DEPTH,
 };
-mod details;
-
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
-use std::collections::HashSet;
-
 use tree_sitter::{Language, Node};
+
+mod details;
+pub mod tokens;
+
+pub use tokens::CTokenSource;
 
 pub struct CParser;
 
@@ -173,9 +176,12 @@ impl<'a> Walker<'a> {
         } else {
             SymbolKind::Constant
         };
-        let id = self
-            .out
-            .push_symbol(self.text(name).to_string(), kind, location(node), None);
+        let id = self.out.push_symbol(
+            self.text(name).to_string(),
+            kind,
+            directive_location(node),
+            None,
+        );
         if kind == SymbolKind::Function {
             self.out
                 .push_detail(details::macro_detail(node, id, self.source));
@@ -460,6 +466,18 @@ fn collect_locals<'a>(node: Node, source: &'a str, out: &mut HashSet<&'a str>, d
     }
 }
 
+/// A preprocessor directive's span. Its node runs through the line break
+/// that ends it, so it ends at column 0 of the next line; the directive
+/// still ends on its own last line.
+fn directive_location(node: Node) -> mct_core::Location {
+    let mut loc = location(node);
+    let end = node.end_position();
+    if end.column == 0 && end.row > node.start_position().row {
+        loc.end_line = Some(end.row as u32);
+    }
+    loc
+}
+
 /// Names the grammars parse as identifiers but that never name a declared
 /// function or global (Objective-C `self`, `nil`, `YES`).
 const BUILTIN_VALUES: &[&str] = &["self", "super", "nil", "Nil", "YES", "NO", "NULL"];
@@ -502,7 +520,7 @@ pub fn declarator_name(mut node: Node) -> Option<Node> {
 
 /// `int f(int)` and `char *f(void)` declare a function; `int (*cb)(int)`
 /// declares a variable holding a pointer to one.
-fn is_prototype(mut node: Node) -> bool {
+pub(crate) fn is_prototype(mut node: Node) -> bool {
     for _ in 0..MAX_TRAVERSAL_DEPTH {
         match node.kind() {
             "pointer_declarator" => match node.child_by_field_name("declarator") {
