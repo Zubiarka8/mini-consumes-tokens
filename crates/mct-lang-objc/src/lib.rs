@@ -194,7 +194,7 @@ fn method_definition<'a>(walker: &mut Walker<'a>, node: Node<'a>, class: &str, d
             local: true,
             parent: None,
         };
-        walker.visit_children(body, inside, depth + 1);
+        walker.visit_body(node, body, inside, depth);
     }
 }
 
@@ -307,8 +307,24 @@ fn selector(walker: &Walker, node: Node) -> String {
     selector
 }
 
-/// `[receiver setX:1 y:2]` is a call to the selector `setX:y:`.
+/// `[receiver setX:1 y:2]` is a call to the selector `setX:y:`. A
+/// receiver written as a capitalized bare name (`[Logger flush]`) is a class
+/// by convention, so it is also a `References` to that class.
 fn message(walker: &mut Walker, node: Node, ctx: Ctx) {
+    if let Some(receiver) = node.child_by_field_name("receiver").filter(|r| {
+        r.kind() == "identifier"
+            && walker
+                .text(*r)
+                .starts_with(|c: char| c.is_ascii_uppercase())
+    }) {
+        let name = walker.text(receiver).to_string();
+        walker.out.push_relation(
+            ctx.owner,
+            RelationKind::References,
+            name,
+            location(receiver),
+        );
+    }
     let mut selector = String::new();
     let mut awaiting_argument = false;
     let mut cursor = node.walk();

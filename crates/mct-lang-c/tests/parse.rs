@@ -234,3 +234,20 @@ fn functions_and_prototypes_record_parameters_and_return_types() {
         .collect();
     assert_eq!(max, [Some("a"), Some("b")]);
 }
+
+#[test]
+fn function_values_and_written_types_are_references_but_locals_are_not() {
+    let parsed = parse(
+        "typedef struct { int x; } point;\n\
+         int on_event(int code) { return code; }\n\
+         int (*handler)(int) = on_event;\n\
+         int run(point p, int n) { int local = n; register_cb(on_event); return local + p.x; }\n",
+    );
+    let refs: Vec<&str> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::References)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(refs, ["on_event", "point", "on_event"]);
+}
