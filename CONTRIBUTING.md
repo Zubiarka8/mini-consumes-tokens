@@ -201,6 +201,13 @@ Write a row from the language and the crate's documented contract, not from
 the parser's output. A miss is either a parser gap to fix or a documented
 decision; in the second case, change the row and cite the decision.
 
+`tests/unused/` does the same for dead code: a small project with used and
+unused functions and types, including library patterns a framework calls by
+convention (route handlers, rendered components, `@main`, a function stored
+as a callback). Its `expected.toon` has a `dead{file,name}` table (must be
+reported unused) and an `alive{file,name}` table (must not be), and
+`tests/unused.rs` calls `mct_corpus::coverage::check_dead_code`.
+
 ## Adding a new MCP tool, and the TTC description format
 
 `crates/mct-mcp-server/src/server.rs` defines each tool's name, parameters and `#[tool(...)]` attribute, but that attribute's `description` is only a short fallback literal — the description an MCP client actually receives comes from `crates/mct-mcp-server/src/tools.ttc`, parsed by `crates/mct-mcp-server/src/ttc.rs` and applied to the tool router in `MctServer::new`. This is TTC (Tool Terse Catalog): a compact `WHEN`/`ERR`/`TAGS` format that replaced long prose descriptions to shrink the catalog's token footprint (~68% smaller, measured when the format was introduced; the catalog now has 23 tools by default, 24 with the opt-in `select_tools`) without dropping the "when to use this" / "when NOT to" information an agent actually needs.

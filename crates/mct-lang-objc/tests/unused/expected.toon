@@ -1,0 +1,10 @@
+dead[3]{file,name}:
+  Library.m,UnusedProtocol
+  Library.m,UnusedService
+  Library.m,UnusedHelper
+alive[5]{file,name}:
+  Library.m,Greeter
+  Library.m,EnglishGreeter
+  Library.m,UsedHelper
+  main.m,main
+  Library.m,Logger

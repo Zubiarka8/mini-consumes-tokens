@@ -1,0 +1,20 @@
+dead[8]{file,name}:
+  util.ts,UnusedShape
+  util.ts,UnusedAlias
+  util.ts,UnusedService
+  util.ts,UnusedMode
+  util.ts,unusedHelper
+  util.ts,unusedPrivate
+  server.js,orphanHandler
+  Button.tsx,Toolbar
+alive[10]{file,name}:
+  util.ts,Shape
+  util.ts,Meters
+  util.ts,Square
+  util.ts,Mode
+  util.ts,usedHelper
+  util.ts,sameFileHelper
+  index.ts,main
+  Button.tsx,Button
+  Button.tsx,Icon
+  server.js,listUsers

@@ -37,14 +37,29 @@
 //! [`check`] prints one line per expected row, `ok` or `MISSING` with what
 //! the parser produced instead, then the symbols the manifest does not list,
 //! and fails when any row is missing.
+//!
+//! [`check_dead_code`] does the same for unused code: it indexes the small
+//! project in `tests/unused/` and compares the dead-code candidates with
+//! its `expected.toon`, which holds two tables:
+//!
+//! ```text
+//! dead[1]{file,name}:
+//!   lib.py,never_called
+//! alive[1]{file,name}:
+//!   lib.py,called_once
+//! ```
+//!
+//! A `dead` row must be reported unused, an `alive` row must not, and every
+//! other candidate is printed as `extra`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::Arc;
 
 use mct_core::{JoinRole, LanguageParser, ParsedFile, SourceFile, SymbolRecord};
 
-use crate::{kind_str, relation_str};
+use crate::{kind_str, open_fixture_indexed, relation_str};
 
 /// One tabular array of the manifest: its column names and rows.
 #[derive(Debug, Default)]
@@ -151,6 +166,52 @@ pub fn check(parser: &dyn LanguageParser, crate_dir: &str) {
         report.missing,
         report.text
     );
+}
+
+/// Indexes `<crate_dir>/tests/unused/` with `parser` alone, compares the
+/// dead-code candidates with its `expected.toon`, and panics listing each
+/// row that disagrees.
+pub fn check_dead_code(parser: Arc<dyn LanguageParser>, crate_dir: &str) {
+    let dir = Path::new(crate_dir).join("tests/unused");
+    let manifest = std::fs::read_to_string(dir.join("expected.toon"))
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.join("expected.toon").display()));
+    let tables = parse_toon(&manifest);
+    let index = open_fixture_indexed(&dir, parser);
+    let candidates: Vec<(String, String)> =
+        mct_index::find_dead_code_candidates(&index, None, None)
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.relative_path, e.name))
+            .collect();
+    let mut text = String::new();
+    let mut missing = 0;
+    let mut listed = Vec::new();
+    for (section, want_dead) in [("dead", true), ("alive", false)] {
+        let Some(table) = tables.get(section) else {
+            continue;
+        };
+        let _ = writeln!(text, "== {section}");
+        for row in &table.rows {
+            let (file, name) = (table.cell(row, "file"), table.cell(row, "name"));
+            listed.push((file.to_string(), name.to_string()));
+            let is_dead = candidates.iter().any(|(f, n)| f == file && n == name);
+            let verdict = if is_dead == want_dead { "ok     " } else { "MISSING" };
+            if is_dead != want_dead {
+                missing += 1;
+            }
+            let state = if is_dead { "reported unused" } else { "not reported" };
+            let _ = writeln!(text, "  {verdict}  {file}: {name} ({state})");
+        }
+    }
+    let _ = writeln!(text, "== reported unused but not listed");
+    for (file, name) in &candidates {
+        if !listed.iter().any(|(f, n)| f == file && n == name) {
+            let _ = writeln!(text, "  extra    {file}: {name}");
+        }
+    }
+    let _ = writeln!(text, "== {missing} missing");
+    println!("{text}");
+    assert!(missing == 0, "{missing} dead-code row(s) disagree:\n{text}");
 }
 
 /// What [`compare`] found: the printed report and how many rows failed.
