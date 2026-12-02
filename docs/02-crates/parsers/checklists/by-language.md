@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 18 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 19 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -37,6 +37,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | GDScript | 33 | 0 | 0 | 0 | 20 |
 | Bash | 11 | 4 | 3 | 0 | 35 |
 | PowerShell | 11 | 4 | 13 | 0 | 25 |
+| C | 13 | 0 | 6 | 7 | 27 |
 | HTML | 3 | 1 | 3 | 0 | 0 |
 | CSS | 3 | 1 | 3 | 0 | 0 |
 | XML | 2 | 0 | 5 | 0 | 0 |
@@ -1052,7 +1053,84 @@ Markup features (MK) do not apply to code languages.
 
 ## Markup and style languages
 
-### HTML (`html`)
+### C (`c`)
+
+Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: function definition and prototype; `char *f()` and `int (*f(int))(int)` are named by their identifier
+**Types and object-oriented programming**
+
+- [x] TY03 Struct: `struct` tag with a body; an untagged struct takes its `typedef` name
+- [x] TY04 Union: `union` is indexed as `struct`, with its members
+- [x] TY08 Enum: `enum` with a body; an untagged enum takes its `typedef` name
+- [x] TY09 Enum members: enumerators as `constant`, parent is the enum
+- [x] TY15 Type alias: each `typedef` name is a `type_alias`
+- [x] TY16 Module / namespace / package: file `module`; C has no namespaces
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: struct and union members as `field`, parent is the struct
+- [x] DA03 Constant (module or global): enumerators and object-like `#define` as `constant`
+- [x] DA04 Global / module-level variable: file-scope variable, also `extern` and `static`; a function-pointer variable is a variable
+- [ ] DA05 Local variable: local variables are not symbols
+- [ ] DA06 Parameter: parameters are not symbols
+- [x] DA07 Macro / preprocessor define: `#define NAME` as `constant`, `#define NAME(x)` as `function`
+**Relations**
+
+- [x] RE01 Calls: call by name; `obj.f()` and `p->f()` record `f`
+- [x] RE04 Imports: `#include "a.h"` and `<a.h>` give `imports` with the path as written
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: C has no manifest the index reads
+
+**Not applicable:**
+
+- — FN02 Nested function: standard C has no nested functions
+- — FN03 Lambda or closure assigned to a name: C has no lambda or closure
+- — FN04 Method: C has no methods; a function pointer in a struct is a field
+- — FN05 Constructor: C has no constructors
+- — FN06 Destructor / finalizer: C has no destructors
+- — FN07 Operator overload: C has no operator overloading
+- — FN08 Abstract / pure virtual method: C has no abstract methods
+- — FN09 Property accessors (get/set): C has no property accessors (get/set)
+- — FN10 Overloads kept apart: C has no overloads
+- — TY01 Class: C has no classes
+- — TY02 Abstract class: C has no abstract classes
+- — TY05 Interface / protocol: C has no interfaces
+- — TY06 Interface members: C has no interface members
+- — TY07 Trait / mixin: C has no traits or mixins
+- — TY10 Record / data class: C has no records or data classes
+- — TY11 Nested / inner class: C has no nested classes
+- — TY12 Anonymous class: C has no anonymous classes
+- — TY13 Partial class: C has no partial classes
+- — TY14 Singleton / companion object: C has no singleton or companion object
+- — DA02 Constructor-promoted field: C has no constructor-promoted fields
+- — RE02 Constructor call: C has no constructors
+- — RE03 Super / base constructor call: C has no base constructor call
+- — RE05 Class extends class: C has no class inheritance
+- — RE06 Implements interface / trait: C has no interfaces to implement
+- — RE07 Interface extends interface / supertrait: C has no interface inheritance
+- — RE08 Decorator / annotation / attribute: C has no decorators or attributes
+- — RE09 Struct / type embedding: C has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## HTML (`html`)
 
 Done 4 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 4
 

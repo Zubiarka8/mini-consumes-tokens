@@ -27,6 +27,7 @@ pub fn build_registry() -> LanguageRegistry {
     registry.register(Arc::new(mct_lang_md::MarkdownParser));
     registry.register(Arc::new(mct_lang_lua::LuaParser));
     registry.register(Arc::new(mct_lang_gdscript::GdscriptParser));
+    registry.register(Arc::new(mct_lang_c::CParser));
     registry
 }
 
@@ -94,6 +95,7 @@ mod tests {
         let registry = build_registry();
         let pairs = [
             ("sh", "bash"),
+            ("c", "c"),
             ("hpp", "cpp"),
             ("cs", "csharp"),
             ("css", "css"),

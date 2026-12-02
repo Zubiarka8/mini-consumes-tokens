@@ -11,6 +11,7 @@ categories = ["development-tools"]
 [dependencies]
 mct-core.workspace = true
 mct-lang-bash.workspace = true
+mct-lang-c.workspace = true
 mct-lang-cpp.workspace = true
 mct-lang-csharp.workspace = true
 mct-lang-css.workspace = true

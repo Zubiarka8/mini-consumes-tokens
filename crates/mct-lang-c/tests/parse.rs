@@ -1,0 +1,183 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use mct_core::{
+    LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolKind, SymbolRecord,
+};
+use mct_lang_c::CParser;
+
+fn parse(source: &str) -> ParsedFile {
+    CParser
+        .parse(&SourceFile {
+            relative_path: "src/main.c".to_string(),
+            contents: source.to_string(),
+        })
+        .unwrap()
+}
+
+fn symbol<'a>(parsed: &'a ParsedFile, name: &str) -> &'a SymbolRecord {
+    parsed
+        .symbols
+        .iter()
+        .find(|s| s.name == name)
+        .unwrap_or_else(|| panic!("no symbol `{name}` in {:?}", parsed.symbols))
+}
+
+fn calls_from<'a>(parsed: &'a ParsedFile, owner: &str) -> Vec<&'a str> {
+    let owner_id = symbol(parsed, owner).id;
+    parsed
+        .relations
+        .iter()
+        .filter(|r| r.from == owner_id && r.kind == RelationKind::Calls)
+        .map(|r| r.to_name.as_str())
+        .collect()
+}
+
+#[test]
+fn registers_c_sources_only() {
+    assert_eq!(CParser.language_id(), "c");
+    assert_eq!(CParser.file_extensions(), &["c"]);
+}
+
+#[test]
+fn extracts_functions_and_their_calls() {
+    let parsed = parse(
+        "int helper(int x) { return x + 1; }\n\
+         static int run(void) {\n    int y = helper(2);\n    return helper(y) + printf(\"%d\", y);\n}\n",
+    );
+    assert_eq!(symbol(&parsed, "main").kind, SymbolKind::Module);
+    assert_eq!(symbol(&parsed, "helper").kind, SymbolKind::Function);
+    assert_eq!(symbol(&parsed, "run").kind, SymbolKind::Function);
+    assert_eq!(calls_from(&parsed, "run"), ["helper", "helper", "printf"]);
+    assert!(calls_from(&parsed, "helper").is_empty());
+}
+
+#[test]
+fn a_pointer_returning_function_is_named_by_its_identifier() {
+    let parsed =
+        parse("char *dup(const char *s) { return 0; }\nint (*pick(int n))(int) { return 0; }\n");
+    assert_eq!(symbol(&parsed, "dup").kind, SymbolKind::Function);
+    assert_eq!(symbol(&parsed, "pick").kind, SymbolKind::Function);
+}
+
+#[test]
+fn records_prototypes_variables_and_function_pointers() {
+    let parsed = parse(
+        "int add(int a, int b);\nextern int counter;\nstatic const char *name = \"x\";\nint (*callback)(int);\n",
+    );
+    assert_eq!(symbol(&parsed, "add").kind, SymbolKind::Function);
+    assert_eq!(symbol(&parsed, "counter").kind, SymbolKind::Variable);
+    assert_eq!(symbol(&parsed, "name").kind, SymbolKind::Variable);
+    // A pointer to a function is a variable, not a prototype.
+    assert_eq!(symbol(&parsed, "callback").kind, SymbolKind::Variable);
+}
+
+#[test]
+fn locals_are_not_symbols() {
+    let parsed = parse("void f(void) { int local = g(); struct { int x; } s; }\n");
+    assert!(parsed.symbols.iter().all(|s| s.name != "local"));
+    assert_eq!(calls_from(&parsed, "f"), ["g"]);
+}
+
+#[test]
+fn structs_unions_and_enums_have_members() {
+    let parsed = parse(
+        "struct point { int x, y; };\n\
+         union value { int i; float f; };\n\
+         enum color { RED, GREEN = 2 };\n",
+    );
+    assert_eq!(symbol(&parsed, "point").kind, SymbolKind::Struct);
+    assert_eq!(symbol(&parsed, "value").kind, SymbolKind::Struct);
+    assert_eq!(symbol(&parsed, "color").kind, SymbolKind::Enum);
+    for field in ["x", "y"] {
+        let s = symbol(&parsed, field);
+        assert_eq!(
+            (s.kind, s.parent.as_deref()),
+            (SymbolKind::Field, Some("point"))
+        );
+    }
+    let green = symbol(&parsed, "GREEN");
+    assert_eq!(
+        (green.kind, green.parent.as_deref()),
+        (SymbolKind::Constant, Some("color"))
+    );
+}
+
+#[test]
+fn typedef_of_an_anonymous_struct_names_the_struct() {
+    let parsed = parse(
+        "typedef struct { int len; } buffer_t, *buffer_ptr;\ntypedef enum { A, B } mode_t2;\ntypedef unsigned long u64;\n",
+    );
+    let aliases: Vec<&str> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.kind == SymbolKind::TypeAlias)
+        .map(|s| s.name.as_str())
+        .collect();
+    assert_eq!(aliases, ["buffer_t", "buffer_ptr", "mode_t2", "u64"]);
+    let structs: Vec<_> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.kind == SymbolKind::Struct)
+        .collect();
+    assert_eq!(structs.len(), 1);
+    assert_eq!(structs[0].name, "buffer_t");
+    assert_eq!(symbol(&parsed, "len").parent.as_deref(), Some("buffer_t"));
+    assert_eq!(symbol(&parsed, "A").parent.as_deref(), Some("mode_t2"));
+}
+
+#[test]
+fn macros_and_includes() {
+    let parsed = parse(
+        "#include <stdio.h>\n#include \"util/list.h\"\n#define MAX 10\n#define SQUARE(x) ((x) * (x))\n",
+    );
+    assert_eq!(symbol(&parsed, "MAX").kind, SymbolKind::Constant);
+    assert_eq!(symbol(&parsed, "SQUARE").kind, SymbolKind::Function);
+    let imports: Vec<&str> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Imports)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(imports, ["stdio.h", "util/list.h"]);
+}
+
+#[test]
+fn declarations_inside_conditional_blocks_are_indexed() {
+    let parsed = parse("#ifdef USE_X\nint x_impl(void) { return 1; }\n#else\nint y_impl(void) { return 2; }\n#endif\n");
+    assert_eq!(symbol(&parsed, "x_impl").kind, SymbolKind::Function);
+    assert_eq!(symbol(&parsed, "y_impl").kind, SymbolKind::Function);
+}
+
+#[test]
+fn calls_through_struct_fields_record_the_field_name() {
+    let parsed = parse("void go(struct ops *o) { o->run(1); o->inner.stop(); (*o->hook)(); }\n");
+    assert_eq!(calls_from(&parsed, "go"), ["run", "stop"]);
+}
+
+#[test]
+fn deeply_nested_input_does_not_overflow_the_stack() {
+    let depth = 5000;
+    let source = format!("int x = {}1{};\n", "(".repeat(depth), ")".repeat(depth));
+    // Either a parse or a syntax error is fine; a crash is not.
+    let _ = CParser.parse(&SourceFile {
+        relative_path: "deep.c".to_string(),
+        contents: source,
+    });
+}
+
+#[test]
+fn a_syntax_error_is_reported_with_its_line() {
+    let err = CParser
+        .parse(&SourceFile {
+            relative_path: "bad.c".to_string(),
+            contents: "int ok(void) { return 0; }\nint broken( { \n".to_string(),
+        })
+        .unwrap_err();
+    match err {
+        ParseError::Syntax { path, line, .. } => {
+            assert_eq!(path, "bad.c");
+            assert_eq!(line, 2);
+        }
+        other => panic!("expected a syntax error, got {other:?}"),
+    }
+}
