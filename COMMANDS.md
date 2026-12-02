@@ -379,8 +379,10 @@ but cannot add files that have not been indexed. Unreadable or invalid-UTF-8
 rule files stop these operations and preserve the last generated vault.
 
 The generated format is deterministic: file frontmatter includes `title`,
-`path`, `language`, `content_hash`, and `symbol_count`. Names use a sanitized,
-bounded ASCII path label and a stable SHA-256 suffix. Relative Markdown links
+`path`, `language`, `content_hash`, and `symbol_count`. Notes mirror the
+source tree (`files/src/lib.rs.md`, `directories/src.md`) with sanitized,
+bounded ASCII components; a short SHA-256 suffix is added only when two names
+would clash. Relative Markdown links
 connect notes to their directory map and resolved local imports. Each file
 lists at most 100 symbols and 50 unique imports, with omitted counts; maps
 paginate after 100 entries. Display labels cap at 160 characters (symbols)

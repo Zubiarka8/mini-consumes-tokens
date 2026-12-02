@@ -7,6 +7,8 @@ by the duplicate-report ADRs, so this is the next free number.)
 
 Publication (the staged tree, the two renames and the writer lock) is
 superseded by [ADR-031](031-vault-publication-by-note.md).
+Names and links are superseded by [ADR-054](054-vault-notes-mirror-source-tree.md):
+notes now mirror the source tree.
 
 ## Context
 
