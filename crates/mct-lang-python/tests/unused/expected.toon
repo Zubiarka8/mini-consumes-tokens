@@ -1,0 +1,15 @@
+dead[4]{file,name}:
+  lib.py,UnusedShape
+  lib.py,unused_helper
+  lib.py,decorated_unused
+  views.py,orphan_view
+alive[9]{file,name}:
+  lib.py,Shape
+  lib.py,Square
+  lib.py,Mode
+  lib.py,used_helper
+  lib.py,same_file_helper
+  app.py,area_view
+  app.py,count_view
+  app.py,main
+  views.py,book_list

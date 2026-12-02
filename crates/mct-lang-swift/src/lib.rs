@@ -105,7 +105,14 @@ impl<'a> Walker<'a> {
             "property_declaration" | "protocol_property_declaration" if !ctx.local => {
                 self.property(node, ctx, depth)
             }
-            "typealias_declaration" if !ctx.local => self.type_alias(node, ctx),
+            "typealias_declaration" if !ctx.local => self.type_alias(node, ctx, depth),
+            // A type written in a signature, annotation or expression.
+            "type_identifier" => self.out.push_relation(
+                ctx.owner,
+                RelationKind::References,
+                self.text(node).to_string(),
+                location(node),
+            ),
             "enum_entry" if !ctx.local => self.enum_entry(node, ctx),
             "call_expression" => {
                 self.call(node, ctx);
@@ -163,6 +170,15 @@ impl<'a> Walker<'a> {
             ctx.parent.map(str::to_string),
         );
         self.relate_supertypes(node, id, RelationKind::Implements);
+        if has_main_attribute(node, self.source) {
+            // `@main`: the runtime enters through this type's `main()`.
+            self.out.push_relation(
+                ctx.owner,
+                RelationKind::References,
+                name.to_string(),
+                location(node),
+            );
+        }
         self.body(node, id, Some(name), depth);
     }
 
@@ -274,14 +290,25 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn type_alias(&mut self, node: Node<'a>, ctx: Ctx<'a>) {
-        if let Some(name) = node.child_by_field_name("name") {
-            self.out.push_symbol(
-                self.text(name).to_string(),
-                SymbolKind::TypeAlias,
-                location(node),
-                ctx.parent.map(str::to_string),
-            );
+    fn type_alias(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+        let Some(name) = node.child_by_field_name("name") else {
+            return;
+        };
+        let id = self.out.push_symbol(
+            self.text(name).to_string(),
+            SymbolKind::TypeAlias,
+            location(node),
+            ctx.parent.map(str::to_string),
+        );
+        // The aliased type is a use of the types it names.
+        let inside = Ctx { owner: id, ..ctx };
+        let mut cursor = node.walk();
+        let rest: Vec<Node<'a>> = node
+            .named_children(&mut cursor)
+            .filter(|child| child.id() != name.id())
+            .collect();
+        for child in rest {
+            self.visit(child, inside, depth + 1);
         }
     }
 
@@ -332,6 +359,24 @@ impl<'a> Walker<'a> {
             );
         }
     }
+}
+
+/// Whether `node`'s modifiers hold the `@main` attribute.
+fn has_main_attribute(node: Node, source: &str) -> bool {
+    let mut cursor = node.walk();
+    let found = node
+        .children(&mut cursor)
+        .filter(|child| child.kind() == "modifiers")
+        .any(|modifiers| {
+            let mut inner = modifiers.walk();
+            let found = modifiers.children(&mut inner).any(|m| {
+                m.kind() == "attribute"
+                    && m.utf8_text(source.as_bytes())
+                        .is_ok_and(|t| t.trim() == "@main")
+            });
+            found
+        });
+    found
 }
 
 /// The bare type name of `Outer.Inner` or `Foo<Bar>`: what a reader would

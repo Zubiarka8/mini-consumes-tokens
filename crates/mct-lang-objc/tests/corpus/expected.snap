@@ -1,4 +1,4 @@
-# language=objc files=5 symbols=228 relations=442 name_matched_across_files=75
+# language=objc files=5 symbols=228 relations=759 name_matched_across_files=112
 
 == Sources/Book.m (313 lines)
 S 1-313 module Book
@@ -54,14 +54,28 @@ S 294-299 method Book::citation
 S 301-311 method Book::sortKey
 R 9:1 imports Book -> Foundation/Foundation.h
 R 10:1 imports Book -> Library.h
+R 24:8 references Book -> NSString
+R 26:24 references LBRIsDigit -> unichar
+R 31:1 references LBRNormalizeISBN -> NSString
+R 31:28 references LBRNormalizeISBN -> NSString
+R 33:5 references LBRNormalizeISBN -> NSMutableString
+R 33:32 references LBRNormalizeISBN -> NSMutableString
 R 33:31 calls LBRNormalizeISBN -> stringWithCapacity:
+R 34:10 references LBRNormalizeISBN -> NSUInteger
 R 34:32 calls LBRNormalizeISBN -> length
+R 35:9 references LBRNormalizeISBN -> unichar
 R 35:21 calls LBRNormalizeISBN -> characterAtIndex:
 R 36:13 calls LBRNormalizeISBN -> LBRIsDigit
 R 37:13 calls LBRNormalizeISBN -> appendFormat:
 R 40:12 calls LBRNormalizeISBN -> copy (name-matched: Sources/LoanDesk.m)
+R 43:29 references LBRISBNChecksumIsValid -> NSString
 R 45:9 calls LBRISBNChecksumIsValid -> length
+R 48:5 references LBRISBNChecksumIsValid -> NSInteger
+R 49:10 references LBRISBNChecksumIsValid -> NSUInteger
+R 50:9 references LBRISBNChecksumIsValid -> NSInteger
 R 50:27 calls LBRISBNChecksumIsValid -> characterAtIndex:
+R 56:1 references LBRConditionName -> NSString
+R 56:28 references LBRConditionName -> CopyCondition
 R 73:27 extends LBRDescribable -> NSObject
 R 79:19 extends Copy -> NSObject
 R 79:29 implements Copy -> LBRDescribable
@@ -69,53 +83,82 @@ R 97:12 calls Copy::initWithBarcode:shelf: -> init (name-matched: Sources/Catalo
 R 99:20 calls Copy::initWithBarcode:shelf: -> copy (name-matched: Sources/LoanDesk.m)
 R 100:18 calls Copy::initWithBarcode:shelf: -> hasPrefix:
 R 100:55 calls Copy::initWithBarcode:shelf: -> copy (name-matched: Sources/LoanDesk.m)
+R 100:71 references Copy::initWithBarcode:shelf: -> LBR_SHELF_PREFIX
 R 100:70 calls Copy::initWithBarcode:shelf: -> stringByAppendingString:
+R 101:22 references Copy::initWithBarcode:shelf: -> CopyConditionNew
 R 116:9 calls Copy::recordLoan -> degrade
+R 129:12 references Copy::timesLent -> _timesLent
+R 134:13 references Copy::summary -> NSString
 R 134:12 calls Copy::summary -> stringWithFormat:
 R 134:83 calls Copy::summary -> LBRConditionName
 R 142:24 calls Copy::detailFields -> LBRConditionName
 R 149:19 extends Book -> NSObject
 R 149:29 implements Book -> LBRDescribable
+R 168:5 references Book::bookWithISBN:title:error: -> NSString
 R 168:28 calls Book::bookWithISBN:title:error: -> LBRNormalizeISBN
 R 169:10 calls Book::bookWithISBN:title:error: -> LBRISBNChecksumIsValid
+R 171:23 references Book::bookWithISBN:title:error: -> NSError
 R 171:22 calls Book::bookWithISBN:title:error: -> errorWithDomain:code:userInfo:
 R 177:12 calls Book::bookWithISBN:title:error: -> initWithISBN:title:
 R 177:13 calls Book::bookWithISBN:title:error: -> alloc
 R 182:12 calls Book::initWithISBN:title: -> init (name-matched: Sources/Catalog.m)
 R 184:17 calls Book::initWithISBN:title: -> copy (name-matched: Sources/LoanDesk.m)
 R 185:18 calls Book::initWithISBN:title: -> copy (name-matched: Sources/LoanDesk.m)
+R 187:20 references Book::initWithISBN:title: -> NSMutableArray
 R 187:19 calls Book::initWithISBN:title: -> array
+R 194:5 references Book::addCopyWithBarcode:shelf: -> Copy
 R 194:18 calls Book::addCopyWithBarcode:shelf: -> initWithBarcode:shelf:
+R 194:20 references Book::addCopyWithBarcode:shelf: -> Copy
 R 194:19 calls Book::addCopyWithBarcode:shelf: -> alloc
 R 196:5 calls Book::addCopyWithBarcode:shelf: -> addObject:
+R 202:10 references Book::firstLendableCopy -> Copy
 R 203:13 calls Book::firstLendableCopy -> isLendable
+R 204:20 references Book::firstLendableCopy -> copy (name-matched: Sources/LoanDesk.m)
+R 212:5 references Book::lendableCopies -> NSPredicate
+R 212:30 references Book::lendableCopies -> NSPredicate
 R 212:29 calls Book::lendableCopies -> predicateWithBlock:
+R 212:78 references Book::lendableCopies -> NSDictionary
 R 213:16 calls Book::lendableCopies -> isLendable
 R 215:12 calls Book::lendableCopies -> filteredArrayUsingPredicate:
+R 220:5 references Book::removeCopyWithBarcode: -> NSUInteger
 R 220:24 calls Book::removeCopyWithBarcode: -> indexOfObjectPassingTest:
+R 220:79 references Book::removeCopyWithBarcode: -> NSUInteger
 R 221:16 calls Book::removeCopyWithBarcode: -> isEqualToString:
 R 221:17 calls Book::removeCopyWithBarcode: -> barcode
 R 226:5 calls Book::removeCopyWithBarcode: -> removeObjectAtIndex:
 R 232:9 calls Book::matchesQuery: -> length
+R 235:5 references Book::matchesQuery: -> NSStringCompareOptions
 R 236:9 calls Book::matchesQuery: -> rangeOfString:options:
+R 239:10 references Book::matchesQuery: -> NSString
 R 240:13 calls Book::matchesQuery: -> rangeOfString:options:
 R 244:12 calls Book::matchesQuery: -> isEqualToString:
 R 244:39 calls Book::matchesQuery: -> LBRNormalizeISBN
+R 249:5 references Book::summary -> NSString
 R 249:25 calls Book::summary -> componentsJoinedByString:
+R 250:13 references Book::summary -> NSString
 R 250:12 calls Book::summary -> stringWithFormat:
 R 251:37 calls Book::summary -> count
+R 256:5 references Book::detailFields -> NSMutableArray
+R 256:31 references Book::detailFields -> NSMutableArray
 R 256:30 calls Book::detailFields -> array
+R 257:10 references Book::detailFields -> Copy
 R 258:9 calls Book::detailFields -> addObject:
 R 258:27 calls Book::detailFields -> detailFields
 R 274:10 calls Book::isEqual: -> isKindOfClass:
+R 274:32 references Book::isEqual: -> Book
 R 274:31 calls Book::isEqual: -> class
 R 277:12 calls Book::isEqual: -> isEqualToString:
 R 277:39 calls Book::isEqual: -> isbn
 R 282:12 calls Book::hash -> hash
+R 296:5 references Book::citation -> NSString
 R 296:23 calls Book::citation -> firstObject
+R 297:5 references Book::citation -> NSString
 R 297:22 calls Book::citation -> count
+R 298:13 references Book::citation -> NSString
 R 298:12 calls Book::citation -> stringWithFormat:
+R 303:5 references Book::sortKey -> NSString
 R 303:23 calls Book::sortKey -> lowercaseString
+R 304:10 references Book::sortKey -> NSString
 R 305:13 calls Book::sortKey -> hasPrefix:
 R 306:21 calls Book::sortKey -> substringFromIndex:
 R 306:47 calls Book::sortKey -> length
@@ -157,12 +200,23 @@ S 289-297 method Catalog::copiesByCondition
 S 299-305 method Catalog::mostLentCopies:
 R 9:1 imports Catalog -> Foundation/Foundation.h
 R 10:1 imports Catalog -> Library.h
+R 23:8 references LBRWordSeparators -> NSCharacterSet
+R 25:12 references LBRWordSeparators -> NSCharacterSet
+R 26:12 references LBRWordSeparators -> dispatch_once_t
 R 27:5 calls LBRWordSeparators -> dispatch_once
+R 28:9 references LBRWordSeparators -> NSMutableCharacterSet
+R 28:39 references LBRWordSeparators -> NSMutableCharacterSet
 R 28:38 calls LBRWordSeparators -> whitespaceAndNewlineCharacterSet
 R 29:9 calls LBRWordSeparators -> formUnionWithCharacterSet:
+R 29:41 references LBRWordSeparators -> NSCharacterSet
 R 29:40 calls LBRWordSeparators -> punctuationCharacterSet
 R 30:22 calls LBRWordSeparators -> copy (name-matched: Sources/LoanDesk.m)
+R 35:1 references LBRTitleWords -> NSArray
+R 35:24 references LBRTitleWords -> NSString
+R 37:5 references LBRTitleWords -> NSMutableArray
+R 37:30 references LBRTitleWords -> NSMutableArray
 R 37:29 calls LBRTitleWords -> array
+R 38:10 references LBRTitleWords -> NSString
 R 38:28 calls LBRTitleWords -> componentsSeparatedByCharactersInSet:
 R 38:29 calls LBRTitleWords -> lowercaseString
 R 38:90 calls LBRTitleWords -> LBRWordSeparators
@@ -170,26 +224,41 @@ R 39:13 calls LBRTitleWords -> length
 R 40:13 calls LBRTitleWords -> addObject:
 R 46:22 extends Catalog -> NSObject
 R 66:12 calls Catalog::init -> init
+R 68:25 references Catalog::init -> NSMutableDictionary
 R 68:24 calls Catalog::init -> dictionary
+R 69:29 references Catalog::init -> NSMutableDictionary
 R 69:28 calls Catalog::init -> dictionary
+R 70:25 references Catalog::init -> NSMutableDictionary
 R 70:24 calls Catalog::init -> dictionary
 R 78:9 calls Catalog::notify:book: -> observer
+R 84:10 references Catalog::indexWordsOfBook: -> NSString
 R 84:28 calls Catalog::indexWordsOfBook: -> LBRTitleWords
+R 85:9 references Catalog::indexWordsOfBook: -> NSMutableSet
+R 87:22 references Catalog::indexWordsOfBook: -> NSMutableSet
 R 87:21 calls Catalog::indexWordsOfBook: -> set
 R 90:9 calls Catalog::indexWordsOfBook: -> addObject:
+R 96:10 references Catalog::unindexWordsOfBook: -> NSString
 R 96:28 calls Catalog::unindexWordsOfBook: -> LBRTitleWords
+R 97:9 references Catalog::unindexWordsOfBook: -> NSMutableSet
 R 98:9 calls Catalog::unindexWordsOfBook: -> removeObject:
 R 99:13 calls Catalog::unindexWordsOfBook: -> count
 R 100:13 calls Catalog::unindexWordsOfBook: -> removeObjectForKey:
+R 107:5 references Catalog::addBookWithISBN:title:authors:year:error: -> Book (name-matched: Sources/Book.m)
+R 107:19 references Catalog::addBookWithISBN:title:authors:year:error: -> Book (name-matched: Sources/Book.m)
 R 107:18 calls Catalog::addBookWithISBN:title:authors:year:error: -> bookWithISBN:title:error: (name-matched: Sources/Book.m)
+R 111:5 references Catalog::addBookWithISBN:title:authors:year:error: -> Book (name-matched: Sources/Book.m)
 R 111:22 calls Catalog::addBookWithISBN:title:authors:year:error: -> bookWithISBN:
 R 118:5 calls Catalog::addBookWithISBN:title:authors:year:error: -> indexWordsOfBook:
 R 119:5 calls Catalog::addBookWithISBN:title:authors:year:error: -> notify:book:
+R 125:5 references Catalog::addCopyOfISBN:barcode:shelf: -> Book (name-matched: Sources/Book.m)
 R 125:18 calls Catalog::addCopyOfISBN:barcode:shelf: -> bookWithISBN:
+R 129:5 references Catalog::addCopyOfISBN:barcode:shelf: -> Copy (name-matched: Sources/Book.m)
 R 129:18 calls Catalog::addCopyOfISBN:barcode:shelf: -> addCopyWithBarcode:shelf: (name-matched: Sources/Book.m)
 R 131:5 calls Catalog::addCopyOfISBN:barcode:shelf: -> notify:book:
 R 137:29 calls Catalog::bookWithISBN: -> LBRNormalizeISBN (name-matched: Sources/Book.m)
+R 147:5 references Catalog::withdrawCopyWithBarcode: -> Copy (name-matched: Sources/Book.m)
 R 147:18 calls Catalog::withdrawCopyWithBarcode: -> copyWithBarcode:
+R 151:5 references Catalog::withdrawCopyWithBarcode: -> Book (name-matched: Sources/Book.m)
 R 152:5 calls Catalog::withdrawCopyWithBarcode: -> removeCopyWithBarcode: (name-matched: Sources/Book.m)
 R 153:5 calls Catalog::withdrawCopyWithBarcode: -> removeObjectForKey:
 R 154:9 calls Catalog::withdrawCopyWithBarcode: -> count
@@ -197,17 +266,28 @@ R 155:9 calls Catalog::withdrawCopyWithBarcode: -> unindexWordsOfBook:
 R 156:9 calls Catalog::withdrawCopyWithBarcode: -> removeObjectForKey:
 R 157:9 calls Catalog::withdrawCopyWithBarcode: -> notify:book:
 R 159:9 calls Catalog::withdrawCopyWithBarcode: -> notify:book:
+R 166:5 references Catalog::candidateISBNsFor: -> NSArray
 R 166:22 calls Catalog::candidateISBNsFor: -> LBRTitleWords
 R 167:9 calls Catalog::candidateISBNsFor: -> count
+R 168:17 references Catalog::candidateISBNsFor: -> NSSet
 R 168:16 calls Catalog::candidateISBNsFor: -> setWithArray:
 R 168:36 calls Catalog::candidateISBNsFor: -> allKeys
+R 170:5 references Catalog::candidateISBNsFor: -> NSMutableSet
+R 171:10 references Catalog::candidateISBNsFor: -> NSString
+R 172:9 references Catalog::candidateISBNsFor: -> NSSet
+R 172:51 references Catalog::candidateISBNsFor: -> NSSet
 R 172:50 calls Catalog::candidateISBNsFor: -> set
 R 174:22 calls Catalog::candidateISBNsFor: -> mutableCopy
 R 176:13 calls Catalog::candidateISBNsFor: -> intersectSet:
+R 184:5 references Catalog::searchFor:sortedBy: -> NSMutableArray
+R 184:32 references Catalog::searchFor:sortedBy: -> NSMutableArray
 R 184:31 calls Catalog::searchFor:sortedBy: -> array
+R 185:10 references Catalog::searchFor:sortedBy: -> NSString
 R 185:28 calls Catalog::searchFor:sortedBy: -> candidateISBNsFor:
+R 186:9 references Catalog::searchFor:sortedBy: -> Book (name-matched: Sources/Book.m)
 R 187:13 calls Catalog::searchFor:sortedBy: -> matchesQuery: (name-matched: Sources/Book.m)
 R 188:13 calls Catalog::searchFor:sortedBy: -> addObject:
+R 191:5 references Catalog::searchFor:sortedBy: -> Book (name-matched: Sources/Book.m)
 R 191:19 calls Catalog::searchFor:sortedBy: -> bookWithISBN:
 R 192:26 calls Catalog::searchFor:sortedBy: -> containsObject:
 R 193:9 calls Catalog::searchFor:sortedBy: -> insertObject:atIndex:
@@ -226,7 +306,11 @@ R 204:40 calls Catalog::searchFor:sortedBy: -> sortKey (name-matched: Sources/Bo
 R 206:9 calls Catalog::searchFor:sortedBy: -> count
 R 207:16 calls Catalog::searchFor:sortedBy: -> subarrayWithRange:
 R 207:43 calls Catalog::searchFor:sortedBy: -> NSMakeRange
+R 207:58 references Catalog::searchFor:sortedBy: -> LBR_SEARCH_LIMIT
+R 214:5 references Catalog::booksOnShelf: -> NSMutableOrderedSet
+R 214:35 references Catalog::booksOnShelf: -> NSMutableOrderedSet
 R 214:34 calls Catalog::booksOnShelf: -> orderedSet
+R 215:10 references Catalog::booksOnShelf: -> Copy (name-matched: Sources/Book.m)
 R 215:24 calls Catalog::booksOnShelf: -> allValues
 R 216:13 calls Catalog::booksOnShelf: -> isEqualToString:
 R 216:51 calls Catalog::booksOnShelf: -> hasSuffix:
@@ -234,28 +318,46 @@ R 217:13 calls Catalog::booksOnShelf: -> addObject:
 R 220:12 calls Catalog::booksOnShelf: -> array
 R 225:12 calls Catalog::bookCount -> count
 R 230:12 calls Catalog::copyCount -> count
+R 244:5 references Catalog::importLines:errors: -> NSUInteger
+R 245:5 references Catalog::importLines:errors: -> NSUInteger
+R 246:10 references Catalog::importLines:errors: -> NSString
+R 248:9 references Catalog::importLines:errors: -> NSString
 R 248:29 calls Catalog::importLines:errors: -> stringByTrimmingCharactersInSet:
+R 248:68 references Catalog::importLines:errors: -> NSCharacterSet
 R 248:67 calls Catalog::importLines:errors: -> whitespaceCharacterSet
 R 249:13 calls Catalog::importLines:errors: -> length
 R 249:38 calls Catalog::importLines:errors: -> hasPrefix:
+R 252:9 references Catalog::importLines:errors: -> NSArray
 R 252:27 calls Catalog::importLines:errors: -> componentsSeparatedByString:
 R 253:13 calls Catalog::importLines:errors: -> count
 R 254:13 calls Catalog::importLines:errors: -> addObject:
+R 254:32 references Catalog::importLines:errors: -> NSString
 R 254:31 calls Catalog::importLines:errors: -> stringWithFormat:
+R 257:9 references Catalog::importLines:errors: -> NSError
+R 258:9 references Catalog::importLines:errors: -> NSArray
 R 258:28 calls Catalog::importLines:errors: -> componentsSeparatedByString:
+R 259:9 references Catalog::importLines:errors: -> Book (name-matched: Sources/Book.m)
 R 259:22 calls Catalog::importLines:errors: -> addBookWithISBN:title:authors:year:error:
 R 262:44 calls Catalog::importLines:errors: -> integerValue
 R 265:13 calls Catalog::importLines:errors: -> addObject:
+R 265:32 references Catalog::importLines:errors: -> NSString
 R 265:31 calls Catalog::importLines:errors: -> stringWithFormat:
 R 266:58 calls Catalog::importLines:errors: -> localizedDescription
+R 269:14 references Catalog::importLines:errors: -> NSString
 R 269:32 calls Catalog::importLines:errors: -> componentsSeparatedByString:
+R 270:13 references Catalog::importLines:errors: -> NSArray
 R 270:30 calls Catalog::importLines:errors: -> componentsSeparatedByString:
 R 271:17 calls Catalog::importLines:errors: -> count
 R 272:17 calls Catalog::importLines:errors: -> addCopyOfISBN:barcode:shelf:
+R 291:5 references Catalog::copiesByCondition -> NSMutableDictionary
+R 291:36 references Catalog::copiesByCondition -> NSMutableDictionary
 R 291:35 calls Catalog::copiesByCondition -> dictionary
+R 292:10 references Catalog::copiesByCondition -> Copy (name-matched: Sources/Book.m)
 R 292:24 calls Catalog::copiesByCondition -> allValues
+R 293:9 references Catalog::copiesByCondition -> NSString
 R 293:26 calls Catalog::copiesByCondition -> LBRConditionName (name-matched: Sources/Book.m)
 R 294:26 calls Catalog::copiesByCondition -> unsignedIntegerValue
+R 301:5 references Catalog::mostLentCopies: -> NSArray
 R 301:23 calls Catalog::mostLentCopies: -> sortedArrayUsingComparator:
 R 301:24 calls Catalog::mostLentCopies: -> allValues
 R 302:16 calls Catalog::mostLentCopies: -> compare:
@@ -318,11 +420,19 @@ S 293-301 method LoanDesk::overdueReportAt:
 S 303-311 method LoanDesk::loansPerTier
 R 10:1 imports LoanDesk -> Foundation/Foundation.h
 R 11:1 imports LoanDesk -> Library.h
+R 27:1 references LBRLoanResultMessage -> NSString
+R 27:32 references LBRLoanResultMessage -> LoanResult
+R 50:8 references LBRDaysBetween -> NSUInteger
+R 50:34 references LBRDaysBetween -> NSDate
+R 50:48 references LBRDaysBetween -> NSDate
+R 52:5 references LBRDaysBetween -> NSTimeInterval
 R 52:30 calls LBRDaysBetween -> timeIntervalSinceDate:
+R 53:32 references LBRDaysBetween -> NSUInteger
 R 53:43 calls LBRDaysBetween -> ceil
 R 56:19 extends Loan -> NSObject
 R 71:12 calls Loan::initWithCopy:member:at: -> init (name-matched: Sources/Catalog.m)
 R 76:16 calls Loan::initWithCopy:member:at: -> dateByAddingTimeInterval:
+R 76:47 references Loan::initWithCopy:member:at: -> NSTimeInterval
 R 76:62 calls Loan::initWithCopy:member:at: -> loanDays (name-matched: Sources/Member.m)
 R 84:12 calls Loan::isOverdueAt: -> compare:
 R 89:12 calls Loan::daysOverdueAt: -> isOverdueAt:
@@ -331,52 +441,98 @@ R 94:19 extends Hold -> NSObject
 R 105:23 extends LoanDesk -> NSObject
 R 105:33 implements LoanDesk -> LBRMemberDelegate (name-matched: Sources/Member.m)
 R 124:12 calls LoanDesk::initWithCatalog:members: -> init (name-matched: Sources/Catalog.m)
+R 128:28 references LoanDesk::initWithCatalog:members: -> NSMutableDictionary
 R 128:27 calls LoanDesk::initWithCatalog:members: -> dictionary
+R 129:19 references LoanDesk::initWithCatalog:members: -> NSMutableArray
 R 129:18 calls LoanDesk::initWithCatalog:members: -> array
+R 130:17 references LoanDesk::initWithCatalog:members: -> NSMutableArray
 R 130:16 calls LoanDesk::initWithCatalog:members: -> array
+R 137:5 references LoanDesk::record: -> va_list
 R 138:5 calls LoanDesk::record: -> va_start
+R 139:5 references LoanDesk::record: -> NSString
 R 139:22 calls LoanDesk::record: -> initWithFormat:arguments:
+R 139:24 references LoanDesk::record: -> NSString
 R 139:23 calls LoanDesk::record: -> alloc
 R 140:5 calls LoanDesk::record: -> va_end
 R 141:5 calls LoanDesk::record: -> addObject:
+R 146:10 references LoanDesk::firstHoldForISBN: -> Hold
 R 147:13 calls LoanDesk::firstHoldForISBN: -> isEqualToString:
+R 148:20 references LoanDesk::firstHoldForISBN: -> hold
+R 156:5 references LoanDesk::lendBarcode:toMember:at: -> Member (name-matched: Sources/Member.m)
 R 156:22 calls LoanDesk::lendBarcode:toMember:at: -> memberWithId: (name-matched: Sources/Member.m)
+R 158:16 references LoanDesk::lendBarcode:toMember:at: -> LoanResultUnknownMember
+R 160:5 references LoanDesk::lendBarcode:toMember:at: -> Copy (name-matched: Sources/Book.m)
 R 160:18 calls LoanDesk::lendBarcode:toMember:at: -> copyWithBarcode: (name-matched: Sources/Catalog.m)
+R 162:16 references LoanDesk::lendBarcode:toMember:at: -> LoanResultUnknownCopy
 R 164:9 calls LoanDesk::lendBarcode:toMember:at: -> isBlocked (name-matched: Sources/Member.m)
+R 165:16 references LoanDesk::lendBarcode:toMember:at: -> LoanResultMemberBlocked
 R 167:10 calls LoanDesk::lendBarcode:toMember:at: -> canBorrow (name-matched: Sources/Member.m)
+R 168:16 references LoanDesk::lendBarcode:toMember:at: -> LoanResultLimitReached
 R 170:49 calls LoanDesk::lendBarcode:toMember:at: -> isLendable (name-matched: Sources/Book.m)
+R 171:16 references LoanDesk::lendBarcode:toMember:at: -> LoanResultCopyUnavailable
+R 173:5 references LoanDesk::lendBarcode:toMember:at: -> Book (name-matched: Sources/Book.m)
+R 174:5 references LoanDesk::lendBarcode:toMember:at: -> Hold
 R 174:18 calls LoanDesk::lendBarcode:toMember:at: -> firstHoldForISBN:
+R 176:16 references LoanDesk::lendBarcode:toMember:at: -> LoanResultHeldForOther
 R 179:9 calls LoanDesk::lendBarcode:toMember:at: -> removeObject:
+R 181:5 references LoanDesk::lendBarcode:toMember:at: -> Loan
 R 181:18 calls LoanDesk::lendBarcode:toMember:at: -> initWithCopy:member:at:
+R 181:20 references LoanDesk::lendBarcode:toMember:at: -> Loan
 R 181:19 calls LoanDesk::lendBarcode:toMember:at: -> alloc
 R 183:5 calls LoanDesk::lendBarcode:toMember:at: -> addObject:
 R 184:5 calls LoanDesk::lendBarcode:toMember:at: -> rememberLoanOf: (name-matched: Sources/Member.m)
 R 185:5 calls LoanDesk::lendBarcode:toMember:at: -> recordLoan (name-matched: Sources/Book.m)
 R 186:5 calls LoanDesk::lendBarcode:toMember:at: -> record:
+R 187:12 references LoanDesk::lendBarcode:toMember:at: -> LoanResultOK
+R 192:5 references LoanDesk::returnBarcode:at: -> Loan
+R 196:5 references LoanDesk::returnBarcode:at: -> NSUInteger
 R 196:23 calls LoanDesk::returnBarcode:at: -> daysOverdueAt:
 R 197:5 calls LoanDesk::returnBarcode:at: -> addFineForDaysOverdue: (name-matched: Sources/Member.m)
 R 198:5 calls LoanDesk::returnBarcode:at: -> removeObject:
 R 199:5 calls LoanDesk::returnBarcode:at: -> removeObjectForKey:
 R 200:5 calls LoanDesk::returnBarcode:at: -> record:
+R 202:5 references LoanDesk::returnBarcode:at: -> Book (name-matched: Sources/Book.m)
+R 203:5 references LoanDesk::returnBarcode:at: -> Hold
 R 203:18 calls LoanDesk::returnBarcode:at: -> firstHoldForISBN:
 R 206:24 calls LoanDesk::returnBarcode:at: -> dateByAddingTimeInterval:
 R 207:9 calls LoanDesk::returnBarcode:at: -> record:
+R 209:13 references LoanDesk::returnBarcode:at: -> NSInteger
+R 214:5 references LoanDesk::renewBarcode:at: -> Loan
+R 216:16 references LoanDesk::renewBarcode:at: -> LoanResultUnknownCopy
+R 218:5 references LoanDesk::renewBarcode:at: -> Book (name-matched: Sources/Book.m)
 R 219:9 calls LoanDesk::renewBarcode:at: -> firstHoldForISBN:
+R 220:16 references LoanDesk::renewBarcode:at: -> LoanResultHeldForOther
+R 222:5 references LoanDesk::renewBarcode:at: -> LBRTierLimits (name-matched: Sources/Member.m)
 R 222:28 calls LoanDesk::renewBarcode:at: -> LBRLimitsForTier (name-matched: Sources/Member.m)
+R 224:16 references LoanDesk::renewBarcode:at: -> LoanResultRenewalLimit
 R 227:16 calls LoanDesk::renewBarcode:at: -> dateByAddingTimeInterval:
+R 227:47 references LoanDesk::renewBarcode:at: -> NSTimeInterval
 R 228:5 calls LoanDesk::renewBarcode:at: -> record:
+R 229:12 references LoanDesk::renewBarcode:at: -> LoanResultOK
+R 234:5 references LoanDesk::placeHoldOnISBN:forMember:at: -> Member (name-matched: Sources/Member.m)
 R 234:22 calls LoanDesk::placeHoldOnISBN:forMember:at: -> memberWithId: (name-matched: Sources/Member.m)
+R 236:16 references LoanDesk::placeHoldOnISBN:forMember:at: -> LoanResultUnknownMember
+R 238:5 references LoanDesk::placeHoldOnISBN:forMember:at: -> Book (name-matched: Sources/Book.m)
 R 238:18 calls LoanDesk::placeHoldOnISBN:forMember:at: -> bookWithISBN: (name-matched: Sources/Catalog.m)
+R 240:16 references LoanDesk::placeHoldOnISBN:forMember:at: -> LoanResultUnknownCopy
 R 242:9 calls LoanDesk::placeHoldOnISBN:forMember:at: -> isBlocked (name-matched: Sources/Member.m)
+R 243:16 references LoanDesk::placeHoldOnISBN:forMember:at: -> LoanResultMemberBlocked
+R 245:5 references LoanDesk::placeHoldOnISBN:forMember:at: -> Hold
 R 245:18 calls LoanDesk::placeHoldOnISBN:forMember:at: -> init (name-matched: Sources/Catalog.m)
+R 245:20 references LoanDesk::placeHoldOnISBN:forMember:at: -> Hold
 R 245:19 calls LoanDesk::placeHoldOnISBN:forMember:at: -> alloc
 R 249:5 calls LoanDesk::placeHoldOnISBN:forMember:at: -> addObject:
 R 250:5 calls LoanDesk::placeHoldOnISBN:forMember:at: -> record:
+R 251:12 references LoanDesk::placeHoldOnISBN:forMember:at: -> LoanResultOK
+R 256:5 references LoanDesk::overdueLoansAt: -> NSMutableArray
+R 256:32 references LoanDesk::overdueLoansAt: -> NSMutableArray
 R 256:31 calls LoanDesk::overdueLoansAt: -> array
 R 257:5 calls LoanDesk::overdueLoansAt: -> enumerateKeysAndObjectsUsingBlock:
 R 258:13 calls LoanDesk::overdueLoansAt: -> isOverdueAt:
 R 259:13 calls LoanDesk::overdueLoansAt: -> addObject:
+R 267:5 references LoanDesk::expireHoldsAt: -> NSIndexSet
 R 267:27 calls LoanDesk::expireHoldsAt: -> indexesOfObjectsPassingTest:
+R 267:82 references LoanDesk::expireHoldsAt: -> NSUInteger
 R 268:16 calls LoanDesk::expireHoldsAt: -> expires
 R 268:41 calls LoanDesk::expireHoldsAt: -> compare:
 R 268:54 calls LoanDesk::expireHoldsAt: -> expires
@@ -386,12 +542,19 @@ R 276:5 calls LoanDesk::memberDidBecomeBlocked: -> record:
 R 276:33 calls LoanDesk::memberDidBecomeBlocked: -> memberId (name-matched: Sources/Member.m)
 R 281:5 calls LoanDesk::memberDidSettleFines: -> record:
 R 281:35 calls LoanDesk::memberDidSettleFines: -> memberId (name-matched: Sources/Member.m)
+R 295:5 references LoanDesk::overdueReportAt: -> NSMutableString
+R 295:32 references LoanDesk::overdueReportAt: -> NSMutableString
 R 295:31 calls LoanDesk::overdueReportAt: -> string
+R 296:10 references LoanDesk::overdueReportAt: -> Loan
 R 296:24 calls LoanDesk::overdueReportAt: -> overdueLoansAt:
 R 297:9 calls LoanDesk::overdueReportAt: -> appendFormat:
 R 298:45 calls LoanDesk::overdueReportAt: -> daysOverdueAt:
+R 305:5 references LoanDesk::loansPerTier -> NSMutableDictionary
+R 305:36 references LoanDesk::loansPerTier -> NSMutableDictionary
 R 305:35 calls LoanDesk::loansPerTier -> dictionary
+R 306:10 references LoanDesk::loansPerTier -> Loan
 R 306:24 calls LoanDesk::loansPerTier -> allValues
+R 307:9 references LoanDesk::loansPerTier -> NSString
 R 307:26 calls LoanDesk::loansPerTier -> LBRTierName (name-matched: Sources/Member.m)
 R 308:26 calls LoanDesk::loansPerTier -> unsignedIntegerValue
 
@@ -454,11 +617,30 @@ S 288-295 function LBRCSVField
 S 297-306 method MemberDirectory::csvRepresentation
 R 9:1 imports Member -> Foundation/Foundation.h
 R 10:1 imports Member -> Library.h
+R 24:5 references Member -> NSUInteger
+R 25:5 references Member -> NSUInteger
+R 26:5 references Member -> NSUInteger
+R 29:14 references Member -> LBRTierLimits
+R 36:1 references LBRLimitsForTier -> LBRTierLimits
+R 36:32 references LBRLimitsForTier -> MemberTier
+R 38:5 references LBRLimitsForTier -> NSUInteger
+R 39:5 references LBRLimitsForTier -> NSUInteger
+R 39:25 references LBRLimitsForTier -> NSUInteger
+R 39:52 references LBRLimitsForTier -> NSUInteger
+R 43:1 references LBRTierName -> NSString
+R 43:23 references LBRTierName -> MemberTier
+R 58:8 references LBRFormatCents -> NSString
+R 58:33 references LBRFormatCents -> NSInteger
+R 60:13 references LBRFormatCents -> NSString
 R 60:12 calls LBRFormatCents -> stringWithFormat:
 R 60:81 calls LBRFormatCents -> labs
 R 63:30 extends LBRMemberDelegate -> NSObject
 R 68:21 extends Member -> NSObject
+R 95:5 references Member::generateMemberId -> NSString
+R 96:5 references Member::generateMemberId -> NSMutableString
+R 96:36 references Member::generateMemberId -> NSMutableString
 R 96:35 calls Member::generateMemberId -> stringWithCapacity:
+R 97:10 references Member::generateMemberId -> NSUInteger
 R 98:25 calls Member::generateMemberId -> arc4random_uniform
 R 98:54 calls Member::generateMemberId -> length
 R 99:9 calls Member::generateMemberId -> appendFormat:
@@ -470,60 +652,92 @@ R 108:22 calls Member::initWithName:email:tier: -> class
 R 109:17 calls Member::initWithName:email:tier: -> copy (name-matched: Sources/LoanDesk.m)
 R 110:18 calls Member::initWithName:email:tier: -> copy (name-matched: Sources/LoanDesk.m)
 R 110:19 calls Member::initWithName:email:tier: -> lowercaseString
+R 112:25 references Member::initWithName:email:tier: -> NSMutableSet
 R 112:24 calls Member::initWithName:email:tier: -> set
+R 113:21 references Member::initWithName:email:tier: -> NSMutableArray
 R 113:20 calls Member::initWithName:email:tier: -> array
 R 121:13 calls Member::canBorrow -> isBlocked
 R 121:33 calls Member::canBorrow -> remainingLoans
+R 126:5 references Member::remainingLoans -> LBRTierLimits
 R 126:28 calls Member::remainingLoans -> LBRLimitsForTier
+R 127:5 references Member::remainingLoans -> NSUInteger
 R 127:25 calls Member::remainingLoans -> count
 R 133:12 calls Member::loanDays -> LBRLimitsForTier
 R 141:23 calls Member::addFineForDaysOverdue: -> isBlocked
+R 142:5 references Member::addFineForDaysOverdue: -> NSInteger
+R 143:20 references Member::addFineForDaysOverdue: -> NSInteger
 R 144:24 calls Member::addFineForDaysOverdue: -> isBlocked
 R 145:9 calls Member::addFineForDaysOverdue: -> memberDidBecomeBlocked:
+R 152:16 references Member::payFine: -> _fineCents
 R 156:9 calls Member::payFine: -> memberDidSettleFines:
+R 158:12 references Member::payFine: -> _fineCents
+R 163:12 references Member::fineCents -> _fineCents
 R 173:5 calls Member::rememberLoanOf: -> insertObject:atIndex:
 R 174:9 calls Member::rememberLoanOf: -> count
 R 175:9 calls Member::rememberLoanOf: -> removeLastObject
+R 181:5 references Member::recentHistory: -> NSUInteger
 R 181:24 calls Member::recentHistory: -> MIN
 R 181:35 calls Member::recentHistory: -> count
 R 182:12 calls Member::recentHistory: -> subarrayWithRange:
 R 182:40 calls Member::recentHistory: -> NSMakeRange
+R 187:13 references Member::description -> NSString
 R 187:12 calls Member::description -> stringWithFormat:
 R 188:22 calls Member::description -> LBRTierName
 R 188:61 calls Member::description -> count
 R 188:87 calls Member::description -> LBRFormatCents
+R 188:102 references Member::description -> _fineCents
 R 193:30 extends MemberDirectory -> NSObject
 R 209:12 calls MemberDirectory::init -> init
+R 211:25 references MemberDirectory::init -> NSMutableDictionary
 R 211:24 calls MemberDirectory::init -> dictionary
+R 212:28 references MemberDirectory::init -> NSMutableDictionary
 R 212:27 calls MemberDirectory::init -> dictionary
 R 219:9 calls MemberDirectory::registerName:email:tier: -> memberWithEmail:
+R 222:5 references MemberDirectory::registerName:email:tier: -> Member
 R 222:22 calls MemberDirectory::registerName:email:tier: -> initWithName:email:tier:
+R 222:24 references MemberDirectory::registerName:email:tier: -> Member
 R 222:23 calls MemberDirectory::registerName:email:tier: -> alloc
 R 224:18 calls MemberDirectory::registerName:email:tier: -> initWithName:email:tier:
+R 224:20 references MemberDirectory::registerName:email:tier: -> Member
 R 224:19 calls MemberDirectory::registerName:email:tier: -> alloc
 R 233:29 calls MemberDirectory::memberWithId: -> uppercaseString
 R 238:32 calls MemberDirectory::memberWithEmail: -> lowercaseString
+R 243:5 references MemberDirectory::removeMemberWithId: -> Member
 R 243:22 calls MemberDirectory::removeMemberWithId: -> memberWithId:
 R 244:26 calls MemberDirectory::removeMemberWithId: -> count
 R 244:60 calls MemberDirectory::removeMemberWithId: -> fineCents
 R 247:5 calls MemberDirectory::removeMemberWithId: -> removeObjectForKey:
 R 248:5 calls MemberDirectory::removeMemberWithId: -> removeObjectForKey:
+R 254:5 references MemberDirectory::blockedMembers -> NSMutableArray
+R 254:32 references MemberDirectory::blockedMembers -> NSMutableArray
 R 254:31 calls MemberDirectory::blockedMembers -> array
+R 255:10 references MemberDirectory::blockedMembers -> Member
 R 255:28 calls MemberDirectory::blockedMembers -> allValues
 R 256:13 calls MemberDirectory::blockedMembers -> isBlocked
 R 257:13 calls MemberDirectory::blockedMembers -> addObject:
+R 265:5 references MemberDirectory::membersSortedByName -> NSArray
 R 265:24 calls MemberDirectory::membersSortedByName -> allValues
 R 266:12 calls MemberDirectory::membersSortedByName -> sortedArrayUsingComparator:
 R 267:16 calls MemberDirectory::membersSortedByName -> localizedCaseInsensitiveCompare:
 R 267:17 calls MemberDirectory::membersSortedByName -> name
 R 267:61 calls MemberDirectory::membersSortedByName -> name
+R 273:5 references MemberDirectory::totalOutstandingFines -> NSInteger
+R 274:10 references MemberDirectory::totalOutstandingFines -> Member
 R 274:28 calls MemberDirectory::totalOutstandingFines -> allValues
 R 275:18 calls MemberDirectory::totalOutstandingFines -> fineCents
+R 288:8 references LBRCSVField -> NSString
+R 288:30 references LBRCSVField -> NSString
 R 290:9 calls LBRCSVField -> rangeOfCharacterFromSet:
+R 290:41 references LBRCSVField -> NSCharacterSet
 R 290:40 calls LBRCSVField -> characterSetWithCharactersInString:
+R 293:5 references LBRCSVField -> NSString
 R 293:25 calls LBRCSVField -> stringByReplacingOccurrencesOfString:withString:
+R 294:13 references LBRCSVField -> NSString
 R 294:12 calls LBRCSVField -> stringWithFormat:
+R 299:5 references MemberDirectory::csvRepresentation -> NSMutableString
+R 299:29 references MemberDirectory::csvRepresentation -> NSMutableString
 R 299:28 calls MemberDirectory::csvRepresentation -> stringWithString:
+R 300:10 references MemberDirectory::csvRepresentation -> Member
 R 300:28 calls MemberDirectory::csvRepresentation -> membersSortedByName
 R 301:9 calls MemberDirectory::csvRepresentation -> appendFormat:
 R 301:69 calls MemberDirectory::csvRepresentation -> LBRCSVField
@@ -575,65 +789,121 @@ S 252-260 function LBRPrintUsage
 S 262-305 function main
 R 11:1 imports main -> Foundation/Foundation.h
 R 12:1 imports main -> Library.h
+R 25:5 references main -> LBRCommandHandler
+R 28:22 references LBRPrint -> NSString
+R 30:5 references LBRPrint -> va_list
 R 31:5 calls LBRPrint -> va_start
+R 32:5 references LBRPrint -> NSString
 R 32:22 calls LBRPrint -> initWithFormat:arguments:
+R 32:24 references LBRPrint -> NSString
 R 32:23 calls LBRPrint -> alloc
 R 33:5 calls LBRPrint -> va_end
 R 34:5 calls LBRPrint -> fprintf
+R 34:13 references LBRPrint -> stdout
 R 34:29 calls LBRPrint -> UTF8String
+R 37:21 references LBRWarn -> NSString
 R 39:5 calls LBRWarn -> fprintf
+R 39:13 references LBRWarn -> stderr
 R 39:34 calls LBRWarn -> UTF8String
 R 42:25 extends LibraryApp -> NSObject
 R 57:12 calls LibraryApp::initWithCatalogPath:now: -> init (name-matched: Sources/Catalog.m)
 R 59:24 calls LibraryApp::initWithCatalogPath:now: -> copy (name-matched: Sources/LoanDesk.m)
 R 61:20 calls LibraryApp::initWithCatalogPath:now: -> init (name-matched: Sources/Catalog.m)
+R 61:22 references LibraryApp::initWithCatalogPath:now: -> Catalog (name-matched: Sources/Catalog.m)
 R 61:21 calls LibraryApp::initWithCatalogPath:now: -> alloc
 R 62:20 calls LibraryApp::initWithCatalogPath:now: -> init (name-matched: Sources/Catalog.m)
+R 62:22 references LibraryApp::initWithCatalogPath:now: -> MemberDirectory (name-matched: Sources/Member.m)
 R 62:21 calls LibraryApp::initWithCatalogPath:now: -> alloc
 R 63:17 calls LibraryApp::initWithCatalogPath:now: -> initWithCatalog:members: (name-matched: Sources/LoanDesk.m)
+R 63:19 references LibraryApp::initWithCatalogPath:now: -> LoanDesk (name-matched: Sources/LoanDesk.m)
 R 63:18 calls LibraryApp::initWithCatalogPath:now: -> alloc
+R 70:5 references LibraryApp::loadCatalog -> NSError
+R 71:5 references LibraryApp::loadCatalog -> NSString
+R 71:27 references LibraryApp::loadCatalog -> NSString
 R 71:26 calls LibraryApp::loadCatalog -> stringWithContentsOfFile:encoding:error:
 R 75:9 calls LibraryApp::loadCatalog -> LBRWarn
+R 75:18 references LibraryApp::loadCatalog -> NSString
 R 75:17 calls LibraryApp::loadCatalog -> stringWithFormat:
 R 75:85 calls LibraryApp::loadCatalog -> localizedDescription
+R 78:5 references LibraryApp::loadCatalog -> NSMutableArray
+R 78:33 references LibraryApp::loadCatalog -> NSMutableArray
 R 78:32 calls LibraryApp::loadCatalog -> array
+R 79:5 references LibraryApp::loadCatalog -> NSArray
 R 79:22 calls LibraryApp::loadCatalog -> componentsSeparatedByString:
+R 80:5 references LibraryApp::loadCatalog -> NSUInteger
 R 80:27 calls LibraryApp::loadCatalog -> importLines:errors: (name-matched: Sources/Catalog.m)
+R 81:10 references LibraryApp::loadCatalog -> NSString
 R 82:9 calls LibraryApp::loadCatalog -> LBRWarn
+R 82:17 references LibraryApp::loadCatalog -> problem
 R 84:28 calls LibraryApp::loadCatalog -> count
+R 89:5 references LibraryApp::seedMembers -> Member (name-matched: Sources/Member.m)
 R 89:22 calls LibraryApp::seedMembers -> registerName:email:tier: (name-matched: Sources/Member.m)
+R 95:37 references LBRCommandSearch -> NSArray
+R 97:5 references LBRCommandSearch -> LibraryApp
+R 98:5 references LBRCommandSearch -> NSString
 R 98:23 calls LBRCommandSearch -> componentsJoinedByString:
+R 99:5 references LBRCommandSearch -> NSArray
 R 99:22 calls LBRCommandSearch -> searchFor:sortedBy: (name-matched: Sources/Catalog.m)
+R 100:10 references LBRCommandSearch -> Book (name-matched: Sources/Book.m)
 R 101:9 calls LBRCommandSearch -> LBRPrint
 R 101:40 calls LBRCommandSearch -> summary (name-matched: Sources/Book.m)
 R 103:5 calls LBRCommandSearch -> LBRPrint
 R 103:47 calls LBRCommandSearch -> count
+R 107:35 references LBRCommandShow -> NSArray
+R 109:5 references LBRCommandShow -> LibraryApp
+R 110:5 references LBRCommandShow -> Book (name-matched: Sources/Book.m)
 R 110:18 calls LBRCommandShow -> bookWithISBN: (name-matched: Sources/Catalog.m)
 R 112:9 calls LBRCommandShow -> LBRWarn
+R 113:16 references LBRCommandShow -> LBR_EXIT_DATA
 R 115:5 calls LBRCommandShow -> LBRPrint
 R 115:21 calls LBRCommandShow -> citation (name-matched: Sources/Book.m)
+R 116:10 references LBRCommandShow -> Copy (name-matched: Sources/Book.m)
 R 117:9 calls LBRCommandShow -> LBRPrint
 R 117:27 calls LBRCommandShow -> summary (name-matched: Sources/Book.m)
+R 122:35 references LBRCommandJoin -> NSArray
+R 124:5 references LBRCommandJoin -> LibraryApp
+R 125:5 references LBRCommandJoin -> MemberTier (name-matched: Sources/Member.m)
 R 125:23 calls LBRCommandJoin -> count
+R 125:43 references LBRCommandJoin -> MemberTier (name-matched: Sources/Member.m)
 R 125:54 calls LBRCommandJoin -> integerValue
+R 126:5 references LBRCommandJoin -> Member (name-matched: Sources/Member.m)
 R 126:22 calls LBRCommandJoin -> registerName:email:tier: (name-matched: Sources/Member.m)
 R 128:9 calls LBRCommandJoin -> LBRWarn
+R 129:16 references LBRCommandJoin -> LBR_EXIT_DATA
 R 132:5 calls LBRCommandJoin -> LBRPrint
+R 136:35 references LBRCommandLend -> NSArray
+R 138:5 references LBRCommandLend -> LibraryApp
+R 139:5 references LBRCommandLend -> LoanResult (name-matched: Sources/LoanDesk.m)
 R 139:25 calls LBRCommandLend -> lendBarcode:toMember:at: (name-matched: Sources/LoanDesk.m)
 R 140:5 calls LBRCommandLend -> LBRPrint
 R 140:21 calls LBRCommandLend -> LBRLoanResultMessage (name-matched: Sources/LoanDesk.m)
+R 144:37 references LBRCommandReturn -> NSArray
+R 146:5 references LBRCommandReturn -> LibraryApp
+R 147:5 references LBRCommandReturn -> NSInteger
 R 147:22 calls LBRCommandReturn -> returnBarcode:at: (name-matched: Sources/LoanDesk.m)
 R 149:9 calls LBRCommandReturn -> LBRWarn
+R 150:16 references LBRCommandReturn -> LBR_EXIT_DATA
 R 152:5 calls LBRCommandReturn -> LBRPrint
+R 156:36 references LBRCommandRenew -> NSArray
+R 158:5 references LBRCommandRenew -> LibraryApp
+R 159:5 references LBRCommandRenew -> LoanResult (name-matched: Sources/LoanDesk.m)
 R 159:25 calls LBRCommandRenew -> renewBarcode:at: (name-matched: Sources/LoanDesk.m)
 R 160:5 calls LBRCommandRenew -> LBRPrint
 R 160:21 calls LBRCommandRenew -> LBRLoanResultMessage (name-matched: Sources/LoanDesk.m)
+R 164:35 references LBRCommandHold -> NSArray
+R 166:5 references LBRCommandHold -> LibraryApp
+R 167:5 references LBRCommandHold -> LoanResult (name-matched: Sources/LoanDesk.m)
 R 167:25 calls LBRCommandHold -> placeHoldOnISBN:forMember:at: (name-matched: Sources/LoanDesk.m)
 R 168:5 calls LBRCommandHold -> LBRPrint
 R 168:21 calls LBRCommandHold -> LBRLoanResultMessage (name-matched: Sources/LoanDesk.m)
+R 172:38 references LBRCommandOverdue -> NSArray
+R 174:5 references LBRCommandOverdue -> LibraryApp
+R 175:5 references LBRCommandOverdue -> NSString
 R 175:24 calls LBRCommandOverdue -> overdueReportAt: (name-matched: Sources/LoanDesk.m)
 R 176:5 calls LBRCommandOverdue -> LBRPrint
 R 176:21 calls LBRCommandOverdue -> length
+R 180:36 references LBRCommandStats -> NSArray
+R 182:5 references LBRCommandStats -> LibraryApp
 R 183:5 calls LBRCommandStats -> LBRPrint
 R 183:44 calls LBRCommandStats -> bookCount (name-matched: Sources/Catalog.m)
 R 184:5 calls LBRCommandStats -> LBRPrint
@@ -643,39 +913,86 @@ R 185:6 calls LBRCommandStats -> copiesByCondition (name-matched: Sources/Catalo
 R 186:9 calls LBRCommandStats -> LBRPrint
 R 188:5 calls LBRCommandStats -> LBRPrint
 R 188:47 calls LBRCommandStats -> totalOutstandingFines (name-matched: Sources/Member.m)
+R 192:38 references LBRCommandMembers -> NSArray
+R 194:5 references LBRCommandMembers -> LibraryApp
 R 195:5 calls LBRCommandMembers -> LBRPrint
 R 195:21 calls LBRCommandMembers -> csvRepresentation (name-matched: Sources/Member.m)
+R 199:34 references LBRCommandPay -> NSArray
+R 201:5 references LBRCommandPay -> LibraryApp
+R 202:5 references LBRCommandPay -> Member (name-matched: Sources/Member.m)
 R 202:22 calls LBRCommandPay -> memberWithId: (name-matched: Sources/Member.m)
 R 204:9 calls LBRCommandPay -> LBRWarn
+R 205:16 references LBRCommandPay -> LBR_EXIT_DATA
+R 207:5 references LBRCommandPay -> NSInteger
 R 207:22 calls LBRCommandPay -> payFine: (name-matched: Sources/Member.m)
 R 207:38 calls LBRCommandPay -> integerValue
 R 208:5 calls LBRCommandPay -> LBRPrint
+R 212:38 references LBRCommandHistory -> NSArray
+R 214:5 references LBRCommandHistory -> LibraryApp
+R 215:5 references LBRCommandHistory -> Member (name-matched: Sources/Member.m)
 R 215:22 calls LBRCommandHistory -> memberWithId: (name-matched: Sources/Member.m)
 R 217:9 calls LBRCommandHistory -> LBRWarn
+R 218:16 references LBRCommandHistory -> LBR_EXIT_DATA
+R 220:10 references LBRCommandHistory -> NSString
 R 220:28 calls LBRCommandHistory -> recentHistory: (name-matched: Sources/Member.m)
 R 221:9 calls LBRCommandHistory -> LBRPrint
+R 221:25 references LBRCommandHistory -> isbn (name-matched: Sources/Book.m)
+R 226:14 references main -> LBRCommand
+R 227:41 references main -> LBRCommandSearch
+R 228:33 references main -> LBRCommandShow
+R 229:48 references main -> LBRCommandJoin
+R 230:45 references main -> LBRCommandLend
+R 231:40 references main -> LBRCommandReturn
+R 232:38 references main -> LBRCommandRenew
+R 233:42 references main -> LBRCommandHold
+R 234:32 references main -> LBRCommandOverdue
+R 235:28 references main -> LBRCommandStats
+R 236:32 references main -> LBRCommandMembers
+R 237:41 references main -> LBRCommandPay
+R 238:41 references main -> LBRCommandHistory
+R 241:14 references LBRFindCommand -> LBRCommand
 R 245:13 calls LBRFindCommand -> strcmp
 R 254:5 calls LBRPrintUsage -> LBRPrint
+R 254:25 references LBRPrintUsage -> LBR_VERSION
 R 255:5 calls LBRPrintUsage -> LBRPrint
 R 258:9 calls LBRPrintUsage -> LBRPrint
+R 265:9 references main -> NSString
+R 265:33 references main -> LBR_DEFAULT_CATALOG
+R 266:9 references main -> NSTimeInterval
 R 269:17 calls main -> strcmp
+R 270:32 references main -> NSString
 R 270:31 calls main -> stringWithUTF8String:
 R 272:24 calls main -> strcmp
 R 273:26 calls main -> atof
 R 276:17 calls main -> LBRPrintUsage
+R 277:24 references main -> LBR_EXIT_USAGE
 R 281:13 calls main -> LBRPrintUsage
+R 282:20 references main -> LBR_EXIT_USAGE
+R 284:15 references main -> LBRCommand
 R 284:37 calls main -> LBRFindCommand
 R 286:13 calls main -> LBRWarn
+R 286:22 references main -> NSString
 R 286:21 calls main -> stringWithFormat:
+R 287:20 references main -> LBR_EXIT_USAGE
+R 289:9 references main -> NSMutableArray
+R 289:33 references main -> NSMutableArray
 R 289:32 calls main -> array
 R 291:13 calls main -> addObject:
+R 291:30 references main -> NSString
 R 291:29 calls main -> stringWithUTF8String:
 R 293:18 calls main -> count
 R 294:13 calls main -> LBRWarn
+R 294:22 references main -> NSString
 R 294:21 calls main -> stringWithFormat:
+R 295:20 references main -> LBR_EXIT_USAGE
+R 297:9 references main -> NSDate
+R 297:24 references main -> NSDate
 R 297:23 calls main -> dateWithTimeIntervalSinceNow:
+R 298:9 references main -> LibraryApp
 R 298:27 calls main -> initWithCatalogPath:now:
+R 298:29 references main -> LibraryApp
 R 298:28 calls main -> alloc
 R 299:14 calls main -> loadCatalog
+R 300:20 references main -> LBR_EXIT_DATA
 R 302:9 calls main -> seedMembers
 R 303:16 calls main -> handler

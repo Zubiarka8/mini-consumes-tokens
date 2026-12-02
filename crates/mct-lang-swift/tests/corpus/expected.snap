@@ -1,4 +1,4 @@
-# language=swift files=5 symbols=318 relations=547 name_matched_across_files=99
+# language=swift files=5 symbols=318 relations=933 name_matched_across_files=185
 
 == Sources/Shop/Inventory.swift (308 lines)
 S 1-308 module Inventory
@@ -63,11 +63,46 @@ S 297-303 method Inventory::availability
 S 305-307 method Inventory::categories
 R 9:1 imports Inventory -> Foundation
 R 11:27 implements StockLevel -> Equatable
+R 12:24 references StockLevel -> Int
+R 13:26 references StockLevel -> Int
+R 14:30 references StockLevel -> Int
+R 15:33 references StockLevel -> Int
+R 17:25 references StockLevel::init -> Int
+R 17:44 references StockLevel::init -> Int
+R 17:70 references StockLevel::init -> Int
+R 24:27 references StockLevel -> Int
 R 25:9 calls StockLevel -> max
+R 28:30 references StockLevel -> Bool
 R 33:28 implements Reservation -> Identified (name-matched: Sources/Shop/Models.swift)
 R 33:40 implements Reservation -> Hashable
+R 34:20 references Reservation -> UUID
+R 35:21 references Reservation -> SKU (name-matched: Sources/Shop/Models.swift)
+R 36:26 references Reservation -> Int
+R 37:27 references Reservation -> Date
+R 39:35 references Reservation::isExpired -> Date
+R 39:44 references Reservation::isExpired -> Bool
 R 44:36 extends InventoryObserver -> AnyObject
+R 45:33 references InventoryObserver::inventory -> Inventory
+R 45:61 references InventoryObserver::inventory -> SKU (name-matched: Sources/Shop/Models.swift)
+R 45:77 references InventoryObserver::inventory -> Int
+R 46:33 references InventoryObserver::inventory -> Inventory
+R 46:60 references InventoryObserver::inventory -> SKU (name-matched: Sources/Shop/Models.swift)
+R 46:75 references InventoryObserver::inventory -> Int
 R 49:28 implements StockMovement -> Equatable
+R 56:21 references StockMovement -> SKU (name-matched: Sources/Shop/Models.swift)
+R 67:44 references Inventory -> TimeInterval
+R 69:33 references Inventory -> SKU (name-matched: Sources/Shop/Models.swift)
+R 69:38 references Inventory -> Product (name-matched: Sources/Shop/Models.swift)
+R 70:31 references Inventory -> SKU (name-matched: Sources/Shop/Models.swift)
+R 70:36 references Inventory -> StockLevel
+R 71:37 references Inventory -> UUID
+R 71:43 references Inventory -> Reservation
+R 72:34 references Inventory -> StockMovement
+R 73:31 references Inventory -> InventoryObserver
+R 79:6 references Inventory::register -> discardableResult
+R 80:37 references Inventory::register -> Product (name-matched: Sources/Shop/Models.swift)
+R 80:54 references Inventory::register -> Int
+R 80:73 references Inventory::register -> Product (name-matched: Sources/Shop/Models.swift)
 R 81:15 calls Inventory::register -> isValidSKU (name-matched: Sources/Shop/Models.swift)
 R 82:19 calls Inventory::register -> invalidSKU (name-matched: Sources/Shop/Models.swift)
 R 84:9 calls Inventory::register -> products
@@ -75,16 +110,27 @@ R 85:12 calls Inventory::register -> levels
 R 86:13 calls Inventory::register -> levels
 R 86:35 calls Inventory::register -> StockLevel
 R 88:9 calls Inventory::register -> record
+R 92:32 references Inventory::product -> SKU (name-matched: Sources/Shop/Models.swift)
+R 92:47 references Inventory::product -> Product (name-matched: Sources/Shop/Models.swift)
 R 93:29 calls Inventory::product -> products
 R 93:38 calls Inventory::product -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
 R 94:19 calls Inventory::product -> unknownProduct (name-matched: Sources/Shop/Models.swift)
+R 99:30 references Inventory::level -> SKU (name-matched: Sources/Shop/Models.swift)
+R 99:38 references Inventory::level -> StockLevel
 R 100:9 calls Inventory::level -> levels
 R 100:16 calls Inventory::level -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
+R 103:33 references Inventory::search -> String
+R 103:54 references Inventory::search -> Category (name-matched: Sources/Shop/Models.swift)
+R 103:75 references Inventory::search -> Product (name-matched: Sources/Shop/Models.swift)
 R 104:9 calls Inventory::search -> sorted
 R 104:9 calls Inventory::search -> filter
 R 104:9 calls Inventory::search -> filter
 R 106:34 calls Inventory::search -> matches (name-matched: Sources/Shop/Models.swift)
+R 112:32 references Inventory::reserve -> SKU (name-matched: Sources/Shop/Models.swift)
+R 112:47 references Inventory::reserve -> Int
+R 112:57 references Inventory::reserve -> Date
 R 112:64 calls Inventory::reserve -> Date
+R 112:82 references Inventory::reserve -> Reservation
 R 113:27 calls Inventory::reserve -> product
 R 114:9 calls Inventory::reserve -> expireReservations
 R 115:27 calls Inventory::reserve -> levels
@@ -97,23 +143,33 @@ R 125:24 calls Inventory::reserve -> addingTimeInterval
 R 127:9 calls Inventory::reserve -> reservations
 R 128:9 calls Inventory::reserve -> record
 R 129:9 calls Inventory::reserve -> notifyIfLow
+R 133:40 references Inventory::release -> Reservation
 R 134:15 calls Inventory::release -> removeValue
 R 137:9 calls Inventory::release -> levels
 R 138:9 calls Inventory::release -> record
+R 141:39 references Inventory::commit -> Reservation
 R 142:15 calls Inventory::commit -> removeValue
 R 143:19 calls Inventory::commit -> insufficientStock (name-matched: Sources/Shop/Models.swift)
 R 145:9 calls Inventory::commit -> levels
 R 146:9 calls Inventory::commit -> levels
 R 147:9 calls Inventory::commit -> record
 R 148:9 calls Inventory::commit -> notifyIfLow
+R 151:6 references Inventory::expireReservations -> discardableResult
+R 152:41 references Inventory::expireReservations -> Date
+R 152:50 references Inventory::expireReservations -> Int
 R 153:23 calls Inventory::expireReservations -> filter
 R 153:67 calls Inventory::expireReservations -> isExpired
 R 155:13 calls Inventory::expireReservations -> release
+R 162:32 references Inventory::receive -> SKU (name-matched: Sources/Shop/Models.swift)
+R 162:47 references Inventory::receive -> Int
 R 163:27 calls Inventory::receive -> product
 R 164:9 calls Inventory::receive -> levels
 R 164:38 calls Inventory::receive -> StockLevel
 R 165:9 calls Inventory::receive -> record
 R 166:9 calls Inventory::receive -> inventory
+R 169:31 references Inventory::adjust -> SKU (name-matched: Sources/Shop/Models.swift)
+R 169:46 references Inventory::adjust -> Int
+R 169:59 references Inventory::adjust -> String
 R 170:27 calls Inventory::adjust -> product
 R 171:23 calls Inventory::adjust -> levels
 R 172:9 calls Inventory::adjust -> levels
@@ -121,26 +177,39 @@ R 172:38 calls Inventory::adjust -> StockLevel
 R 172:70 calls Inventory::adjust -> max
 R 173:9 calls Inventory::adjust -> record
 R 174:9 calls Inventory::adjust -> notifyIfLow
+R 177:41 references Inventory::restockPlan -> SKU (name-matched: Sources/Shop/Models.swift)
+R 177:56 references Inventory::restockPlan -> Int
 R 178:9 calls Inventory::restockPlan -> sorted
 R 178:9 calls Inventory::restockPlan -> map
 R 178:9 calls Inventory::restockPlan -> filter
+R 184:46 references Inventory::applyRestockPlan -> Int
 R 186:21 calls Inventory::applyRestockPlan -> restockPlan
 R 187:17 calls Inventory::applyRestockPlan -> receive
+R 195:33 references Inventory::stockValue -> Money (name-matched: Sources/Shop/Models.swift)
 R 196:9 calls Inventory::stockValue -> sum (name-matched: Sources/Shop/Models.swift)
 R 196:13 calls Inventory::stockValue -> compactMap
 R 197:13 calls Inventory::stockValue -> map
 R 197:13 calls Inventory::stockValue -> products
 R 197:44 calls Inventory::stockValue -> times (name-matched: Sources/Shop/Models.swift)
+R 201:36 references Inventory::movements -> SKU (name-matched: Sources/Shop/Models.swift)
+R 201:45 references Inventory::movements -> StockMovement
 R 202:19 calls Inventory::movements -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
 R 203:16 calls Inventory::movements -> filter
+R 206:38 references Inventory::lowStockReport -> String
 R 207:9 calls Inventory::lowStockReport -> map
 R 207:9 calls Inventory::lowStockReport -> restockPlan
 R 208:24 calls Inventory::lowStockReport -> products
 R 209:29 calls Inventory::lowStockReport -> levels
+R 214:37 references Inventory::record -> StockMovement
 R 215:9 calls Inventory::record -> append
 R 217:13 calls Inventory::record -> removeFirst
+R 221:37 references Inventory::notifyIfLow -> SKU (name-matched: Sources/Shop/Models.swift)
 R 222:27 calls Inventory::notifyIfLow -> levels
 R 225:9 calls Inventory::notifyIfLow -> inventory
+R 233:35 references Inventory::importCSV -> String
+R 233:57 references Inventory::importCSV -> Int
+R 233:71 references Inventory::importCSV -> String
+R 235:22 references Inventory::importCSV -> String
 R 236:30 calls Inventory::importCSV -> enumerated
 R 236:30 calls Inventory::importCSV -> split
 R 237:26 calls Inventory::importCSV -> map
@@ -163,6 +232,7 @@ R 253:40 calls Inventory::importCSV -> fields
 R 253:57 calls Inventory::importCSV -> fields
 R 255:21 calls Inventory::importCSV -> register
 R 258:17 calls Inventory::importCSV -> append
+R 264:32 references Inventory::exportCSV -> String
 R 266:24 calls Inventory::exportCSV -> sorted
 R 267:26 calls Inventory::exportCSV -> levels
 R 268:25 calls Inventory::exportCSV -> String
@@ -170,13 +240,28 @@ R 268:48 calls Inventory::exportCSV -> Double
 R 269:13 calls Inventory::exportCSV -> append
 R 271:16 calls Inventory::exportCSV -> joined
 R 277:33 implements LowStockLog -> InventoryObserver
+R 278:39 references LowStockLog -> String
+R 282:40 references LowStockLog::inventory -> Inventory
+R 282:68 references LowStockLog::inventory -> SKU (name-matched: Sources/Shop/Models.swift)
+R 282:84 references LowStockLog::inventory -> Int
 R 283:9 calls LowStockLog::inventory -> append
+R 286:40 references LowStockLog::inventory -> Inventory
+R 286:67 references LowStockLog::inventory -> SKU (name-matched: Sources/Shop/Models.swift)
+R 286:82 references LowStockLog::inventory -> Int
 R 287:9 calls LowStockLog::inventory -> append
+R 290:29 references LowStockLog::drain -> String
 R 291:9 calls LowStockLog::drain -> defer
 R 291:17 calls LowStockLog::drain -> removeAll
+R 297:40 references Inventory::availability -> SKU (name-matched: Sources/Shop/Models.swift)
+R 297:50 references Inventory::availability -> SKU (name-matched: Sources/Shop/Models.swift)
+R 297:55 references Inventory::availability -> Int
+R 298:22 references Inventory::availability -> SKU (name-matched: Sources/Shop/Models.swift)
+R 298:27 references Inventory::availability -> Int
 R 300:13 calls Inventory::availability -> result
 R 300:20 calls Inventory::availability -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
 R 300:41 calls Inventory::availability -> level
+R 305:34 references Inventory::categories -> Category (name-matched: Sources/Shop/Models.swift)
+R 305:44 references Inventory::categories -> Int
 R 306:9 calls Inventory::categories -> mapValues
 R 306:9 calls Inventory::categories -> Dictionary
 
@@ -259,10 +344,20 @@ S 295-297 field BusinessDay::key
 S 299-301 method BusinessDay::<
 S 304-310 function parseBusinessDay
 R 8:1 imports Models -> Foundation
+R 10:24 references SKU -> String
+R 11:26 references Cents -> Int
+R 14:31 references Models -> Cents
 R 18:22 implements Money -> Equatable
 R 18:33 implements Money -> Comparable
 R 18:45 implements Money -> Hashable
 R 18:55 implements Money -> CustomStringConvertible
+R 19:31 references Money::Amount -> Cents
+R 21:23 references Money -> Amount
+R 22:26 references Money -> String
+R 24:24 references Money::init -> Amount
+R 24:42 references Money::init -> String
+R 29:32 references Money::init -> String
+R 29:50 references Money::init -> String
 R 30:23 calls Money::init -> trimmingCharacters
 R 31:21 calls Money::init -> split
 R 32:45 calls Money::init -> Int
@@ -273,44 +368,104 @@ R 37:33 calls Money::init -> parts
 R 38:31 calls Money::init -> Int
 R 43:33 calls Money::init -> hasPrefix
 R 44:9 calls Money::init -> init
+R 47:29 references Money -> Money
 R 48:9 calls Money -> Money
+R 51:28 references Money -> Bool
+R 55:29 references Money -> String
 R 57:25 calls Money -> abs
 R 58:24 calls Money -> String
+R 62:32 references Money::< -> Money
+R 62:44 references Money::< -> Money
+R 62:54 references Money::< -> Bool
+R 66:32 references Money::+ -> Money
+R 66:44 references Money::+ -> Money
+R 66:54 references Money::+ -> Money
 R 67:9 calls Money::+ -> precondition
 R 68:16 calls Money::+ -> Money
+R 71:32 references Money::- -> Money
+R 71:44 references Money::- -> Money
+R 71:54 references Money::- -> Money
 R 72:9 calls Money::- -> precondition
 R 73:16 calls Money::- -> Money
+R 76:35 references Money::times -> Int
+R 76:43 references Money::times -> Money
 R 77:9 calls Money::times -> Money
+R 80:33 references Money::percent -> Double
+R 80:44 references Money::percent -> Money
 R 81:19 calls Money::percent -> Double
 R 82:16 calls Money::percent -> Money
 R 82:29 calls Money::percent -> roundToIncrement
 R 82:46 calls Money::percent -> Int
 R 82:50 calls Money::percent -> rounded
+R 85:35 references Money::clamped -> ClosedRange
+R 85:47 references Money::clamped -> Cents
+R 85:58 references Money::clamped -> Money
 R 86:9 calls Money::clamped -> Money
 R 86:22 calls Money::clamped -> min
 R 86:26 calls Money::clamped -> max
+R 90:39 references roundToIncrement -> Cents
+R 90:49 references roundToIncrement -> Cents
+R 101:29 references sum -> Money
+R 101:40 references sum -> Money
 R 102:5 calls sum -> reduce
 R 107:23 implements Category -> String
 R 107:31 implements Category -> CaseIterable
 R 107:45 implements Category -> Codable
+R 114:25 references Category -> Double
+R 125:23 references Category -> String
 R 130:19 implements Unit -> Equatable
+R 135:36 references Unit::describe -> Int
+R 135:44 references Unit::describe -> String
+R 148:20 references Identified -> Identifier
+R 148:32 references Identified -> Hashable
+R 149:13 references Identified -> Identifier
 R 152:30 extends Describable -> CustomStringConvertible
+R 153:18 references Describable -> String
+R 154:28 references Describable::detailLines -> String
+R 158:29 references Models -> String
+R 162:35 references Describable::detailLines -> String
 R 167:24 implements Product -> Identified
 R 167:36 implements Product -> Describable
 R 167:49 implements Product -> Hashable
+R 168:21 references Product -> SKU
+R 169:22 references Product -> String
+R 170:26 references Product -> Category
+R 171:27 references Product -> Money
+R 172:22 references Product -> Unit
+R 173:22 references Product -> Set
+R 173:26 references Product -> String
+R 175:22 references Product::init -> SKU
+R 175:33 references Product::init -> String
+R 175:51 references Product::init -> Category
+R 175:72 references Product::init -> Money
+R 175:85 references Product::init -> Unit
 R 176:20 calls Product::init -> normalizeSKU
+R 184:20 references Product -> SKU
+R 188:30 references Product -> Money
 R 189:9 calls Product -> percent
+R 192:25 references Product -> String
+R 196:35 references Product::detailLines -> String
 R 199:13 calls Product::detailLines -> append
 R 199:26 calls Product::detailLines -> joined
 R 199:26 calls Product::detailLines -> sorted
+R 204:34 references Product::matches -> String
+R 204:45 references Product::matches -> Bool
 R 205:22 calls Product::matches -> lowercased
 R 209:16 calls Product::matches -> contains
 R 209:16 calls Product::matches -> lowercased
 R 210:16 calls Product::matches -> lowercased
 R 211:16 calls Product::matches -> contains
+R 214:33 references Product::== -> Product
+R 214:47 references Product::== -> Product
+R 214:59 references Product::== -> Bool
+R 218:41 references Product::hash -> Hasher
 R 219:9 calls Product::hash -> combine
+R 223:33 references normalizeSKU -> String
+R 223:44 references normalizeSKU -> SKU
 R 224:5 calls normalizeSKU -> filter
 R 224:5 calls normalizeSKU -> uppercased
+R 229:31 references isValidSKU -> SKU
+R 229:39 references isValidSKU -> Bool
 R 230:17 calls isValidSKU -> split
 R 234:12 calls isValidSKU -> parts
 R 234:35 calls isValidSKU -> allSatisfy
@@ -321,11 +476,27 @@ R 235:35 calls isValidSKU -> parts
 R 240:24 implements ShopError -> Error
 R 240:31 implements ShopError -> Equatable
 R 240:42 implements ShopError -> CustomStringConvertible
+R 248:29 references ShopError -> String
+R 265:26 references ShopError -> Int32
 R 279:28 implements BusinessDay -> Comparable
 R 279:40 implements BusinessDay -> Hashable
+R 280:22 references BusinessDay -> Int
+R 281:23 references BusinessDay -> Int
+R 282:21 references BusinessDay -> Int
+R 284:23 references BusinessDay::init -> Int
+R 284:35 references BusinessDay::init -> Int
+R 284:45 references BusinessDay::init -> Int
+R 290:23 references BusinessDay::init -> Date
+R 290:39 references BusinessDay::init -> Calendar
 R 291:21 calls BusinessDay::init -> dateComponents
 R 292:9 calls BusinessDay::init -> init
+R 295:21 references BusinessDay -> String
 R 296:9 calls BusinessDay -> String
+R 299:32 references BusinessDay::< -> BusinessDay
+R 299:50 references BusinessDay::< -> BusinessDay
+R 299:66 references BusinessDay::< -> Bool
+R 304:38 references parseBusinessDay -> String
+R 304:49 references parseBusinessDay -> BusinessDay
 R 305:17 calls parseBusinessDay -> compactMap
 R 305:17 calls parseBusinessDay -> split
 R 305:57 calls parseBusinessDay -> Int
@@ -406,14 +577,50 @@ R 9:1 imports Orders -> Foundation
 R 11:25 implements OrderState -> String
 R 11:33 implements OrderState -> Codable
 R 11:42 implements OrderState -> Equatable
+R 18:26 references OrderState -> Bool
+R 22:34 references OrderState::canMove -> OrderState
+R 22:49 references OrderState::canMove -> Bool
 R 36:26 implements OrderLine -> Equatable
+R 37:21 references OrderLine -> SKU (name-matched: Sources/Shop/Models.swift)
+R 38:26 references OrderLine -> Int
+R 39:29 references OrderLine -> Reservation (name-matched: Sources/Shop/Inventory.swift)
+R 43:27 references PaymentGateway::charge -> Money (name-matched: Sources/Shop/Models.swift)
+R 43:45 references PaymentGateway::charge -> String
+R 43:69 references PaymentGateway::charge -> String
+R 44:32 references PaymentGateway::refund -> String
+R 44:48 references PaymentGateway::refund -> Money (name-matched: Sources/Shop/Models.swift)
 R 47:27 implements FakeGateway -> PaymentGateway
+R 48:39 references FakeGateway -> String
+R 48:47 references FakeGateway -> Money (name-matched: Sources/Shop/Models.swift)
+R 49:30 references FakeGateway -> Money (name-matched: Sources/Shop/Models.swift)
+R 52:31 references FakeGateway::init -> Money (name-matched: Sources/Shop/Models.swift)
+R 56:34 references FakeGateway::charge -> Money (name-matched: Sources/Shop/Models.swift)
+R 56:52 references FakeGateway::charge -> String
+R 56:76 references FakeGateway::charge -> String
 R 58:19 calls FakeGateway::charge -> paymentDeclined (name-matched: Sources/Shop/Models.swift)
 R 62:9 calls FakeGateway::charge -> charges
+R 66:39 references FakeGateway::refund -> String
+R 66:55 references FakeGateway::refund -> Money (name-matched: Sources/Shop/Models.swift)
 R 67:29 calls FakeGateway::refund -> charges
 R 68:19 calls FakeGateway::refund -> paymentDeclined (name-matched: Sources/Shop/Models.swift)
 R 70:9 calls FakeGateway::refund -> charges
+R 75:24 references Order -> Int
+R 76:26 references Order -> String
+R 77:36 references Order -> OrderState
+R 78:37 references Order -> OrderLine
+R 79:36 references Order -> Quote (name-matched: Sources/Shop/Pricing.swift)
+R 80:42 references Order -> String
+R 81:28 references Order -> String
+R 82:36 references Order -> Inventory (name-matched: Sources/Shop/Inventory.swift)
+R 84:18 references Order::init -> Int
+R 84:33 references Order::init -> String
+R 84:52 references Order::init -> Inventory (name-matched: Sources/Shop/Inventory.swift)
+R 90:25 references Order -> Bool
+R 94:27 references Order -> Int
 R 95:9 calls Order -> reduce
+R 98:28 references Order::add -> SKU (name-matched: Sources/Shop/Models.swift)
+R 98:43 references Order::add -> Int
+R 98:57 references Order::add -> Date
 R 98:64 calls Order::add -> Date
 R 99:13 calls Order::add -> requireState
 R 100:19 calls Order::add -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
@@ -428,6 +635,7 @@ R 106:13 calls Order::add -> lines
 R 107:13 calls Order::add -> lines
 R 109:13 calls Order::add -> append
 R 109:26 calls Order::add -> OrderLine
+R 113:31 references Order::remove -> SKU (name-matched: Sources/Shop/Models.swift)
 R 114:13 calls Order::remove -> requireState
 R 115:19 calls Order::remove -> normalizeSKU (name-matched: Sources/Shop/Models.swift)
 R 116:27 calls Order::remove -> firstIndex
@@ -435,13 +643,19 @@ R 117:19 calls Order::remove -> unknownProduct (name-matched: Sources/Shop/Model
 R 119:9 calls Order::remove -> release (name-matched: Sources/Shop/Inventory.swift)
 R 119:27 calls Order::remove -> lines
 R 120:9 calls Order::remove -> remove
+R 123:37 references Order::basket -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
 R 124:13 calls Order::basket -> map
 R 125:13 calls Order::basket -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
 R 125:37 calls Order::basket -> product (name-matched: Sources/Shop/Inventory.swift)
+R 129:40 references Order::checkout -> PricingEngine (name-matched: Sources/Shop/Pricing.swift)
+R 129:63 references Order::checkout -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 129:86 references Order::checkout -> Quote (name-matched: Sources/Shop/Pricing.swift)
 R 133:13 calls Order::checkout -> move
 R 134:22 calls Order::checkout -> quote
 R 134:40 calls Order::checkout -> basket
 R 140:13 calls Order::reopen -> move
+R 144:38 references Order::pay -> PaymentGateway
+R 144:63 references Order::pay -> PricingEngine (name-matched: Sources/Shop/Pricing.swift)
 R 148:13 calls Order::pay -> requireState
 R 149:33 calls Order::pay -> charge
 R 151:17 calls Order::pay -> redeem (name-matched: Sources/Shop/Pricing.swift)
@@ -450,25 +664,53 @@ R 153:13 calls Order::pay -> move
 R 157:13 calls Order::ship -> requireState
 R 159:17 calls Order::ship -> commit (name-matched: Sources/Shop/Inventory.swift)
 R 161:13 calls Order::ship -> move
+R 164:41 references Order::cancel -> PaymentGateway
 R 166:23 calls Order::cancel -> refund
 R 169:13 calls Order::cancel -> release (name-matched: Sources/Shop/Inventory.swift)
+R 174:43 references Order::requireState -> OrderState
 R 176:19 calls Order::requireState -> orderClosed (name-matched: Sources/Shop/Models.swift)
+R 180:32 references Order::move -> OrderState
 R 181:15 calls Order::move -> canMove
 R 182:19 calls Order::move -> orderClosed (name-matched: Sources/Shop/Models.swift)
+R 191:27 references OrderBook -> Inventory (name-matched: Sources/Shop/Inventory.swift)
+R 192:25 references OrderBook -> PricingEngine (name-matched: Sources/Shop/Pricing.swift)
+R 193:25 references OrderBook -> PaymentGateway
+R 194:26 references OrderBook -> Int
+R 194:31 references OrderBook -> Order
+R 197:28 references OrderBook::init -> Inventory (name-matched: Sources/Shop/Inventory.swift)
+R 197:48 references OrderBook::init -> PricingEngine (name-matched: Sources/Shop/Pricing.swift)
+R 197:72 references OrderBook::init -> PaymentGateway
+R 203:36 references OrderBook::open -> String
+R 203:47 references OrderBook::open -> Order
 R 205:21 calls OrderBook::open -> Order
 R 206:9 calls OrderBook::open -> orders
+R 210:33 references OrderBook::order -> Int
+R 210:41 references OrderBook::order -> Order
 R 211:9 calls OrderBook::order -> orders
+R 214:34 references OrderBook::orders -> OrderState
+R 214:50 references OrderBook::orders -> Order
 R 215:9 calls OrderBook::orders -> sorted
 R 215:9 calls OrderBook::orders -> filter
+R 221:35 references OrderBook::complete -> Order
+R 221:50 references OrderBook::complete -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 221:79 references OrderBook::complete -> Quote (name-matched: Sources/Shop/Pricing.swift)
 R 222:25 calls OrderBook::complete -> checkout
 R 224:23 calls OrderBook::complete -> pay
 R 226:17 calls OrderBook::complete -> reopen
 R 229:13 calls OrderBook::complete -> ship
+R 233:47 references OrderBook::cancelStale -> Int
+R 233:61 references OrderBook::cancelStale -> Int
 R 235:22 calls OrderBook::cancelStale -> orders
 R 237:27 calls OrderBook::cancelStale -> cancel
+R 246:30 references OrderBook::revenue -> Money (name-matched: Sources/Shop/Models.swift)
 R 247:9 calls OrderBook::revenue -> sum (name-matched: Sources/Shop/Models.swift)
 R 247:13 calls OrderBook::revenue -> compactMap
 R 247:13 calls OrderBook::revenue -> orders
+R 250:36 references OrderBook::topProducts -> Int
+R 250:55 references OrderBook::topProducts -> SKU (name-matched: Sources/Shop/Models.swift)
+R 250:67 references OrderBook::topProducts -> Int
+R 251:21 references OrderBook::topProducts -> SKU (name-matched: Sources/Shop/Models.swift)
+R 251:26 references OrderBook::topProducts -> Int
 R 252:22 calls OrderBook::topProducts -> orders
 R 254:17 calls OrderBook::topProducts -> units
 R 257:16 calls OrderBook::topProducts -> map
@@ -476,15 +718,24 @@ R 257:16 calls OrderBook::topProducts -> prefix
 R 257:16 calls OrderBook::topProducts -> sorted
 R 257:16 calls OrderBook::topProducts -> map
 R 267:18 implements Orders -> Describable (name-matched: Sources/Shop/Models.swift)
+R 268:25 references Orders -> String
+R 272:35 references Order::detailLines -> String
 R 274:9 calls Order::detailLines -> append
 R 274:32 calls Order::detailLines -> map
 R 276:13 calls Order::detailLines -> append
 R 276:36 calls Order::detailLines -> map
 R 276:36 calls Order::detailLines -> split
 R 279:13 calls Order::detailLines -> append
+R 285:36 references renderReceipt -> Order
+R 285:50 references renderReceipt -> Int
+R 285:63 references renderReceipt -> String
 R 286:16 calls renderReceipt -> String
 R 287:12 calls renderReceipt -> joined
 R 287:13 calls renderReceipt -> detailLines
+R 292:40 references OrderBook::customers -> String
+R 292:56 references OrderBook::customers -> Int
+R 293:22 references OrderBook::customers -> String
+R 293:30 references OrderBook::customers -> Int
 R 295:26 calls OrderBook::customers -> orders
 R 296:17 calls OrderBook::customers -> counts
 R 299:16 calls OrderBook::customers -> sorted
@@ -567,41 +818,109 @@ S 288-296 method PricingEngine::explain
 S 298-300 method PricingEngine::bestRule
 R 10:1 imports Pricing -> Foundation
 R 12:27 implements BasketLine -> Hashable
+R 13:25 references BasketLine -> Product (name-matched: Sources/Shop/Models.swift)
+R 14:26 references BasketLine -> Int
+R 16:26 references BasketLine::init -> Product (name-matched: Sources/Shop/Models.swift)
+R 16:45 references BasketLine::init -> Int
+R 21:26 references BasketLine -> Money (name-matched: Sources/Shop/Models.swift)
 R 22:9 calls BasketLine -> times (name-matched: Sources/Shop/Models.swift)
 R 26:27 implements Adjustment -> Equatable
 R 26:38 implements Adjustment -> CustomStringConvertible
+R 27:23 references Adjustment -> String
+R 28:24 references Adjustment -> Money (name-matched: Sources/Shop/Models.swift)
+R 30:29 references Adjustment -> String
+R 36:16 references DiscountRule -> String
+R 37:27 references DiscountRule::isActive -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 37:43 references DiscountRule::isActive -> Bool
+R 38:31 references DiscountRule::discount -> BasketLine
+R 38:47 references DiscountRule::discount -> Money (name-matched: Sources/Shop/Models.swift)
+R 42:34 references DiscountRule::isActive -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 42:50 references DiscountRule::isActive -> Bool
 R 47:35 implements PercentOffCategory -> DiscountRule
+R 48:26 references PercentOffCategory -> Category (name-matched: Sources/Shop/Models.swift)
+R 49:22 references PercentOffCategory -> Double
+R 51:23 references PercentOffCategory -> String
 R 52:12 calls PercentOffCategory -> Int
+R 55:38 references PercentOffCategory::discount -> BasketLine
+R 55:54 references PercentOffCategory::discount -> Money (name-matched: Sources/Shop/Models.swift)
 R 56:24 calls PercentOffCategory::discount -> filter
 R 57:16 calls PercentOffCategory::discount -> sum (name-matched: Sources/Shop/Models.swift)
 R 57:20 calls PercentOffCategory::discount -> map
 R 57:43 calls PercentOffCategory::discount -> percent (name-matched: Sources/Shop/Models.swift)
 R 61:25 implements BuyXGetY -> DiscountRule
+R 62:21 references BuyXGetY -> SKU (name-matched: Sources/Shop/Models.swift)
+R 63:21 references BuyXGetY -> Int
+R 64:22 references BuyXGetY -> Int
+R 66:23 references BuyXGetY -> String
+R 70:38 references BuyXGetY::discount -> BasketLine
+R 70:54 references BuyXGetY::discount -> Money (name-matched: Sources/Shop/Models.swift)
 R 71:26 calls BuyXGetY::discount -> first
 R 75:16 calls BuyXGetY::discount -> times (name-matched: Sources/Shop/Models.swift)
 R 79:29 implements SeasonalSale -> DiscountRule
+R 80:23 references SeasonalSale -> String
+R 81:22 references SeasonalSale -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 82:23 references SeasonalSale -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 83:22 references SeasonalSale -> Double
+R 85:34 references SeasonalSale::isActive -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 85:50 references SeasonalSale::isActive -> Bool
+R 89:38 references SeasonalSale::discount -> BasketLine
+R 89:54 references SeasonalSale::discount -> Money (name-matched: Sources/Shop/Models.swift)
 R 90:9 calls SeasonalSale::discount -> percent (name-matched: Sources/Shop/Models.swift)
 R 90:9 calls SeasonalSale::discount -> sum (name-matched: Sources/Shop/Models.swift)
 R 90:13 calls SeasonalSale::discount -> map
 R 94:34 implements ThresholdDiscount -> DiscountRule
+R 95:25 references ThresholdDiscount -> Money (name-matched: Sources/Shop/Models.swift)
+R 96:21 references ThresholdDiscount -> Money (name-matched: Sources/Shop/Models.swift)
+R 98:23 references ThresholdDiscount -> String
+R 102:38 references ThresholdDiscount::discount -> BasketLine
+R 102:54 references ThresholdDiscount::discount -> Money (name-matched: Sources/Shop/Models.swift)
 R 103:9 calls ThresholdDiscount::discount -> sum (name-matched: Sources/Shop/Models.swift)
 R 103:13 calls ThresholdDiscount::discount -> map
+R 108:22 references Coupon -> String
+R 109:22 references Coupon -> DiscountRule
+R 110:25 references Coupon -> Int
+R 111:35 references Coupon -> Int
+R 113:23 references Coupon::init -> String
+R 113:37 references Coupon::init -> DiscountRule
+R 113:60 references Coupon::init -> Int
 R 114:21 calls Coupon::init -> uppercased
+R 119:29 references Coupon -> Bool
+R 123:29 references Coupon::redeem -> Bool
 R 132:22 implements Quote -> CustomStringConvertible
+R 133:24 references Quote -> BasketLine
+R 134:30 references Quote -> Adjustment
+R 135:21 references Quote -> Money (name-matched: Sources/Shop/Models.swift)
+R 137:26 references Quote -> Money (name-matched: Sources/Shop/Models.swift)
 R 138:9 calls Quote -> sum (name-matched: Sources/Shop/Models.swift)
 R 138:13 calls Quote -> map
+R 141:31 references Quote -> Money (name-matched: Sources/Shop/Models.swift)
 R 142:9 calls Quote -> sum (name-matched: Sources/Shop/Models.swift)
 R 142:13 calls Quote -> map
+R 145:23 references Quote -> Money (name-matched: Sources/Shop/Models.swift)
+R 150:29 references Quote -> String
 R 151:19 calls Quote -> map
 R 154:9 calls Quote -> append
 R 154:32 calls Quote -> map
 R 155:9 calls Quote -> append
 R 156:9 calls Quote -> append
 R 157:16 calls Quote -> joined
+R 162:37 references PricingEngine -> DiscountRule
+R 163:27 references PricingEngine -> String
+R 163:35 references PricingEngine -> Coupon
+R 164:33 references PricingEngine -> Double
+R 166:25 references PricingEngine::init -> DiscountRule
+R 170:29 references PricingEngine::add -> DiscountRule
 R 171:9 calls PricingEngine::add -> append
+R 174:37 references PricingEngine::addCoupon -> Coupon
 R 175:9 calls PricingEngine::addCoupon -> coupons
+R 178:32 references PricingEngine::coupon -> String
+R 178:43 references PricingEngine::coupon -> Coupon
 R 179:9 calls PricingEngine::coupon -> coupons
 R 179:17 calls PricingEngine::coupon -> uppercased
+R 182:33 references PricingEngine::quote -> BasketLine
+R 182:54 references PricingEngine::quote -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 182:79 references PricingEngine::quote -> String
+R 182:97 references PricingEngine::quote -> Quote
 R 183:27 calls PricingEngine::quote -> compactMap
 R 183:27 calls PricingEngine::quote -> activeRules
 R 184:13 calls PricingEngine::quote -> adjustment
@@ -614,14 +933,26 @@ R 190:49 calls PricingEngine::quote -> sum (name-matched: Sources/Shop/Models.sw
 R 190:53 calls PricingEngine::quote -> map
 R 191:16 calls PricingEngine::quote -> Quote
 R 191:62 calls PricingEngine::quote -> tax
+R 194:37 references PricingEngine::activeRules -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 194:54 references PricingEngine::activeRules -> DiscountRule
 R 195:9 calls PricingEngine::activeRules -> filter
 R 195:32 calls PricingEngine::activeRules -> isActive
+R 198:37 references PricingEngine::adjustment -> DiscountRule
+R 198:59 references PricingEngine::adjustment -> BasketLine
+R 198:75 references PricingEngine::adjustment -> Adjustment
 R 199:22 calls PricingEngine::adjustment -> discount
 R 203:16 calls PricingEngine::adjustment -> Adjustment
+R 208:38 references PricingEngine::cap -> Adjustment
+R 208:61 references PricingEngine::cap -> Money (name-matched: Sources/Shop/Models.swift)
+R 208:72 references PricingEngine::cap -> Adjustment
 R 209:22 calls PricingEngine::cap -> percent (name-matched: Sources/Shop/Models.swift)
+R 210:20 references PricingEngine::cap -> Adjustment
 R 215:26 calls PricingEngine::cap -> clamped (name-matched: Sources/Shop/Models.swift)
 R 216:13 calls PricingEngine::cap -> append
 R 216:25 calls PricingEngine::cap -> Adjustment
+R 224:33 references PricingEngine::tax -> BasketLine
+R 224:66 references PricingEngine::tax -> Adjustment
+R 224:82 references PricingEngine::tax -> Money (name-matched: Sources/Shop/Models.swift)
 R 225:24 calls PricingEngine::tax -> sum (name-matched: Sources/Shop/Models.swift)
 R 225:28 calls PricingEngine::tax -> map
 R 229:24 calls PricingEngine::tax -> sum (name-matched: Sources/Shop/Models.swift)
@@ -637,6 +968,8 @@ R 233:20 calls PricingEngine::tax -> percent (name-matched: Sources/Shop/Models.
 R 233:20 calls PricingEngine::tax -> Money (name-matched: Sources/Shop/Models.swift)
 R 240:29 implements RuleParseError -> Error
 R 240:36 implements RuleParseError -> Equatable
+R 246:31 references parseRule -> String
+R 246:49 references parseRule -> DiscountRule
 R 247:17 calls parseRule -> map
 R 247:17 calls parseRule -> split
 R 249:15 calls parseRule -> missingField
@@ -661,14 +994,25 @@ R 263:98 calls parseRule -> words
 R 264:19 calls parseRule -> missingField
 R 266:16 calls parseRule -> ThresholdDiscount
 R 268:15 calls parseRule -> unknownKind
+R 272:32 references parseRules -> String
+R 272:52 references parseRules -> DiscountRule
+R 272:76 references parseRules -> String
+R 273:17 references parseRules -> DiscountRule
+R 274:18 references parseRules -> String
 R 275:17 calls parseRules -> split
 R 277:13 calls parseRules -> append
 R 277:30 calls parseRules -> parseRule
 R 277:40 calls parseRules -> String
 R 279:13 calls parseRules -> append
+R 288:35 references PricingEngine::explain -> BasketLine
+R 288:56 references PricingEngine::explain -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 288:73 references PricingEngine::explain -> String
 R 289:9 calls PricingEngine::explain -> map
 R 290:19 calls PricingEngine::explain -> isActive
 R 293:25 calls PricingEngine::explain -> discount
+R 298:38 references PricingEngine::bestRule -> BasketLine
+R 298:59 references PricingEngine::bestRule -> BusinessDay (name-matched: Sources/Shop/Models.swift)
+R 298:75 references PricingEngine::bestRule -> DiscountRule
 R 299:9 calls PricingEngine::bestRule -> max
 R 299:9 calls PricingEngine::bestRule -> activeRules
 R 299:48 calls PricingEngine::bestRule -> discount
@@ -722,10 +1066,15 @@ S 296-296 constant options
 R 11:1 imports main -> Foundation
 R 12:1 imports main -> Shop
 R 16:16 implements ExitCode -> Int32
+R 25:20 references Options -> String
 R 26:15 calls Options -> BusinessDay (name-matched: Sources/Shop/Models.swift)
 R 26:33 calls Options -> Date
+R 28:21 references Options -> String
 R 31:20 implements UsageError -> Error
 R 31:27 implements UsageError -> CustomStringConvertible
+R 32:22 references UsageError -> String
+R 35:28 references parseOptions -> String
+R 35:47 references parseOptions -> Options
 R 36:19 calls parseOptions -> Options
 R 37:16 calls parseOptions -> dropFirst
 R 38:34 calls parseOptions -> hasPrefix
@@ -738,7 +1087,10 @@ R 55:19 calls parseOptions -> UsageError
 R 59:15 calls parseOptions -> UsageError
 R 62:25 calls parseOptions -> Array
 R 62:31 calls parseOptions -> dropFirst
+R 66:23 references readFile -> String
+R 66:41 references readFile -> String
 R 67:9 calls readFile -> String
+R 70:22 references warn -> String
 R 71:5 calls warn -> write
 R 71:36 calls warn -> Data
 R 77:21 calls ShopApp -> Inventory (name-matched: Sources/Shop/Inventory.swift)
@@ -746,7 +1098,9 @@ R 78:19 calls ShopApp -> PricingEngine (name-matched: Sources/Shop/Pricing.swift
 R 79:19 calls ShopApp -> FakeGateway (name-matched: Sources/Shop/Orders.swift)
 R 79:45 calls ShopApp -> Money (name-matched: Sources/Shop/Models.swift)
 R 80:20 calls ShopApp -> LowStockLog (name-matched: Sources/Shop/Inventory.swift)
+R 81:18 references ShopApp -> Options
 R 82:21 calls ShopApp -> OrderBook (name-matched: Sources/Shop/Orders.swift)
+R 84:19 references ShopApp::init -> Options
 R 90:34 calls ShopApp::load -> importCSV (name-matched: Sources/Shop/Inventory.swift)
 R 90:58 calls ShopApp::load -> readFile
 R 91:9 calls ShopApp::load -> forEach
@@ -760,13 +1114,19 @@ R 100:27 calls ShopApp::load -> Coupon (name-matched: Sources/Shop/Pricing.swift
 R 100:57 calls ShopApp::load -> ThresholdDiscount (name-matched: Sources/Shop/Pricing.swift)
 R 100:84 calls ShopApp::load -> Money (name-matched: Sources/Shop/Models.swift)
 R 100:109 calls ShopApp::load -> Money (name-matched: Sources/Shop/Models.swift)
+R 103:25 references ShopApp::run -> ExitCode
 R 105:17 calls ShopApp::run -> load
 R 106:30 calls ShopApp::run -> dispatch
+R 107:30 references ShopApp::run -> ShopError (name-matched: Sources/Shop/Models.swift)
 R 108:13 calls ShopApp::run -> warn
 R 109:20 calls ShopApp::run -> ExitCode
+R 110:30 references ShopApp::run -> UsageError
 R 111:13 calls ShopApp::run -> warn
 R 112:13 calls ShopApp::run -> printUsage
 R 115:13 calls ShopApp::run -> warn
+R 120:30 references ShopApp::dispatch -> String
+R 120:47 references ShopApp::dispatch -> String
+R 120:72 references ShopApp::dispatch -> ExitCode
 R 123:20 calls ShopApp::dispatch -> search
 R 123:27 calls ShopApp::dispatch -> joined
 R 125:24 calls ShopApp::dispatch -> show
@@ -789,10 +1149,14 @@ R 144:13 calls ShopApp::dispatch -> print
 R 144:19 calls ShopApp::dispatch -> exportCSV (name-matched: Sources/Shop/Inventory.swift)
 R 147:13 calls ShopApp::dispatch -> print
 R 150:19 calls ShopApp::dispatch -> UsageError
+R 156:26 references ShopApp::search -> String
+R 156:37 references ShopApp::search -> ExitCode
 R 157:24 calls ShopApp::search -> search
 R 159:29 calls ShopApp::search -> level (name-matched: Sources/Shop/Inventory.swift)
 R 160:13 calls ShopApp::search -> print
 R 162:9 calls ShopApp::search -> print
+R 166:22 references ShopApp::show -> String
+R 166:40 references ShopApp::show -> ExitCode
 R 167:27 calls ShopApp::show -> product (name-matched: Sources/Shop/Inventory.swift)
 R 168:9 calls ShopApp::show -> forEach
 R 168:9 calls ShopApp::show -> detailLines (name-matched: Sources/Shop/Models.swift)
@@ -800,9 +1164,14 @@ R 168:41 calls ShopApp::show -> print
 R 169:25 calls ShopApp::show -> suffix
 R 169:25 calls ShopApp::show -> movements (name-matched: Sources/Shop/Inventory.swift)
 R 170:13 calls ShopApp::show -> print
+R 175:25 references ShopApp::quote -> String
+R 175:44 references ShopApp::quote -> ExitCode
 R 176:25 calls ShopApp::quote -> parseItems
 R 177:22 calls ShopApp::quote -> quote
 R 178:9 calls ShopApp::quote -> print
+R 182:24 references ShopApp::buy -> String
+R 182:40 references ShopApp::buy -> String
+R 182:65 references ShopApp::buy -> ExitCode
 R 183:21 calls ShopApp::buy -> open (name-matched: Sources/Shop/Orders.swift)
 R 184:36 calls ShopApp::buy -> parseItemPairs
 R 185:17 calls ShopApp::buy -> add (name-matched: Sources/Shop/Orders.swift)
@@ -817,17 +1186,21 @@ R 189:15 calls ShopApp::buy -> renderReceipt (name-matched: Sources/Shop/Orders.
 R 190:9 calls ShopApp::buy -> forEach
 R 190:9 calls ShopApp::buy -> drain (name-matched: Sources/Shop/Inventory.swift)
 R 190:36 calls ShopApp::buy -> print
+R 194:30 references ShopApp::restock -> ExitCode
 R 195:25 calls ShopApp::restock -> applyRestockPlan (name-matched: Sources/Shop/Inventory.swift)
 R 196:9 calls ShopApp::restock -> print
 R 197:9 calls ShopApp::restock -> forEach
 R 197:9 calls ShopApp::restock -> drain (name-matched: Sources/Shop/Inventory.swift)
 R 197:36 calls ShopApp::restock -> print
+R 201:32 references ShopApp::explainRules -> String
+R 201:44 references ShopApp::explainRules -> ExitCode
 R 202:27 calls ShopApp::explainRules -> parseItems
 R 203:9 calls ShopApp::explainRules -> forEach
 R 203:9 calls ShopApp::explainRules -> explain (name-matched: Sources/Shop/Pricing.swift)
 R 203:59 calls ShopApp::explainRules -> print
 R 204:23 calls ShopApp::explainRules -> bestRule (name-matched: Sources/Shop/Pricing.swift)
 R 205:13 calls ShopApp::explainRules -> print
+R 210:22 references ShopApp::report -> ExitCode
 R 211:9 calls ShopApp::report -> print
 R 211:31 calls ShopApp::report -> stockValue (name-matched: Sources/Shop/Inventory.swift)
 R 212:9 calls ShopApp::report -> print
@@ -840,16 +1213,26 @@ R 218:13 calls ShopApp::report -> print
 R 220:34 calls ShopApp::report -> sorted
 R 220:34 calls ShopApp::report -> categories (name-matched: Sources/Shop/Inventory.swift)
 R 221:13 calls ShopApp::report -> print
+R 226:29 references ShopApp::listCustomers -> ExitCode
 R 227:25 calls ShopApp::listCustomers -> customers (name-matched: Sources/Shop/Orders.swift)
 R 228:9 calls ShopApp::listCustomers -> forEach
 R 228:29 calls ShopApp::listCustomers -> print
 R 229:9 calls ShopApp::listCustomers -> print
+R 233:32 references ShopApp::cancelStale -> String
+R 233:49 references ShopApp::cancelStale -> ExitCode
 R 234:28 calls ShopApp::cancelStale -> Int
 R 235:13 calls ShopApp::cancelStale -> warn
 R 238:31 calls ShopApp::cancelStale -> cancelStale
 R 239:9 calls ShopApp::cancelStale -> print
+R 245:28 references ShopApp::argument -> String
+R 245:46 references ShopApp::argument -> Int
+R 245:59 references ShopApp::argument -> String
+R 245:77 references ShopApp::argument -> String
 R 247:19 calls ShopApp::argument -> UsageError
 R 249:16 calls ShopApp::argument -> args
+R 254:35 references ShopApp::parseItemPairs -> String
+R 254:56 references ShopApp::parseItemPairs -> SKU (name-matched: Sources/Shop/Models.swift)
+R 254:61 references ShopApp::parseItemPairs -> Int
 R 255:9 calls ShopApp::parseItemPairs -> map
 R 255:13 calls ShopApp::parseItemPairs -> filter
 R 256:25 calls ShopApp::parseItemPairs -> split
@@ -861,6 +1244,8 @@ R 259:23 calls ShopApp::parseItemPairs -> invalidSKU (name-matched: Sources/Shop
 R 261:47 calls ShopApp::parseItemPairs -> Int
 R 261:51 calls ShopApp::parseItemPairs -> parts
 R 262:26 calls ShopApp::parseItemPairs -> max
+R 266:31 references ShopApp::parseItems -> String
+R 266:51 references ShopApp::parseItems -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
 R 267:9 calls ShopApp::parseItems -> map
 R 267:13 calls ShopApp::parseItems -> parseItemPairs
 R 268:13 calls ShopApp::parseItems -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
@@ -868,6 +1253,7 @@ R 268:37 calls ShopApp::parseItems -> product (name-matched: Sources/Shop/Invent
 R 288:5 calls printUsage -> warn
 R 289:5 calls printUsage -> forEach
 R 289:24 calls printUsage -> warn
+R 294:15 references main -> ExitCode
 R 296:23 calls main -> parseOptions
 R 297:16 calls main -> run
 R 297:22 calls main -> ShopApp

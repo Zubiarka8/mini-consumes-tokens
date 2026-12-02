@@ -20,6 +20,8 @@ use mct_core::{
 mod details;
 
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
+use std::collections::HashSet;
+
 use tree_sitter::{Language, Node};
 
 pub struct CParser;
@@ -55,6 +57,7 @@ pub fn parse_with(
         source: &file.contents,
         out: ParseBuilder::new(),
         extension,
+        locals: HashSet::new(),
     };
     let module = walker.out.push_symbol(
         module_name(&file.relative_path, suffixes),
@@ -96,6 +99,9 @@ pub struct Walker<'a> {
     pub source: &'a str,
     pub out: ParseBuilder,
     extension: Option<Extension>,
+    /// Parameter and local names of the function being walked: a value
+    /// read under one of these names is not a use of a global.
+    locals: HashSet<&'a str>,
 }
 
 impl<'a> Walker<'a> {
@@ -131,6 +137,14 @@ impl<'a> Walker<'a> {
             "call_expression" => {
                 self.call(node, ctx);
                 self.visit_children(node, ctx, depth);
+            }
+            "type_identifier" => self.reference(node, ctx),
+            "identifier"
+                if is_value(node)
+                    && !self.locals.contains(self.text(node))
+                    && !BUILTIN_VALUES.contains(&self.text(node)) =>
+            {
+                self.reference(node, ctx);
             }
             _ => self.visit_children(node, ctx, depth),
         }
@@ -186,14 +200,62 @@ impl<'a> Walker<'a> {
             self.out
                 .push_detail(details::function_detail(node, declarator, id, self.source));
         }
+        let inner = Ctx {
+            owner: id,
+            local: true,
+            parent: None,
+        };
+        self.signature_types(node, inner, depth);
         if let Some(body) = node.child_by_field_name("body") {
-            let inner = Ctx {
-                owner: id,
-                local: true,
-                parent: None,
-            };
-            self.visit_children(body, inner, depth + 1);
+            self.visit_body(node, body, inner, depth);
         }
+    }
+
+    /// Walks a function or method `body` with the parameters and locals
+    /// `scope` declares known, so reading one is not a use of a global.
+    pub fn visit_body(&mut self, scope: Node<'a>, body: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+        let mut locals = HashSet::new();
+        collect_locals(scope, self.source, &mut locals, depth);
+        let outer = std::mem::replace(&mut self.locals, locals);
+        self.visit_children(body, ctx, depth + 1);
+        self.locals = outer;
+    }
+
+    /// The types a function definition writes in its return type and
+    /// parameters, as references from the function.
+    fn signature_types(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+        if let Some(ty) = node.child_by_field_name("type") {
+            self.visit(ty, ctx, depth + 1);
+        }
+        let mut declarator = node.child_by_field_name("declarator");
+        while let Some(d) = declarator {
+            if d.kind() == "function_declarator" {
+                break;
+            }
+            declarator = d.child_by_field_name("declarator");
+        }
+        let Some(parameters) = declarator.and_then(|d| d.child_by_field_name("parameters")) else {
+            return;
+        };
+        let mut cursor = parameters.walk();
+        let types: Vec<Node<'a>> = parameters
+            .named_children(&mut cursor)
+            .filter_map(|p| p.child_by_field_name("type"))
+            .collect();
+        for ty in types {
+            self.visit(ty, ctx, depth + 1);
+        }
+    }
+
+    /// A name used as a type or as a value (`handler = on_event`): a
+    /// `References` from the enclosing function or module.
+    fn reference(&mut self, node: Node, ctx: Ctx) {
+        self.out.push_relation(
+            ctx.owner,
+            RelationKind::References,
+            self.text(node).to_string(),
+            location(node),
+        );
     }
 
     /// A file-scope `declaration`: prototypes, variables, and any struct,
@@ -248,7 +310,7 @@ impl<'a> Walker<'a> {
             match ty.kind() {
                 "struct_specifier" | "union_specifier" => self.record_type(ty, alias, ctx, depth),
                 "enum_specifier" => self.enum_type(ty, alias, ctx, depth),
-                _ => {}
+                _ => self.visit(ty, ctx, depth + 1),
             }
         }
         for name in names {
@@ -265,6 +327,10 @@ impl<'a> Walker<'a> {
     /// Without a tag it takes `alias`, the name of the `typedef` around it.
     fn record_type(&mut self, node: Node<'a>, alias: Option<&'a str>, ctx: Ctx<'a>, depth: u32) {
         let Some(body) = node.child_by_field_name("body") else {
+            // `struct point *p`: a use of the type, not a definition.
+            if let Some(tag) = node.child_by_field_name("name") {
+                self.reference(tag, ctx);
+            }
             return;
         };
         let tag = node.child_by_field_name("name").map(|n| self.text(n));
@@ -364,6 +430,57 @@ impl<'a> Walker<'a> {
             self.text(name).to_string(),
             location(node),
         );
+    }
+}
+
+/// The names a function or method definition declares for itself:
+/// parameters and every local declaration in its body.
+fn collect_locals<'a>(node: Node, source: &'a str, out: &mut HashSet<&'a str>, depth: u32) {
+    if depth >= MAX_TRAVERSAL_DEPTH {
+        return;
+    }
+    if matches!(node.kind(), "parameter_declaration" | "declaration") {
+        let mut cursor = node.walk();
+        for declarator in node.children_by_field_name("declarator", &mut cursor) {
+            if let Some(name) = declarator_name(declarator) {
+                out.insert(name.utf8_text(source.as_bytes()).unwrap_or_default());
+            }
+        }
+    }
+    let mut cursor = node.walk();
+    let children: Vec<Node> = node.named_children(&mut cursor).collect();
+    if node.kind() == "method_parameter" {
+        // Objective-C `name:(Type)param`: the parameter is the last name.
+        if let Some(name) = children.iter().rev().find(|c| c.kind() == "identifier") {
+            out.insert(name.utf8_text(source.as_bytes()).unwrap_or_default());
+        }
+    }
+    for child in children {
+        collect_locals(child, source, out, depth + 1);
+    }
+}
+
+/// Names the grammars parse as identifiers but that never name a declared
+/// function or global (Objective-C `self`, `nil`, `YES`).
+const BUILTIN_VALUES: &[&str] = &["self", "super", "nil", "Nil", "YES", "NO", "NULL"];
+
+/// An identifier read as a value that may name a function or global: an
+/// initializer, the right side of an assignment, an argument or a returned
+/// value. A callee is a `Calls` instead, and a declared name is no use.
+fn is_value(node: Node) -> bool {
+    let Some(parent) = node.parent() else {
+        return false;
+    };
+    let field = |name: &str| {
+        parent
+            .child_by_field_name(name)
+            .is_some_and(|c| c.id() == node.id())
+    };
+    match parent.kind() {
+        "init_declarator" => field("value"),
+        "assignment_expression" => field("right"),
+        "argument_list" | "return_statement" | "initializer_list" => true,
+        _ => false,
     }
 }
 

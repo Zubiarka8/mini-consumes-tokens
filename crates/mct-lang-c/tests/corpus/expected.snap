@@ -1,4 +1,4 @@
-# language=c files=5 symbols=232 relations=322 name_matched_across_files=62
+# language=c files=5 symbols=232 relations=566 name_matched_across_files=87
 
 == src/arena.c (346 lines)
 S 1-346 module arena
@@ -60,41 +60,91 @@ R 12:1 imports arena -> stdint.h
 R 13:1 imports arena -> stdlib.h
 R 14:1 imports arena -> string.h
 R 15:1 imports arena -> kv.h
+R 22:12 references arena -> arena_block
+R 29:5 references arena -> arena_block
+R 48:8 references block_new -> arena_block
+R 50:5 references block_new -> arena_block
 R 50:26 calls block_new -> malloc
+R 62:19 references block_size_for -> ARENA_MIN_BLOCK
+R 69:8 references arena_create -> arena
+R 71:12 references arena_create -> arena
 R 71:23 calls arena_create -> calloc
+R 71:47 references arena_create -> arena
 R 75:15 calls arena_create -> block_new
+R 75:25 references arena_create -> ARENA_MIN_BLOCK
 R 77:9 calls arena_create -> free
+R 91:12 references arena_get_limit -> arena_limit
+R 94:44 references arena_grow -> arena
 R 96:19 calls arena_grow -> block_size_for
+R 98:16 references arena_grow -> ARENA_TOO_LARGE
+R 100:5 references arena_grow -> arena_block
 R 100:26 calls arena_grow -> block_new
+R 102:16 references arena_grow -> ARENA_NO_MEMORY
+R 107:12 references arena_grow -> ARENA_OK
+R 110:26 references arena_alloc -> arena
 R 112:22 calls arena_alloc -> ALIGN_UP
+R 112:37 references arena_alloc -> ARENA_ALIGN
+R 113:5 references arena_alloc -> arena_block
 R 115:13 calls arena_alloc -> arena_grow
+R 129:27 references arena_zalloc -> arena
 R 131:17 calls arena_zalloc -> arena_alloc
 R 133:9 calls arena_zalloc -> memset
+R 138:25 references arena_copy -> arena
 R 140:17 calls arena_copy -> arena_alloc
 R 142:9 calls arena_copy -> memcpy
+R 147:28 references arena_strndup -> arena
 R 149:17 calls arena_strndup -> arena_alloc
 R 153:5 calls arena_strndup -> memcpy
+R 158:27 references arena_strdup -> arena
 R 160:12 calls arena_strdup -> arena_strndup
 R 160:34 calls arena_strdup -> strlen
+R 163:27 references arena_concat -> arena
 R 165:16 calls arena_concat -> strlen
 R 166:16 calls arena_concat -> strlen
 R 167:17 calls arena_concat -> arena_alloc
 R 171:5 calls arena_concat -> memcpy
 R 172:5 calls arena_concat -> memcpy
+R 177:25 references arena_reset -> arena
+R 179:5 references arena_reset -> arena_block
+R 181:9 references arena_reset -> arena_block
 R 182:9 calls arena_reset -> free
+R 193:27 references arena_destroy -> arena
+R 198:5 references arena_destroy -> arena_block
+R 200:9 references arena_destroy -> arena_block
 R 201:9 calls arena_destroy -> free
 R 204:5 calls arena_destroy -> free
+R 207:32 references arena_used -> arena
+R 212:32 references arena_peak -> arena
+R 217:34 references arena_blocks -> arena
+R 224:1 references sv_from -> str_view
+R 226:5 references sv_from -> str_view
 R 226:44 calls sv_from -> strlen
+R 230:1 references sv_slice -> str_view
+R 230:19 references sv_slice -> str_view
+R 238:5 references sv_slice -> str_view
+R 242:14 references sv_equal -> str_view
+R 242:26 references sv_equal -> str_view
 R 244:45 calls sv_equal -> memcmp
+R 247:20 references sv_starts_with -> str_view
 R 249:16 calls sv_starts_with -> strlen
 R 250:29 calls sv_starts_with -> memcmp
+R 258:1 references sv_trim -> str_view
+R 258:18 references sv_trim -> str_view
 R 262:27 calls sv_trim -> is_space
 R 265:27 calls sv_trim -> is_space
 R 268:12 calls sv_trim -> sv_slice
+R 271:14 references sv_find -> str_view
+R 281:19 references sv_split_once -> str_view
+R 281:44 references sv_split_once -> str_view
+R 281:60 references sv_split_once -> str_view
 R 283:15 calls sv_split_once -> sv_find
 R 287:13 calls sv_split_once -> sv_slice
 R 288:14 calls sv_split_once -> sv_slice
+R 292:25 references sv_to_cstr -> arena
+R 292:35 references sv_to_cstr -> str_view
 R 294:12 calls sv_to_cstr -> arena_strndup
+R 297:18 references sv_parse_u64 -> str_view
+R 333:34 references arena_describe -> arena
 R 338:19 calls arena_describe -> arena_used
 R 339:19 calls arena_describe -> arena_peak
 R 340:21 calls arena_describe -> arena_blocks
@@ -143,16 +193,23 @@ R 10:1 imports codec -> stdio.h
 R 11:1 imports codec -> stdlib.h
 R 12:1 imports codec -> string.h
 R 13:1 imports codec -> kv.h
+R 43:27 references buffer_reserve -> buffer
 R 52:18 calls buffer_reserve -> realloc
+R 61:19 references buffer_append -> buffer
 R 63:9 calls buffer_append -> buffer_reserve
 R 66:5 calls buffer_append -> memcpy
+R 72:23 references buffer_append_str -> buffer
 R 74:12 calls buffer_append_str -> buffer_append
 R 74:35 calls buffer_append_str -> strlen
+R 77:24 references buffer_append_char -> buffer
 R 79:12 calls buffer_append_char -> buffer_append
+R 82:23 references buffer_append_u64 -> buffer
 R 85:13 calls buffer_append_u64 -> snprintf
 R 89:12 calls buffer_append_u64 -> buffer_append
+R 92:18 references buffer_free -> buffer
 R 94:5 calls buffer_free -> free
 R 102:18 calls key_is_valid -> strlen
+R 115:25 references escape_value -> buffer
 R 122:18 calls escape_value -> buffer_append_str
 R 125:18 calls escape_value -> buffer_append_str
 R 128:18 calls escape_value -> buffer_append_str
@@ -160,10 +217,13 @@ R 132:44 calls escape_value -> HEX_DIGIT
 R 132:63 calls escape_value -> HEX_DIGIT
 R 133:22 calls escape_value -> buffer_append
 R 135:22 calls escape_value -> buffer_append_char
+R 159:27 references unescape_value -> buffer
 R 164:17 calls unescape_value -> buffer_append_char
 R 186:22 calls unescape_value -> hex_value
 R 187:22 calls unescape_value -> hex_value
 R 198:13 calls unescape_value -> buffer_append_char
+R 205:15 references encode_op -> buffer
+R 205:41 references encode_op -> op
 R 207:36 calls encode_op -> key_is_valid
 R 210:5 calls encode_op -> buffer_append_str
 R 211:5 calls encode_op -> buffer_append_char
@@ -177,6 +237,9 @@ R 224:9 calls encode_op -> buffer_append_u64
 R 229:12 calls encode_op -> buffer_append_char
 R 235:13 calls op_kind_from -> strlen
 R 235:43 calls op_kind_from -> memcmp
+R 239:12 references op_kind_from -> OP_INVALID
+R 252:22 references decode_op -> arena (name-matched: src/arena.c)
+R 252:73 references decode_op -> op
 R 256:24 calls decode_op -> next_word
 R 257:5 calls decode_op -> memset
 R 258:17 calls decode_op -> op_kind_from
@@ -187,11 +250,16 @@ R 275:12 calls decode_op -> next_word
 R 277:10 calls decode_op -> sv_parse_u64 (name-matched: src/arena.c)
 R 277:23 calls decode_op -> sv_slice (name-matched: src/arena.c)
 R 277:32 calls decode_op -> sv_from (name-matched: src/arena.c)
+R 285:5 references decode_op -> buffer
 R 286:26 calls decode_op -> unescape_value
 R 287:9 calls decode_op -> buffer_free
 R 291:9 calls decode_op -> buffer_free
 R 294:18 calls decode_op -> arena_copy (name-matched: src/arena.c)
 R 296:5 calls decode_op -> buffer_free
+R 300:19 references encode_record -> buffer
+R 300:45 references encode_record -> record (name-matched: src/table.c)
+R 302:12 references encode_record -> op
+R 302:22 references encode_record -> OP_SET
 R 303:12 calls encode_record -> encode_op
 
 == src/journal.c (310 lines)
@@ -244,88 +312,144 @@ R 11:1 imports journal -> stdio.h
 R 12:1 imports journal -> stdlib.h
 R 13:1 imports journal -> string.h
 R 14:1 imports journal -> kv.h
+R 21:5 references journal -> FILE
+R 39:8 references journal -> journal_logger
+R 40:40 references journal -> JOURNAL_OK
+R 42:25 references journal_set_logger -> journal_logger
 R 50:9 calls journal_log -> logger
 R 57:5 calls fail -> journal_log
+R 63:12 references journal_last_error -> last_error
+R 66:24 references write_magic -> FILE
 R 68:12 calls write_magic -> fputs
+R 71:24 references check_magic -> FILE
 R 74:9 calls check_magic -> fgets
 R 75:16 calls check_magic -> feof
 R 77:12 calls check_magic -> strcmp
+R 80:8 references journal_open -> journal
+R 82:12 references journal_open -> journal
 R 82:25 calls journal_open -> calloc
+R 82:49 references journal_open -> journal
 R 86:15 calls journal_open -> malloc
 R 86:22 calls journal_open -> strlen
 R 88:9 calls journal_open -> free
 R 91:5 calls journal_open -> strcpy
 R 93:15 calls journal_open -> fopen
 R 95:9 calls journal_open -> fail
+R 95:14 references journal_open -> JOURNAL_IO
 R 95:26 calls journal_open -> strerror
+R 95:35 references journal_open -> errno
 R 96:9 calls journal_open -> free
 R 97:9 calls journal_open -> free
+R 103:27 references journal_close -> journal
 R 109:9 calls journal_close -> fflush
 R 110:9 calls journal_close -> fclose
 R 112:5 calls journal_close -> free
 R 113:5 calls journal_close -> free
+R 116:25 references journal_sync -> journal
 R 121:9 calls journal_sync -> fflush
 R 122:16 calls journal_sync -> fail
+R 122:21 references journal_sync -> JOURNAL_IO
+R 128:27 references journal_append -> journal
+R 128:52 references journal_append -> op (name-matched: src/codec.c)
 R 131:16 calls journal_append -> fail
+R 131:21 references journal_append -> JOURNAL_READ_ONLY
+R 133:5 references journal_append -> buffer (name-matched: src/codec.c)
 R 134:9 calls journal_append -> encode_op (name-matched: src/codec.c)
 R 135:9 calls journal_append -> buffer_free (name-matched: src/codec.c)
 R 136:16 calls journal_append -> fail
+R 136:21 references journal_append -> JOURNAL_CORRUPT
 R 138:9 calls journal_append -> ftell
 R 138:32 calls journal_append -> write_magic
 R 139:9 calls journal_append -> buffer_free (name-matched: src/codec.c)
 R 140:16 calls journal_append -> fail
+R 140:21 references journal_append -> JOURNAL_IO
 R 142:22 calls journal_append -> fwrite
 R 143:5 calls journal_append -> buffer_free (name-matched: src/codec.c)
 R 145:16 calls journal_append -> fail
+R 145:21 references journal_append -> JOURNAL_IO
 R 149:16 calls journal_append -> journal_sync
+R 154:28 references apply_op -> table (name-matched: src/main.c)
+R 154:55 references apply_op -> op (name-matched: src/codec.c)
 R 158:16 calls apply_op -> table_put (name-matched: src/table.c)
 R 160:16 calls apply_op -> table_delete (name-matched: src/table.c)
 R 162:16 calls apply_op -> table_pin (name-matched: src/table.c)
 R 164:16 calls apply_op -> table_expire (name-matched: src/table.c)
 R 173:18 calls strip_newline -> strlen
+R 180:27 references journal_replay -> journal
+R 180:46 references journal_replay -> table (name-matched: src/main.c)
+R 180:67 references journal_replay -> arena (name-matched: src/arena.c)
 R 182:5 calls journal_replay -> rewind
 R 183:17 calls journal_replay -> check_magic
 R 188:16 calls journal_replay -> fail
+R 188:21 references journal_replay -> JOURNAL_BAD_MAGIC
 R 190:18 calls journal_replay -> malloc
+R 190:25 references journal_replay -> CODEC_MAX_LINE (name-matched: src/codec.c)
 R 192:16 calls journal_replay -> fail
+R 192:21 references journal_replay -> JOURNAL_IO
 R 196:12 calls journal_replay -> fgets
+R 196:24 references journal_replay -> CODEC_MAX_LINE (name-matched: src/codec.c)
 R 198:22 calls journal_replay -> strip_newline
+R 202:16 references journal_replay -> op (name-matched: src/codec.c)
 R 203:13 calls journal_replay -> decode_op (name-matched: src/codec.c)
 R 204:18 calls journal_replay -> fail
+R 204:23 references journal_replay -> JOURNAL_CORRUPT
 R 207:13 calls journal_replay -> apply_op
 R 208:18 calls journal_replay -> fail
+R 208:23 references journal_replay -> JOURNAL_CORRUPT
 R 213:5 calls journal_replay -> free
+R 218:5 references journal -> FILE
+R 223:43 references write_live_record -> record (name-matched: src/table.c)
+R 225:12 references write_live_record -> compact_context
+R 226:5 references write_live_record -> buffer (name-matched: src/codec.c)
 R 227:9 calls write_live_record -> encode_record (name-matched: src/codec.c)
 R 227:46 calls write_live_record -> fwrite
 R 229:9 calls write_live_record -> buffer_free (name-matched: src/codec.c)
 R 232:5 calls write_live_record -> buffer_free (name-matched: src/codec.c)
 R 239:18 calls tmp_path_for -> strlen
 R 239:33 calls tmp_path_for -> strlen
+R 239:40 references tmp_path_for -> JOURNAL_TMP_SUFFIX
 R 240:17 calls tmp_path_for -> malloc
 R 242:9 calls tmp_path_for -> snprintf
+R 242:42 references tmp_path_for -> JOURNAL_TMP_SUFFIX
+R 247:28 references journal_compact -> journal
+R 247:53 references journal_compact -> table (name-matched: src/main.c)
 R 250:16 calls journal_compact -> fail
+R 250:21 references journal_compact -> JOURNAL_READ_ONLY
 R 252:17 calls journal_compact -> tmp_path_for
 R 254:16 calls journal_compact -> fail
+R 254:21 references journal_compact -> JOURNAL_IO
+R 256:5 references journal_compact -> FILE
 R 256:17 calls journal_compact -> fopen
 R 258:9 calls journal_compact -> free
 R 259:16 calls journal_compact -> fail
+R 259:21 references journal_compact -> JOURNAL_IO
 R 259:33 calls journal_compact -> strerror
+R 259:42 references journal_compact -> errno
+R 261:12 references journal_compact -> compact_context
 R 262:5 calls journal_compact -> write_magic
 R 263:5 calls journal_compact -> table_each (name-matched: src/table.c)
+R 263:23 references journal_compact -> write_live_record
 R 264:9 calls journal_compact -> fclose
 R 265:9 calls journal_compact -> remove
 R 266:9 calls journal_compact -> free
 R 267:16 calls journal_compact -> fail
+R 267:21 references journal_compact -> JOURNAL_IO
 R 269:5 calls journal_compact -> fclose
 R 270:9 calls journal_compact -> rename
 R 271:9 calls journal_compact -> free
 R 272:19 calls journal_compact -> fopen
 R 273:16 calls journal_compact -> fail
+R 273:21 references journal_compact -> JOURNAL_IO
 R 273:33 calls journal_compact -> strerror
+R 273:42 references journal_compact -> errno
 R 275:5 calls journal_compact -> free
 R 276:15 calls journal_compact -> fopen
 R 278:16 calls journal_compact -> fail
+R 278:21 references journal_compact -> JOURNAL_IO
 R 278:33 calls journal_compact -> strerror
+R 278:42 references journal_compact -> errno
+R 285:40 references journal_appended -> journal
+R 290:40 references journal_replayed -> journal
 
 == src/main.c (325 lines)
 S 1-325 module main
@@ -378,9 +502,16 @@ R 17:1 imports main -> stdlib.h
 R 18:1 imports main -> string.h
 R 19:1 imports main -> time.h
 R 20:1 imports main -> kv.h
+R 27:12 references main -> arena
+R 28:12 references main -> table
+R 29:12 references main -> journal
+R 48:5 references main -> command_fn
 R 57:9 calls log_to_stderr -> fprintf
+R 57:17 references log_to_stderr -> stderr
 R 59:9 calls log_to_stderr -> fprintf
+R 59:17 references log_to_stderr -> stderr
 R 65:22 calls now_seconds -> time
+R 68:30 references store_open -> store
 R 70:5 calls store_open -> memset
 R 71:20 calls store_open -> arena_create (name-matched: src/arena.c)
 R 75:20 calls store_open -> table_create (name-matched: src/table.c)
@@ -390,56 +521,94 @@ R 82:9 calls store_open -> table_destroy (name-matched: src/table.c)
 R 83:9 calls store_open -> arena_destroy (name-matched: src/arena.c)
 R 86:9 calls store_open -> journal_replay (name-matched: src/journal.c)
 R 87:9 calls store_open -> fprintf
+R 87:17 references store_open -> stderr
 R 87:37 calls store_open -> journal_error_name (name-matched: src/journal.c)
 R 87:56 calls store_open -> journal_last_error (name-matched: src/journal.c)
 R 90:5 calls store_open -> table_sweep (name-matched: src/table.c)
 R 90:31 calls store_open -> now_seconds
 R 91:5 calls store_open -> table_clear_dirty (name-matched: src/table.c)
+R 95:32 references store_close -> store
 R 98:9 calls store_close -> journal_sync (name-matched: src/journal.c)
 R 99:9 calls store_close -> journal_close (name-matched: src/journal.c)
 R 101:5 calls store_close -> table_destroy (name-matched: src/table.c)
 R 102:5 calls store_close -> arena_destroy (name-matched: src/arena.c)
+R 105:29 references record_op -> store
+R 107:12 references record_op -> op (name-matched: src/codec.c)
 R 107:56 calls record_op -> strlen
 R 108:9 calls record_op -> journal_append (name-matched: src/journal.c)
 R 109:9 calls record_op -> fprintf
+R 109:17 references record_op -> stderr
 R 109:37 calls record_op -> journal_error_name (name-matched: src/journal.c)
 R 109:56 calls record_op -> journal_last_error (name-matched: src/journal.c)
+R 115:27 references cmd_get -> store
+R 118:12 references cmd_get -> record (name-matched: src/table.c)
 R 118:29 calls cmd_get -> table_get (name-matched: src/table.c)
 R 120:9 calls cmd_get -> fprintf
+R 120:17 references cmd_get -> stderr
 R 123:5 calls cmd_get -> fwrite
+R 123:49 references cmd_get -> stdout
 R 124:5 calls cmd_get -> fputc
+R 124:17 references cmd_get -> stdout
+R 128:27 references cmd_set -> store
 R 131:10 calls cmd_set -> key_is_valid (name-matched: src/codec.c)
 R 132:9 calls cmd_set -> fprintf
+R 132:17 references cmd_set -> stderr
+R 133:16 references cmd_set -> EXIT_USAGE
 R 135:9 calls cmd_set -> record_op
+R 135:26 references cmd_set -> OP_SET (name-matched: src/codec.c)
 R 138:12 calls cmd_set -> table_put (name-matched: src/table.c)
 R 138:54 calls cmd_set -> strlen
+R 141:27 references cmd_del -> store
 R 144:19 calls cmd_del -> table_delete (name-matched: src/table.c)
 R 146:9 calls cmd_del -> fprintf
+R 146:17 references cmd_del -> stderr
 R 152:12 calls cmd_del -> record_op
+R 152:29 references cmd_del -> OP_DEL (name-matched: src/codec.c)
+R 155:27 references cmd_pin -> store
 R 158:10 calls cmd_pin -> table_pin (name-matched: src/table.c)
 R 159:9 calls cmd_pin -> fprintf
+R 159:17 references cmd_pin -> stderr
 R 162:12 calls cmd_pin -> record_op
+R 162:29 references cmd_pin -> OP_PIN (name-matched: src/codec.c)
+R 165:30 references cmd_expire -> store
 R 169:10 calls cmd_expire -> sv_parse_u64 (name-matched: src/arena.c)
 R 169:23 calls cmd_expire -> sv_from (name-matched: src/arena.c)
 R 170:9 calls cmd_expire -> fprintf
+R 170:17 references cmd_expire -> stderr
+R 171:16 references cmd_expire -> EXIT_USAGE
 R 173:10 calls cmd_expire -> table_expire (name-matched: src/table.c)
 R 174:9 calls cmd_expire -> fprintf
+R 174:17 references cmd_expire -> stderr
 R 177:12 calls cmd_expire -> record_op
+R 177:29 references cmd_expire -> OP_EXPIRE (name-matched: src/codec.c)
+R 180:28 references cmd_list -> store
+R 183:18 references cmd_list -> record (name-matched: src/table.c)
 R 183:36 calls cmd_list -> malloc
 R 187:16 calls cmd_list -> table_sorted (name-matched: src/table.c)
+R 187:51 references cmd_list -> MAX_LISTED
 R 189:13 calls cmd_list -> sv_starts_with (name-matched: src/arena.c)
 R 189:28 calls cmd_list -> sv_from (name-matched: src/arena.c)
 R 190:13 calls cmd_list -> puts
 R 193:5 calls cmd_list -> free
+R 197:38 references print_record -> record (name-matched: src/table.c)
+R 199:5 references print_record -> buffer (name-matched: src/codec.c)
 R 201:9 calls print_record -> encode_record (name-matched: src/codec.c)
 R 204:5 calls print_record -> fputs
+R 204:23 references print_record -> stdout
+R 208:28 references cmd_dump -> store
+R 212:5 references cmd_dump -> buffer (name-matched: src/codec.c)
 R 213:14 calls cmd_dump -> table_each (name-matched: src/table.c)
+R 213:39 references cmd_dump -> print_record
 R 214:5 calls cmd_dump -> buffer_free (name-matched: src/codec.c)
+R 218:31 references cmd_compact -> store
 R 222:9 calls cmd_compact -> journal_compact (name-matched: src/journal.c)
 R 223:9 calls cmd_compact -> fprintf
+R 223:17 references cmd_compact -> stderr
 R 223:37 calls cmd_compact -> journal_error_name (name-matched: src/journal.c)
 R 223:56 calls cmd_compact -> journal_last_error (name-matched: src/journal.c)
+R 229:29 references cmd_stats -> store
 R 234:5 calls cmd_stats -> arena_describe (name-matched: src/arena.c)
+R 235:5 references cmd_stats -> table_stats (name-matched: src/table.c)
 R 235:25 calls cmd_stats -> table_stats_get (name-matched: src/table.c)
 R 236:5 calls cmd_stats -> printf
 R 236:33 calls cmd_stats -> table_count (name-matched: src/table.c)
@@ -450,21 +619,45 @@ R 239:5 calls cmd_stats -> printf
 R 240:5 calls cmd_stats -> printf
 R 241:5 calls cmd_stats -> printf
 R 241:54 calls cmd_stats -> journal_replayed (name-matched: src/journal.c)
+R 245:21 references main -> command
+R 246:23 references main -> cmd_get
+R 247:23 references main -> cmd_set
+R 248:23 references main -> cmd_del
+R 249:23 references main -> cmd_pin
+R 250:26 references main -> cmd_expire
+R 251:24 references main -> cmd_list
+R 252:24 references main -> cmd_dump
+R 253:27 references main -> cmd_compact
+R 254:25 references main -> cmd_stats
+R 257:21 references find_command -> command
 R 260:13 calls find_command -> strcmp
+R 267:25 references print_usage -> FILE
 R 269:5 calls print_usage -> fprintf
 R 271:9 calls print_usage -> fprintf
+R 275:56 references parse_options -> options
 R 277:5 calls parse_options -> memset
+R 278:26 references parse_options -> DEFAULT_JOURNAL
 R 281:13 calls parse_options -> strcmp
 R 283:20 calls parse_options -> strcmp
 R 285:20 calls parse_options -> strcmp
 R 286:13 calls parse_options -> print_usage
+R 286:25 references parse_options -> stdout
 R 287:13 calls parse_options -> exit
 R 289:13 calls parse_options -> fprintf
+R 289:21 references parse_options -> stderr
+R 304:12 references main -> options
 R 305:9 calls main -> parse_options
 R 306:9 calls main -> print_usage
+R 306:21 references main -> stderr
+R 307:16 references main -> EXIT_USAGE
+R 309:18 references main -> command
 R 309:37 calls main -> find_command
 R 311:9 calls main -> print_usage
+R 311:21 references main -> stderr
+R 312:16 references main -> EXIT_USAGE
 R 315:9 calls main -> journal_set_logger (name-matched: src/journal.c)
+R 315:28 references main -> log_to_stderr
+R 317:12 references main -> store
 R 318:9 calls main -> store_open
 R 322:14 calls main -> run
 R 323:5 calls main -> store_close
@@ -529,37 +722,88 @@ R 9:1 imports table -> stdint.h
 R 10:1 imports table -> stdlib.h
 R 11:1 imports table -> string.h
 R 12:1 imports table -> kv.h
+R 36:12 references table -> record
+R 41:12 references table -> arena
+R 53:8 references table -> table_stats
+R 58:21 references hash_bytes -> FNV_OFFSET
+R 61:17 references hash_bytes -> FNV_PRIME
 R 68:12 calls hash_string -> hash_bytes
 R 68:29 calls hash_string -> strlen
+R 73:23 references round_capacity -> TABLE_MIN_CAPACITY
+R 80:38 references slot_is_live -> record
+R 85:8 references table_create -> table
+R 85:35 references table_create -> arena
+R 87:12 references table_create -> table
 R 87:23 calls table_create -> calloc
+R 87:47 references table_create -> table
 R 91:19 calls table_create -> round_capacity
 R 92:16 calls table_create -> calloc
+R 92:50 references table_create -> record
 R 94:9 calls table_create -> free
+R 102:27 references table_destroy -> table
 R 107:5 calls table_destroy -> free
 R 108:5 calls table_destroy -> free
+R 111:40 references probe_index -> table
 R 114:28 calls probe_index -> hash_string
+R 115:30 references probe_index -> SIZE_MAX
+R 118:16 references probe_index -> record
 R 128:20 calls probe_index -> strcmp
+R 144:32 references table_rehash -> table
+R 146:12 references table_rehash -> record
+R 148:12 references table_rehash -> record
 R 148:29 calls table_rehash -> calloc
+R 148:60 references table_rehash -> record
 R 157:13 calls table_rehash -> slot_is_live
 R 159:28 calls table_rehash -> probe_index
 R 164:5 calls table_rehash -> free
+R 168:33 references table_reserve -> table
 R 175:12 calls table_reserve -> table_rehash
+R 178:8 references table_get -> record
+R 178:33 references table_get -> table
 R 181:20 calls table_get -> probe_index
+R 190:8 references table_put -> record
+R 190:33 references table_put -> table
 R 192:9 calls table_put -> table_reserve
 R 196:20 calls table_put -> probe_index
+R 197:12 references table_put -> record
 R 199:18 calls table_put -> arena_zalloc (name-matched: src/arena.c)
+R 199:55 references table_put -> record
 R 203:23 calls table_put -> arena_strdup (name-matched: src/arena.c)
 R 210:21 calls table_put -> arena_copy (name-matched: src/arena.c)
+R 213:22 references table_put -> RECORD_DIRTY
 R 214:9 calls table_put -> memchr
+R 215:26 references table_put -> RECORD_BINARY
+R 220:25 references table_delete -> table
 R 223:20 calls table_delete -> probe_index
+R 230:23 references table_delete -> TABLE_TOMBSTONE
 R 234:9 calls table_delete -> table_rehash
+R 239:22 references table_pin -> table
+R 241:12 references table_pin -> record
 R 241:29 calls table_pin -> table_get
+R 246:26 references table_pin -> RECORD_PINNED
+R 253:25 references table_expire -> table
+R 255:12 references table_expire -> record
 R 255:29 calls table_expire -> table_get
+R 263:27 references table_sweep -> table
+R 267:16 references table_sweep -> record
 R 268:14 calls table_sweep -> slot_is_live
+R 272:27 references table_sweep -> TABLE_TOMBSTONE
+R 281:29 references table_each -> table
+R 281:39 references table_each -> record_visitor
 R 284:13 calls table_each -> slot_is_live
 R 285:22 calls table_each -> visit
+R 296:18 references compare_keys -> record
+R 297:18 references compare_keys -> record
 R 298:12 calls compare_keys -> strcmp
+R 301:34 references table_sorted -> table
+R 301:57 references table_sorted -> record
 R 305:13 calls table_sorted -> slot_is_live
 R 309:5 calls table_sorted -> qsort
+R 309:33 references table_sorted -> compare_keys
+R 313:33 references table_count -> table
+R 318:31 references table_clear_dirty -> table
 R 321:13 calls table_clear_dirty -> slot_is_live
+R 327:32 references table_load -> table
 R 334:5 calls table_stats_reset -> memset
+R 337:1 references table_stats_get -> table_stats
+R 339:12 references table_stats_get -> stats

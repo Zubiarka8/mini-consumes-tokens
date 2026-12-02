@@ -141,13 +141,20 @@ fn messages_and_c_calls_are_calls_from_the_method() {
         .iter()
         .find(|s| s.name == "shared" && s.parent.is_some())
         .unwrap();
-    let from_shared: Vec<&str> = parsed
-        .relations
-        .iter()
-        .filter(|r| r.from == shared.id)
-        .map(|r| r.to_name.as_str())
-        .collect();
-    assert_eq!(from_shared, ["initWithName:age:", "alloc"]);
+    let from_shared = |kind| -> Vec<&str> {
+        parsed
+            .relations
+            .iter()
+            .filter(|r| r.from == shared.id && r.kind == kind)
+            .map(|r| r.to_name.as_str())
+            .collect()
+    };
+    assert_eq!(
+        from_shared(RelationKind::Calls),
+        ["initWithName:age:", "alloc"]
+    );
+    // The class receiver `[Animal alloc]` is a use of the class.
+    assert!(from_shared(RelationKind::References).contains(&"Animal"));
     let greet = parsed
         .symbols
         .iter()

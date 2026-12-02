@@ -1,0 +1,13 @@
+dead[4]{file,name}:
+  util.c,unused_point
+  util.c,unused_static
+  util.c,unused_public
+  util.c,read_point
+alive[7]{file,name}:
+  util.c,used_helper
+  util.c,same_file_helper
+  util.c,doubled
+  util.c,on_event
+  util.c,callback_t
+  util.c,used_point
+  main.c,main

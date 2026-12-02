@@ -1,0 +1,14 @@
+dead[5]{file,name}:
+  Library.swift,UnusedProtocol
+  Library.swift,UnusedService
+  Library.swift,UnusedMode
+  Library.swift,UnusedAlias
+  Library.swift,unusedHelper
+alive[7]{file,name}:
+  Library.swift,Greeter
+  Library.swift,EnglishGreeter
+  Library.swift,Registry
+  Library.swift,Name
+  Library.swift,usedHelper
+  Library.swift,sameFileHelper
+  App.swift,App
