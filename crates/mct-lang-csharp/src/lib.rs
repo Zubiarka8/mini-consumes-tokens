@@ -360,7 +360,8 @@ impl<'a> Walker<'a> {
             // A local function (in a method body or among top-level
             // statements) is a plain function with no owning type; its
             // Local lambda bindings own their calls, like local functions.
-            "local_declaration_statement" if has_named_lambda(node) => {
+            // A top-level statement's locals are the program's variables.
+            "local_declaration_statement" if has_named_lambda(node) || is_top_level(node) => {
                 self.visit_local_declaration(node, owner, type_name, depth);
             }
             // A local function belongs to its enclosing callable.
@@ -795,6 +796,9 @@ impl<'a> Walker<'a> {
                 .then(|| bound_lambda(part))
                 .flatten();
             let (Some(lambda), Some(name)) = (lambda, part.child_by_field_name("name")) else {
+                if part.kind() == "variable_declarator" && is_top_level(node) {
+                    self.push_top_level_variable(node, part);
+                }
                 self.visit(part, owner, type_name, depth + 1);
                 continue;
             };
@@ -808,6 +812,26 @@ impl<'a> Walker<'a> {
                 .push(details::lambda_detail(part, lambda, id, self.source));
             self.visit_callable(lambda, id, type_name, depth + 1);
         }
+    }
+
+    /// A top-level statement's `var x = …;` is a `Variable` and its `const
+    /// int X = …;` a `Constant`, with no parent. Its initializer's calls
+    /// stay the program's (the file module's), as every top-level call is.
+    fn push_top_level_variable(&mut self, statement: Node, declarator: Node) {
+        let Some(name) = declarator.child_by_field_name("name") else {
+            return;
+        };
+        let kind = if has_modifier(statement, self.source, "const") {
+            SymbolKind::Constant
+        } else {
+            SymbolKind::Variable
+        };
+        self.push_symbol(
+            text(name, self.source).to_string(),
+            kind,
+            location(declarator),
+            None,
+        );
     }
 
     fn visit_callable(&mut self, node: Node, id: SymbolId, type_name: Option<&str>, depth: u32) {
@@ -1441,6 +1465,14 @@ pub(crate) fn bound_lambda(declarator: Node) -> Option<Node> {
         )
     });
     found
+}
+
+/// Whether the `local_declaration_statement` is a top-level statement of
+/// the program, not a local of some member or local function.
+fn is_top_level(declaration: Node) -> bool {
+    declaration
+        .parent()
+        .is_some_and(|parent| parent.kind() == "global_statement")
 }
 
 fn has_named_lambda(declaration: Node) -> bool {

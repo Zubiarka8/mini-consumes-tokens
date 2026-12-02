@@ -1,4 +1,4 @@
-# language=csharp files=6 symbols=478 relations=1180 name_matched_across_files=268
+# language=csharp files=6 symbols=482 relations=1180 name_matched_across_files=268
 
 == Warehouse/Errors.cs (379 lines)
 S 1-379 module Errors
@@ -563,6 +563,10 @@ R 384:40 references ModelExtensions::Describe -> Product
 
 == Warehouse/Program.cs (302 lines)
 S 1-302 module Program
+S 15-15 variable cancel
+S 22-22 variable host
+S 23-23 variable registry
+S 24-24 variable exitCode
 S 27-56 function RunAsync
 S 58-65 function PrintUsage
 S 67-302 module Warehouse.Cli

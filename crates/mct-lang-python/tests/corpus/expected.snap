@@ -1320,7 +1320,7 @@ R 320:21 calls ScheduledReport::run -> _build
 S 1-316 module repository
 S 20-20 variable E
 S 21-21 variable KeyT
-S 24-25 class HasKey
+S 24-25 interface HasKey
 S 25-25 method HasKey::key
 S 28-62 class Repository
 S 31-31 field Repository::kind
@@ -1621,7 +1621,7 @@ S 1-417 module services
 S 44-44 variable logger
 S 46-46 variable Listener
 S 48-48 type_alias Pair
-S 51-52 class Clock
+S 51-52 interface Clock
 S 52-52 method Clock::now
 S 55-57 class SystemClock
 S 56-57 method SystemClock::now
