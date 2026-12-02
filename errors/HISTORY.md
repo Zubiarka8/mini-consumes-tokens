@@ -331,3 +331,7 @@ ERR-014 recurrence, 2026-11-08 (RESOLVED caller error, `perf/vault-publication` 
 The stdio server built from `8054f015` exited before initialization with `table join_points already exists` (offset 26) when it opened a synthetic fixture index from the local join-point branch. Retrying with a fresh fixture index succeeded. Its status reported one indexable Rust file and three symbols at timestamp `1795792622`, with no parse diagnostics.
 
 2026-11-28 ERR-014 (RESOLVED caller error, `feat/python-boto3`): `mct-cli call` on a temporary probe project used `name` for `find_references` (``missing field `symbol` ``) and `symbol` for `find_calls` (``missing field `function` ``). Retrying `find_references` with `symbol` succeeded. No server change.
+
+2026-12-02 ERR-017 (recurrence, `feat/obsidian-mirror-layout`, base `origin/main`): the installed `mct-cli call --tool find_references` against a worktree index rebuilt by the branch's debug `mct-cli init --force` failed with `rusqlite_migration error in migrations definition: Attempt to migrate a database with a migration number that is too high`. The branch build answered the same queries. Installed binaries were left as they were; reinstall from `main` once the shared installation should follow it.
+
+2026-12-02 ERR-014 (RESOLVED caller error, `feat/obsidian-mirror-layout`): `mct-cli call --tool find_references` with `name` returned ``missing field `symbol` ``. Retrying with `symbol` succeeded. No server change.
