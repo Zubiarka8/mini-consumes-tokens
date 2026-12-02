@@ -1647,6 +1647,8 @@ name = "mct-lang-objc"
 version = "0.3.2"
 dependencies = [
  "mct-core",
+ "mct-corpus",
+ "mct-index",
  "mct-lang-c",
  "mct-tree-sitter",
  "tree-sitter",
