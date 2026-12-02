@@ -463,6 +463,21 @@ impl<'a> Walker<'a> {
     /// The function's locals join the enclosing functions' for its subtree:
     /// a JS closure sees the locals around it.
     fn visit_function_like_body(&mut self, function_node: Node, owner: SymbolId, depth: u32) {
+        // An anonymous callback has no symbol: its locals are the
+        // enclosing function's, as its calls are.
+        let function = self.enclosing_function(owner).map(|_| owner);
+        if let (Some(function), Some(body)) = (function, function_node.child_by_field_name("body"))
+        {
+            mct_tree_sitter::push_locals(
+                &mut self.symbols,
+                &mut self.next_id,
+                body,
+                self.source,
+                &crate::locals::GRAMMAR,
+                function,
+                &HashSet::new(),
+            );
+        }
         let mut locals = self.bound.clone();
         for field in ["parameters", "parameter", "body"] {
             if let Some(part) = function_node.child_by_field_name(field) {
@@ -1437,15 +1452,11 @@ impl<'a> Walker<'a> {
         let file_level: HashSet<String> = self
             .symbols
             .iter()
-            .filter(|s| {
-                outside_types(s.parent.as_deref())
-                    && matches!(
-                        s.kind,
-                        SymbolKind::Function
-                            | SymbolKind::Class
-                            | SymbolKind::Constant
-                            | SymbolKind::Variable
-                    )
+            .filter(|s| match s.kind {
+                SymbolKind::Function | SymbolKind::Class => outside_types(s.parent.as_deref()),
+                // A function's local is not a file-level binding.
+                SymbolKind::Constant | SymbolKind::Variable => s.parent.is_none(),
+                _ => false,
             })
             .map(|s| s.name.clone())
             .collect();

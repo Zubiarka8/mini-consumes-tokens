@@ -6,9 +6,10 @@ use mct_core::{
     Location, ParseError, ParsedFile, RelationKind, SourceFile, SymbolDetail, SymbolId, SymbolKind,
     SymbolRecord, SymbolRelation,
 };
-use tree_sitter::{Language, Parser, Tree};
+use std::collections::HashSet;
+use tree_sitter::{Language, Node, Parser, Tree};
 
-use crate::{first_error, push_relation, push_symbol};
+use crate::{first_error, push_locals, push_relation, push_symbol, LocalGrammar};
 
 /// Parses `file` with `language` and returns its tree, or a
 /// `ParseError::Syntax` naming the first `ERROR`/`MISSING` line. Never
@@ -77,6 +78,27 @@ impl ParseBuilder {
         location: Location,
     ) {
         push_relation(&mut self.relations, from, kind, to_name, location);
+    }
+
+    /// Adds the locals of `body` as variables of the function `function`:
+    /// see [`crate::push_locals`].
+    pub fn push_locals(
+        &mut self,
+        body: Node,
+        source: &str,
+        grammar: &LocalGrammar,
+        function: SymbolId,
+        excluded: &HashSet<&str>,
+    ) {
+        push_locals(
+            &mut self.symbols,
+            &mut self.next_id,
+            body,
+            source,
+            grammar,
+            function,
+            excluded,
+        );
     }
 
     /// Adds the declaration details of a symbol already pushed.

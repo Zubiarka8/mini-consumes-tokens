@@ -49,6 +49,7 @@ use tree_sitter::{Node, Parser};
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod tokens;
 
 pub use tokens::PowerShellTokenSource;
@@ -527,6 +528,7 @@ impl<'a> Walker<'a> {
                 // The whole block: a plain statement list or a
                 // `begin`/`process`/`end` named block list, plus `param()`.
                 if let Some(block) = find_child(node, "script_block") {
+                    self.push_locals(node, block, &name);
                     self.visit_children(block, id, &name, module_id, depth + 1);
                 }
             }

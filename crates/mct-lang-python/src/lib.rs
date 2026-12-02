@@ -16,6 +16,7 @@ mod details;
 mod http_routes;
 mod libraries;
 mod literals;
+mod locals;
 mod receivers;
 mod scope;
 mod tokens;
@@ -603,6 +604,17 @@ impl<'a> Walker<'a> {
         let class = class_name.and_then(|_| self.class_scopes.last());
         let frame = receivers::Frame::of(node, self.source, class, &self.scope, &self.classes);
         self.frames.push(frame);
+        if let Some(body) = node.child_by_field_name("body") {
+            mct_tree_sitter::push_locals(
+                &mut self.symbols,
+                &mut self.next_id,
+                body,
+                self.source,
+                &locals::GRAMMAR,
+                id,
+                &locals::excluded(node, self.source),
+            );
+        }
         self.functions.push(Some(name));
         if let Some(params) = node.child_by_field_name("parameters") {
             self.visit_children(params, id, None, depth + 1);
@@ -1503,7 +1515,7 @@ fn is_final(annotation: &str) -> bool {
 /// The identifiers an assignment target binds: `x`, and each name of
 /// `a, b` / `(a, b)` / `[a, b]`. Attribute and subscript targets bind no
 /// name of this scope.
-fn target_names<'a>(target: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
+pub(crate) fn target_names<'a>(target: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
     if depth >= MAX_TRAVERSAL_DEPTH {
         return;
     }

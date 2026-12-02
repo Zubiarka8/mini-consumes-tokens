@@ -13,6 +13,7 @@ mod aliases;
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod receivers;
 mod tokens;
 
@@ -206,12 +207,14 @@ impl<'a> Walker<'a> {
     }
 
     /// The innermost symbol (the smallest line range) holding `node`'s
-    /// line, else the file's module.
+    /// line, else the file's module. A member's local is never it: its
+    /// member owns what its line holds.
     fn enclosing_symbol(&self, node: Node, module: SymbolId) -> SymbolId {
         let line = node.start_position().row as u32 + 1;
         self.symbols
             .iter()
             .filter(|s| s.id != module)
+            .filter(|s| !(s.kind == SymbolKind::Variable && s.parent.is_some()))
             .filter(|s| {
                 s.location.line <= line && line <= s.location.end_line.unwrap_or(s.location.line)
             })
@@ -868,6 +871,15 @@ impl<'a> Walker<'a> {
                 .flatten()
         });
         if let Some(body) = body {
+            mct_tree_sitter::push_locals(
+                &mut self.symbols,
+                &mut self.next_id,
+                body,
+                self.source,
+                &locals::GRAMMAR,
+                id,
+                &Default::default(),
+            );
             self.visit_children(body, id, type_name, depth + 1);
         }
     }

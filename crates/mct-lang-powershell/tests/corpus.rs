@@ -63,8 +63,8 @@ fn script_level_variables_are_symbols_with_scope_stripped() {
     );
     // `$Global:` scope is stripped too.
     corpus().symbol("Warehouse.Common.psm1", "WarehouseCorrelationId", Variable);
-    // Variables assigned inside a function are not symbols.
-    assert!(corpus().symbols_named("attempt").is_empty());
+    // A variable assigned inside a function is a local of it.
+    corpus().assert_local("attempt");
 }
 
 #[test]

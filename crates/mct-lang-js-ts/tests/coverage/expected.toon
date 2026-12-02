@@ -1,4 +1,4 @@
-symbols[46]{file,name,kind,parent}:
+symbols[51]{file,name,kind,parent}:
   core.ts,MAX_ITEMS,constant,
   core.ts,requestCount,variable,
   core.ts,legacyFlag,variable,
@@ -45,6 +45,11 @@ symbols[46]{file,name,kind,parent}:
   server.js,server,module,
   App.tsx,App,module,
   Counter.vue,Counter,module,
+  core.ts,bounded,variable,clamp
+  core.ts,sound,variable,describe
+  core.ts,dog,variable,main
+  core.ts,i,variable,greet
+  server.js,response,variable,syncUsers
 relations[24]{file,from,kind,to}:
   core.ts,core,imports,readFileSync
   core.ts,core,imports,path
@@ -89,11 +94,6 @@ routes[3]{file,symbol,role,value}:
   server.js,listUsers,declares,GET /users
   server.js,syncUsers,uses,GET /api/users
   server.js,syncUsers,uses,POST /api/audit
-absent[7]{file,name}:
-  core.ts,bounded
-  core.ts,sound
-  core.ts,dog
-  core.ts,i
-  server.js,response
+absent[2]{file,name}:
   server.js,express
   widget.js,init

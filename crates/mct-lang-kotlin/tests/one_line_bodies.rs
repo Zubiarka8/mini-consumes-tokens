@@ -61,6 +61,7 @@ fn a_body_closed_on_its_last_line_is_indexed() {
             "Class Holder 4:1+30",
             "Field size 4:16+13",
             "Function start 5:1+87",
+            "Variable task 5:19+4",
             "Function run 5:46+38",
             "Implements Shape 2:34",
             "Overrides area 2:55",

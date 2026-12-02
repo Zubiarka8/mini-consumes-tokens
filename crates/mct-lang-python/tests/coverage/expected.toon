@@ -1,4 +1,4 @@
-symbols[50]{file,name,kind,parent}:
+symbols[54]{file,name,kind,parent}:
   core.py,retries,variable,
   core.py,MAX_ITEMS,constant,
   core.py,registry,variable,
@@ -49,6 +49,10 @@ symbols[50]{file,name,kind,parent}:
   django_app.py,BookView,class,
   django_app.py,get,method,BookView
   django_app.py,book_list,function,
+  core.py,bounded,variable,clamp
+  core.py,sound,variable,describe
+  core.py,dog,variable,main
+  django_app.py,book,variable,get
 relations[17]{file,from,kind,to}:
   core.py,core,imports,os
   core.py,core,imports,dataclass
@@ -87,9 +91,5 @@ routes[5]{file,symbol,role,value}:
   flask_app.py,create_user,declares,POST /users
   flask_app.py,sync_users,uses,GET /api/users
   fastapi_app.py,read_item,declares,GET /items/{}
-absent[5]{file,name}:
-  core.py,bounded
-  core.py,sound
-  core.py,dog
-  django_app.py,book
+absent[1]{file,name}:
   core.py,_

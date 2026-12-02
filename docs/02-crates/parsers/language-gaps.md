@@ -152,28 +152,28 @@ In sections 1 and 2, ✅ indicates that the parser emits the kind or relation, n
 | Language | Function | Method | Class | Struct | Interface | Enum | Trait | TypeAlias | Module | Field | Constant | Global variable | Local variable | Element / Rule |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Rust | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Python | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| JavaScript / TypeScript | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| Java | — | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | — | ❌ | — |
-| Kotlin | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| C# | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| C | ✅ | — | — | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| C++ | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| Go | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
+| Python | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| JavaScript / TypeScript | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Java | — | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | — | ✅ | — |
+| Kotlin | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| C# | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| C | ✅ | — | — | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| C++ | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Go | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | PHP | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Objective-C | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| Swift | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | — |
+| Objective-C | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Swift | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | Lua | ✅ | ✅ | ⚠️ | — | — | — | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | GDScript | ✅ | ✅ | ✅ | — | — | ✅ | — | — | ✅ | ✅ | ✅ | ✅ (`Field`) | ✅ | — |
-| Bash | ✅ | — | — | — | — | — | — | — | ✅ | — | — | ✅ | ❌ | — |
-| PowerShell | ✅ | ✅ | ✅ | — | — | ✅ | — | — | ✅ | ✅ | — | ✅ | ❌ | — |
+| Bash | ✅ | — | — | — | — | — | — | — | ✅ | — | — | ✅ | ✅ | — |
+| PowerShell | ✅ | ✅ | ✅ | — | — | ✅ | — | — | ✅ | ✅ | — | ✅ | ✅ | — |
 | HTML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (elements with `id`) |
 | CSS | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (selectors and rules) |
 | XML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (`id`/`name`/`Name`) |
 | XAML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (`x:Name`/`Name`) |
 | Markdown | — | — | — | — | — | — | — | — | ✅ (note) | — | — | — | — | ✅ (headings) |
 
-Global variable: a module-level, package-level or top-level variable. Java has none outside a class, and a GDScript script variable is a `Field` of the script class. Local variable: a variable declared inside a function or method, whose parent is that function. Rust, PHP, Lua and GDScript index locals; Rust, PHP and GDScript also index parameters (see the next table); the other languages index none. Objective-C and Swift protocols are `Interface`s.
+Global variable: a module-level, package-level or top-level variable. Java has none outside a class, and a GDScript script variable is a `Field` of the script class. Local variable: a variable declared inside a function or method, whose parent is that function. Every language with functions indexes locals: the names a body declares (assignments in Python and PowerShell, `local`/`declare`/`typeset` in Bash), first binding only. An anonymous lambda, closure or block has no symbol, so its locals belong to the enclosing function, as its calls do; a named lambda (a `function`) and a nested function have their own. The index never treats a local as the enclosing definition of a line: a literal or a change on `x = …` still belongs to the function. Rust, PHP and GDScript also index parameters (see the next table). Objective-C and Swift protocols are `Interface`s.
 
 ### Parameters and return types
 
@@ -196,7 +196,7 @@ Functions and methods carry declaration details ([ADR-034](../../01-architecture
 | Lua | ✅ | ⚠️ (LuaLS `---@param` only) | ⚠️ (LuaLS `---@return` only) | ❌ (scope only) |
 | GDScript | ✅ | ✅ (when written) | ✅ (`-> T`) | ✅ (`Variable` of the function) |
 | Bash | — (a function reads `$1`, `$@`: recorded as unknown) | — | — | — |
-| PowerShell | ✅ (inline list or `param()` block) | ✅ (`[type]`) | ⚠️ (class methods only; a function's `[OutputType()]` is not read) | ❌ |
+| PowerShell | ✅ (inline list or `param()` block) | ✅ (`[type]`) | ✅ (a function's `[OutputType()]`; a class method's `[type]`) | ❌ |
 | HTML, CSS, XML, XAML, Markdown | — | — | — | — |
 
 ## 2. Relations emitted by the parser
@@ -287,7 +287,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### Java
 - `this(...)`, `super(...)` and method references such as `Money::plus` produce no `Calls` relation. No issue filed yet.
-- `static final` fields are `Constant`s. Locals are not symbols, and Java has no top-level variable.
+- `static final` fields are `Constant`s. A method's locals (declarations, enhanced `for`, `catch`, try-with-resources) are `Variable`s parented to it; Java has no top-level variable.
 - Package wildcard imports (`import a.b.*`) record nothing.
 - No manifest detection (`pom.xml`, Gradle) and no framework module. A token source exists.
 
@@ -300,7 +300,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 ### C#
 - The `Implements` heuristic treats the first base type as `Extends` and the rest as `Implements`. C# syntax does not distinguish them. This is an accepted limitation.
 - `using static` and generic aliases are not recorded as imports.
-- Top-level statements (C# 9) declare `Variable`s (`const` ones are `Constant`s) with no parent; their initializer calls stay the file module's. Locals of members, local functions and lambdas are not symbols.
+- Top-level statements (C# 9) declare `Variable`s (`const` ones are `Constant`s) with no parent; their initializer calls stay the file module's. A member's or local function's locals are `Variable`s parented to it; a named lambda's are the lambda's, an anonymous lambda's the member's.
 - Manifest detection reads `.csproj` `PackageReference` items only (`crates/mct-index/src/manifests/csproj.rs`). A central-package-management reference keeps no version, because `Directory.Packages.props` is not read; `packages.config`, `<ProjectReference>` and `<Reference>` are not packages. A token source exists (`build_token_sources`); there is no framework module under `src/libraries/`.
 
 ### C++

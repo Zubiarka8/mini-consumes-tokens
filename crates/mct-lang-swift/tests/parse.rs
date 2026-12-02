@@ -144,9 +144,14 @@ fn properties_cases_and_file_scope_bindings() {
 }
 
 #[test]
-fn locals_are_not_symbols() {
+fn a_local_is_a_variable_of_its_function() {
     let parsed = parse(ZOO);
-    assert!(parsed.symbols.iter().all(|s| s.name != "local"));
+    let local = symbol(&parsed, "local");
+    assert_eq!(local.kind, SymbolKind::Variable);
+    assert!(parsed.symbols.iter().any(|s| {
+        matches!(s.kind, SymbolKind::Function | SymbolKind::Method)
+            && local.parent.as_deref() == Some(s.name.as_str())
+    }));
 }
 
 #[test]

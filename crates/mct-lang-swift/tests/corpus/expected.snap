@@ -1,4 +1,4 @@
-# language=swift files=5 symbols=318 relations=933 name_matched_across_files=185
+# language=swift files=5 symbols=460 relations=933 name_matched_across_files=180
 
 == Sources/Shop/Inventory.swift (308 lines)
 S 1-308 module Inventory
@@ -36,23 +36,52 @@ S 73-73 field Inventory::observer
 S 75-75 method Inventory::init
 S 79-90 method Inventory::register
 S 92-97 method Inventory::product
+S 93-93 variable product::product
 S 99-101 method Inventory::level
 S 103-108 method Inventory::search
 S 112-131 method Inventory::reserve
+S 113-113 variable reserve::product
+S 115-115 variable reserve::level
+S 116-116 variable reserve::available
+S 121-121 variable reserve::reservation
 S 133-139 method Inventory::release
 S 141-149 method Inventory::commit
 S 151-158 method Inventory::expireReservations
+S 153-153 variable expireReservations::expired
+S 154-154 variable expireReservations::reservation
 S 162-167 method Inventory::receive
+S 163-163 variable receive::product
 S 169-175 method Inventory::adjust
+S 170-170 variable adjust::product
+S 171-171 variable adjust::current
 S 177-182 method Inventory::restockPlan
 S 184-191 method Inventory::applyRestockPlan
+S 185-185 variable applyRestockPlan::units
+S 186-186 variable applyRestockPlan::line
 S 195-199 method Inventory::stockValue
 S 201-204 method Inventory::movements
+S 202-202 variable movements::key
 S 206-212 method Inventory::lowStockReport
+S 208-208 variable lowStockReport::name
+S 209-209 variable lowStockReport::available
 S 214-219 method Inventory::record
 S 221-226 method Inventory::notifyIfLow
+S 222-222 variable notifyIfLow::level
 S 233-262 method Inventory::importCSV
+S 234-234 variable importCSV::imported
+S 235-235 variable importCSV::errors
+S 236-236 variable importCSV::index
+S 236-236 variable importCSV::line
+S 237-237 variable importCSV::fields
+S 245-245 variable importCSV::category
+S 249-249 variable importCSV::price
+S 249-249 variable importCSV::onHand
+S 253-253 variable importCSV::product
 S 264-272 method Inventory::exportCSV
+S 265-265 variable exportCSV::lines
+S 266-266 variable exportCSV::product
+S 267-267 variable exportCSV::onHand
+S 268-268 variable exportCSV::price
 S 277-294 class LowStockLog
 S 278-278 field LowStockLog::entries
 S 280-280 method LowStockLog::init
@@ -60,6 +89,8 @@ S 282-284 method LowStockLog::inventory
 S 286-288 method LowStockLog::inventory
 S 290-293 method LowStockLog::drain
 S 297-303 method Inventory::availability
+S 298-298 variable availability::result
+S 299-299 variable availability::sku
 S 305-307 method Inventory::categories
 R 9:1 imports Inventory -> Foundation
 R 11:27 implements StockLevel -> Equatable
@@ -277,6 +308,13 @@ S 21-21 field Money::cents
 S 22-22 field Money::currency
 S 24-27 method Money::init
 S 29-45 method Money::init
+S 30-30 variable init::trimmed
+S 31-31 variable init::parts
+S 32-32 variable init::whole
+S 35-35 variable init::fraction
+S 37-37 variable init::digits
+S 38-38 variable init::value
+S 43-43 variable init::sign
 S 47-49 field Money::zero
 S 51-53 field Money::isNegative
 S 55-60 field Money::description
@@ -285,8 +323,10 @@ S 66-69 method Money::+
 S 71-74 method Money::-
 S 76-78 method Money::times
 S 80-83 method Money::percent
+S 81-81 variable percent::raw
 S 85-87 method Money::clamped
 S 90-99 function roundToIncrement
+S 94-94 variable roundToIncrement::remainder
 S 101-103 function sum
 S 107-128 enum Category
 S 108-108 constant Category::grocery
@@ -320,11 +360,14 @@ S 184-186 field Product::id
 S 188-190 field Product::priceWithTax
 S 192-194 field Product::summary
 S 196-202 method Product::detailLines
+S 197-197 variable detailLines::lines
 S 204-212 method Product::matches
+S 205-205 variable matches::needle
 S 214-216 method Product::==
 S 218-220 method Product::hash
 S 223-227 function normalizeSKU
 S 229-236 function isValidSKU
+S 230-230 variable isValidSKU::parts
 S 240-275 enum ShopError
 S 241-241 constant ShopError::unknownProduct
 S 242-242 constant ShopError::invalidSKU
@@ -340,9 +383,11 @@ S 281-281 field BusinessDay::month
 S 282-282 field BusinessDay::day
 S 284-288 method BusinessDay::init
 S 290-293 method BusinessDay::init
+S 291-291 variable init::parts
 S 295-297 field BusinessDay::key
 S 299-301 method BusinessDay::<
 S 304-310 function parseBusinessDay
+S 305-305 variable parseBusinessDay::parts
 R 8:1 imports Models -> Foundation
 R 10:24 references SKU -> String
 R 11:26 references Cents -> Int
@@ -532,7 +577,10 @@ S 49-49 field FakeGateway::declineAbove
 S 50-50 field FakeGateway::counter
 S 52-54 method FakeGateway::init
 S 56-64 method FakeGateway::charge
+S 57-57 variable charge::limit
+S 61-61 variable charge::transaction
 S 66-71 method FakeGateway::refund
+S 67-67 variable refund::charged
 S 74-186 class Order
 S 75-75 field Order::number
 S 76-76 field Order::customer
@@ -546,13 +594,26 @@ S 84-88 method Order::init
 S 90-92 field Order::isEmpty
 S 94-96 field Order::unitCount
 S 98-111 method Order::add
+S 100-100 variable add::key
+S 101-101 variable add::reservation
+S 102-102 variable add::index
+S 104-104 variable add::merged
 S 113-121 method Order::remove
+S 115-115 variable remove::key
+S 116-116 variable remove::index
 S 123-127 method Order::basket
 S 129-137 method Order::checkout
+S 134-134 variable checkout::priced
 S 139-142 method Order::reopen
 S 144-154 method Order::pay
+S 145-145 variable pay::quote
+S 150-150 variable pay::code
 S 156-162 method Order::ship
+S 158-158 variable ship::line
 S 164-172 method Order::cancel
+S 165-165 variable cancel::transaction
+S 165-165 variable cancel::quote
+S 168-168 variable cancel::line
 S 174-178 method Order::requireState
 S 180-185 method Order::move
 S 190-263 class OrderBook
@@ -563,16 +624,30 @@ S 194-194 field OrderBook::orders
 S 195-195 field OrderBook::nextNumber
 S 197-201 method OrderBook::init
 S 203-208 method OrderBook::open
+S 205-205 variable open::order
 S 210-212 method OrderBook::order
 S 214-218 method OrderBook::orders
 S 221-231 method OrderBook::complete
+S 222-222 variable complete::quote
 S 233-244 method OrderBook::cancelStale
+S 234-234 variable cancelStale::cancelled
+S 235-235 variable cancelStale::order
 S 246-248 method OrderBook::revenue
 S 250-262 method OrderBook::topProducts
+S 251-251 variable topProducts::units
+S 252-252 variable topProducts::order
+S 253-253 variable topProducts::line
 S 268-270 field Order::summary
 S 272-282 method Order::detailLines
+S 273-273 variable detailLines::out
+S 275-275 variable detailLines::quote
+S 278-278 variable detailLines::transaction
 S 285-288 function renderReceipt
+S 286-286 variable renderReceipt::rule
 S 292-302 method OrderBook::customers
+S 293-293 variable customers::counts
+S 294-294 variable customers::state
+S 295-295 variable customers::order
 R 9:1 imports Orders -> Foundation
 R 11:25 implements OrderState -> String
 R 11:33 implements OrderState -> Codable
@@ -762,12 +837,15 @@ S 48-48 field PercentOffCategory::category
 S 49-49 field PercentOffCategory::rate
 S 51-53 field PercentOffCategory::label
 S 55-58 method PercentOffCategory::discount
+S 56-56 variable discount::matching
 S 61-77 struct BuyXGetY
 S 62-62 field BuyXGetY::sku
 S 63-63 field BuyXGetY::buy
 S 64-64 field BuyXGetY::free
 S 66-68 field BuyXGetY::label
 S 70-76 method BuyXGetY::discount
+S 71-71 variable discount::line
+S 74-74 variable discount::groups
 S 79-92 struct SeasonalSale
 S 80-80 field SeasonalSale::label
 S 81-81 field SeasonalSale::from
@@ -805,16 +883,42 @@ S 170-172 method PricingEngine::add
 S 174-176 method PricingEngine::addCoupon
 S 178-180 method PricingEngine::coupon
 S 182-192 method PricingEngine::quote
+S 183-183 variable quote::adjustments
+S 186-186 variable quote::code
+S 186-186 variable quote::coupon
+S 187-187 variable quote::extra
+S 190-190 variable quote::capped
 S 194-196 method PricingEngine::activeRules
 S 198-204 method PricingEngine::adjustment
+S 199-199 variable adjustment::amount
 S 208-220 method PricingEngine::cap
+S 209-209 variable cap::budget
+S 210-210 variable cap::kept
+S 211-211 variable cap::adjustment
+S 215-215 variable cap::amount
 S 224-235 method PricingEngine::tax
+S 225-225 variable tax::subtotal
+S 229-229 variable tax::discount
+S 231-231 variable tax::share
+S 232-232 variable tax::net
 S 240-243 enum RuleParseError
 S 241-241 constant RuleParseError::unknownKind
 S 242-242 constant RuleParseError::missingField
 S 246-270 function parseRule
+S 247-247 variable parseRule::words
+S 248-248 variable parseRule::kind
+S 253-253 variable parseRule::category
+S 253-253 variable parseRule::rate
+S 258-258 variable parseRule::buy
+S 258-258 variable parseRule::free
+S 263-263 variable parseRule::minimum
+S 263-263 variable parseRule::off
 S 272-283 function parseRules
+S 273-273 variable parseRules::rules
+S 274-274 variable parseRules::errors
+S 275-275 variable parseRules::line
 S 288-296 method PricingEngine::explain
+S 293-293 variable explain::saved
 S 298-300 method PricingEngine::bestRule
 R 10:1 imports Pricing -> Foundation
 R 12:27 implements BasketLine -> Hashable
@@ -1035,6 +1139,12 @@ S 28-28 field Options::arguments
 S 31-33 struct UsageError
 S 32-32 field UsageError::description
 S 35-64 function parseOptions
+S 36-36 variable parseOptions::options
+S 37-37 variable parseOptions::rest
+S 38-38 variable parseOptions::flag
+S 40-40 variable parseOptions::value
+S 50-50 variable parseOptions::day
+S 58-58 variable parseOptions::command
 S 66-68 function readFile
 S 70-72 function warn
 S 76-271 class ShopApp
@@ -1046,21 +1156,53 @@ S 81-81 field ShopApp::options
 S 82-82 field ShopApp::book
 S 84-87 method ShopApp::init
 S 89-101 method ShopApp::load
+S 90-90 variable load::imported
+S 90-90 variable load::errors
+S 95-95 variable load::path
+S 96-96 variable load::rules
+S 96-96 variable load::ruleErrors
 S 103-118 method ShopApp::run
+S 107-107 variable run::error
 S 120-152 method ShopApp::dispatch
 S 156-164 method ShopApp::search
+S 157-157 variable search::products
+S 158-158 variable search::product
+S 159-159 variable search::available
 S 166-173 method ShopApp::show
+S 167-167 variable show::product
+S 169-169 variable show::movement
 S 175-180 method ShopApp::quote
+S 176-176 variable quote::lines
+S 177-177 variable quote::priced
 S 182-192 method ShopApp::buy
+S 183-183 variable buy::order
+S 184-184 variable buy::sku
+S 184-184 variable buy::quantity
 S 194-199 method ShopApp::restock
+S 195-195 variable restock::units
 S 201-208 method ShopApp::explainRules
+S 202-202 variable explainRules::lines
+S 204-204 variable explainRules::best
 S 210-224 method ShopApp::report
+S 213-213 variable report::sku
+S 213-213 variable report::units
+S 214-214 variable report::name
+S 217-217 variable report::customer
+S 220-220 variable report::category
+S 220-220 variable report::count
 S 226-231 method ShopApp::listCustomers
+S 227-227 variable listCustomers::customers
 S 233-241 method ShopApp::cancelStale
+S 234-234 variable cancelStale::number
+S 238-238 variable cancelStale::cancelled
 S 245-250 method ShopApp::argument
 S 254-264 method ShopApp::parseItemPairs
+S 256-256 variable parseItemPairs::parts
+S 257-257 variable parseItemPairs::sku
+S 261-261 variable parseItemPairs::quantity
 S 266-270 method ShopApp::parseItems
 S 273-290 function printUsage
+S 274-274 variable printUsage::commands
 S 294-294 constant exitCode
 S 296-296 constant options
 R 11:1 imports main -> Foundation
@@ -1157,7 +1299,7 @@ R 160:13 calls ShopApp::search -> print
 R 162:9 calls ShopApp::search -> print
 R 166:22 references ShopApp::show -> String
 R 166:40 references ShopApp::show -> ExitCode
-R 167:27 calls ShopApp::show -> product (name-matched: Sources/Shop/Inventory.swift)
+R 167:27 calls ShopApp::show -> product
 R 168:9 calls ShopApp::show -> forEach
 R 168:9 calls ShopApp::show -> detailLines (name-matched: Sources/Shop/Models.swift)
 R 168:41 calls ShopApp::show -> print
@@ -1206,15 +1348,15 @@ R 211:31 calls ShopApp::report -> stockValue (name-matched: Sources/Shop/Invento
 R 212:9 calls ShopApp::report -> print
 R 212:27 calls ShopApp::report -> revenue (name-matched: Sources/Shop/Orders.swift)
 R 213:29 calls ShopApp::report -> topProducts (name-matched: Sources/Shop/Orders.swift)
-R 214:30 calls ShopApp::report -> product (name-matched: Sources/Shop/Inventory.swift)
+R 214:30 calls ShopApp::report -> product
 R 215:13 calls ShopApp::report -> print
-R 217:25 calls ShopApp::report -> customers (name-matched: Sources/Shop/Orders.swift)
+R 217:25 calls ShopApp::report -> customers
 R 218:13 calls ShopApp::report -> print
 R 220:34 calls ShopApp::report -> sorted
 R 220:34 calls ShopApp::report -> categories (name-matched: Sources/Shop/Inventory.swift)
 R 221:13 calls ShopApp::report -> print
 R 226:29 references ShopApp::listCustomers -> ExitCode
-R 227:25 calls ShopApp::listCustomers -> customers (name-matched: Sources/Shop/Orders.swift)
+R 227:25 calls ShopApp::listCustomers -> customers
 R 228:9 calls ShopApp::listCustomers -> forEach
 R 228:29 calls ShopApp::listCustomers -> print
 R 229:9 calls ShopApp::listCustomers -> print
@@ -1249,7 +1391,7 @@ R 266:51 references ShopApp::parseItems -> BasketLine (name-matched: Sources/Sho
 R 267:9 calls ShopApp::parseItems -> map
 R 267:13 calls ShopApp::parseItems -> parseItemPairs
 R 268:13 calls ShopApp::parseItems -> BasketLine (name-matched: Sources/Shop/Pricing.swift)
-R 268:37 calls ShopApp::parseItems -> product (name-matched: Sources/Shop/Inventory.swift)
+R 268:37 calls ShopApp::parseItems -> product
 R 288:5 calls printUsage -> warn
 R 289:5 calls printUsage -> forEach
 R 289:24 calls printUsage -> warn

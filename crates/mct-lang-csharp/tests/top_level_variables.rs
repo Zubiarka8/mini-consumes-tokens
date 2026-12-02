@@ -52,6 +52,17 @@ fn top_level_locals_are_variables_and_constants() {
             ("retries".to_string(), SymbolKind::Variable, None),
             ("delay".to_string(), SymbolKind::Variable, None),
             ("Name".to_string(), SymbolKind::Constant, None),
+            // A member's or local function's local is its, not the program's.
+            (
+                "local".to_string(),
+                SymbolKind::Variable,
+                Some("ReadPort".to_string())
+            ),
+            (
+                "inner".to_string(),
+                SymbolKind::Variable,
+                Some("Run".to_string())
+            ),
         ]
     );
 }

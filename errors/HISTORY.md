@@ -1,5 +1,7 @@
 # Error history
 
+2026-12-02 (`feat/symbol-kinds-gaps`, base `7f5720be`): the `mini-consumes-tokens` MCP server disconnected mid-session and failed to reconnect; no project MCP tool was available. Cause not established.
+
 2026-12-02, ERR-034 (RESOLVED, `test/indexing-coverage`): the indexing coverage fixture for Objective-C needed `NS_ENUM`. The parser now rewrites a one-line `typedef NS_ENUM(T, Name)` or `NS_OPTIONS` header to `enum Name : T` of the same byte length before parsing, so positions stay exact. The pinning test now checks the enum and its constants are indexed.
 
 2026-12-01, ERR-034 (KNOWN_LIMITATION, `feat/lang-objc`): while adding the Objective-C parser, `typedef NS_ENUM(NSInteger, Color) { Red, Green };` parsed with `syntax error` at line 1 through `ObjcParser` on `tree-sitter-objc` 3.0.2. No workaround in the parser; the gap is documented in `crates/mct-lang-objc/src/lib.rs`, `internal/checklist.md` and pinned by a test.

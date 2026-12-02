@@ -171,8 +171,11 @@ fn top_level_and_local_functions_are_functions() {
         (quote.kind, quote.parent.as_deref()),
         (SymbolKind::Method, Some("Pricing"))
     );
-    // A local `val` is not a field of the class.
-    assert!(parsed.symbols.iter().all(|s| s.name != "subtotal"));
+    // A local `val` is not a field of the class: it is a variable of its
+    // method.
+    let subtotal = symbol(&parsed, "subtotal");
+    assert_eq!(subtotal.kind, SymbolKind::Variable);
+    assert_ne!(subtotal.parent.as_deref(), Some("Pricing"));
 }
 
 #[test]
