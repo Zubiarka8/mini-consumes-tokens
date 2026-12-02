@@ -75,7 +75,11 @@ const CLASSES: TokenClasses = TokenClasses {
     type_kinds: &[],
     parent_roles: &[
         ("function_declaration", "name", TokenRole::Declaration),
-        ("protocol_function_declaration", "name", TokenRole::Declaration),
+        (
+            "protocol_function_declaration",
+            "name",
+            TokenRole::Declaration,
+        ),
         ("parameter", "", TokenRole::Parameter),
         ("navigation_suffix", "suffix", TokenRole::Member),
     ],
