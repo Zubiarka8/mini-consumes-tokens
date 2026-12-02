@@ -46,7 +46,7 @@ The dashboard stays up while you use it. By default it closes itself after 30 mi
 
 ## Obsidian
 
-Every `init` and `reindex`, and the server's background refresh, also writes a compact code atlas to `.mct-index/obsidian/`. Its root `index.md` links to directory maps, which link to one metadata note per indexed file. File notes list imports and symbols with line ranges. Source text is not copied into the vault, so code stays reachable through MCP without duplicating your repository.
+Every `init` and `reindex`, and the server's background refresh, also writes a compact code atlas to `.mct-index/obsidian/`. Its root `index.md` links to directory maps, which link to one metadata note per indexed file. Notes follow the project's own folders, so `src/lib.rs` is at `files/src/lib.rs.md`. File notes list imports and symbols with line ranges. Source text is not copied into the vault, so code stays reachable through MCP without duplicating your repository.
 
 In Obsidian, choose "Open folder as vault" on that folder. The atlas is regenerable and ignored by git with the rest of `.mct-index/`. Pass `--no-obsidian` to `init`, `reindex` or `mct-mcp-server` to skip it, or run `mct-cli --root . obsidian` to rebuild it by hand. File notes are capped at 100 symbols and 50 imports, with the omitted counts shown, and directory maps paginate at 100 entries. Your own notes and `.obsidian/` survive regeneration, because generated notes are tracked in `.manifest.toon`. Format and recovery details are in [COMMANDS.md](../COMMANDS.md#obsidian).
 

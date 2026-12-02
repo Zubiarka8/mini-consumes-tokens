@@ -368,6 +368,7 @@ fn publish_with(
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(io_error(&file, e)),
         }
+        remove_empty_parents(out, &file);
     }
     let report = VaultReport {
         notes_written: changed.len(),
@@ -404,6 +405,19 @@ fn replace_file(
     // Renamed away: nothing left for the guard to delete.
     let _ = temp.keep();
     Ok(())
+}
+
+/// Removes the folders above a removed note that it left empty, up to but
+/// not including `out`. `remove_dir` refuses a folder that still holds
+/// anything, so other notes and user files are never touched.
+fn remove_empty_parents(out: &Path, note: &Path) {
+    let mut dir = note.parent();
+    while let Some(current) = dir.filter(|dir| *dir != out && dir.starts_with(out)) {
+        if fs::remove_dir(current).is_err() {
+            break;
+        }
+        dir = current.parent();
+    }
 }
 
 fn is_leftover_temp(name: &std::ffi::OsStr) -> bool {
@@ -734,6 +748,26 @@ mod tests {
         assert_eq!(report.notes_written, 1);
         assert_eq!([inode("b.md"), inode("c.md"), inode("user.md")], before);
         assert_eq!(fs::read_to_string(out.join("a.md")).unwrap(), "a2");
+    }
+
+    #[test]
+    fn removing_notes_drops_the_folders_they_leave_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().canonicalize().unwrap().join("vault");
+        publish(
+            &out,
+            &notes(&[("files/a/b/c.md", "c"), ("files/a/kept.md", "k")]),
+        )
+        .unwrap();
+        fs::create_dir_all(out.join("files/a/b/user")).unwrap();
+        fs::write(out.join("files/a/b/user/mine.md"), "mine").unwrap();
+        publish(&out, &notes(&[("files/a/kept.md", "k")])).unwrap();
+        assert!(out.join("files/a/b/user/mine.md").is_file());
+
+        fs::remove_dir_all(out.join("files/a/b")).unwrap();
+        publish(&out, &notes(&[("files/x/y.md", "y")])).unwrap();
+        assert!(!out.join("files/a").exists());
+        assert!(out.join("files/x/y.md").is_file());
     }
 
     /// Run by [`a_stopped_writer_does_not_block_the_next_one`] in a child

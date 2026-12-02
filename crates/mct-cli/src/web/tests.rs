@@ -2147,3 +2147,25 @@ fn one_member_of_a_group_is_reviewed_alone() {
     assert_eq!(detail["members"][0]["review"]["state"], "unreviewed");
     assert_eq!(detail["state"], "unreviewed");
 }
+
+#[test]
+fn notes_of_deeply_nested_sources_are_listed_with_their_source() {
+    let root = tempfile::tempdir().unwrap();
+    let deep: String = (1..=20).map(|n| format!("d{n}/")).collect();
+    fs::create_dir_all(root.path().join(&deep)).unwrap();
+    fs::write(
+        root.path().join(format!("{deep}x.rs")),
+        "pub fn deep() {}\n",
+    )
+    .unwrap();
+    index(root.path());
+    let server = Server::start(root.path(), false);
+    let notes = server.json("api/notes?size=200&q=x.rs");
+    let note = notes["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|note| note["codePath"] == format!("{deep}x.rs"))
+        .unwrap_or_else(|| panic!("no note for the deep source: {notes}"));
+    assert!(note["path"].as_str().unwrap().starts_with("files/d1/d2/"));
+}
