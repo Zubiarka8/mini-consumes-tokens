@@ -1,0 +1,20 @@
+[package]
+name = "mct-lang-objc"
+description = "Objective-C language plugin (tree-sitter-objc) for mini-consumes-tokens's LanguageParser trait. Registered in the production mct-cli/mct-mcp-server registries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["mcp", "tree-sitter", "objective-c", "code-index"]
+categories = ["development-tools", "parser-implementations"]
+
+[dependencies]
+mct-core.workspace = true
+mct-lang-c.workspace = true
+mct-tree-sitter.workspace = true
+tree-sitter.workspace = true
+tree-sitter-objc = "3.0.2"
+
+[dev-dependencies]
+mct-corpus.workspace = true
+mct-index.workspace = true

@@ -18,7 +18,7 @@ use mct_core::{
     MAX_TRAVERSAL_DEPTH,
 };
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
-use tree_sitter::Node;
+use tree_sitter::{Language, Node};
 
 pub struct CParser;
 
@@ -32,33 +32,52 @@ impl LanguageParser for CParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let tree = parse_tree(&tree_sitter_c::LANGUAGE.into(), file)?;
-        let root = tree.root_node();
-        let mut walker = Walker {
-            source: &file.contents,
-            out: ParseBuilder::new(),
-        };
-        let module = walker.out.push_symbol(
-            module_name(&file.relative_path, &[".c"]),
-            SymbolKind::Module,
-            module_location(root),
-            None,
-        );
-        walker.visit_children(root, Ctx::file(module), 0);
-        Ok(walker.out.finish())
+        parse_with(file, &tree_sitter_c::LANGUAGE.into(), &[".c"], None)
     }
 }
 
+/// Parses `file` with the C walker over `language`, a grammar that contains
+/// C (Objective-C does). `extension` sees every node first and returns true
+/// for one it handled, so a superset language adds its own constructs and
+/// leaves every C one to this walker. `suffixes` are stripped from the file
+/// name to name the module.
+pub fn parse_with(
+    file: &SourceFile,
+    language: &Language,
+    suffixes: &[&str],
+    extension: Option<Extension>,
+) -> Result<ParsedFile, ParseError> {
+    let tree = parse_tree(language, file)?;
+    let root = tree.root_node();
+    let mut walker = Walker {
+        source: &file.contents,
+        out: ParseBuilder::new(),
+        extension,
+    };
+    let module = walker.out.push_symbol(
+        module_name(&file.relative_path, suffixes),
+        SymbolKind::Module,
+        module_location(root),
+        None,
+    );
+    walker.visit_children(root, Ctx::file(module), 0);
+    Ok(walker.out.finish())
+}
+
+/// A hook for the constructs a C superset adds. Returns true when it handled
+/// `node` (and walked its children itself if they matter).
+pub type Extension = for<'a> fn(&mut Walker<'a>, Node<'a>, Ctx<'a>, u32) -> bool;
+
 /// Where the walk currently is.
 #[derive(Clone, Copy)]
-struct Ctx<'s> {
+pub struct Ctx<'s> {
     /// The enclosing function, or the file's module: calls and includes
     /// attach to it.
-    owner: SymbolId,
+    pub owner: SymbolId,
     /// Inside a function body: declarations there are locals, not symbols.
-    local: bool,
+    pub local: bool,
     /// The struct, union or enum whose members are being listed.
-    parent: Option<&'s str>,
+    pub parent: Option<&'s str>,
 }
 
 impl Ctx<'_> {
@@ -71,17 +90,18 @@ impl Ctx<'_> {
     }
 }
 
-struct Walker<'a> {
-    source: &'a str,
-    out: ParseBuilder,
+pub struct Walker<'a> {
+    pub source: &'a str,
+    pub out: ParseBuilder,
+    extension: Option<Extension>,
 }
 
 impl<'a> Walker<'a> {
-    fn text(&self, node: Node) -> &'a str {
+    pub fn text(&self, node: Node) -> &'a str {
         node.utf8_text(self.source.as_bytes()).unwrap_or_default()
     }
 
-    fn visit_children(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+    pub fn visit_children(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         let mut cursor = node.walk();
         let children: Vec<Node<'a>> = node.children(&mut cursor).collect();
         for child in children {
@@ -89,9 +109,14 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn visit(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+    pub fn visit(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             return;
+        }
+        if let Some(extension) = self.extension {
+            if extension(self, node, ctx, depth) {
+                return;
+            }
         }
         match node.kind() {
             "preproc_include" => self.include(node, ctx),
@@ -328,7 +353,7 @@ impl<'a> Walker<'a> {
 
 /// The identifier a declarator names, through pointer, array, function and
 /// parenthesized wrappers (`*(*cb[4])(int)` names `cb`).
-fn declarator_name(mut node: Node) -> Option<Node> {
+pub fn declarator_name(mut node: Node) -> Option<Node> {
     for _ in 0..MAX_TRAVERSAL_DEPTH {
         match node.kind() {
             "identifier" | "field_identifier" | "type_identifier" => return Some(node),

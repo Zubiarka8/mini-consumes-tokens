@@ -55,6 +55,7 @@ jobs:
           - mct-lang-js-ts
           - mct-lang-cpp
           - mct-lang-c
+          - mct-lang-objc
           - mct-lang-go
           - mct-lang-bash
           - mct-lang-powershell

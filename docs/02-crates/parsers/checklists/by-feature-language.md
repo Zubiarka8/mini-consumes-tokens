@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Primary language view. Each feature lists all 19 languages in the same order: a checkbox, or a named
+Primary language view. Each feature lists all 20 languages in the same order: a checkbox, or a named
 not-applicable reason. Definitions are in [features.md](../features.md). Same data as
 [by-language.md](by-language.md). Library features are tracked separately in
 [by-feature-library.md](by-feature-library.md).
@@ -26,7 +26,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 0 | 0 | 0 | 8 |
+| 12 | 0 | 0 | 0 | 8 |
 
 - [x] Rust: `function`
 - [x] Python: `async def` too
@@ -42,6 +42,7 @@ Marks:
 - [x] Bash: `f() {}`
 - [x] PowerShell: multi-line and one-line `function f { param(...) … }` both parse
 - [x] C: function definition and prototype; `char *f()` and `int (*f(int))(int)` are named by their identifier
+- [x] Objective-C: C function definitions and prototypes through the C walker
 - — HTML: HTML is markup; it has no top-level function
 - — CSS: CSS is markup; it has no top-level function
 - — XML: XML is markup; it has no top-level function
@@ -55,7 +56,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 6 | 0 | 0 | 10 |
+| 3 | 6 | 0 | 0 | 11 |
 
 - [x] Rust: nested function is indexed with the enclosing function as `parent`
 - [~] Python: file skeleton shows `nested` indented, but the parser test confirms `parent` is `None`
@@ -71,6 +72,7 @@ Marks:
 - [x] Bash: parent is the outer function
 - [x] PowerShell: parent is the outer function
 - — C: standard C has no nested functions
+- — Objective-C: Objective-C has no nested functions
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
 - — XML: XML is markup; it has no nested function
@@ -84,7 +86,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 1 | 6 | 0 | 7 |
+| 5 | 1 | 7 | 0 | 7 |
 
 - [x] Rust: `let name = |..| ..` closure is a `function` owned by the enclosing function; closures not bound by a plain `let` are not indexed
 - [ ] Python: `find_symbol("assigned_lambda")` returns no symbol
@@ -100,6 +102,7 @@ Marks:
 - — Bash: Bash has no lambda or closure assigned to a name
 - [~] PowerShell: top-level `$f = { … }` is a `variable`
 - — C: C has no lambda or closure
+- [ ] Objective-C: a block assigned to a variable is a variable, not a function
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
 - — XML: XML is markup; it has no lambda or closure assigned to a name
@@ -113,7 +116,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 0 | 1 | 0 | 7 |
+| 12 | 0 | 1 | 0 | 7 |
 
 - [x] Rust: parent is the impl type
 - [x] Python: parent is the class
@@ -129,6 +132,7 @@ Marks:
 - — Bash: Bash has no method
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no methods; a function pointer in a struct is a field
+- [x] Objective-C: method named by selector, parent is the class or protocol
 - — HTML: HTML is markup; it has no method
 - — CSS: CSS is markup; it has no method
 - — XML: XML is markup; it has no method
@@ -142,7 +146,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 0 | 2 | 0 | 10 |
+| 7 | 0 | 2 | 0 | 11 |
 
 
 - — Rust: no constructor keyword; `fn new` is a method
@@ -159,6 +163,7 @@ Marks:
 - — Bash: Bash has no constructor
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no constructors
+- — Objective-C: `init` is an ordinary method; there is no constructor syntax
 - — HTML: HTML is markup; it has no constructor
 - — CSS: CSS is markup; it has no constructor
 - — XML: XML is markup; it has no constructor
@@ -172,7 +177,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 0 | 0 | 14 |
+| 5 | 0 | 0 | 0 | 15 |
 
 - [x] Rust: `drop` is a `method` owned by `Widget`
 - [x] Python: `__del__`
@@ -188,6 +193,7 @@ Marks:
 - — Bash: Bash has no destructor / finalizer
 - — PowerShell: PowerShell has no destructor / finalizer
 - — C: C has no destructors
+- — Objective-C: `dealloc` is an ordinary method; there is no destructor syntax
 - — HTML: HTML is markup; it has no destructor / finalizer
 - — CSS: CSS is markup; it has no destructor / finalizer
 - — XML: XML is markup; it has no destructor / finalizer
@@ -201,7 +207,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 0 | 0 | 13 |
+| 6 | 0 | 0 | 0 | 14 |
 
 - [x] Rust: `add` is a `method` owned by `Widget`
 - [x] Python: `__add__`
@@ -217,6 +223,7 @@ Marks:
 - — Bash: Bash has no operator overload
 - — PowerShell: PowerShell has no operator overload
 - — C: C has no operator overloading
+- — Objective-C: Objective-C has no operator overloading
 - — HTML: HTML is markup; it has no operator overload
 - — CSS: CSS is markup; it has no operator overload
 - — XML: XML is markup; it has no operator overload
@@ -230,7 +237,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 0 | 0 | 0 | 10 |
+| 10 | 0 | 0 | 0 | 10 |
 
 - [x] Rust: required trait method is indexed as `method` in `ChildTrait`
 - [x] Python: `@abstractmethod`
@@ -246,6 +253,7 @@ Marks:
 - — Bash: Bash has no abstract / pure virtual method
 - — PowerShell: PowerShell has no abstract / pure virtual method
 - — C: C has no abstract methods
+- [x] Objective-C: a method declared in an `@protocol` is a `method` of the protocol
 - — HTML: HTML is markup; it has no abstract / pure virtual method
 - — CSS: CSS is markup; it has no abstract / pure virtual method
 - — XML: XML is markup; it has no abstract / pure virtual method
@@ -259,7 +267,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 2 | 1 | 0 | 13 |
+| 4 | 2 | 1 | 0 | 13 |
 
 
 - — Rust: Rust has no property accessors (get/set)
@@ -276,6 +284,7 @@ Marks:
 - — Bash: Bash has no property accessors (get/set)
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no property accessors (get/set)
+- [x] Objective-C: `@property` is one `field`; its accessors are synthesized
 - — HTML: HTML is markup; it has no property accessors (get/set)
 - — CSS: CSS is markup; it has no property accessors (get/set)
 - — XML: XML is markup; it has no property accessors (get/set)
@@ -289,7 +298,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 1 | 0 | 0 | 14 |
+| 4 | 1 | 0 | 0 | 15 |
 
 
 - — Rust: Rust has no overloads kept apart
@@ -306,6 +315,7 @@ Marks:
 - — Bash: Bash has no overloads kept apart
 - — PowerShell: PowerShell has no overloads kept apart
 - — C: C has no overloads
+- — Objective-C: selectors differ by their keyword parts, so there are no overloads
 - — HTML: HTML is markup; it has no overloads kept apart
 - — CSS: CSS is markup; it has no overloads kept apart
 - — XML: XML is markup; it has no overloads kept apart
@@ -321,7 +331,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1 | 1 | 0 | 9 |
+| 9 | 1 | 1 | 0 | 9 |
 
 
 - — Rust: Rust has no class
@@ -338,6 +348,7 @@ Marks:
 - — Bash: Bash has no class
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no classes
+- [x] Objective-C: `@interface` and `@implementation` give one `class`; an `@implementation` alone (a class private to a `.m` file) declares it
 - — HTML: HTML is markup; it has no class
 - — CSS: CSS is markup; it has no class
 - — XML: XML is markup; it has no class
@@ -351,7 +362,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 0 | 0 | 0 | 11 |
+| 8 | 0 | 0 | 0 | 12 |
 
 
 - — Rust: Rust has no abstract class
@@ -368,6 +379,7 @@ Marks:
 - — Bash: Bash has no abstract class
 - — PowerShell: PowerShell has no abstract class
 - — C: C has no abstract classes
+- — Objective-C: Objective-C has no abstract classes
 - — HTML: HTML is markup; it has no abstract class
 - — CSS: CSS is markup; it has no abstract class
 - — XML: XML is markup; it has no abstract class
@@ -381,7 +393,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 0 | 0 | 14 |
+| 6 | 0 | 0 | 0 | 14 |
 
 - [x] Rust: `struct`
 - — Python: Python has no struct
@@ -397,6 +409,7 @@ Marks:
 - — Bash: Bash has no struct
 - — PowerShell: PowerShell has no struct
 - [x] C: `struct` tag with a body; an untagged struct takes its `typedef` name
+- [x] Objective-C: C `struct` through the C walker
 - — HTML: HTML is markup; it has no struct
 - — CSS: CSS is markup; it has no struct
 - — XML: XML is markup; it has no struct
@@ -410,7 +423,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 1 | 0 | 0 | 16 |
+| 3 | 1 | 0 | 0 | 16 |
 
 - [x] Rust: `union RawValue` is indexed as a `struct` with its fields
 - — Python: Python has no union
@@ -426,6 +439,7 @@ Marks:
 - — Bash: Bash has no union
 - — PowerShell: PowerShell has no union
 - [x] C: `union` is indexed as `struct`, with its members
+- [x] Objective-C: C `union`, indexed as `struct`
 - — HTML: HTML is markup; it has no union
 - — CSS: CSS is markup; it has no union
 - — XML: XML is markup; it has no union
@@ -439,7 +453,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 0 | 0 | 13 |
+| 7 | 0 | 0 | 0 | 13 |
 
 
 - — Rust: traits are TY07
@@ -456,6 +470,7 @@ Marks:
 - — Bash: Bash has no interface / protocol
 - — PowerShell: PowerShell has no interface / protocol
 - — C: C has no interfaces
+- [x] Objective-C: `@protocol` as `interface`
 - — HTML: HTML is markup; it has no interface / protocol
 - — CSS: CSS is markup; it has no interface / protocol
 - — XML: XML is markup; it has no interface / protocol
@@ -469,7 +484,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 1 | 0 | 12 |
+| 7 | 0 | 1 | 0 | 12 |
 
 - [x] Rust: trait method as `method`
 - — Python: Python has no interface members
@@ -485,6 +500,7 @@ Marks:
 - — Bash: Bash has no interface members
 - — PowerShell: PowerShell has no interface members
 - — C: C has no interface members
+- [x] Objective-C: protocol methods and properties as `method` and `field`
 - — HTML: HTML is markup; it has no interface members
 - — CSS: CSS is markup; it has no interface members
 - — XML: XML is markup; it has no interface members
@@ -498,7 +514,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 1 | 0 | 0 | 16 |
+| 2 | 1 | 0 | 0 | 17 |
 
 - [x] Rust: `trait`
 - — Python: Python has no trait / mixin
@@ -514,6 +530,7 @@ Marks:
 - — Bash: Bash has no trait / mixin
 - — PowerShell: PowerShell has no trait / mixin
 - — C: C has no traits or mixins
+- — Objective-C: Objective-C has no traits or mixins; categories are TY13
 - — HTML: HTML is markup; it has no trait / mixin
 - — CSS: CSS is markup; it has no trait / mixin
 - — XML: XML is markup; it has no trait / mixin
@@ -527,7 +544,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 2 | 1 | 0 | 8 |
+| 9 | 2 | 1 | 0 | 8 |
 
 - [x] Rust: `enum`
 - [~] Python: `Enum` subclass is a `class`
@@ -543,6 +560,7 @@ Marks:
 - — Bash: Bash has no enum
 - [ ] PowerShell: PowerShell enum declarations produce no symbols (corpus test)
 - [x] C: `enum` with a body; an untagged enum takes its `typedef` name
+- [x] Objective-C: C `enum`
 - — HTML: HTML is markup; it has no enum
 - — CSS: CSS is markup; it has no enum
 - — XML: XML is markup; it has no enum
@@ -556,7 +574,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1 | 2 | 0 | 8 |
+| 9 | 1 | 2 | 0 | 8 |
 
 - [x] Rust: variants `Red` and `Green` are `constant` symbols owned by `Color`
 - [~] Python: assignments in an `Enum` subclass are `field` rows of the class, not `constant`
@@ -572,6 +590,7 @@ Marks:
 - — Bash: Bash has no enum members
 - [ ] PowerShell: PowerShell enum declarations produce no symbols (corpus test)
 - [x] C: enumerators as `constant`, parent is the enum
+- [x] Objective-C: enumerators as `constant`
 - — HTML: HTML is markup; it has no enum members
 - — CSS: CSS is markup; it has no enum members
 - — XML: XML is markup; it has no enum members
@@ -585,7 +604,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 1 | 0 | 0 | 15 |
+| 3 | 1 | 0 | 0 | 16 |
 
 
 - — Rust: Rust has no record / data class
@@ -602,6 +621,7 @@ Marks:
 - — Bash: Bash has no record / data class
 - — PowerShell: PowerShell has no record / data class
 - — C: C has no records or data classes
+- — Objective-C: Objective-C has no records or data classes
 - — HTML: HTML is markup; it has no record / data class
 - — CSS: CSS is markup; it has no record / data class
 - — XML: XML is markup; it has no record / data class
@@ -615,7 +635,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 0 | 0 | 0 | 12 |
+| 7 | 0 | 0 | 0 | 13 |
 
 
 - — Rust: Rust has no nested / inner class
@@ -632,6 +652,7 @@ Marks:
 - — Bash: Bash has no nested / inner class
 - — PowerShell: PowerShell has no nested / inner class
 - — C: C has no nested classes
+- — Objective-C: Objective-C has no nested classes
 - — HTML: HTML is markup; it has no nested / inner class
 - — CSS: CSS is markup; it has no nested / inner class
 - — XML: XML is markup; it has no nested / inner class
@@ -645,7 +666,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 4 | 1 | 0 | 14 |
+| 0 | 4 | 1 | 0 | 15 |
 
 
 - — Rust: Rust has no anonymous class
@@ -662,6 +683,7 @@ Marks:
 - — Bash: Bash has no anonymous class
 - — PowerShell: PowerShell has no anonymous class
 - — C: C has no anonymous classes
+- — Objective-C: Objective-C has no anonymous classes
 - — HTML: HTML is markup; it has no anonymous class
 - — CSS: CSS is markup; it has no anonymous class
 - — XML: XML is markup; it has no anonymous class
@@ -675,7 +697,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0 | 0 | 0 | 18 |
+| 2 | 0 | 0 | 0 | 18 |
 
 
 - — Rust: Rust has no partial class
@@ -692,6 +714,7 @@ Marks:
 - — Bash: Bash has no partial class
 - — PowerShell: PowerShell has no partial class
 - — C: C has no partial classes
+- [x] Objective-C: a category's methods are indexed under the class it extends, with no row of its own
 - — HTML: HTML is markup; it has no partial class
 - — CSS: CSS is markup; it has no partial class
 - — XML: XML is markup; it has no partial class
@@ -705,7 +728,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1 | 0 | 0 | 17 |
+| 1 | 1 | 0 | 0 | 18 |
 
 
 - — Rust: Rust has no singleton / companion object
@@ -722,6 +745,7 @@ Marks:
 - — Bash: Bash has no singleton / companion object
 - — PowerShell: PowerShell has no singleton / companion object
 - — C: C has no singleton or companion object
+- — Objective-C: Objective-C has no singleton or companion object syntax
 - — HTML: HTML is markup; it has no singleton / companion object
 - — CSS: CSS is markup; it has no singleton / companion object
 - — XML: XML is markup; it has no singleton / companion object
@@ -735,7 +759,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 1 | 0 | 0 | 11 |
+| 8 | 1 | 0 | 0 | 11 |
 
 - [x] Rust: `type` alias
 - [x] Python: PEP 695 `type X = …`
@@ -751,6 +775,7 @@ Marks:
 - — Bash: Bash has no type alias
 - — PowerShell: PowerShell has no type alias
 - [x] C: each `typedef` name is a `type_alias`
+- [x] Objective-C: `typedef` as `type_alias`
 - — HTML: HTML is markup; it has no type alias
 - — CSS: CSS is markup; it has no type alias
 - — XML: XML is markup; it has no type alias
@@ -764,7 +789,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 3 | 0 | 0 | 5 |
+| 12 | 3 | 0 | 0 | 5 |
 
 - [x] Rust: file module plus `mod` blocks
 - [x] Python: file `module`
@@ -780,6 +805,7 @@ Marks:
 - [x] Bash: file `module`
 - [x] PowerShell: file `module`
 - [x] C: file `module`; C has no namespaces
+- [x] Objective-C: file `module`
 - — HTML: HTML is markup; it has no module / namespace / package
 - — CSS: CSS is markup; it has no module / namespace / package
 - — XML: XML is markup; it has no module / namespace / package
@@ -795,7 +821,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 1 | 1 | 0 | 6 |
+| 12 | 1 | 1 | 0 | 6 |
 
 - [x] Rust: `Widget.inner` and `Widget.value` are `field` symbols; tuple fields are named `0`, `1`
 - [~] Python: class-body assignments, annotations and `self.x = …` in a method are `field`; `__slots__` has no symbol
@@ -811,6 +837,7 @@ Marks:
 - — Bash: Bash has no field / instance attribute
 - [ ] PowerShell: class declarations and properties are not indexed (corpus test)
 - [x] C: struct and union members as `field`, parent is the struct
+- [x] Objective-C: `@property` and instance variables as `field` of the class
 - — HTML: HTML is markup; it has no field / instance attribute
 - — CSS: CSS is markup; it has no field / instance attribute
 - — XML: XML is markup; it has no field / instance attribute
@@ -824,7 +851,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 0 | 1 | 0 | 15 |
+| 3 | 0 | 1 | 0 | 16 |
 
 
 - — Rust: Rust has no constructor-promoted field
@@ -841,6 +868,7 @@ Marks:
 - — Bash: Bash has no constructor-promoted field
 - — PowerShell: PowerShell has no constructor-promoted field
 - — C: C has no constructor-promoted fields
+- — Objective-C: Objective-C has no constructor-promoted fields
 - — HTML: HTML is markup; it has no constructor-promoted field
 - — CSS: CSS is markup; it has no constructor-promoted field
 - — XML: XML is markup; it has no constructor-promoted field
@@ -854,7 +882,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 4 | 0 | 0 | 7 |
+| 9 | 4 | 0 | 0 | 7 |
 
 - [x] Rust: `const` → `constant`
 - [x] Python: `X: Final = 1` is `constant`; an unannotated `UPPER = 1` is `variable`, since Python has no constant syntax
@@ -870,6 +898,7 @@ Marks:
 - [x] Bash: `readonly X=…` and `declare -r X=…` → `constant`
 - — PowerShell: PowerShell has no constant (module or global)
 - [x] C: enumerators and object-like `#define` as `constant`
+- [x] Objective-C: enumerators and object-like `#define` as `constant`
 - — HTML: HTML is markup; it has no constant (module or global)
 - — CSS: CSS is markup; it has no constant (module or global)
 - — XML: XML is markup; it has no constant (module or global)
@@ -883,7 +912,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 10 | 0 | 1 | 0 | 8 |
+| 11 | 0 | 1 | 0 | 8 |
 
 - [x] Rust: `static` and `static mut` are `variable`; `const` stays `constant`
 - [x] Python: module assignments are `variable`
@@ -899,6 +928,7 @@ Marks:
 - [x] Bash: `P_GLOBAL` → `variable`
 - [x] PowerShell: scope prefixes stripped
 - [x] C: file-scope variable, also `extern` and `static`; a function-pointer variable is a variable
+- [x] Objective-C: file-scope C variable
 - — HTML: HTML is markup; it has no global / module-level variable
 - — CSS: CSS is markup; it has no global / module-level variable
 - — XML: XML is markup; it has no global / module-level variable
@@ -912,7 +942,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 0 | 11 | 0 | 5 |
+| 3 | 0 | 12 | 0 | 5 |
 
 - [x] Rust: `local_value` is a `variable` owned by its function, like the bindings of `for`, `if let`, `while let` and `match` arms
 - [ ] Python: `find_symbol("local_value")` returns no symbol
@@ -928,6 +958,7 @@ Marks:
 - [ ] Bash: `local` is not indexed (by design)
 - [ ] PowerShell: corpus test confirms function-local assignments are not indexed
 - [ ] C: local variables are not symbols
+- [ ] Objective-C: local variables are not symbols
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
 - — XML: XML is markup; it has no local variable
@@ -941,7 +972,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0 | 11 | 0 | 6 |
+| 2 | 0 | 12 | 0 | 6 |
 
 - [x] Rust: `input` is a `variable` owned by its function
 - [ ] Python: `find_symbol("argument")` returns no symbol
@@ -957,6 +988,7 @@ Marks:
 - — Bash: Bash has no parameter
 - [ ] PowerShell: no parameter symbol was found in the parser corpus
 - [ ] C: parameters are not symbols
+- [ ] Objective-C: parameters are not symbols
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
 - — XML: XML is markup; it has no parameter
@@ -970,7 +1002,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 0 | 0 | 0 | 16 |
+| 4 | 0 | 0 | 0 | 16 |
 
 - [x] Rust: `macro_rules! audit_macro` is a `function`; there is no macro kind
 - — Python: Python has no macro / preprocessor define
@@ -986,6 +1018,7 @@ Marks:
 - — Bash: Bash has no macro / preprocessor define
 - — PowerShell: PowerShell has no macro / preprocessor define
 - [x] C: `#define NAME` as `constant`, `#define NAME(x)` as `function`
+- [x] Objective-C: `#define` as `constant`, function-like as `function`
 - — HTML: HTML is markup; it has no macro / preprocessor define
 - — CSS: CSS is markup; it has no macro / preprocessor define
 - — XML: XML is markup; it has no macro / preprocessor define
@@ -1001,7 +1034,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 14 | 0 | 0 | 0 | 5 |
+| 15 | 0 | 0 | 0 | 5 |
 
 - [x] Rust: `find_calls(top_level)` returns the call to `nested`
 - [x] Python: `caller` → `p_top`
@@ -1017,6 +1050,7 @@ Marks:
 - [x] Bash: `p_top` → `p_helper`
 - [x] PowerShell: `p_top` → `p_helper`
 - [x] C: call by name; `obj.f()` and `p->f()` record `f`
+- [x] Objective-C: message `[o sel:a other:b]` calls `sel:other:`; a C call calls its name
 - — HTML: HTML is markup; it has no calls
 - — CSS: CSS is markup; it has no calls
 - — XML: XML is markup; it has no calls
@@ -1030,7 +1064,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 2 | 0 | 0 | 10 |
+| 7 | 2 | 0 | 0 | 11 |
 
 
 - — Rust: `Foo::new()` is a plain call (RE01)
@@ -1047,6 +1081,7 @@ Marks:
 - — Bash: Bash has no constructor call
 - — PowerShell: PowerShell has no constructor call
 - — C: C has no constructors
+- — Objective-C: `[[A alloc] init]` is two messages (RE01)
 - — HTML: HTML is markup; it has no constructor call
 - — CSS: CSS is markup; it has no constructor call
 - — XML: XML is markup; it has no constructor call
@@ -1060,7 +1095,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 2 | 0 | 0 | 11 |
+| 6 | 2 | 0 | 0 | 12 |
 
 
 - — Rust: Rust has no super / base constructor call
@@ -1077,6 +1112,7 @@ Marks:
 - — Bash: Bash has no super / base constructor call
 - — PowerShell: PowerShell has no super / base constructor call
 - — C: C has no base constructor call
+- — Objective-C: `[super init]` is a message (RE01)
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -1090,7 +1126,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 1 | 0 | 0 | 5 |
+| 14 | 1 | 0 | 0 | 5 |
 
 - [x] Rust: `use lib::p_helper` → `imports`
 - [x] Python: `from sibling import imported` → `imports`
@@ -1106,6 +1142,7 @@ Marks:
 - [x] Bash: `source` → edge
 - [x] PowerShell: dot-sourcing → edge
 - [x] C: `#include "a.h"` and `<a.h>` give `imports` with the path as written
+- [x] Objective-C: `#import` and `#include` give `imports` with the path as written
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
 - — XML: XML is markup; it has no imports
@@ -1119,7 +1156,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 1 | 1 | 0 | 9 |
+| 9 | 1 | 1 | 0 | 9 |
 
 
 - — Rust: Rust has no class extends class
@@ -1136,6 +1173,7 @@ Marks:
 - — Bash: Bash has no class extends class
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no class inheritance
+- [x] Objective-C: `@interface A : B` gives `extends B`
 - — HTML: HTML is markup; it has no class extends class
 - — CSS: CSS is markup; it has no class extends class
 - — XML: XML is markup; it has no class extends class
@@ -1149,7 +1187,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 2 | 1 | 0 | 12 |
+| 5 | 2 | 1 | 0 | 12 |
 
 - [~] Rust: `impl Trait for T` → `implements`, but owned by the file module, not by `T`
 - — Python: no `implements`; abstract bases use `extends`
@@ -1165,6 +1203,7 @@ Marks:
 - — Bash: Bash has no implements interface / trait
 - — PowerShell: PowerShell has no implements interface / trait
 - — C: C has no interfaces to implement
+- [x] Objective-C: `@interface A : B <P>` gives `implements P`
 - — HTML: HTML is markup; it has no implements interface / trait
 - — CSS: CSS is markup; it has no implements interface / trait
 - — XML: XML is markup; it has no implements interface / trait
@@ -1178,7 +1217,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 0 | 0 | 0 | 12 |
+| 8 | 0 | 0 | 0 | 12 |
 
 - [x] Rust: `ChildTrait: ParentTrait` produces an `extends` relation
 - — Python: Python has no interface extends interface / supertrait
@@ -1194,6 +1233,7 @@ Marks:
 - — Bash: Bash has no interface extends interface / supertrait
 - — PowerShell: PowerShell has no interface extends interface / supertrait
 - — C: C has no interface inheritance
+- [x] Objective-C: `@protocol P <Q>` gives `extends Q`
 - — HTML: HTML is markup; it has no interface extends interface / supertrait
 - — CSS: CSS is markup; it has no interface extends interface / supertrait
 - — XML: XML is markup; it has no interface extends interface / supertrait
@@ -1207,7 +1247,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 0 | 0 | 0 | 11 |
+| 8 | 0 | 1 | 0 | 11 |
 
 - [x] Rust: `#[derive(Clone)]` produces a `references` relation to `Clone`; compiler attributes such as `#[cfg]` are ignored
 - [x] Python: `@abc.abstractmethod` and `@login_required` → `references`
@@ -1223,6 +1263,7 @@ Marks:
 - — Bash: Bash has no decorator / annotation / attribute
 - — PowerShell: PowerShell has no decorator / annotation / attribute
 - — C: C has no decorators or attributes
+- [ ] Objective-C: `__attribute__` and availability macros are not recorded
 - — HTML: HTML is markup; it has no decorator / annotation / attribute
 - — CSS: CSS is markup; it has no decorator / annotation / attribute
 - — XML: XML is markup; it has no decorator / annotation / attribute
@@ -1236,7 +1277,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0 | 0 | 0 | 18 |
+| 1 | 0 | 0 | 0 | 19 |
 
 
 - — Rust: Rust has no struct / type embedding
@@ -1253,6 +1294,7 @@ Marks:
 - — Bash: Bash has no struct / type embedding
 - — PowerShell: PowerShell has no struct / type embedding
 - — C: C has no struct embedding
+- — Objective-C: Objective-C has no struct embedding
 - — HTML: HTML is markup; it has no struct / type embedding
 - — CSS: CSS is markup; it has no struct / type embedding
 - — XML: XML is markup; it has no struct / type embedding
@@ -1266,7 +1308,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13 | 1 | 0 | 4 |
+| 1 | 13 | 2 | 0 | 4 |
 
 - [~] Rust: axum and Actix Web routes are declarations; `reqwest`/`ureq` calls with an absolute URL to this machine are uses
 - [~] Python: Flask/Quart/FastAPI/Starlette route decorators; `requests`/`httpx`/`client`/`self.client` calls with a literal path; `urlopen` with an absolute URL to this machine
@@ -1282,6 +1324,7 @@ Marks:
 - [~] Bash: `curl` and `wget` to this machine (use only)
 - [~] PowerShell: `Invoke-RestMethod`/`Invoke-WebRequest` to this machine (use only)
 - [ ] C: no HTTP route detection
+- [ ] Objective-C: no HTTP route detection
 - [~] HTML: `<form action method>` is a use; `<a href>` and `<script>` calls are not read
 - — CSS: CSS is markup; it has no cross-language HTTP link
 - — XML: XML is markup; it has no cross-language HTTP link
@@ -1296,7 +1339,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 1 | 5 |
+| 13 | 0 | 0 | 2 | 5 |
 
 - [x] Rust: `find_symbol("top_level")` returns a `function`
 - [x] Python: `find_symbol`
@@ -1312,6 +1355,7 @@ Marks:
 - [x] Bash: `list_symbols`
 - [x] PowerShell: `list_symbols`
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
 - — XML: XML is markup; it has no find a definition
@@ -1325,7 +1369,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 1 | 5 |
+| 13 | 0 | 0 | 2 | 5 |
 
 - [x] Rust: `audit_macro!` and an imported function called inside a macro (`println!("{}", helper(x))`) are `calls`
 - [x] Python: `find_calls`, `find_callers`
@@ -1341,6 +1385,7 @@ Marks:
 - [x] Bash: `main.sh` calls `p_helper`
 - [x] PowerShell: `find_calls p_top`
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
 - — XML: XML is markup; it has no callers and callees
@@ -1354,7 +1399,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 1 | 5 |
+| 8 | 5 | 0 | 2 | 5 |
 
 - [~] Rust: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
 - [x] Python: references to `abstractmethod`
@@ -1370,6 +1415,7 @@ Marks:
 - [x] Bash: references to `p_helper`
 - [x] PowerShell: references to `p_helper`
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
@@ -1383,7 +1429,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 1 | 5 |
+| 8 | 5 | 0 | 2 | 5 |
 
 - [~] Rust: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] Python: `build_context_pack` lists the base class
@@ -1399,6 +1445,7 @@ Marks:
 - [x] Bash: `build_context_pack(P_Helper)` returned its caller
 - [x] PowerShell: `build_context_pack(P_Helper)` returns its caller
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
 - — XML: XML is markup; it has no blast radius and context
@@ -1412,7 +1459,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0 | 12 | 0 | 5 |
+| 2 | 0 | 13 | 0 | 5 |
 
 - [x] Rust: exact phrase query finds the `SEARCH_TEXT` literal
 - [ ] Python: exact phrase query does not list the `page.html` literal
@@ -1428,6 +1475,7 @@ Marks:
 - [ ] Bash: literal not collected
 - [ ] PowerShell: literal not collected
 - [ ] C: string literals are not collected
+- [ ] Objective-C: string literals are not collected
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1443,7 +1491,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 1 | 5 |
+| 8 | 5 | 0 | 2 | 5 |
 
 - [x] Rust: unused functions and types are reported; `Inner`, macros and associated types of trait impls are not false positives
 - [x] Python: unused function and class reported
@@ -1459,6 +1507,7 @@ Marks:
 - [x] Bash: unused function reported
 - [x] PowerShell: unused function reported
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
 - — XML: XML is markup; it has no dead code
@@ -1472,7 +1521,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0 | 10 | 0 | 5 |
+| 4 | 0 | 11 | 0 | 5 |
 
 - [x] Rust: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
 - [x] Python: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
@@ -1488,6 +1537,7 @@ Marks:
 - [ ] Bash: listed under `unsupported_languages`
 - [ ] PowerShell: listed under `unsupported_languages`
 - [ ] C: no token source for `duplicates`
+- [ ] Objective-C: no token source for `duplicates`
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
 - — XML: XML is markup; it has no repeated code
@@ -1503,7 +1553,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 2 | 0 | 1 | 5 |
+| 11 | 2 | 0 | 2 | 5 |
 
 - [x] Rust: `src/lib.rs → src/dependency.rs`; external `Add` is listed separately
 - [x] Python: `src/audit.py → src/sibling.py`; standard and framework imports are listed as external
@@ -1519,6 +1569,7 @@ Marks:
 - [~] Bash: resolved `source` path also listed as external
 - [~] PowerShell: dot-sourced path also listed as external
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
 - — XML: XML is markup; it has no import graph
@@ -1532,7 +1583,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 4 | 0 | 1 | 5 |
+| 9 | 4 | 0 | 2 | 5 |
 
 - [x] Rust: declarations shown with bodies collapsed; nested function retained
 - [~] Python: `get_file_skeleton`: declaration-line fallback, as for Lua/Bash/PowerShell; a one-line body remains visible
@@ -1548,6 +1599,7 @@ Marks:
 - [~] Bash: `get_file_skeleton`: declaration line only; a one-line function is shown whole, then a placeholder
 - [~] PowerShell: declaration line and placeholder
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
 - — XML: XML is markup; it has no file outline
@@ -1561,7 +1613,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 0 | 5 | 0 | 6 |
+| 8 | 0 | 6 | 0 | 6 |
 
 - [x] Rust: `get_indexing_status` reports `serde 1.0.0` from `Cargo.toml`
 - [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
@@ -1577,6 +1629,7 @@ Marks:
 - — Bash: Bash scripts have no package manifest
 - [ ] PowerShell: `.psd1` module manifest is not reported by status
 - [ ] C: C has no manifest the index reads
+- [ ] Objective-C: no manifest the index reads (CocoaPods, Swift Package Manager)
 - — HTML: HTML is markup; it has no declared dependencies
 - — CSS: CSS is markup; it has no declared dependencies
 - — XML: XML is markup; it has no declared dependencies
@@ -1588,13 +1641,13 @@ Marks:
 
 ## Markup and style features
 
-Each markup feature lists all 19 languages. Code languages have no markup features: they are marked not applicable.
+Each markup feature lists all 20 languages. Code languages have no markup features: they are marked not applicable.
 
 ### MK01 Find a definition
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 0 | 0 | 14 |
+| 5 | 0 | 0 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1611,6 +1664,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: by `id`
 - [x] CSS: by selector
 - [x] XML: by `id`, `name` or `Name`
@@ -1624,7 +1678,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0 | 1 | 0 | 14 |
+| 4 | 0 | 1 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1641,6 +1695,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: `#id` and `.class` of an identified element
 - [x] CSS: HTML class and ID selectors resolve to their CSS elements (integration tests)
 - [ ] XML: XML parser emits no references or other relations (corpus and parse tests)
@@ -1654,7 +1709,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 5 | 0 | 14 |
+| 0 | 0 | 5 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1671,6 +1726,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [ ] HTML: `find_dead_code` reports no candidates for a markup-only project
 - [ ] CSS: `find_dead_code` reports no candidates for a markup-only project
 - [ ] XML: `find_dead_code` reports no candidates for a markup-only project
@@ -1684,7 +1740,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 5 | 0 | 14 |
+| 0 | 0 | 5 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1701,6 +1757,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [ ] HTML: markup-only `duplicates` run produced zero candidates
 - [ ] CSS: markup-only `duplicates` run produced zero candidates
 - [ ] XML: markup-only `duplicates` run produced zero candidates
@@ -1714,7 +1771,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 4 | 1 | 0 | 14 |
+| 0 | 4 | 1 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1731,6 +1788,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [~] HTML: `<link>` edge to CSS; script source not resolved
 - [~] CSS: local `@import` edge, also listed as external
 - [ ] XML: parser emits no imports (confirmed by parse tests)
@@ -1744,7 +1802,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 0 | 0 | 14 |
+| 5 | 0 | 0 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1761,6 +1819,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: `get_file_skeleton` returns its element outline
 - [x] CSS: `get_file_skeleton` returns its selector outline
 - [x] XML: `get_file_skeleton` returns its element outline
@@ -1774,7 +1833,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 5 | 0 | 14 |
+| 0 | 0 | 5 | 0 | 15 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1791,6 +1850,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [ ] HTML: exact-phrase query does not find HTML text content
 - [ ] CSS: exact-phrase query does not find CSS source text
 - [ ] XML: exact-phrase query does not find XML text content

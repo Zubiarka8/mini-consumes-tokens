@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Primary view. Each feature lists all 19 languages in the same order: a checkbox, or a named not-applicable
+Primary view. Each feature lists all 20 languages in the same order: a checkbox, or a named not-applicable
 reason. Definitions are in [features.md](../features.md). Same data as [by-language.md](by-language.md).
 Libraries and packages are in [by-library.md](by-library.md).
 
@@ -39,6 +39,7 @@ Callable code: free functions, nested and anonymous ones, and methods with their
 - [x] Bash: `f() {}`
 - [x] PowerShell: multi-line and one-line `function f { param(...) … }` both parse
 - [x] C: function definition and prototype; `char *f()` and `int (*f(int))(int)` are named by their identifier
+- [x] Objective-C: C function definitions and prototypes through the C walker
 - — HTML: HTML is markup; it has no top-level function
 - — CSS: CSS is markup; it has no top-level function
 - — XML: XML is markup; it has no top-level function
@@ -47,7 +48,7 @@ Callable code: free functions, nested and anonymous ones, and methods with their
 
 *Done when:* Free function at file or module top level, indexed as `function`.
 
-Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
+Done 12 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 
 ### FN02 Nested function
 
@@ -65,6 +66,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 - [x] Bash: parent is the outer function
 - [x] PowerShell: parent is the outer function
 - — C: standard C has no nested functions
+- — Objective-C: Objective-C has no nested functions
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
 - — XML: XML is markup; it has no nested function
@@ -73,7 +75,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 
 *Done when:* Named function inside another function, indexed as `function` with the outer function as parent.
 
-Done 3 · Partial 6 · Not done 0 · Not verified 0 · Not applicable 10
+Done 3 · Partial 6 · Not done 0 · Not verified 0 · Not applicable 11
 
 ### FN03 Lambda or closure assigned to a name
 
@@ -91,6 +93,7 @@ Done 3 · Partial 6 · Not done 0 · Not verified 0 · Not applicable 10
 - — Bash: Bash has no lambda or closure assigned to a name
 - [~] PowerShell: top-level `$f = { … }` is a `variable`
 - — C: C has no lambda or closure
+- [ ] Objective-C: a block assigned to a variable is a variable, not a function
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
 - — XML: XML is markup; it has no lambda or closure assigned to a name
@@ -99,7 +102,7 @@ Done 3 · Partial 6 · Not done 0 · Not verified 0 · Not applicable 10
 
 *Done when:* `f = <lambda>` or `f := func…` gives a symbol, not only a `calls` relation.
 
-Done 5 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 7
+Done 5 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 7
 
 ### FN04 Method
 
@@ -117,6 +120,7 @@ Done 5 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 7
 - — Bash: Bash has no method
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no methods; a function pointer in a struct is a field
+- [x] Objective-C: method named by selector, parent is the class or protocol
 - — HTML: HTML is markup; it has no method
 - — CSS: CSS is markup; it has no method
 - — XML: XML is markup; it has no method
@@ -125,7 +129,7 @@ Done 5 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 7
 
 *Done when:* Function declared in a class, struct, impl or table, indexed as `method` with its owner as parent.
 
-Done 11 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
+Done 12 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 
 ### FN05 Constructor
 
@@ -143,6 +147,7 @@ Done 11 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 - — Bash: Bash has no constructor
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no constructors
+- — Objective-C: `init` is an ordinary method; there is no constructor syntax
 - — HTML: HTML is markup; it has no constructor
 - — CSS: CSS is markup; it has no constructor
 - — XML: XML is markup; it has no constructor
@@ -151,7 +156,7 @@ Done 11 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 
 *Done when:* Constructor indexed as `method`, named after the class or as a special name.
 
-Done 7 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 10
+Done 7 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 11
 
 ### FN06 Destructor / finalizer
 
@@ -169,6 +174,7 @@ Done 7 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 10
 - — Bash: Bash has no destructor / finalizer
 - — PowerShell: PowerShell has no destructor / finalizer
 - — C: C has no destructors
+- — Objective-C: `dealloc` is an ordinary method; there is no destructor syntax
 - — HTML: HTML is markup; it has no destructor / finalizer
 - — CSS: CSS is markup; it has no destructor / finalizer
 - — XML: XML is markup; it has no destructor / finalizer
@@ -177,7 +183,7 @@ Done 7 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 10
 
 *Done when:* Destructor or finalizer indexed as `method`.
 
-Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
+Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 
 ### FN07 Operator overload
 
@@ -195,6 +201,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - — Bash: Bash has no operator overload
 - — PowerShell: PowerShell has no operator overload
 - — C: C has no operator overloading
+- — Objective-C: Objective-C has no operator overloading
 - — HTML: HTML is markup; it has no operator overload
 - — CSS: CSS is markup; it has no operator overload
 - — XML: XML is markup; it has no operator overload
@@ -203,7 +210,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* Operator implementation indexed as `method`.
 
-Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
+Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 ### FN08 Abstract / pure virtual method
 
@@ -221,6 +228,7 @@ Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 - — Bash: Bash has no abstract / pure virtual method
 - — PowerShell: PowerShell has no abstract / pure virtual method
 - — C: C has no abstract methods
+- [x] Objective-C: a method declared in an `@protocol` is a `method` of the protocol
 - — HTML: HTML is markup; it has no abstract / pure virtual method
 - — CSS: CSS is markup; it has no abstract / pure virtual method
 - — XML: XML is markup; it has no abstract / pure virtual method
@@ -229,7 +237,7 @@ Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 
 *Done when:* Method without a body (abstract, pure virtual, interface) indexed as `method`.
 
-Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 10
+Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 10
 
 ### FN09 Property accessors (get/set)
 
@@ -247,6 +255,7 @@ Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 10
 - — Bash: Bash has no property accessors (get/set)
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no property accessors (get/set)
+- [x] Objective-C: `@property` is one `field`; its accessors are synthesized
 - — HTML: HTML is markup; it has no property accessors (get/set)
 - — CSS: CSS is markup; it has no property accessors (get/set)
 - — XML: XML is markup; it has no property accessors (get/set)
@@ -255,7 +264,7 @@ Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 10
 
 *Done when:* A getter and setter give one symbol, or two rows that are documented as the same property.
 
-Done 3 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 13
+Done 4 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 13
 
 ### FN10 Overloads kept apart
 
@@ -273,6 +282,7 @@ Done 3 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 13
 - — Bash: Bash has no overloads kept apart
 - — PowerShell: PowerShell has no overloads kept apart
 - — C: C has no overloads
+- — Objective-C: selectors differ by their keyword parts, so there are no overloads
 - — HTML: HTML is markup; it has no overloads kept apart
 - — CSS: CSS is markup; it has no overloads kept apart
 - — XML: XML is markup; it has no overloads kept apart
@@ -281,7 +291,7 @@ Done 3 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 13
 
 *Done when:* Each overload is its own row with the same name and parent.
 
-Done 4 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 14
+Done 4 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 15
 
 ## Types and object-oriented programming
 
@@ -303,6 +313,7 @@ Named types and what they contain: classes, structs, interfaces, traits, enums, 
 - — Bash: Bash has no class
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no classes
+- [x] Objective-C: `@interface` and `@implementation` give one `class`; an `@implementation` alone (a class private to a `.m` file) declares it
 - — HTML: HTML is markup; it has no class
 - — CSS: CSS is markup; it has no class
 - — XML: XML is markup; it has no class
@@ -311,7 +322,7 @@ Named types and what they contain: classes, structs, interfaces, traits, enums, 
 
 *Done when:* Class indexed as `class`.
 
-Done 8 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
+Done 9 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 
 ### TY02 Abstract class
 
@@ -329,6 +340,7 @@ Done 8 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 - — Bash: Bash has no abstract class
 - — PowerShell: PowerShell has no abstract class
 - — C: C has no abstract classes
+- — Objective-C: Objective-C has no abstract classes
 - — HTML: HTML is markup; it has no abstract class
 - — CSS: CSS is markup; it has no abstract class
 - — XML: XML is markup; it has no abstract class
@@ -337,7 +349,7 @@ Done 8 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Abstract class indexed as `class` (the abstract flag is not stored).
 
-Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
+Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 
 ### TY03 Struct
 
@@ -355,6 +367,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
 - — Bash: Bash has no struct
 - — PowerShell: PowerShell has no struct
 - [x] C: `struct` tag with a body; an untagged struct takes its `typedef` name
+- [x] Objective-C: C `struct` through the C walker
 - — HTML: HTML is markup; it has no struct
 - — CSS: CSS is markup; it has no struct
 - — XML: XML is markup; it has no struct
@@ -363,7 +376,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* Struct indexed as `struct`.
 
-Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
+Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 ### TY04 Union
 
@@ -381,6 +394,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - — Bash: Bash has no union
 - — PowerShell: PowerShell has no union
 - [x] C: `union` is indexed as `struct`, with its members
+- [x] Objective-C: C `union`, indexed as `struct`
 - — HTML: HTML is markup; it has no union
 - — CSS: CSS is markup; it has no union
 - — XML: XML is markup; it has no union
@@ -389,7 +403,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* Union indexed as its own kind or as `struct`, with its members.
 
-Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
+Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
 
 ### TY05 Interface / protocol
 
@@ -407,6 +421,7 @@ Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
 - — Bash: Bash has no interface / protocol
 - — PowerShell: PowerShell has no interface / protocol
 - — C: C has no interfaces
+- [x] Objective-C: `@protocol` as `interface`
 - — HTML: HTML is markup; it has no interface / protocol
 - — CSS: CSS is markup; it has no interface / protocol
 - — XML: XML is markup; it has no interface / protocol
@@ -415,7 +430,7 @@ Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
 
 *Done when:* Interface indexed as `interface`.
 
-Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
+Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 
 ### TY06 Interface members
 
@@ -433,6 +448,7 @@ Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 - — Bash: Bash has no interface members
 - — PowerShell: PowerShell has no interface members
 - — C: C has no interface members
+- [x] Objective-C: protocol methods and properties as `method` and `field`
 - — HTML: HTML is markup; it has no interface members
 - — CSS: CSS is markup; it has no interface members
 - — XML: XML is markup; it has no interface members
@@ -441,7 +457,7 @@ Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 
 *Done when:* Methods and properties inside an interface indexed as `method` or `field`.
 
-Done 6 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 12
+Done 7 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 12
 
 ### TY07 Trait / mixin
 
@@ -459,6 +475,7 @@ Done 6 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 12
 - — Bash: Bash has no trait / mixin
 - — PowerShell: PowerShell has no trait / mixin
 - — C: C has no traits or mixins
+- — Objective-C: Objective-C has no traits or mixins; categories are TY13
 - — HTML: HTML is markup; it has no trait / mixin
 - — CSS: CSS is markup; it has no trait / mixin
 - — XML: XML is markup; it has no trait / mixin
@@ -467,7 +484,7 @@ Done 6 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 12
 
 *Done when:* Trait or mixin indexed as `trait`, or as the closest kind, with its members.
 
-Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
+Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 17
 
 ### TY08 Enum
 
@@ -485,6 +502,7 @@ Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
 - — Bash: Bash has no enum
 - [ ] PowerShell: PowerShell enum declarations produce no symbols (corpus test)
 - [x] C: `enum` with a body; an untagged enum takes its `typedef` name
+- [x] Objective-C: C `enum`
 - — HTML: HTML is markup; it has no enum
 - — CSS: CSS is markup; it has no enum
 - — XML: XML is markup; it has no enum
@@ -493,7 +511,7 @@ Done 2 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
 
 *Done when:* Enum indexed as `enum`.
 
-Done 8 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 8
+Done 9 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 8
 
 ### TY09 Enum members
 
@@ -511,6 +529,7 @@ Done 8 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 8
 - — Bash: Bash has no enum members
 - [ ] PowerShell: PowerShell enum declarations produce no symbols (corpus test)
 - [x] C: enumerators as `constant`, parent is the enum
+- [x] Objective-C: enumerators as `constant`
 - — HTML: HTML is markup; it has no enum members
 - — CSS: CSS is markup; it has no enum members
 - — XML: XML is markup; it has no enum members
@@ -519,7 +538,7 @@ Done 8 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 8
 
 *Done when:* Enum values indexed as `field` or `constant`.
 
-Done 8 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 8
+Done 9 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 8
 
 ### TY10 Record / data class
 
@@ -537,6 +556,7 @@ Done 8 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 8
 - — Bash: Bash has no record / data class
 - — PowerShell: PowerShell has no record / data class
 - — C: C has no records or data classes
+- — Objective-C: Objective-C has no records or data classes
 - — HTML: HTML is markup; it has no record / data class
 - — CSS: CSS is markup; it has no record / data class
 - — XML: XML is markup; it has no record / data class
@@ -545,7 +565,7 @@ Done 8 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 8
 
 *Done when:* Record or data class indexed as `class`, with its components as `field`.
 
-Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 15
+Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 16
 
 ### TY11 Nested / inner class
 
@@ -563,6 +583,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 15
 - — Bash: Bash has no nested / inner class
 - — PowerShell: PowerShell has no nested / inner class
 - — C: C has no nested classes
+- — Objective-C: Objective-C has no nested classes
 - — HTML: HTML is markup; it has no nested / inner class
 - — CSS: CSS is markup; it has no nested / inner class
 - — XML: XML is markup; it has no nested / inner class
@@ -571,7 +592,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 15
 
 *Done when:* Class declared inside another, with the outer class as parent.
 
-Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
+Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 
 ### TY12 Anonymous class
 
@@ -589,6 +610,7 @@ Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 - — Bash: Bash has no anonymous class
 - — PowerShell: PowerShell has no anonymous class
 - — C: C has no anonymous classes
+- — Objective-C: Objective-C has no anonymous classes
 - — HTML: HTML is markup; it has no anonymous class
 - — CSS: CSS is markup; it has no anonymous class
 - — XML: XML is markup; it has no anonymous class
@@ -597,7 +619,7 @@ Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 
 *Done when:* Anonymous class indexed with its members attached to it.
 
-Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 14
+Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 15
 
 ### TY13 Partial class
 
@@ -615,6 +637,7 @@ Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 14
 - — Bash: Bash has no partial class
 - — PowerShell: PowerShell has no partial class
 - — C: C has no partial classes
+- [x] Objective-C: a category's methods are indexed under the class it extends, with no row of its own
 - — HTML: HTML is markup; it has no partial class
 - — CSS: CSS is markup; it has no partial class
 - — XML: XML is markup; it has no partial class
@@ -623,7 +646,7 @@ Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 14
 
 *Done when:* Each declaration of a partial class gives a row; members keep the class as parent.
 
-Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
+Done 2 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 
 ### TY14 Singleton / companion object
 
@@ -641,6 +664,7 @@ Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 - — Bash: Bash has no singleton / companion object
 - — PowerShell: PowerShell has no singleton / companion object
 - — C: C has no singleton or companion object
+- — Objective-C: Objective-C has no singleton or companion object syntax
 - — HTML: HTML is markup; it has no singleton / companion object
 - — CSS: CSS is markup; it has no singleton / companion object
 - — XML: XML is markup; it has no singleton / companion object
@@ -649,7 +673,7 @@ Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 
 *Done when:* Singleton or companion object indexed, with its members under it.
 
-Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 17
+Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 18
 
 ### TY15 Type alias
 
@@ -667,6 +691,7 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 17
 - — Bash: Bash has no type alias
 - — PowerShell: PowerShell has no type alias
 - [x] C: each `typedef` name is a `type_alias`
+- [x] Objective-C: `typedef` as `type_alias`
 - — HTML: HTML is markup; it has no type alias
 - — CSS: CSS is markup; it has no type alias
 - — XML: XML is markup; it has no type alias
@@ -675,7 +700,7 @@ Done 1 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 17
 
 *Done when:* Alias indexed as `type_alias`.
 
-Done 7 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 11
+Done 8 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 11
 
 ### TY16 Module / namespace / package
 
@@ -693,6 +718,7 @@ Done 7 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 11
 - [x] Bash: file `module`
 - [x] PowerShell: file `module`
 - [x] C: file `module`; C has no namespaces
+- [x] Objective-C: file `module`
 - — HTML: HTML is markup; it has no module / namespace / package
 - — CSS: CSS is markup; it has no module / namespace / package
 - — XML: XML is markup; it has no module / namespace / package
@@ -701,7 +727,7 @@ Done 7 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* File-level `module` row, plus namespace or package blocks where the language has them.
 
-Done 11 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 5
+Done 12 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 5
 
 ## Fields, constants and variables
 
@@ -723,6 +749,7 @@ Data declared in code, from instance fields to parameters and macros.
 - — Bash: Bash has no field / instance attribute
 - [ ] PowerShell: class declarations and properties are not indexed (corpus test)
 - [x] C: struct and union members as `field`, parent is the struct
+- [x] Objective-C: `@property` and instance variables as `field` of the class
 - — HTML: HTML is markup; it has no field / instance attribute
 - — CSS: CSS is markup; it has no field / instance attribute
 - — XML: XML is markup; it has no field / instance attribute
@@ -731,7 +758,7 @@ Data declared in code, from instance fields to parameters and macros.
 
 *Done when:* Instance or class field indexed as `field`.
 
-Done 11 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
+Done 12 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
 
 ### DA02 Constructor-promoted field
 
@@ -749,6 +776,7 @@ Done 11 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
 - — Bash: Bash has no constructor-promoted field
 - — PowerShell: PowerShell has no constructor-promoted field
 - — C: C has no constructor-promoted fields
+- — Objective-C: Objective-C has no constructor-promoted fields
 - — HTML: HTML is markup; it has no constructor-promoted field
 - — CSS: CSS is markup; it has no constructor-promoted field
 - — XML: XML is markup; it has no constructor-promoted field
@@ -757,7 +785,7 @@ Done 11 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
 
 *Done when:* Constructor parameter that becomes a field (`val`/`var`, `public x`) indexed as `field`.
 
-Done 3 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
+Done 3 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 16
 
 ### DA03 Constant (module or global)
 
@@ -775,6 +803,7 @@ Done 3 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
 - [~] Bash: `readonly X=…` → `variable`
 - — PowerShell: PowerShell has no constant (module or global)
 - [x] C: enumerators and object-like `#define` as `constant`
+- [x] Objective-C: enumerators and object-like `#define` as `constant`
 - — HTML: HTML is markup; it has no constant (module or global)
 - — CSS: CSS is markup; it has no constant (module or global)
 - — XML: XML is markup; it has no constant (module or global)
@@ -783,7 +812,7 @@ Done 3 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
 
 *Done when:* Constant indexed as `constant`.
 
-Done 8 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
+Done 9 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
 
 ### DA04 Global / module-level variable
 
@@ -801,6 +830,7 @@ Done 8 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
 - [x] Bash: `P_GLOBAL` → `variable`
 - [x] PowerShell: scope prefixes stripped
 - [x] C: file-scope variable, also `extern` and `static`; a function-pointer variable is a variable
+- [x] Objective-C: file-scope C variable
 - — HTML: HTML is markup; it has no global / module-level variable
 - — CSS: CSS is markup; it has no global / module-level variable
 - — XML: XML is markup; it has no global / module-level variable
@@ -809,7 +839,7 @@ Done 8 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
 
 *Done when:* Module-level or global variable indexed as `variable`.
 
-Done 10 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 8
+Done 11 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 8
 
 ### DA05 Local variable
 
@@ -827,6 +857,7 @@ Done 10 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 8
 - [ ] Bash: `local` is not indexed (by design)
 - [ ] PowerShell: corpus test confirms function-local assignments are not indexed
 - [ ] C: local variables are not symbols
+- [ ] Objective-C: local variables are not symbols
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
 - — XML: XML is markup; it has no local variable
@@ -835,7 +866,7 @@ Done 10 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 8
 
 *Done when:* Variable inside a function indexed as a symbol.
 
-Done 3 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
+Done 3 · Partial 0 · Not done 12 · Not verified 0 · Not applicable 5
 
 ### DA06 Parameter
 
@@ -853,6 +884,7 @@ Done 3 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
 - — Bash: Bash has no parameter
 - [ ] PowerShell: no parameter symbol was found in the parser corpus
 - [ ] C: parameters are not symbols
+- [ ] Objective-C: parameters are not symbols
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
 - — XML: XML is markup; it has no parameter
@@ -861,7 +893,7 @@ Done 3 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
 
 *Done when:* Function parameter indexed as a symbol.
 
-Done 2 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 6
+Done 2 · Partial 0 · Not done 12 · Not verified 0 · Not applicable 6
 
 ### DA07 Macro / preprocessor define
 
@@ -879,6 +911,7 @@ Done 2 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 6
 - — Bash: Bash has no macro / preprocessor define
 - — PowerShell: PowerShell has no macro / preprocessor define
 - [x] C: `#define NAME` as `constant`, `#define NAME(x)` as `function`
+- [x] Objective-C: `#define` as `constant`, function-like as `function`
 - — HTML: HTML is markup; it has no macro / preprocessor define
 - — CSS: CSS is markup; it has no macro / preprocessor define
 - — XML: XML is markup; it has no macro / preprocessor define
@@ -887,7 +920,7 @@ Done 2 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 6
 
 *Done when:* `#define` or `macro_rules!` indexed as a symbol.
 
-Done 3 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
+Done 4 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
 
 ## Relations
 
@@ -909,6 +942,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 - [x] Bash: `p_top` → `p_helper`
 - [x] PowerShell: `p_top` → `p_helper`
 - [x] C: call by name; `obj.f()` and `p->f()` record `f`
+- [x] Objective-C: message `[o sel:a other:b]` calls `sel:other:`; a C call calls its name
 - — HTML: HTML is markup; it has no calls
 - — CSS: CSS is markup; it has no calls
 - — XML: XML is markup; it has no calls
@@ -917,7 +951,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 
 *Done when:* Call from one symbol to another, as a `calls` relation.
 
-Done 14 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
+Done 15 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 
 ### RE02 Constructor call
 
@@ -935,6 +969,7 @@ Done 14 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 - — Bash: Bash has no constructor call
 - — PowerShell: PowerShell has no constructor call
 - — C: C has no constructors
+- — Objective-C: `[[A alloc] init]` is two messages (RE01)
 - — HTML: HTML is markup; it has no constructor call
 - — CSS: CSS is markup; it has no constructor call
 - — XML: XML is markup; it has no constructor call
@@ -943,7 +978,7 @@ Done 14 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 
 *Done when:* `new X()` or `X()` gives `calls X`.
 
-Done 7 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 10
+Done 7 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 
 ### RE03 Super / base constructor call
 
@@ -961,6 +996,7 @@ Done 7 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 10
 - — Bash: Bash has no super / base constructor call
 - — PowerShell: PowerShell has no super / base constructor call
 - — C: C has no base constructor call
+- — Objective-C: `[super init]` is a message (RE01)
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -969,7 +1005,7 @@ Done 7 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 10
 
 *Done when:* `super()`, `parent::__construct()` or a base initializer gives a call to the base constructor.
 
-Done 6 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
+Done 6 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 12
 
 ### RE04 Imports
 
@@ -987,6 +1023,7 @@ Done 6 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 - [x] Bash: `source` → edge
 - [x] PowerShell: dot-sourcing → edge
 - [x] C: `#include "a.h"` and `<a.h>` give `imports` with the path as written
+- [x] Objective-C: `#import` and `#include` give `imports` with the path as written
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
 - — XML: XML is markup; it has no imports
@@ -995,7 +1032,7 @@ Done 6 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* Import, include or require gives an `imports` relation for the module and each name.
 
-Done 13 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
+Done 14 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 
 ### RE05 Class extends class
 
@@ -1013,6 +1050,7 @@ Done 13 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 - — Bash: Bash has no class extends class
 - [ ] PowerShell: PowerShell classes produce no symbols (corpus test)
 - — C: C has no class inheritance
+- [x] Objective-C: `@interface A : B` gives `extends B`
 - — HTML: HTML is markup; it has no class extends class
 - — CSS: CSS is markup; it has no class extends class
 - — XML: XML is markup; it has no class extends class
@@ -1021,7 +1059,7 @@ Done 13 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 
 *Done when:* Base class gives `extends`.
 
-Done 8 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
+Done 9 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 
 ### RE06 Implements interface / trait
 
@@ -1039,6 +1077,7 @@ Done 8 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 - — Bash: Bash has no implements interface / trait
 - — PowerShell: PowerShell has no implements interface / trait
 - — C: C has no interfaces to implement
+- [x] Objective-C: `@interface A : B <P>` gives `implements P`
 - — HTML: HTML is markup; it has no implements interface / trait
 - — CSS: CSS is markup; it has no implements interface / trait
 - — XML: XML is markup; it has no implements interface / trait
@@ -1047,7 +1086,7 @@ Done 8 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Interface or trait implementation gives `implements`, owned by the implementing type.
 
-Done 4 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 12
+Done 5 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 12
 
 ### RE07 Interface extends interface / supertrait
 
@@ -1065,6 +1104,7 @@ Done 4 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 12
 - — Bash: Bash has no interface extends interface / supertrait
 - — PowerShell: PowerShell has no interface extends interface / supertrait
 - — C: C has no interface inheritance
+- [x] Objective-C: `@protocol P <Q>` gives `extends Q`
 - — HTML: HTML is markup; it has no interface extends interface / supertrait
 - — CSS: CSS is markup; it has no interface extends interface / supertrait
 - — XML: XML is markup; it has no interface extends interface / supertrait
@@ -1073,7 +1113,7 @@ Done 4 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 12
 
 *Done when:* Interface inheritance gives `extends`.
 
-Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
+Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 
 ### RE08 Decorator / annotation / attribute
 
@@ -1091,6 +1131,7 @@ Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 - — Bash: Bash has no decorator / annotation / attribute
 - — PowerShell: PowerShell has no decorator / annotation / attribute
 - — C: C has no decorators or attributes
+- [ ] Objective-C: `__attribute__` and availability macros are not recorded
 - — HTML: HTML is markup; it has no decorator / annotation / attribute
 - — CSS: CSS is markup; it has no decorator / annotation / attribute
 - — XML: XML is markup; it has no decorator / annotation / attribute
@@ -1099,7 +1140,7 @@ Done 7 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 
 *Done when:* Decorator or attribute gives a `references` relation.
 
-Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
+Done 8 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 11
 
 ### RE09 Struct / type embedding
 
@@ -1117,6 +1158,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
 - — Bash: Bash has no struct / type embedding
 - — PowerShell: PowerShell has no struct / type embedding
 - — C: C has no struct embedding
+- — Objective-C: Objective-C has no struct embedding
 - — HTML: HTML is markup; it has no struct / type embedding
 - — CSS: CSS is markup; it has no struct / type embedding
 - — XML: XML is markup; it has no struct / type embedding
@@ -1125,7 +1167,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* Embedded field or type gives a relation.
 
-Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
+Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
 
 ### RE10 Cross-language HTTP link
 
@@ -1143,6 +1185,7 @@ Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 - [~] Bash: `curl` and `wget` to this machine (use only)
 - [~] PowerShell: `Invoke-RestMethod`/`Invoke-WebRequest` to this machine (use only)
 - [ ] C: no HTTP route detection
+- [ ] Objective-C: no HTTP route detection
 - [~] HTML: `<form action method>` is a use; `<a href>` and `<script>` calls are not read
 - — CSS: CSS is markup; it has no cross-language HTTP link
 - — XML: XML is markup; it has no cross-language HTTP link
@@ -1151,7 +1194,7 @@ Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 
 *Done when:* A literal server route and client call link to the route handler.
 
-Done 1 · Partial 13 · Not done 1 · Not verified 0 · Not applicable 4
+Done 1 · Partial 13 · Not done 2 · Not verified 0 · Not applicable 4
 
 ## Search and lookup
 
@@ -1173,6 +1216,7 @@ What the search and query tools return for a language, checked end to end throug
 - [x] Bash: `list_symbols`
 - [x] PowerShell: `list_symbols`
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
 - — XML: XML is markup; it has no find a definition
@@ -1181,7 +1225,7 @@ What the search and query tools return for a language, checked end to end throug
 
 *Done when:* `find_symbol`, `list_symbols` and `search_symbols` return the symbol.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 5
+Done 13 · Partial 0 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### SE02 Callers and callees
 
@@ -1199,6 +1243,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 5
 - [x] Bash: `main.sh` calls `p_helper`
 - [x] PowerShell: `find_calls p_top`
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
 - — XML: XML is markup; it has no callers and callees
@@ -1207,7 +1252,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `find_callers` and `find_calls` return the relation, including inside macros.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 5
+Done 13 · Partial 0 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### SE03 Every use
 
@@ -1225,6 +1270,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 5
 - [x] Bash: references to `p_helper`
 - [x] PowerShell: references to `p_helper`
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
@@ -1233,7 +1279,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `find_references` returns each use of the symbol.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
+Done 8 · Partial 5 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### SE04 Blast radius and context
 
@@ -1251,6 +1297,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
 - [x] Bash: `build_context_pack(P_Helper)` returned its caller
 - [x] PowerShell: `build_context_pack(P_Helper)` returns its caller
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
 - — XML: XML is markup; it has no blast radius and context
@@ -1259,7 +1306,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `impact_analysis` and `build_context_pack` include callers, references and tests.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
+Done 8 · Partial 5 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### SE05 Exact text in strings
 
@@ -1277,6 +1324,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
 - [ ] Bash: literal not collected
 - [ ] PowerShell: literal not collected
 - [ ] C: string literals are not collected
+- [ ] Objective-C: string literals are not collected
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1285,7 +1333,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 2 · Partial 0 · Not done 12 · Not verified 0 · Not applicable 5
+Done 2 · Partial 0 · Not done 13 · Not verified 0 · Not applicable 5
 
 ## Code quality
 
@@ -1307,6 +1355,7 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 - [x] Bash: unused function reported
 - [x] PowerShell: unused function reported
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
 - — XML: XML is markup; it has no dead code
@@ -1315,7 +1364,7 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 
 *Done when:* `find_dead_code` reports unused symbols of the kinds it checks, without false positives.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
+Done 8 · Partial 5 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### QU02 Repeated code
 
@@ -1333,6 +1382,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
 - [ ] Bash: listed under `unsupported_languages`
 - [ ] PowerShell: listed under `unsupported_languages`
 - [ ] C: no token source for `duplicates`
+- [ ] Objective-C: no token source for `duplicates`
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
 - — XML: XML is markup; it has no repeated code
@@ -1341,7 +1391,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `mct-cli duplicates` covers the language (it has a token source).
 
-Done 4 · Partial 0 · Not done 10 · Not verified 0 · Not applicable 5
+Done 4 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
 
 ## Structure
 
@@ -1363,6 +1413,7 @@ How the project fits together: the import graph, the outline of a file and the d
 - [x] Bash: edge `main.sh → lib.sh`, no external
 - [x] PowerShell: edge `main.ps1 → lib.ps1`, no external
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
 - — XML: XML is markup; it has no import graph
@@ -1371,7 +1422,7 @@ How the project fits together: the import graph, the outline of a file and the d
 
 *Done when:* `get_dependency_graph` shows local import edges without false external entries.
 
-Done 11 · Partial 2 · Not done 0 · Not verified 1 · Not applicable 5
+Done 11 · Partial 2 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### ST02 File outline
 
@@ -1389,6 +1440,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 1 · Not applicable 5
 - [~] Bash: `get_file_skeleton`: declaration line only; a one-line function is shown whole, then a placeholder
 - [~] PowerShell: declaration line and placeholder
 - [?] C: not verified
+- [?] Objective-C: not verified
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
 - — XML: XML is markup; it has no file outline
@@ -1397,7 +1449,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `get_file_skeleton` shows the file's declarations with bodies collapsed.
 
-Done 9 · Partial 4 · Not done 0 · Not verified 1 · Not applicable 5
+Done 9 · Partial 4 · Not done 0 · Not verified 2 · Not applicable 5
 
 ### ST03 Declared dependencies
 
@@ -1415,6 +1467,7 @@ Done 9 · Partial 4 · Not done 0 · Not verified 1 · Not applicable 5
 - — Bash: Bash scripts have no package manifest
 - [ ] PowerShell: `.psd1` module manifest is not reported by status
 - [ ] C: C has no manifest the index reads
+- [ ] Objective-C: no manifest the index reads (CocoaPods, Swift Package Manager)
 - — HTML: HTML is markup; it has no declared dependencies
 - — CSS: CSS is markup; it has no declared dependencies
 - — XML: XML is markup; it has no declared dependencies
@@ -1423,11 +1476,11 @@ Done 9 · Partial 4 · Not done 0 · Not verified 1 · Not applicable 5
 
 *Done when:* `get_indexing_status` reads the language's manifest.
 
-Done 8 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 6
+Done 8 · Partial 0 · Not done 6 · Not verified 0 · Not applicable 6
 
 ## Markup and style features
 
-Each markup feature lists all 19 languages. Code languages have no markup features: they are marked not applicable.
+Each markup feature lists all 20 languages. Code languages have no markup features: they are marked not applicable.
 
 ### MK01 Find a definition
 
@@ -1445,6 +1498,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: by `id`
 - [x] CSS: by selector
 - [x] XML: by `id`, `name` or `Name`
@@ -1453,7 +1507,7 @@ Each markup feature lists all 19 languages. Code languages have no markup featur
 
 *Done when:* Element, selector, heading or note is found by its name.
 
-Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
+Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 
 ### MK02 Find references
 
@@ -1471,6 +1525,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: `#id` and `.class` of an identified element
 - [x] CSS: HTML class and ID selectors resolve to their CSS elements (integration tests)
 - [ ] XML: XML parser emits no references or other relations (corpus and parse tests)
@@ -1479,7 +1534,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* `find_references` returns the links to the element.
 
-Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 14
+Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
 
 ### MK03 Dead code
 
@@ -1497,6 +1552,7 @@ Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 14
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [ ] HTML: `find_dead_code` reports no candidates for a markup-only project
 - [ ] CSS: `find_dead_code` reports no candidates for a markup-only project
 - [ ] XML: `find_dead_code` reports no candidates for a markup-only project
@@ -1505,7 +1561,7 @@ Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 14
 
 *Done when:* `find_dead_code` reports unused elements. Markup is never reported.
 
-Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
+Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 15
 
 ### MK04 Repeated code
 
@@ -1523,6 +1579,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [ ] HTML: markup-only `duplicates` run produced zero candidates
 - [ ] CSS: markup-only `duplicates` run produced zero candidates
 - [ ] XML: markup-only `duplicates` run produced zero candidates
@@ -1531,7 +1588,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
 
 *Done when:* `mct-cli duplicates` covers the language.
 
-Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
+Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 15
 
 ### MK05 Import graph
 
@@ -1549,6 +1606,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: `<link>` and `<script src>` edges, no external
 - [x] CSS: local `@import` edge, no external
 - [ ] XML: parser emits no imports (confirmed by parse tests)
@@ -1557,7 +1615,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
 
 *Done when:* `get_dependency_graph` shows local file edges.
 
-Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 14
+Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 15
 
 ### MK06 File outline
 
@@ -1575,6 +1633,7 @@ Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 14
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [x] HTML: `get_file_skeleton` returns its element outline
 - [x] CSS: `get_file_skeleton` returns its selector outline
 - [x] XML: `get_file_skeleton` returns its element outline
@@ -1583,7 +1642,7 @@ Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 14
 
 *Done when:* `get_file_skeleton` shows the structure of the file.
 
-Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
+Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 
 ### MK07 Exact text in strings
 
@@ -1601,6 +1660,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - — Bash: code language; markup feature does not apply
 - — PowerShell: code language; markup feature does not apply
 - — C: code language; markup feature does not apply
+- — Objective-C: code language; markup feature does not apply
 - [ ] HTML: exact-phrase query does not find HTML text content
 - [ ] CSS: exact-phrase query does not find CSS source text
 - [ ] XML: exact-phrase query does not find XML text content
@@ -1609,4 +1669,4 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 14
+Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 15
