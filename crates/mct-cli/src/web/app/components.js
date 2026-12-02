@@ -392,7 +392,7 @@ export function filterGroup({
           "label",
           { class: "opt" },
           checkbox,
-          h("span", { class: "ellipsis" }, option.label),
+          h("span", { class: "ellipsis", title: String(option.label) }, option.label),
           option.count !== undefined && h("span", { class: "n" }, fmt(option.count)),
         ),
       );
