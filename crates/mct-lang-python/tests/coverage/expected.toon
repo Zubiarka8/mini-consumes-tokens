@@ -1,0 +1,95 @@
+symbols[50]{file,name,kind,parent}:
+  core.py,retries,variable,
+  core.py,MAX_ITEMS,constant,
+  core.py,registry,variable,
+  core.py,ping,function,
+  core.py,greet,function,
+  core.py,now,function,
+  core.py,clamp,function,
+  core.py,collect,function,
+  core.py,fetch_all,function,
+  core.py,square,function,
+  core.py,Animal,class,
+  core.py,kingdom,field,Animal
+  core.py,__init__,method,Animal
+  core.py,name,field,Animal
+  core.py,legs,field,Animal
+  core.py,speak,method,Animal
+  core.py,describe,method,Animal
+  core.py,create,method,Animal
+  core.py,label,field,Animal
+  core.py,Dog,class,
+  core.py,speak,method,Dog
+  core.py,fetch,method,Dog
+  core.py,wag,function,fetch
+  core.py,Point,class,
+  core.py,x,field,Point
+  core.py,y,field,Point
+  core.py,Meta,class,Point
+  core.py,ordering,field,Meta
+  core.py,Color,enum,
+  core.py,RED,field,Color
+  core.py,GREEN,field,Color
+  core.py,main,function,
+  flask_app.py,app,variable,
+  flask_app.py,index,function,
+  flask_app.py,show_user,function,
+  flask_app.py,create_user,function,
+  flask_app.py,sync_users,function,
+  fastapi_app.py,api,variable,
+  fastapi_app.py,Item,class,
+  fastapi_app.py,name,field,Item
+  fastapi_app.py,price,field,Item
+  fastapi_app.py,read_item,function,
+  fastapi_app.py,create_item,function,
+  django_app.py,Book,class,
+  django_app.py,title,field,Book
+  django_app.py,published,field,Book
+  django_app.py,__str__,method,Book
+  django_app.py,BookView,class,
+  django_app.py,get,method,BookView
+  django_app.py,book_list,function,
+relations[17]{file,from,kind,to}:
+  core.py,core,imports,os
+  core.py,core,imports,dataclass
+  core.py,core,imports,Enum
+  core.py,Dog,extends,Animal
+  core.py,Color,extends,Enum
+  core.py,describe,calls,speak
+  core.py,fetch,calls,ping
+  core.py,fetch,calls,wag
+  core.py,create,calls,Animal
+  core.py,main,calls,Dog
+  core.py,main,calls,clamp
+  core.py,main,calls,describe
+  core.py,speak,overrides,speak
+  fastapi_app.py,Item,extends,BaseModel
+  django_app.py,Book,extends,Model
+  django_app.py,BookView,extends,View
+  django_app.py,django_app,references,book_list
+details[13]{file,name,params,returns}:
+  core.py,ping,,
+  core.py,greet,name|times,
+  core.py,now,,float
+  core.py,clamp,value|limit,int
+  core.py,collect,items|options,list[str]
+  core.py,fetch_all,urls,Optional[str]
+  core.py,square,x,
+  core.py,__init__,self|name|legs,None
+  core.py,create,name,"\"Animal\""
+  core.py,fetch,self|item,
+  core.py,wag,times,
+  fastapi_app.py,read_item,item_id,Item
+  django_app.py,get,self|request|pk,HttpResponse
+routes[5]{file,symbol,role,value}:
+  flask_app.py,index,declares,GET /
+  flask_app.py,show_user,declares,GET /users/{}
+  flask_app.py,create_user,declares,POST /users
+  flask_app.py,sync_users,uses,GET /api/users
+  fastapi_app.py,read_item,declares,GET /items/{}
+absent[5]{file,name}:
+  core.py,bounded
+  core.py,sound
+  core.py,dog
+  django_app.py,book
+  core.py,_

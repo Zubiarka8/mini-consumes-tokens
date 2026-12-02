@@ -17,6 +17,8 @@ use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
     MAX_TRAVERSAL_DEPTH,
 };
+mod details;
+
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
 use tree_sitter::{Language, Node};
 
@@ -157,8 +159,13 @@ impl<'a> Walker<'a> {
         } else {
             SymbolKind::Constant
         };
-        self.out
+        let id = self
+            .out
             .push_symbol(self.text(name).to_string(), kind, location(node), None);
+        if kind == SymbolKind::Function {
+            self.out
+                .push_detail(details::macro_detail(node, id, self.source));
+        }
     }
 
     fn function_definition(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
@@ -175,6 +182,10 @@ impl<'a> Walker<'a> {
             location(node),
             None,
         );
+        if let Some(declarator) = node.child_by_field_name("declarator") {
+            self.out
+                .push_detail(details::function_detail(node, declarator, id, self.source));
+        }
         if let Some(body) = node.child_by_field_name("body") {
             let inner = Ctx {
                 owner: id,
@@ -211,8 +222,13 @@ impl<'a> Walker<'a> {
             } else {
                 SymbolKind::Variable
             };
-            self.out
+            let id = self
+                .out
                 .push_symbol(self.text(name).to_string(), kind, location(node), None);
+            if let (SymbolKind::Function, Some(target)) = (kind, target) {
+                self.out
+                    .push_detail(details::function_detail(node, target, id, self.source));
+            }
             if let Some(value) = value {
                 self.visit(value, ctx, depth + 1);
             }

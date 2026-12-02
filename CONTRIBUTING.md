@@ -181,6 +181,26 @@ crates/*/tests/corpus/malformed/
 
 The corpus tests read the fixtures from disk, and a CI checkout has no `.mctignore`, so neither is affected. Exclude only expected rejections this way, never an unexpected failure, and record `errors/` observations from an index without the line.
 
+## Indexing coverage (`tests/coverage/`)
+
+Next to the corpus, a language crate can carry a small checklist of what it
+must index: `tests/coverage/` holds short source files with one of each
+construct (globals and locals, functions with and without parameters and
+return types, classes, superclasses, methods, routes, language features,
+library patterns), and `tests/coverage/expected.toon` lists the symbols,
+relations, declaration details, HTTP routes, entry points and absent names
+the parser must produce. `tests/coverage.rs` calls
+`mct_corpus::coverage::check`, which prints one `ok`/`MISSING` line per row
+and the symbols the manifest does not list, and fails on a missing row:
+
+```sh
+cargo test -p mct-lang-swift --test coverage -- --nocapture
+```
+
+Write a row from the language and the crate's documented contract, not from
+the parser's output. A miss is either a parser gap to fix or a documented
+decision; in the second case, change the row and cite the decision.
+
 ## Adding a new MCP tool, and the TTC description format
 
 `crates/mct-mcp-server/src/server.rs` defines each tool's name, parameters and `#[tool(...)]` attribute, but that attribute's `description` is only a short fallback literal — the description an MCP client actually receives comes from `crates/mct-mcp-server/src/tools.ttc`, parsed by `crates/mct-mcp-server/src/ttc.rs` and applied to the tool router in `MctServer::new`. This is TTC (Tool Terse Catalog): a compact `WHEN`/`ERR`/`TAGS` format that replaced long prose descriptions to shrink the catalog's token footprint (~68% smaller, measured when the format was introduced; the catalog now has 23 tools by default, 24 with the opt-in `select_tools`) without dropping the "when to use this" / "when NOT to" information an agent actually needs.

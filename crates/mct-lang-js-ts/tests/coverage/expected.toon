@@ -1,0 +1,99 @@
+symbols[46]{file,name,kind,parent}:
+  core.ts,MAX_ITEMS,constant,
+  core.ts,requestCount,variable,
+  core.ts,legacyFlag,variable,
+  core.ts,ping,function,
+  core.ts,greet,function,
+  core.ts,now,function,
+  core.ts,clamp,function,
+  core.ts,collect,function,
+  core.ts,square,function,
+  core.ts,load,function,
+  core.ts,Shape,interface,
+  core.ts,area,method,Shape
+  core.ts,Meters,type_alias,
+  core.ts,Direction,enum,
+  core.ts,North,field,Direction
+  core.ts,largest,function,
+  core.ts,Animal,class,
+  core.ts,count,field,Animal
+  core.ts,#secret,field,Animal
+  core.ts,legs,field,Animal
+  core.ts,name,field,Animal
+  core.ts,constructor,method,Animal
+  core.ts,speak,method,Animal
+  core.ts,describe,method,Animal
+  core.ts,label,field,Animal
+  core.ts,area,method,Animal
+  core.ts,Dog,class,
+  core.ts,speak,method,Dog
+  core.ts,fetch,method,Dog
+  core.ts,main,function,
+  server.js,app,constant,
+  server.js,listUsers,function,
+  server.js,syncUsers,function,
+  App.tsx,ButtonProps,type_alias,
+  App.tsx,Button,function,
+  App.tsx,App,function,
+  widget.js,refresh,function,
+  Counter.vue,count,constant,
+  Counter.vue,increment,function,
+  hero.component.ts,HeroComponent,class,
+  hero.component.ts,name,field,HeroComponent
+  hero.component.ts,rename,method,HeroComponent
+  core.ts,core,module,
+  server.js,server,module,
+  App.tsx,App,module,
+  Counter.vue,Counter,module,
+relations[24]{file,from,kind,to}:
+  core.ts,core,imports,readFileSync
+  core.ts,core,imports,path
+  core.ts,Animal,implements,Shape
+  core.ts,Dog,extends,Animal
+  core.ts,speak,overrides,speak
+  core.ts,describe,calls,speak
+  core.ts,fetch,calls,ping
+  core.ts,fetch,calls,describe
+  core.ts,main,calls,Dog
+  core.ts,main,calls,fetch
+  core.ts,main,calls,greet
+  core.ts,load,calls,readFileSync
+  server.js,server,imports,express
+  server.js,syncUsers,calls,fetch
+  App.tsx,App,imports,useState
+  App.tsx,App,renders,Button
+  App.tsx,App,calls,useState
+  widget.js,refresh,calls,ajax
+  widget.js,widget,imports,$
+  Counter.vue,Counter,imports,CountLabel
+  Counter.vue,Counter,renders,CountLabel
+  Counter.vue,Counter,imports,ref
+  hero.component.ts,HeroComponent,imports,hero.component
+  hero.component.ts,hero.component,imports,Component
+details[14]{file,name,params,returns}:
+  core.ts,ping,,
+  core.ts,greet,name|times,
+  core.ts,now,,Date
+  core.ts,clamp,value|limit,number
+  core.ts,collect,items,string[]
+  core.ts,square,x,number
+  core.ts,load,file,Promise<string>
+  core.ts,largest,items,T | undefined
+  core.ts,constructor,name|legs,
+  core.ts,describe,,string
+  core.ts,fetch,item,void
+  App.tsx,Button,_,
+  Counter.vue,increment,,void
+  hero.component.ts,rename,next,void
+routes[3]{file,symbol,role,value}:
+  server.js,listUsers,declares,GET /users
+  server.js,syncUsers,uses,GET /api/users
+  server.js,syncUsers,uses,POST /api/audit
+absent[7]{file,name}:
+  core.ts,bounded
+  core.ts,sound
+  core.ts,dog
+  core.ts,i
+  server.js,response
+  server.js,express
+  widget.js,init

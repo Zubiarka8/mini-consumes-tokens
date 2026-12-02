@@ -11,10 +11,13 @@
 //!   symbols of their class. A method is named by its whole selector,
 //!   `setX:y:` (colons included), and a message `[o setX:1 y:2]` is a call
 //!   to the same selector, so a caller and its callee meet by name.
-//! - Known gap: tree-sitter-objc reports a syntax error for
-//!   `typedef NS_ENUM(T, Name) { … }`, so a file that uses it is not indexed.
+//! - tree-sitter-objc cannot read `typedef NS_ENUM(T, Name) { … }`: such a
+//!   header is rewritten to `enum Name : T` before parsing (see `ns_enum`).
 //! - `.h` files are claimed by the C++ parser, and `.mm` is Objective-C++,
 //!   which this grammar cannot read: this parser owns only `.m`.
+
+mod details;
+mod ns_enum;
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
@@ -36,8 +39,12 @@ impl LanguageParser for ObjcParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
+        let rewritten = ns_enum::rewrite(&file.contents).map(|contents| SourceFile {
+            relative_path: file.relative_path.clone(),
+            contents,
+        });
         parse_with(
-            file,
+            rewritten.as_ref().unwrap_or(file),
             &tree_sitter_objc::LANGUAGE.into(),
             &[".m"],
             Some(visit),
@@ -174,6 +181,9 @@ fn method_definition<'a>(walker: &mut Walker<'a>, node: Node<'a>, class: &str, d
         location(node),
         Some(class.to_string()),
     );
+    walker
+        .out
+        .push_detail(details::method_detail(node, id, walker.source));
     let mut cursor = node.walk();
     let body: Option<Node<'a>> = node
         .named_children(&mut cursor)
@@ -239,12 +249,15 @@ fn members<'a>(
                 if skip(walker, &name) {
                     continue;
                 }
-                walker.out.push_symbol(
+                let id = walker.out.push_symbol(
                     name,
                     SymbolKind::Method,
                     location(child),
                     Some(class.to_string()),
                 );
+                walker
+                    .out
+                    .push_detail(details::method_detail(child, id, walker.source));
             }
             "property_declaration" | "struct_declaration" => fields(walker, child, class),
             "instance_variable"

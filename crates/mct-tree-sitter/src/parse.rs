@@ -3,8 +3,8 @@
 //! then collect symbols and relations under file-local ids.
 
 use mct_core::{
-    Location, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind, SymbolRecord,
-    SymbolRelation,
+    Location, ParseError, ParsedFile, RelationKind, SourceFile, SymbolDetail, SymbolId, SymbolKind,
+    SymbolRecord, SymbolRelation,
 };
 use tree_sitter::{Language, Parser, Tree};
 
@@ -41,6 +41,7 @@ pub fn parse_tree(language: &Language, file: &SourceFile) -> Result<Tree, ParseE
 pub struct ParseBuilder {
     symbols: Vec<SymbolRecord>,
     relations: Vec<SymbolRelation>,
+    details: Vec<SymbolDetail>,
     next_id: SymbolId,
 }
 
@@ -78,10 +79,16 @@ impl ParseBuilder {
         push_relation(&mut self.relations, from, kind, to_name, location);
     }
 
+    /// Adds the declaration details of a symbol already pushed.
+    pub fn push_detail(&mut self, detail: SymbolDetail) {
+        self.details.push(detail);
+    }
+
     pub fn finish(self) -> ParsedFile {
         ParsedFile {
             symbols: self.symbols,
             relations: self.relations,
+            symbol_details: self.details,
             ..Default::default()
         }
     }
