@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 20 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 21 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -39,6 +39,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | PowerShell | 11 | 4 | 13 | 0 | 25 |
 | C | 13 | 0 | 6 | 7 | 27 |
 | Objective-C | 23 | 0 | 8 | 7 | 15 |
+| Swift | 21 | 5 | 8 | 10 | 9 |
 | HTML | 3 | 1 | 3 | 0 | 0 |
 | CSS | 3 | 1 | 3 | 0 | 0 |
 | XML | 2 | 0 | 5 | 0 | 0 |
@@ -1205,6 +1206,83 @@ Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
 - — RE02 Constructor call: `[[A alloc] init]` is two messages (RE01)
 - — RE03 Super / base constructor call: `[super init]` is a message (RE01)
 - — RE09 Struct / type embedding: Objective-C has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Swift (`swift`)
+
+Done 21 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: file-scope `func`
+- [ ] FN02 Nested function: nested functions are not symbols; their calls belong to the enclosing function
+- [~] FN03 Lambda or closure assigned to a name: a closure bound to a file-scope or member name is a symbol; a local one is not
+- [x] FN04 Method: functions in a class, struct, enum, actor, protocol or extension are methods of the type
+- [x] FN05 Constructor: `init` is a method named `init`
+- [x] FN06 Destructor / finalizer: `deinit` is a method named `deinit`
+- [?] FN07 Operator overload: not verified
+- [x] FN08 Abstract / pure virtual method: protocol requirements are methods of the protocol
+- [?] FN09 Property accessors (get/set): not verified
+- [?] FN10 Overloads kept apart: not verified
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `class` and `actor` as `class`
+- [x] TY03 Struct: `struct`
+- [x] TY05 Interface / protocol: `protocol` as `interface`
+- [x] TY06 Interface members: protocol requirements as `method` and `field`
+- [x] TY08 Enum: `enum`
+- [x] TY09 Enum members: enum cases as `constant`, each name in `case a, b` its own row
+- [x] TY11 Nested / inner class: a type declared in another's body has the outer type as parent
+- [~] TY13 Partial class: an extension adds members to its type with the type as parent, but gets no row of its own
+- [x] TY15 Type alias: `typealias` as `type_alias`
+- [x] TY16 Module / namespace / package: file `module`
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: stored properties as `field` of the type
+- [x] DA03 Constant (module or global): file-scope `let` as `constant`
+- [x] DA04 Global / module-level variable: file-scope `var` as `variable`
+- [ ] DA05 Local variable: local variables are not symbols
+- [ ] DA06 Parameter: parameters are not symbols
+**Relations**
+
+- [x] RE01 Calls: `f(x)` calls `f`, `a.b(x)` calls `b`
+- [x] RE02 Constructor call: `Type(...)` calls the type name
+- [~] RE03 Super / base constructor call: `super.init()` records a call to `init`, not to the base type
+- [x] RE04 Imports: `import` gives `imports` with the module path as written
+- [~] RE05 Class extends class: a superclass is recorded as `implements`: the syntax does not tell it from a protocol
+- [~] RE06 Implements interface / trait: conformances give `implements`, owned by the type or by the extended type for an extension
+- [x] RE07 Interface extends interface / supertrait: `protocol P: Q` gives `extends Q`
+- [ ] RE08 Decorator / annotation / attribute: attributes such as `@objc` and property wrappers are not recorded
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: no manifest the index reads (`Package.swift`, CocoaPods)
+
+**Not applicable:**
+
+- — TY02 Abstract class: Swift has no abstract classes
+- — TY04 Union: Swift has no unions
+- — TY07 Trait / mixin: Swift has no traits or mixins; protocols are TY05
+- — TY10 Record / data class: Swift has no record type; a struct is TY03
+- — TY12 Anonymous class: Swift has no anonymous classes
+- — TY14 Singleton / companion object: Swift has no companion object syntax
+- — DA02 Constructor-promoted field: Swift has no constructor-promoted fields
+- — DA07 Macro / preprocessor define: Swift has no macro definitions the parser sees
+- — RE09 Struct / type embedding: Swift has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 
