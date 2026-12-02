@@ -1,0 +1,6 @@
+clones[2]{group,file,name}:
+  1,player.gd,total_damage
+  1,enemy.gd,total_loot
+distinct[2]{file,name}:
+  player.gd,heal
+  enemy.gd,patrol

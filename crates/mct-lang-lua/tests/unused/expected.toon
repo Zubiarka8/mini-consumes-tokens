@@ -1,0 +1,8 @@
+dead[2]{file,name}:
+  util.lua,unused_local
+  util.lua,global_unused
+alive[4]{file,name}:
+  util.lua,same_file_helper
+  util.lua,global_used
+  util.lua,Account
+  util.lua,on_click

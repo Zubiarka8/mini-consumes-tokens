@@ -1499,24 +1499,27 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// `value` is a bare name that stands for a function of this file: a
-    /// `local function` in scope, or a global function declared earlier that
-    /// no parameter or local shadows. It is a `References` relation from
-    /// `owner`; any other name (a parameter, a variable, an unknown name)
-    /// records nothing.
+    /// `value` is a bare name that stands for a function or class of this
+    /// file: a `local function` in scope, a class table bound in scope
+    /// (`setmetatable(o, Account)`, `M.Account = Account`), or a global
+    /// function or class declared earlier that no parameter or local
+    /// shadows. It is a `References` relation from `owner`; any other name
+    /// (a parameter, a variable, an unknown name) records nothing.
     fn reference_function_value(&mut self, value: Node, owner: SymbolId) {
         if value.kind() != "identifier" {
             return;
         }
         let name = text(value, self.source);
-        let is_function = match self.lookup(name) {
-            Some(binding) => binding.function,
-            None => self
-                .symbols
+        let declared = |kind: SymbolKind| {
+            self.symbols
                 .iter()
-                .any(|s| s.name == name && s.kind == SymbolKind::Function && s.parent.is_none()),
+                .any(|s| s.name == name && s.kind == kind && s.parent.is_none())
         };
-        if is_function {
+        let names_declaration = match self.lookup(name) {
+            Some(binding) => binding.function || (binding.indexed && declared(SymbolKind::Class)),
+            None => declared(SymbolKind::Function) || declared(SymbolKind::Class),
+        };
+        if names_declaration {
             let name = name.to_string();
             self.push_relation(owner, RelationKind::References, name, location(value));
         }
