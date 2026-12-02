@@ -195,11 +195,19 @@ pub fn check_dead_code(parser: Arc<dyn LanguageParser>, crate_dir: &str) {
             let (file, name) = (table.cell(row, "file"), table.cell(row, "name"));
             listed.push((file.to_string(), name.to_string()));
             let is_dead = candidates.iter().any(|(f, n)| f == file && n == name);
-            let verdict = if is_dead == want_dead { "ok     " } else { "MISSING" };
+            let verdict = if is_dead == want_dead {
+                "ok     "
+            } else {
+                "MISSING"
+            };
             if is_dead != want_dead {
                 missing += 1;
             }
-            let state = if is_dead { "reported unused" } else { "not reported" };
+            let state = if is_dead {
+                "reported unused"
+            } else {
+                "not reported"
+            };
             let _ = writeln!(text, "  {verdict}  {file}: {name} ({state})");
         }
     }
