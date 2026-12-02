@@ -13,6 +13,10 @@ const FORBIDDEN: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*', '[', 
 /// Longest sanitized label for one path component, in bytes.
 const MAX_LABEL: usize = 60;
 
+/// Most source directories mirrored as vault folders. The dashboard's vault
+/// walk stops 16 folders deep (`crates/mct-cli/src/web/obsidian.rs`).
+const MAX_MIRROR_DEPTH: usize = 12;
+
 /// Hex digits of the source-path digest appended to a clashing note name.
 const DIGEST_LEN: usize = 16;
 
@@ -74,12 +78,24 @@ fn label(part: &str) -> String {
 }
 
 /// The note path for `source` under `folder`, mirroring its directories,
-/// without the `.md` extension.
+/// without the `.md` extension. Directories deeper than
+/// [`MAX_MIRROR_DEPTH`] are joined into the last mirrored folder, which keeps
+/// paths bounded and every note within the dashboard's vault walk.
 fn mirrored_stem(folder: &str, source: &str) -> String {
+    let parts: Vec<&str> = source.split('/').filter(|part| !part.is_empty()).collect();
+    let (name, directories) = parts.split_last().unwrap_or((&"", &[]));
+    let mut labels: Vec<String> = directories.iter().map(|part| label(part)).collect();
+    if labels.len() > MAX_MIRROR_DEPTH {
+        let deepest = directories[MAX_MIRROR_DEPTH - 1..].join("_");
+        labels.truncate(MAX_MIRROR_DEPTH - 1);
+        labels.push(label(&deepest));
+    }
+    labels.push(label(name));
+
     let mut stem = folder.to_string();
-    for part in source.split('/').filter(|part| !part.is_empty()) {
+    for label in labels {
         stem.push('/');
-        stem.push_str(&label(part));
+        stem.push_str(&label);
     }
     stem
 }
@@ -186,6 +202,22 @@ mod tests {
                     "directories/src/parse.md".to_string()
                 ),
             ])
+        );
+    }
+
+    #[test]
+    fn deep_directories_are_joined_into_the_last_mirrored_folder() {
+        let deep = (1..=15).map(|n| format!("d{n}")).collect::<Vec<_>>();
+        let source = format!("{}/x.rs", deep.join("/"));
+        let notes = file_note_paths([source.as_str()]);
+        assert_eq!(
+            notes[&source],
+            "files/d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12_d13_d14_d15/x.rs.md"
+        );
+        assert_eq!(
+            notes[&source].matches('/').count(),
+            MAX_MIRROR_DEPTH + 1,
+            "files/ plus the mirrored folders"
         );
     }
 

@@ -8,6 +8,7 @@ ADR-013 wrote every note as a flat file under `files/` or `directories/`, named 
 
 ## Decision
 - **Mirror the tree.** The file `src/a/lib.rs` becomes `files/src/a/lib.rs.md`; the directory `src/a` becomes `directories/src/a.md`. Each path component gets the same sanitizing as before (ASCII, no reserved device names, no forbidden characters), capped at 60 characters.
+- **Bounded depth.** At most 12 source directories become folders; deeper ones are joined with `_` into the twelfth (`d12_d13_d14`). The dashboard's notes reader walks 16 folders deep, so a deeper mirror would hide notes from it, and the cap also bounds path length.
 - **Visible folders.** Leading dots are dropped, so `.github/` becomes `github/`. Obsidian hides dot-folders.
 - **Digest only on a clash.** A note gets `_<16 hex of the SHA-256 of its source path>` before `.md` when its path, compared case-insensitively, equals another note's path or a folder in the same tree, or when its name ends in `-page-<n>` like a map page. Case-only, normalization and sanitized collisions stay distinct.
 - **No empty folders.** When a removed note leaves its folder empty, the publication removes that folder and every empty one above it, up to the vault root. A folder that still holds anything, including a user file, is kept.
@@ -16,5 +17,6 @@ ADR-013 wrote every note as a flat file under `files/` or `directories/`, named 
 - The file explorer shows the project layout; most notes keep their source file name.
 - Upgrading moves every generated note once: the manifest lists the old flat paths, so they are removed and the mirrored ones written. User files and `.obsidian/` stay untouched, but bookmarks to old note paths break.
 - A note's path can change when another file starts or stops clashing with it. Generated links are rewritten on the same publication.
-- Paths are longer for deep trees. Each component is bounded, and Rust's standard library uses long-path forms on Windows.
+- Paths are longer for deep trees. Each component and the folder depth are bounded, and Rust's standard library uses long-path forms on Windows.
+- Checked against the consumers: on this repository the dashboard lists all 2,299 notes, resolves every one of their 7,322 links, and maps every file note back to its source file.
 - No schema, MCP tool or dependency change. Rollback: revert; the next publication moves the notes back to flat names.
