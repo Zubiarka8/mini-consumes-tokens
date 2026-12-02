@@ -208,6 +208,15 @@ as a callback). Its `expected.toon` has a `dead{file,name}` table (must be
 reported unused) and an `alive{file,name}` table (must not be), and
 `tests/unused.rs` calls `mct_corpus::coverage::check_dead_code`.
 
+`tests/duplicates/` does the same for duplicate code: renamed copies of the
+same functions, methods and library patterns, and look-alikes that differ in
+structure. Its `expected.toon` has a `clones{group,file,name}` table (each
+group must come out as exactly one duplicate group) and a
+`distinct{file,name}` table (in no group), and
+`tests/duplicates_coverage.rs` calls `mct_corpus::coverage::check_duplicates`,
+which also fails when a function is skipped because the token source's
+callable span does not match the indexed symbol.
+
 ## Adding a new MCP tool, and the TTC description format
 
 `crates/mct-mcp-server/src/server.rs` defines each tool's name, parameters and `#[tool(...)]` attribute, but that attribute's `description` is only a short fallback literal — the description an MCP client actually receives comes from `crates/mct-mcp-server/src/tools.ttc`, parsed by `crates/mct-mcp-server/src/ttc.rs` and applied to the tool router in `MctServer::new`. This is TTC (Tool Terse Catalog): a compact `WHEN`/`ERR`/`TAGS` format that replaced long prose descriptions to shrink the catalog's token footprint (~68% smaller, measured when the format was introduced; the catalog now has 23 tools by default, 24 with the opt-in `select_tools`) without dropping the "when to use this" / "when NOT to" information an agent actually needs.

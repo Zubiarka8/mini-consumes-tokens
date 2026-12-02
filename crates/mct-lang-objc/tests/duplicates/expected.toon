@@ -1,0 +1,7 @@
+clones[4]{group,file,name}:
+  1,Cart.m,weightOf:
+  1,Ledger.m,volumeOf:
+  2,Cart.m,order_total
+  2,Ledger.m,invoice_sum
+distinct[1]{file,name}:
+  Cart.m,label

@@ -1,0 +1,6 @@
+clones[2]{group,file,name}:
+  1,orders.c,order_total
+  1,invoices.c,invoice_sum
+distinct[2]{file,name}:
+  orders.c,average
+  invoices.c,invoice_max

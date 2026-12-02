@@ -1,0 +1,13 @@
+clones[8]{group,file,name}:
+  1,totals.ts,orderTotal
+  1,totals.ts,invoiceSum
+  2,Lists.tsx,UserList
+  2,Lists.tsx,OrderList
+  3,server.js,listUsers
+  3,server.js,listOrders
+  4,totals.ts,weight
+  4,totals.ts,volume
+distinct[3]{file,name}:
+  totals.ts,average
+  Lists.tsx,Empty
+  server.js,health

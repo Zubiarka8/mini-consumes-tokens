@@ -1,0 +1,11 @@
+clones[6]{group,file,name}:
+  1,orders.py,order_total
+  1,invoices.py,invoice_sum
+  2,orders.py,weight
+  2,invoices.py,volume
+  3,app.py,list_users
+  3,app.py,list_orders
+distinct[3]{file,name}:
+  orders.py,average
+  invoices.py,invoice_max
+  app.py,health
