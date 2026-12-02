@@ -47,6 +47,8 @@ use mct_core::{
 };
 use mct_index::{ExcludeSet, Index, Resolution};
 
+pub mod coverage;
+
 /// Check base-class and interface relations without depending on source syntax.
 pub fn assert_inheritance(parsed: &ParsedFile, base: &str, interface: &str) {
     for (kind, name) in [
