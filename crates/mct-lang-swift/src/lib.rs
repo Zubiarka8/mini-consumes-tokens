@@ -18,6 +18,8 @@ use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
     MAX_TRAVERSAL_DEPTH,
 };
+mod details;
+
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
 use tree_sitter::Node;
 
@@ -229,6 +231,8 @@ impl<'a> Walker<'a> {
             location(node),
             ctx.parent.map(str::to_string),
         );
+        self.out
+            .push_detail(details::callable_detail(node, id, self.source));
         let inside = Ctx {
             owner: id,
             parent: ctx.parent,

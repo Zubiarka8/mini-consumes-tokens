@@ -1,0 +1,53 @@
+symbols[28]{file,name,kind,parent}:
+  coverage.c,coverage,module,
+  coverage.c,MAX_ITEMS,constant,
+  coverage.c,SQUARE,function,
+  coverage.c,item_count,variable,
+  coverage.c,ratio,variable,
+  coverage.c,buffer,variable,
+  coverage.c,point,struct,
+  coverage.c,x,field,point
+  coverage.c,y,field,point
+  coverage.c,rect_t,struct,
+  coverage.c,origin,field,rect_t
+  coverage.c,width,field,rect_t
+  coverage.c,height,field,rect_t
+  coverage.c,draw,field,rect_t
+  coverage.c,number,struct,
+  coverage.c,as_int,field,number
+  coverage.c,as_float,field,number
+  coverage.c,color,enum,
+  coverage.c,RED,constant,color
+  coverage.c,GREEN,constant,color
+  coverage.c,BLUE,constant,color
+  coverage.c,size_type,type_alias,
+  coverage.c,reset,function,
+  coverage.c,log_point,function,
+  coverage.c,next_id,function,
+  coverage.c,area,function,
+  coverage.c,copy_name,function,
+  coverage.c,main,function,
+relations[9]{file,from,kind,to}:
+  coverage.c,coverage,imports,stdio.h
+  coverage.c,coverage,imports,stdlib.h
+  coverage.c,coverage,imports,config.h
+  coverage.c,main,calls,area
+  coverage.c,main,calls,log_point
+  coverage.c,main,calls,reset
+  coverage.c,main,calls,next_id
+  coverage.c,log_point,calls,printf
+  coverage.c,copy_name,calls,malloc
+details[7]{file,name,params,returns}:
+  coverage.c,reset,,void
+  coverage.c,log_point,p|label,void
+  coverage.c,next_id,,int
+  coverage.c,area,r,int
+  coverage.c,copy_name,name|len|_,char *
+  coverage.c,main,argc|argv,int
+  coverage.c,SQUARE,x,
+absent[5]{file,name}:
+  coverage.c,w
+  coverage.c,out
+  coverage.c,i
+  coverage.c,r
+  coverage.c,total

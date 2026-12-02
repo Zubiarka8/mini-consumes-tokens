@@ -247,3 +247,77 @@ fn a_type_alias_in_a_type_belongs_to_it() {
     );
     assert_eq!(symbol(&parsed, "Boxes").parent, None);
 }
+
+fn detail<'a>(parsed: &'a ParsedFile, name: &str) -> &'a mct_core::SymbolDetail {
+    let id = symbol(parsed, name).id;
+    parsed
+        .symbol_details
+        .iter()
+        .find(|d| d.symbol == id)
+        .unwrap()
+}
+
+#[test]
+fn a_function_records_parameters_defaults_and_its_return_type() {
+    let parsed = parse(
+        "class A {\n    @discardableResult\n    public static func pick(_ value: Int, to limit: Int = 3, rest: Int...) async throws -> [String: Int]? { nil }\n    open override func run() {}\n}\n",
+    );
+    let pick = detail(&parsed, "pick");
+    let params: Vec<_> = pick
+        .parameters
+        .iter()
+        .map(|p| {
+            (
+                p.name.as_deref(),
+                p.type_text.as_ref().map(|t| t.text.as_str()),
+                p.default.as_deref(),
+                p.kind,
+            )
+        })
+        .collect();
+    assert_eq!(
+        params,
+        [
+            (
+                Some("value"),
+                Some("Int"),
+                None,
+                mct_core::ParameterKind::Positional
+            ),
+            (
+                Some("limit"),
+                Some("Int"),
+                Some("3"),
+                mct_core::ParameterKind::Positional
+            ),
+            (
+                Some("rest"),
+                Some("Int"),
+                None,
+                mct_core::ParameterKind::Variadic
+            ),
+        ]
+    );
+    assert_eq!(
+        pick.return_type.as_ref().map(|t| t.text.as_str()),
+        Some("[String: Int]?")
+    );
+    assert_eq!(pick.visibility, Some(mct_core::Visibility::Public));
+    assert_eq!(
+        pick.modifiers,
+        [mct_core::Modifier::Async, mct_core::Modifier::Static]
+    );
+    // The attribute is not part of the header.
+    assert!(pick
+        .signature
+        .as_deref()
+        .unwrap()
+        .starts_with("public static func pick("));
+    let run = detail(&parsed, "run");
+    assert!(run.parameters_known && run.parameters.is_empty());
+    assert_eq!(run.return_type, None);
+    assert_eq!(
+        run.modifiers,
+        [mct_core::Modifier::Open, mct_core::Modifier::Override]
+    );
+}

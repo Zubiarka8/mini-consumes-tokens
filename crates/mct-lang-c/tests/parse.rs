@@ -181,3 +181,56 @@ fn a_syntax_error_is_reported_with_its_line() {
         other => panic!("expected a syntax error, got {other:?}"),
     }
 }
+
+fn detail<'a>(parsed: &'a ParsedFile, name: &str) -> &'a mct_core::SymbolDetail {
+    let id = symbol(parsed, name).id;
+    parsed
+        .symbol_details
+        .iter()
+        .find(|d| d.symbol == id)
+        .unwrap()
+}
+
+#[test]
+fn functions_and_prototypes_record_parameters_and_return_types() {
+    let parsed = parse(
+        "static const char *name_of(const struct item *it, int n[]);\nvoid reset(void) {}\nint log_all(const char *fmt, ...) { return 0; }\n#define MAX(a, b) ((a) > (b) ? (a) : (b))\n",
+    );
+    let name_of = detail(&parsed, "name_of");
+    let params: Vec<_> = name_of
+        .parameters
+        .iter()
+        .map(|p| {
+            (
+                p.name.as_deref(),
+                p.type_text.as_ref().map(|t| t.text.as_str()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        params,
+        [
+            (Some("it"), Some("const struct item *")),
+            (Some("n"), Some("int []"))
+        ]
+    );
+    assert_eq!(
+        name_of.return_type.as_ref().map(|t| t.text.as_str()),
+        Some("const char *")
+    );
+    assert_eq!(name_of.modifiers, [mct_core::Modifier::Static]);
+    let reset = detail(&parsed, "reset");
+    assert!(reset.parameters_known && reset.parameters.is_empty());
+    assert_eq!(reset.signature.as_deref(), Some("void reset(void)"));
+    let log_all = detail(&parsed, "log_all");
+    assert_eq!(
+        log_all.parameters.last().map(|p| p.kind),
+        Some(mct_core::ParameterKind::Variadic)
+    );
+    let max: Vec<_> = detail(&parsed, "MAX")
+        .parameters
+        .iter()
+        .map(|p| p.name.as_deref())
+        .collect();
+    assert_eq!(max, [Some("a"), Some("b")]);
+}
