@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 21 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 22 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -40,6 +40,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | C | 14 | 1 | 4 | 7 | 27 |
 | Objective-C | 24 | 1 | 6 | 7 | 15 |
 | Swift | 23 | 5 | 6 | 10 | 9 |
+| Ruby | 18 | 2 | 9 | 8 | 16 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1283,6 +1284,83 @@ Done 23 · Partial 5 · Not done 6 · Not verified 10 · Not applicable 9
 - — DA02 Constructor-promoted field: Swift has no constructor-promoted fields
 - — DA07 Macro / preprocessor define: Swift has no macro definitions the parser sees
 - — RE09 Struct / type embedding: Swift has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Ruby (`ruby`)
+
+Done 18 · Partial 2 · Not done 9 · Not verified 8 · Not applicable 16
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: file-scope `def`
+- [ ] FN02 Nested function: a `def` inside a method is not a symbol
+- [ ] FN03 Lambda or closure assigned to a name: a lambda or proc assigned to a name is not a symbol
+- [x] FN04 Method: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
+- [x] FN05 Constructor: `initialize` is a method named `initialize`
+- [x] FN07 Operator overload: `def ==(o)` and other operator definitions are methods named by the operator
+- [x] FN09 Property accessors (get/set): `attr_accessor :a` gives one `field` row per name, not a getter and a setter
+- [?] FN10 Overloads kept apart: not verified
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `class`
+- [x] TY07 Trait / mixin: `module` as `module`, the closest kind, with its methods as members
+- [~] TY10 Record / data class: `Struct.new` and `Data.define` assigned to a constant are classes, but their members are not fields
+- [x] TY11 Nested / inner class: a class declared in another has the outer type as parent
+- [x] TY13 Partial class: reopening a class gives a row per `class` block; members keep the class as parent
+- [~] TY14 Singleton / companion object: methods of `class << self` keep the enclosing type as parent; the singleton class gets no row
+- [x] TY16 Module / namespace / package: file `module`, plus `module` blocks
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: `attr_*`, `@x` assigned in a method and `@@x` as `field` of the type
+- [x] DA03 Constant (module or global): `NAME = value` as `constant`
+- [x] DA04 Global / module-level variable: `$name = value` as `variable`
+- [ ] DA05 Local variable: local variables are not symbols
+- [ ] DA06 Parameter: parameters are not symbols
+**Relations**
+
+- [x] RE01 Calls: `f(x)` and `a.f(x)` call `f`
+- [x] RE02 Constructor call: `Foo.new` calls `Foo`
+- [ ] RE03 Super / base constructor call: `super` is not recorded
+- [x] RE04 Imports: `require`, `require_relative` and `load` give `imports` with the path as written
+- [x] RE05 Class extends class: `class A < B` gives `extends B`
+- [x] RE06 Implements interface / trait: `include`, `extend` and `prepend` give `implements`
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: no manifest the index reads (`Gemfile`, `*.gemspec`)
+
+**Not applicable:**
+
+- — FN06 Destructor / finalizer: Ruby has no destructors
+- — FN08 Abstract / pure virtual method: Ruby has no abstract or bodiless methods
+- — TY02 Abstract class: Ruby has no abstract classes
+- — TY03 Struct: Ruby has no struct keyword; `Struct.new` is TY10
+- — TY04 Union: Ruby has no unions
+- — TY05 Interface / protocol: Ruby has no interfaces; modules are TY07
+- — TY06 Interface members: Ruby has no interfaces
+- — TY08 Enum: Ruby has no enum declaration
+- — TY09 Enum members: Ruby has no enum declaration
+- — TY12 Anonymous class: Ruby has no anonymous class declaration
+- — TY15 Type alias: Ruby has no type aliases
+- — DA02 Constructor-promoted field: Ruby has no constructor-promoted fields
+- — DA07 Macro / preprocessor define: Ruby has no macro definitions
+- — RE07 Interface extends interface / supertrait: Ruby has no interfaces; a module including a module is RE06
+- — RE08 Decorator / annotation / attribute: Ruby has no decorators or attributes; macros such as `has_many` are calls (RE01)
+- — RE09 Struct / type embedding: Ruby has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 
