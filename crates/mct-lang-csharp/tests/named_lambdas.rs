@@ -66,8 +66,12 @@ fn a_local_bound_to_a_lambda_is_a_function() {
             ("plain", SymbolKind::Variable, Some("Run"), 5),
             // Named lambdas have no parent; a local function belongs to its method.
             ("twice", SymbolKind::Function, None, 5),
+            ("x", SymbolKind::Variable, Some("twice"), 5),
             ("add", SymbolKind::Function, None, 6),
+            ("a", SymbolKind::Variable, Some("add"), 6),
+            ("b", SymbolKind::Variable, Some("add"), 6),
             ("log", SymbolKind::Function, None, 7),
+            ("q", SymbolKind::Variable, Some("log"), 7),
             ("Local", SymbolKind::Function, Some("Run"), 8),
         ]
     );

@@ -69,6 +69,7 @@ impl LanguageParser for CSharpParser {
         walker.push_type_uses(root, module_id, 0);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
+        mct_core::add_qualified_aliases(&mut parsed, "");
         Ok(parsed)
     }
 }
@@ -856,6 +857,27 @@ impl<'a> Walker<'a> {
         depth: u32,
     ) {
         self.visit_attributes(node, id, type_name, depth);
+        // A lambda or anonymous method may write no parameter list node
+        // (`x => …`); its parameters still precede its body.
+        let params: Vec<Node> = match node.child_by_field_name("parameters") {
+            Some(list) => vec![list],
+            None if matches!(
+                node.kind(),
+                "lambda_expression" | "anonymous_method_expression"
+            ) =>
+            {
+                vec![node]
+            }
+            None => Vec::new(),
+        };
+        mct_tree_sitter::push_parameters(
+            &mut self.symbols,
+            &mut self.next_id,
+            &self.details,
+            &params,
+            self.source,
+            id,
+        );
         if let Some(params) = node.child_by_field_name("parameters") {
             self.visit_children(params, id, type_name, depth + 1);
         }

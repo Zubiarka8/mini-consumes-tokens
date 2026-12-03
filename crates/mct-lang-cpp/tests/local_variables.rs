@@ -3,6 +3,9 @@
 //! loops, `catch` clauses and `if` initializers bind, first binding only. A
 //! lambda bound to a name is a `function` with its own locals; an anonymous
 //! lambda's locals are the function's.
+//!
+//! Its parameters (not a receiver) are `variable`s of it too, listed
+//! before its locals.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -45,6 +48,8 @@ fn a_functions_declarations_are_its_locals() {
     assert_eq!(
         mct_corpus::local_variables(&CppParser, "src/loader.cpp", "C++", SOURCE),
         [
+            // Parameters of `load`.
+            row("path", "load"),
             row("first", "load"),
             row("second", "load"),
             row("item", "load"),
@@ -53,6 +58,8 @@ fn a_functions_declarations_are_its_locals() {
             row("ref", "load"),
             row("it", "load"),
             row("inLambda", "load"),
+            // Parameters of `square`.
+            row("n", "square"),
             row("hidden", "square"),
             row("result", "run"),
         ]

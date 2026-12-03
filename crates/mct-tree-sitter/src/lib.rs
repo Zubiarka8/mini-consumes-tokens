@@ -19,7 +19,7 @@ mod tokens;
 
 pub use attributes::unquote_attribute_value;
 pub use literals::{collect_literals, LiteralGrammar, StringStyle};
-pub use locals::{collect_locals, push_locals, LocalGrammar};
+pub use locals::{collect_locals, push_locals, push_parameters, LocalGrammar};
 pub use parse::{parse_tree, ParseBuilder};
 
 pub use tokens::{

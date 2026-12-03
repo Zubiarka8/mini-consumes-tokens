@@ -209,10 +209,24 @@ fn classes_and_enums_are_symbols() {
             of(SymbolKind::Method, "Location")
         ]
     );
-    assert_eq!(kinds("Frozen"), [of(SymbolKind::Field, "StorageZone")]);
+    // `Set-ReservationFreeze -Frozen` is a parameter of that function.
+    assert_eq!(
+        kinds("Frozen"),
+        [
+            of(SymbolKind::Field, "StorageZone"),
+            of(SymbolKind::Variable, "Set-ReservationFreeze")
+        ]
+    );
     assert_eq!(kinds("Difference"), [of(SymbolKind::Method, "CycleCount")]);
     assert_eq!(kinds("NeedsReview"), [of(SymbolKind::Method, "CycleCount")]);
-    assert_eq!(kinds("Sku"), [of(SymbolKind::Field, "CycleCount")]);
+    assert_eq!(
+        kinds("Sku"),
+        [
+            of(SymbolKind::Field, "CycleCount"),
+            of(SymbolKind::Variable, "Get-WarehouseStock"),
+            of(SymbolKind::Variable, "Move-WarehouseStock")
+        ]
+    );
 }
 
 #[test]

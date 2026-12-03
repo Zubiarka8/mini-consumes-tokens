@@ -207,6 +207,45 @@ macro_rules! candidates_view_33_tail {
     };
 }
 
+/// Migration 35's rule: a production file's relation that names its target
+/// by name alone offers no candidate in a fixture.
+macro_rules! fixture_role_predicate {
+    () => {
+        r#"                  AND (cf.role <> 'production'
+                       OR sf.role <> 'fixture'
+                       OR r.target_path IS NOT NULL
+                       OR r.module IS NOT NULL
+                       OR r.qualifier IS NOT NULL
+                       OR r.package IS NOT NULL
+                       OR r.target_module IS NOT NULL)
+"#
+    };
+}
+
+/// Migration 37's rule: a function's local or parameter (a `variable`
+/// whose parent names a function or method of its file) is a candidate
+/// only for a relation written inside that function, in its own file.
+macro_rules! local_scope_predicate {
+    () => {
+        r#"                  AND (s.kind <> 'variable'
+                       OR s.parent IS NULL
+                       OR NOT EXISTS (SELECT 1 FROM symbols p
+                                      WHERE p.file_id = s.file_id AND p.name = s.parent
+                                        AND p.kind IN ('function', 'method'))
+                       OR EXISTS (SELECT 1 FROM symbols p
+                                  WHERE p.file_id = s.file_id AND p.name = s.parent
+                                    AND p.kind NOT IN ('function', 'method', 'variable',
+                                                       'constant', 'field'))
+                       OR (sf.id = cf.id
+                           AND EXISTS (SELECT 1 FROM symbols p
+                                       WHERE p.file_id = s.file_id AND p.name = s.parent
+                                         AND p.kind IN ('function', 'method')
+                                         AND r.line >= p.line
+                                         AND r.line <= COALESCE(p.end_line, p.line))))
+"#
+    };
+}
+
 /// One schema for every language: symbols/relations carry a `language`
 /// column rather than living in per-language tables, so adding a language
 /// plugin never requires a migration.
@@ -2842,14 +2881,7 @@ pub fn migrations() -> Migrations<'static> {
             DROP VIEW relation_candidates;
             "#,
             candidates_view_33_head!(),
-            r#"                  AND (cf.role <> 'production'
-                       OR sf.role <> 'fixture'
-                       OR r.target_path IS NOT NULL
-                       OR r.module IS NOT NULL
-                       OR r.qualifier IS NOT NULL
-                       OR r.package IS NOT NULL
-                       OR r.target_module IS NOT NULL)
-"#,
+            fixture_role_predicate!(),
             candidates_view_33_tail!(),
             shadowed_module_predicate!(),
             ";",
@@ -2875,6 +2907,19 @@ pub fn migrations() -> Migrations<'static> {
             CREATE INDEX idx_path_catalog_format ON path_catalog(format, relative_path);
             "#,
         ),
+        // 37: parameters are symbols too (`variable`s of their function),
+        // so a function's local or parameter is a candidate only for a
+        // relation written inside that function: `self.key(row)` in one
+        // method no longer offers another method's parameter `key`.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_33_head!(),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";",
+        )),
     ])
 }
 

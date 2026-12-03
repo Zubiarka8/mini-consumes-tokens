@@ -70,7 +70,7 @@ impl crate::Walker<'_> {
     pub(crate) fn push_locals(&mut self, function: Node, block: Node, name: &str) {
         let source = self.source;
         let mut seen: HashSet<String> = HashSet::new();
-        if let Some(parameters) = find_descendant(function, "parameter_list") {
+        if let Some(parameters) = parameter_list(function) {
             let mut cursor = parameters.walk();
             for parameter in parameters.named_children(&mut cursor) {
                 let written = find_child(parameter, "variable").map(|v| text(v, source));
@@ -91,4 +91,9 @@ impl crate::Walker<'_> {
             }
         }
     }
+}
+
+/// A function's parameters: its inline list, or its `param()` block's.
+pub(crate) fn parameter_list(function: Node) -> Option<Node> {
+    find_descendant(function, "parameter_list")
 }

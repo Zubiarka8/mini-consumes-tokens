@@ -1,4 +1,4 @@
-# language=objc files=5 symbols=361 relations=759 name_matched_across_files=120
+# language=objc files=5 symbols=497 relations=759 name_matched_across_files=114
 
 == Sources/Book.m (313 lines)
 S 1-313 module Book
@@ -14,15 +14,19 @@ S 21-21 constant CopyCondition::CopyConditionLost
 S 16-22 type_alias CopyCondition
 S 24-24 variable LBRBookErrorDomain
 S 26-29 function LBRIsDigit
+S 26-26 variable LBRIsDigit::c
 S 31-41 function LBRNormalizeISBN
+S 31-31 variable LBRNormalizeISBN::raw
 S 33-33 variable LBRNormalizeISBN::digits
 S 34-34 variable LBRNormalizeISBN::i
 S 35-35 variable LBRNormalizeISBN::c
 S 43-54 function LBRISBNChecksumIsValid
+S 43-43 variable LBRISBNChecksumIsValid::isbn
 S 48-48 variable LBRISBNChecksumIsValid::sum
 S 49-49 variable LBRISBNChecksumIsValid::i
 S 50-50 variable LBRISBNChecksumIsValid::digit
 S 56-71 function LBRConditionName
+S 56-56 variable LBRConditionName::condition
 S 73-77 interface LBRDescribable
 S 74-74 method LBRDescribable::summary
 S 76-76 method LBRDescribable::detailFields
@@ -33,6 +37,8 @@ S 83-83 field Copy::shelf
 S 84-84 field Copy::condition
 S 85-85 field Copy::owner
 S 95-105 method Copy::initWithBarcode:shelf:
+S 95-95 variable initWithBarcode:shelf:::barcode
+S 95-95 variable initWithBarcode:shelf:::shelf
 S 107-110 method Copy::isLendable
 S 112-118 method Copy::recordLoan
 S 120-125 method Copy::degrade
@@ -46,28 +52,42 @@ S 152-152 field Book::authors
 S 153-153 field Book::year
 S 154-154 field Book::copies
 S 166-178 method Book::bookWithISBN:title:error:
+S 166-166 variable bookWithISBN:title:error:::isbn
+S 166-166 variable bookWithISBN:title:error:::title
+S 166-166 variable bookWithISBN:title:error:::error
 S 168-168 variable bookWithISBN:title:error:::normalized
 S 180-190 method Book::initWithISBN:title:
+S 180-180 variable initWithISBN:title:::isbn
+S 180-180 variable initWithISBN:title:::title
 S 192-198 method Book::addCopyWithBarcode:shelf:
+S 192-192 variable addCopyWithBarcode:shelf:::barcode
+S 192-192 variable addCopyWithBarcode:shelf:::shelf
 S 194-194 variable addCopyWithBarcode:shelf:::copy
 S 200-208 method Book::firstLendableCopy
+S 202-202 variable firstLendableCopy::copy
 S 210-216 method Book::lendableCopies
 S 212-212 variable lendableCopies::lendable
 S 218-228 method Book::removeCopyWithBarcode:
+S 218-218 variable removeCopyWithBarcode:::barcode
 S 220-220 variable removeCopyWithBarcode:::index
 S 230-245 method Book::matchesQuery:
+S 230-230 variable matchesQuery:::query
 S 235-235 variable matchesQuery:::options
+S 239-239 variable matchesQuery:::author
 S 247-252 method Book::summary
 S 249-249 variable summary::authors
 S 254-267 method Book::detailFields
 S 256-256 variable detailFields::copies
+S 257-257 variable detailFields::copy
 S 269-278 method Book::isEqual:
+S 269-269 variable isEqual:::other
 S 280-283 method Book::hash
 S 294-299 method Book::citation
 S 296-296 variable citation::first
 S 297-297 variable citation::rest
 S 301-311 method Book::sortKey
 S 303-303 variable sortKey::title
+S 304-304 variable sortKey::article
 R 9:1 imports Book -> Foundation/Foundation.h
 R 10:1 imports Book -> Library.h
 R 24:8 references Book -> NSString
@@ -195,7 +215,9 @@ S 25-25 variable LBRWordSeparators::separators
 S 26-26 variable LBRWordSeparators::once
 S 28-28 variable LBRWordSeparators::set
 S 35-44 function LBRTitleWords
+S 35-35 variable LBRTitleWords::title
 S 37-37 variable LBRTitleWords::words
+S 38-38 variable LBRTitleWords::word
 S 46-60 class Catalog
 S 47-47 field Catalog::booksByISBN
 S 48-48 field Catalog::copiesByBarcode
@@ -203,47 +225,76 @@ S 49-49 field Catalog::isbnsByWord
 S 50-50 field Catalog::observer
 S 64-73 method Catalog::init
 S 75-80 method Catalog::notify:book:
+S 75-75 variable notify:book:::event
+S 75-75 variable notify:book:::book
 S 82-92 method Catalog::indexWordsOfBook:
+S 82-82 variable indexWordsOfBook:::book
+S 84-84 variable indexWordsOfBook:::word
 S 85-85 variable indexWordsOfBook:::isbns
 S 94-103 method Catalog::unindexWordsOfBook:
+S 94-94 variable unindexWordsOfBook:::book
+S 96-96 variable unindexWordsOfBook:::word
 S 97-97 variable unindexWordsOfBook:::isbns
 S 105-121 method Catalog::addBookWithISBN:title:authors:year:error:
+S 105-105 variable addBookWithISBN:title:authors:year:error:::isbn
+S 105-105 variable addBookWithISBN:title:authors:year:error:::title
+S 105-105 variable addBookWithISBN:title:authors:year:error:::authors
+S 105-105 variable addBookWithISBN:title:authors:year:error:::year
+S 105-105 variable addBookWithISBN:title:authors:year:error:::error
 S 107-107 variable addBookWithISBN:title:authors:year:error:::book
 S 111-111 variable addBookWithISBN:title:authors:year:error:::existing
 S 123-133 method Catalog::addCopyOfISBN:barcode:shelf:
+S 123-123 variable addCopyOfISBN:barcode:shelf:::isbn
+S 123-123 variable addCopyOfISBN:barcode:shelf:::barcode
+S 123-123 variable addCopyOfISBN:barcode:shelf:::shelf
 S 125-125 variable addCopyOfISBN:barcode:shelf:::book
 S 129-129 variable addCopyOfISBN:barcode:shelf:::copy
 S 135-138 method Catalog::bookWithISBN:
+S 135-135 variable bookWithISBN:::isbn
 S 140-143 method Catalog::copyWithBarcode:
+S 140-140 variable copyWithBarcode:::barcode
 S 145-162 method Catalog::withdrawCopyWithBarcode:
+S 145-145 variable withdrawCopyWithBarcode:::barcode
 S 147-147 variable withdrawCopyWithBarcode:::copy
 S 151-151 variable withdrawCopyWithBarcode:::book
 S 164-180 method Catalog::candidateISBNsFor:
+S 164-164 variable candidateISBNsFor:::query
 S 166-166 variable candidateISBNsFor:::words
 S 170-170 variable candidateISBNsFor:::result
+S 171-171 variable candidateISBNsFor:::word
 S 172-172 variable candidateISBNsFor:::isbns
 S 182-210 method Catalog::searchFor:sortedBy:
+S 182-182 variable searchFor:sortedBy:::query
+S 182-182 variable searchFor:sortedBy:::sort
 S 184-184 variable searchFor:sortedBy:::matches
+S 185-185 variable searchFor:sortedBy:::isbn
 S 186-186 variable searchFor:sortedBy:::book
 S 191-191 variable searchFor:sortedBy:::exact
 S 212-221 method Catalog::booksOnShelf:
+S 212-212 variable booksOnShelf:::shelf
 S 214-214 variable booksOnShelf:::books
+S 215-215 variable booksOnShelf:::copy
 S 223-226 method Catalog::bookCount
 S 228-231 method Catalog::copyCount
 S 242-278 method Catalog::importLines:errors:
+S 242-242 variable importLines:errors:::lines
+S 242-242 variable importLines:errors:::errors
 S 244-244 variable importLines:errors:::imported
 S 245-245 variable importLines:errors:::number
-S 246-246 variable importLines:errors:::lines
+S 246-246 variable importLines:errors:::line
 S 248-248 variable importLines:errors:::trimmed
 S 252-252 variable importLines:errors:::fields
 S 257-257 variable importLines:errors:::error
 S 258-258 variable importLines:errors:::authors
 S 259-259 variable importLines:errors:::book
+S 269-269 variable importLines:errors:::item
 S 270-270 variable importLines:errors:::parts
 S 289-297 method Catalog::copiesByCondition
 S 291-291 variable copiesByCondition::counts
+S 292-292 variable copiesByCondition::copy
 S 293-293 variable copiesByCondition::name
 S 299-305 method Catalog::mostLentCopies:
+S 299-299 variable mostLentCopies:::limit
 S 301-301 variable mostLentCopies:::sorted
 R 9:1 imports Catalog -> Foundation/Foundation.h
 R 10:1 imports Catalog -> Library.h
@@ -340,8 +391,8 @@ R 192:26 calls Catalog::searchFor:sortedBy: -> containsObject:
 R 193:9 calls Catalog::searchFor:sortedBy: -> insertObject:atIndex:
 R 195:5 calls Catalog::searchFor:sortedBy: -> sortUsingComparator:
 R 198:20 calls Catalog::searchFor:sortedBy: -> compare:
-R 198:23 calls Catalog::searchFor:sortedBy: -> year (name-matched: Sources/Book.m)
-R 198:46 calls Catalog::searchFor:sortedBy: -> year (name-matched: Sources/Book.m)
+R 198:23 calls Catalog::searchFor:sortedBy: -> year
+R 198:46 calls Catalog::searchFor:sortedBy: -> year
 R 200:20 calls Catalog::searchFor:sortedBy: -> compare:
 R 200:23 calls Catalog::searchFor:sortedBy: -> count (name-matched: Sources/Member.m)
 R 200:24 calls Catalog::searchFor:sortedBy: -> lendableCopies (name-matched: Sources/Book.m)
@@ -430,7 +481,10 @@ S 23-23 constant LoanResult::LoanResultHeldForOther
 S 24-24 constant LoanResult::LoanResultRenewalLimit
 S 16-25 type_alias LoanResult
 S 27-48 function LBRLoanResultMessage
+S 27-27 variable LBRLoanResultMessage::result
 S 50-54 function LBRDaysBetween
+S 50-50 variable LBRDaysBetween::from
+S 50-50 variable LBRDaysBetween::to
 S 52-52 variable LBRDaysBetween::seconds
 S 56-65 class Loan
 S 57-57 field Loan::copy
@@ -439,8 +493,13 @@ S 59-59 field Loan::start
 S 60-60 field Loan::due
 S 61-61 field Loan::renewals
 S 69-80 method Loan::initWithCopy:member:at:
+S 69-69 variable initWithCopy:member:at:::copy
+S 69-69 variable initWithCopy:member:at:::member
+S 69-69 variable initWithCopy:member:at:::now
 S 82-85 method Loan::isOverdueAt:
+S 82-82 variable isOverdueAt:::now
 S 87-90 method Loan::daysOverdueAt:
+S 87-87 variable daysOverdueAt:::now
 S 94-100 class Hold
 S 95-95 field Hold::member
 S 96-96 field Hold::isbn
@@ -454,39 +513,61 @@ S 108-108 field LoanDesk::loansByBarcode
 S 109-109 field LoanDesk::holds
 S 110-110 field LoanDesk::log
 S 122-133 method LoanDesk::initWithCatalog:members:
+S 122-122 variable initWithCatalog:members:::catalog
+S 122-122 variable initWithCatalog:members:::members
 S 135-142 method LoanDesk::record:
+S 135-135 variable record:::format
 S 137-137 variable record:::args
 S 139-139 variable record:::line
 S 144-152 method LoanDesk::firstHoldForISBN:
+S 144-144 variable firstHoldForISBN:::isbn
+S 146-146 variable firstHoldForISBN:::hold
 S 154-188 method LoanDesk::lendBarcode:toMember:at:
+S 154-154 variable lendBarcode:toMember:at:::barcode
+S 154-154 variable lendBarcode:toMember:at:::memberId
+S 154-154 variable lendBarcode:toMember:at:::now
 S 156-156 variable lendBarcode:toMember:at:::member
 S 160-160 variable lendBarcode:toMember:at:::copy
 S 173-173 variable lendBarcode:toMember:at:::book
 S 174-174 variable lendBarcode:toMember:at:::hold
 S 181-181 variable lendBarcode:toMember:at:::loan
 S 190-210 method LoanDesk::returnBarcode:at:
+S 190-190 variable returnBarcode:at:::barcode
+S 190-190 variable returnBarcode:at:::now
 S 192-192 variable returnBarcode:at:::loan
 S 196-196 variable returnBarcode:at:::late
 S 202-202 variable returnBarcode:at:::book
 S 203-203 variable returnBarcode:at:::hold
 S 212-230 method LoanDesk::renewBarcode:at:
+S 212-212 variable renewBarcode:at:::barcode
+S 212-212 variable renewBarcode:at:::now
 S 214-214 variable renewBarcode:at:::loan
 S 218-218 variable renewBarcode:at:::book
 S 222-222 variable renewBarcode:at:::limits
 S 232-252 method LoanDesk::placeHoldOnISBN:forMember:at:
+S 232-232 variable placeHoldOnISBN:forMember:at:::isbn
+S 232-232 variable placeHoldOnISBN:forMember:at:::memberId
+S 232-232 variable placeHoldOnISBN:forMember:at:::now
 S 234-234 variable placeHoldOnISBN:forMember:at:::member
 S 238-238 variable placeHoldOnISBN:forMember:at:::book
 S 245-245 variable placeHoldOnISBN:forMember:at:::hold
 S 254-263 method LoanDesk::overdueLoansAt:
+S 254-254 variable overdueLoansAt:::now
 S 256-256 variable overdueLoansAt:::overdue
 S 265-272 method LoanDesk::expireHoldsAt:
+S 265-265 variable expireHoldsAt:::now
 S 267-267 variable expireHoldsAt:::expired
 S 274-277 method LoanDesk::memberDidBecomeBlocked:
+S 274-274 variable memberDidBecomeBlocked:::member
 S 279-282 method LoanDesk::memberDidSettleFines:
+S 279-279 variable memberDidSettleFines:::member
 S 293-301 method LoanDesk::overdueReportAt:
+S 293-293 variable overdueReportAt:::now
 S 295-295 variable overdueReportAt:::report
+S 296-296 variable overdueReportAt:::loan
 S 303-311 method LoanDesk::loansPerTier
 S 305-305 variable loansPerTier::counts
+S 306-306 variable loansPerTier::loan
 S 307-307 variable loansPerTier::tier
 R 10:1 imports LoanDesk -> Foundation/Foundation.h
 R 11:1 imports LoanDesk -> Library.h
@@ -609,9 +690,9 @@ R 268:54 calls LoanDesk::expireHoldsAt: -> expires
 R 270:5 calls LoanDesk::expireHoldsAt: -> removeObjectsAtIndexes:
 R 271:12 calls LoanDesk::expireHoldsAt: -> count (name-matched: Sources/Member.m)
 R 276:5 calls LoanDesk::memberDidBecomeBlocked: -> record:
-R 276:33 calls LoanDesk::memberDidBecomeBlocked: -> memberId (name-matched: Sources/Member.m)
+R 276:33 calls LoanDesk::memberDidBecomeBlocked: -> memberId
 R 281:5 calls LoanDesk::memberDidSettleFines: -> record:
-R 281:35 calls LoanDesk::memberDidSettleFines: -> memberId (name-matched: Sources/Member.m)
+R 281:35 calls LoanDesk::memberDidSettleFines: -> memberId
 R 295:5 references LoanDesk::overdueReportAt: -> NSMutableString
 R 295:32 references LoanDesk::overdueReportAt: -> NSMutableString
 R 295:31 calls LoanDesk::overdueReportAt: -> string
@@ -646,10 +727,13 @@ S 26-26 field LBRTierLimits::maxRenewals
 S 23-27 type_alias LBRTierLimits
 S 29-34 variable LBRLimitsByTier
 S 36-41 function LBRLimitsForTier
+S 36-36 variable LBRLimitsForTier::tier
 S 38-38 variable LBRLimitsForTier::count
 S 39-39 variable LBRLimitsForTier::index
 S 43-56 function LBRTierName
+S 43-43 variable LBRTierName::tier
 S 58-61 function LBRFormatCents
+S 58-58 variable LBRFormatCents::cents
 S 63-66 interface LBRMemberDelegate
 S 64-64 method LBRMemberDelegate::memberDidBecomeBlocked:
 S 65-65 method LBRMemberDelegate::memberDidSettleFines:
@@ -668,19 +752,26 @@ S 96-96 variable generateMemberId::identifier
 S 97-97 variable generateMemberId::i
 S 98-98 variable generateMemberId::pick
 S 104-117 method Member::initWithName:email:tier:
+S 104-104 variable initWithName:email:tier:::name
+S 104-104 variable initWithName:email:tier:::email
+S 104-104 variable initWithName:email:tier:::tier
 S 119-122 method Member::canBorrow
 S 124-129 method Member::remainingLoans
 S 126-126 variable remainingLoans::limits
 S 127-127 variable remainingLoans::active
 S 131-134 method Member::loanDays
 S 136-147 method Member::addFineForDaysOverdue:
+S 136-136 variable addFineForDaysOverdue:::days
 S 141-141 variable addFineForDaysOverdue:::wasBlocked
 S 142-142 variable addFineForDaysOverdue:::rate
 S 149-159 method Member::payFine:
+S 149-149 variable payFine:::cents
 S 161-164 method Member::fineCents
 S 166-169 method Member::isBlocked
 S 171-177 method Member::rememberLoanOf:
+S 171-171 variable rememberLoanOf:::isbn
 S 179-183 method Member::recentHistory:
+S 179-179 variable recentHistory:::limit
 S 181-181 variable recentHistory:::count
 S 185-189 method Member::description
 S 193-203 class MemberDirectory
@@ -688,21 +779,31 @@ S 194-194 field MemberDirectory::membersById
 S 195-195 field MemberDirectory::membersByEmail
 S 207-215 method MemberDirectory::init
 S 217-229 method MemberDirectory::registerName:email:tier:
+S 217-217 variable registerName:email:tier:::name
+S 217-217 variable registerName:email:tier:::email
+S 217-217 variable registerName:email:tier:::tier
 S 222-222 variable registerName:email:tier:::member
 S 231-234 method MemberDirectory::memberWithId:
+S 231-231 variable memberWithId:::memberId
 S 236-239 method MemberDirectory::memberWithEmail:
+S 236-236 variable memberWithEmail:::email
 S 241-250 method MemberDirectory::removeMemberWithId:
+S 241-241 variable removeMemberWithId:::memberId
 S 243-243 variable removeMemberWithId:::member
 S 252-261 method MemberDirectory::blockedMembers
 S 254-254 variable blockedMembers::blocked
+S 255-255 variable blockedMembers::member
 S 263-269 method MemberDirectory::membersSortedByName
 S 265-265 variable membersSortedByName::members
 S 271-278 method MemberDirectory::totalOutstandingFines
 S 273-273 variable totalOutstandingFines::total
+S 274-274 variable totalOutstandingFines::member
 S 288-295 function LBRCSVField
+S 288-288 variable LBRCSVField::value
 S 293-293 variable LBRCSVField::escaped
 S 297-306 method MemberDirectory::csvRepresentation
 S 299-299 variable csvRepresentation::csv
+S 300-300 variable csvRepresentation::member
 R 9:1 imports Member -> Foundation/Foundation.h
 R 10:1 imports Member -> Library.h
 R 24:5 references Member -> NSUInteger
@@ -849,9 +950,11 @@ S 24-24 field LBRCommand::minArgs
 S 25-25 field LBRCommand::handler
 S 21-26 type_alias LBRCommand
 S 28-35 function LBRPrint
+S 28-28 variable LBRPrint::format
 S 30-30 variable LBRPrint::args
 S 32-32 variable LBRPrint::line
 S 37-40 function LBRWarn
+S 37-37 variable LBRWarn::message
 S 42-51 class LibraryApp
 S 43-43 field LibraryApp::catalog
 S 44-44 field LibraryApp::members
@@ -859,59 +962,92 @@ S 45-45 field LibraryApp::desk
 S 46-46 field LibraryApp::now
 S 47-47 field LibraryApp::catalogPath
 S 55-66 method LibraryApp::initWithCatalogPath:now:
+S 55-55 variable initWithCatalogPath:now:::path
+S 55-55 variable initWithCatalogPath:now:::now
 S 68-85 method LibraryApp::loadCatalog
 S 70-70 variable loadCatalog::error
 S 71-71 variable loadCatalog::contents
 S 78-78 variable loadCatalog::problems
 S 79-79 variable loadCatalog::lines
 S 80-80 variable loadCatalog::imported
+S 81-81 variable loadCatalog::problem
 S 87-91 method LibraryApp::seedMembers
 S 89-89 variable seedMembers::member
 S 95-105 function LBRCommandSearch
+S 95-95 variable LBRCommandSearch::app
+S 95-95 variable LBRCommandSearch::args
 S 97-97 variable LBRCommandSearch::library
 S 98-98 variable LBRCommandSearch::query
 S 99-99 variable LBRCommandSearch::books
+S 100-100 variable LBRCommandSearch::book
 S 107-120 function LBRCommandShow
+S 107-107 variable LBRCommandShow::app
+S 107-107 variable LBRCommandShow::args
 S 109-109 variable LBRCommandShow::library
 S 110-110 variable LBRCommandShow::book
+S 116-116 variable LBRCommandShow::copy
 S 122-134 function LBRCommandJoin
+S 122-122 variable LBRCommandJoin::app
+S 122-122 variable LBRCommandJoin::args
 S 124-124 variable LBRCommandJoin::library
 S 125-125 variable LBRCommandJoin::tier
 S 126-126 variable LBRCommandJoin::member
 S 136-142 function LBRCommandLend
+S 136-136 variable LBRCommandLend::app
+S 136-136 variable LBRCommandLend::args
 S 138-138 variable LBRCommandLend::library
 S 139-139 variable LBRCommandLend::result
 S 144-154 function LBRCommandReturn
+S 144-144 variable LBRCommandReturn::app
+S 144-144 variable LBRCommandReturn::args
 S 146-146 variable LBRCommandReturn::library
 S 147-147 variable LBRCommandReturn::late
 S 156-162 function LBRCommandRenew
+S 156-156 variable LBRCommandRenew::app
+S 156-156 variable LBRCommandRenew::args
 S 158-158 variable LBRCommandRenew::library
 S 159-159 variable LBRCommandRenew::result
 S 164-170 function LBRCommandHold
+S 164-164 variable LBRCommandHold::app
+S 164-164 variable LBRCommandHold::args
 S 166-166 variable LBRCommandHold::library
 S 167-167 variable LBRCommandHold::result
 S 172-178 function LBRCommandOverdue
+S 172-172 variable LBRCommandOverdue::app
+S 172-172 variable LBRCommandOverdue::args
 S 174-174 variable LBRCommandOverdue::library
 S 175-175 variable LBRCommandOverdue::report
 S 180-190 function LBRCommandStats
+S 180-180 variable LBRCommandStats::app
+S 180-180 variable LBRCommandStats::args
 S 182-182 variable LBRCommandStats::library
 S 192-197 function LBRCommandMembers
+S 192-192 variable LBRCommandMembers::app
+S 192-192 variable LBRCommandMembers::args
 S 194-194 variable LBRCommandMembers::library
 S 199-210 function LBRCommandPay
+S 199-199 variable LBRCommandPay::app
+S 199-199 variable LBRCommandPay::args
 S 201-201 variable LBRCommandPay::library
 S 202-202 variable LBRCommandPay::member
 S 207-207 variable LBRCommandPay::left
 S 212-224 function LBRCommandHistory
+S 212-212 variable LBRCommandHistory::app
+S 212-212 variable LBRCommandHistory::args
 S 214-214 variable LBRCommandHistory::library
 S 215-215 variable LBRCommandHistory::member
+S 220-220 variable LBRCommandHistory::isbn
 S 226-239 variable LBRCommands
 S 241-250 function LBRFindCommand
+S 241-241 variable LBRFindCommand::name
 S 243-243 variable LBRFindCommand::count
 S 244-244 variable LBRFindCommand::i
 S 252-260 function LBRPrintUsage
 S 256-256 variable LBRPrintUsage::count
 S 257-257 variable LBRPrintUsage::i
 S 262-305 function main
+S 262-262 variable main::argc
+S 262-262 variable main::argv
 S 265-265 variable main::catalogPath
 S 266-266 variable main::offset
 S 267-267 variable main::index
@@ -940,7 +1076,7 @@ R 39:13 references LBRWarn -> stderr
 R 39:34 calls LBRWarn -> UTF8String
 R 42:25 extends LibraryApp -> NSObject
 R 57:12 calls LibraryApp::initWithCatalogPath:now: -> init (name-matched: Sources/Catalog.m)
-R 59:24 calls LibraryApp::initWithCatalogPath:now: -> copy (name-matched: Sources/Book.m)
+R 59:24 calls LibraryApp::initWithCatalogPath:now: -> copy
 R 61:20 calls LibraryApp::initWithCatalogPath:now: -> init (name-matched: Sources/Catalog.m)
 R 61:22 references LibraryApp::initWithCatalogPath:now: -> Catalog (name-matched: Sources/Catalog.m)
 R 61:21 calls LibraryApp::initWithCatalogPath:now: -> alloc
@@ -1069,7 +1205,7 @@ R 218:16 references LBRCommandHistory -> LBR_EXIT_DATA
 R 220:10 references LBRCommandHistory -> NSString
 R 220:28 calls LBRCommandHistory -> recentHistory: (name-matched: Sources/Member.m)
 R 221:9 calls LBRCommandHistory -> LBRPrint
-R 221:25 references LBRCommandHistory -> isbn (name-matched: Sources/Book.m)
+R 221:25 references LBRCommandHistory -> isbn
 R 226:14 references main -> LBRCommand
 R 227:41 references main -> LBRCommandSearch
 R 228:33 references main -> LBRCommandShow

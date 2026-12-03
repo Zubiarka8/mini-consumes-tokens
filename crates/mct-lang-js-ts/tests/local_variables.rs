@@ -4,6 +4,9 @@
 //! arrow function is a `function` instead, a nested function has its own
 //! locals, and an anonymous callback's locals are the enclosing
 //! function's, as its calls are.
+//!
+//! Its parameters (not a receiver) are `variable`s of it too, listed
+//! before its locals.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -47,6 +50,9 @@ fn a_functions_declarations_are_its_locals() {
     assert_eq!(
         mct_corpus::local_variables(&JsTsParser, "src/loader.ts", "TypeScript", SOURCE),
         [
+            // Parameters of `load`.
+            row("path", "load"),
+            row("retries", "load"),
             row("data", "load"),
             row("size", "load"),
             row("info", "load"),

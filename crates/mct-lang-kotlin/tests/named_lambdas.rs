@@ -50,7 +50,10 @@ fn a_property_bound_to_a_lambda_is_a_function() {
         symbols,
         [
             ("twice", SymbolKind::Function, None),
+            ("x", SymbolKind::Variable, Some("twice")),
             ("add", SymbolKind::Function, None),
+            ("a", SymbolKind::Variable, Some("add")),
+            ("b", SymbolKind::Variable, Some("add")),
             ("lazyOne", SymbolKind::Variable, None),
             ("helper", SymbolKind::Function, None),
             ("S", SymbolKind::Class, None),

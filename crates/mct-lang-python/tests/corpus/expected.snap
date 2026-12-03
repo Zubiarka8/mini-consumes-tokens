@@ -1,4 +1,4 @@
-# language=python files=15 symbols=896 relations=2223 name_matched_across_files=479
+# language=python files=15 symbols=1235 relations=2223 name_matched_across_files=486
 
 == library/cli.py (307 lines)
 S 1-307 module cli
@@ -8,49 +8,76 @@ S 29-29 variable EXIT_USAGE
 S 30-30 variable EXIT_ERROR
 S 32-32 variable _COMMANDS
 S 35-44 function command
+S 35-35 variable command::name
+S 35-35 variable command::aliases
 S 38-42 function command::register
+S 38-38 variable register::cls
 S 39-39 variable register::key
 S 47-64 class Context
 S 50-54 method Context::__init__
+S 50-50 variable __init__::catalogue
+S 50-50 variable __init__::out
+S 50-50 variable __init__::verbose
 S 51-51 field Context::catalogue
 S 52-52 field Context::out
 S 53-53 field Context::verbose
 S 54-54 field Context::lending
 S 54-54 field Context::reminders
 S 56-57 method Context::echo
+S 56-56 variable echo::parts
 S 59-61 method Context::debug
+S 59-59 variable debug::message
 S 63-64 method Context::emit_json
+S 63-63 variable emit_json::payload
 S 67-86 class Command
 S 70-70 field Command::name
 S 71-71 field Command::help
 S 73-74 method Command::configure
+S 73-73 variable configure::parser
 S 76-77 method Command::run
+S 76-76 variable run::ctx
+S 76-76 variable run::args
 S 79-86 method Command::__call__
+S 79-79 variable __call__::ctx
+S 79-79 variable __call__::args
 S 83-83 variable __call__::exc
 S 84-84 variable __call__::status
 S 84-84 variable __call__::body
 S 90-119 class AddBookCommand
 S 91-91 field AddBookCommand::help
 S 93-99 method AddBookCommand::configure
+S 93-93 variable configure::parser
 S 102-104 method AddBookCommand::parse_author
+S 102-102 variable parse_author::text
 S 103-103 variable parse_author::family
 S 103-103 variable parse_author::given
 S 106-119 method AddBookCommand::run
+S 106-106 variable run::ctx
+S 106-106 variable run::args
 S 109-109 variable run::book
 S 123-135 class AddCopyCommand
 S 124-124 field AddCopyCommand::help
 S 126-130 method AddCopyCommand::configure
+S 126-126 variable configure::parser
 S 132-135 method AddCopyCommand::run
+S 132-132 variable run::ctx
+S 132-132 variable run::args
 S 133-133 variable run::copy
 S 139-153 class JoinCommand
 S 140-140 field JoinCommand::help
 S 142-147 method JoinCommand::configure
+S 142-142 variable configure::parser
 S 149-153 method JoinCommand::run
+S 149-149 variable run::ctx
+S 149-149 variable run::args
 S 150-150 variable run::member
 S 157-175 class CheckoutCommand
 S 158-158 field CheckoutCommand::help
 S 160-163 method CheckoutCommand::configure
+S 160-160 variable configure::parser
 S 165-175 method CheckoutCommand::run
+S 165-165 variable run::ctx
+S 165-165 variable run::args
 S 167-167 variable run::loan
 S 170-170 variable run::loans
 S 170-170 variable run::errors
@@ -58,22 +85,33 @@ S 173-173 variable run::err
 S 179-189 class ReturnCommand
 S 180-180 field ReturnCommand::help
 S 182-184 method ReturnCommand::configure
+S 182-182 variable configure::parser
 S 186-189 method ReturnCommand::run
+S 186-186 variable run::ctx
+S 186-186 variable run::args
 S 187-187 variable run::fee
 S 193-213 class ReportCommand
 S 194-194 field ReportCommand::help
 S 196-196 field ReportCommand::KINDS
 S 202-205 method ReportCommand::configure
+S 202-202 variable configure::parser
 S 207-213 method ReportCommand::run
+S 207-207 variable run::ctx
+S 207-207 variable run::args
 S 211-211 variable run::report
 S 217-227 class RemindCommand
 S 218-218 field RemindCommand::help
 S 220-222 method RemindCommand::configure
+S 220-220 variable configure::parser
 S 224-227 method RemindCommand::run
+S 224-224 variable run::ctx
+S 224-224 variable run::args
 S 225-225 variable run::sent
 S 230-237 function load_config
+S 230-230 variable load_config::path
 S 236-236 variable load_config::fh
 S 240-248 function open_catalogue
+S 240-240 variable open_catalogue::config
 S 241-241 variable open_catalogue::db
 S 243-243 variable open_catalogue::conn
 S 245-245 variable open_catalogue::fixture
@@ -86,6 +124,7 @@ S 257-257 variable build_parser::cls
 S 261-261 variable build_parser::aliases
 S 262-262 variable build_parser::cmd_parser
 S 267-282 function main
+S 267-267 variable main::argv
 S 268-268 variable main::parser
 S 270-270 variable main::args
 S 271-271 variable main::exc
@@ -94,6 +133,8 @@ S 274-274 variable main::ctx
 S 275-275 variable main::handler
 S 276-276 variable main::status
 S 285-303 function repl
+S 285-285 variable repl::ctx
+S 285-285 variable repl::prompt
 S 289-289 variable repl::parser
 S 292-292 variable repl::line
 S 295-295 variable repl::words
@@ -298,6 +339,8 @@ S 22-40 class LibraryError
 S 25-25 field LibraryError::code
 S 26-26 field LibraryError::retryable
 S 28-31 method LibraryError::__init__
+S 28-28 variable __init__::message
+S 28-28 variable __init__::detail
 S 30-30 field LibraryError::message
 S 31-31 field LibraryError::detail
 S 33-37 method LibraryError::to_dict
@@ -308,6 +351,8 @@ S 44-44 field ValidationError::code
 S 47-53 class NotFoundError
 S 48-48 field NotFoundError::code
 S 50-53 method NotFoundError::__init__
+S 50-50 variable __init__::kind
+S 50-50 variable __init__::key
 S 52-52 field NotFoundError::kind
 S 53-53 field NotFoundError::key
 S 56-58 class ConflictError
@@ -316,12 +361,19 @@ S 58-58 field ConflictError::retryable
 S 61-68 class LimitExceededError
 S 62-62 field LimitExceededError::code
 S 64-68 method LimitExceededError::__init__
+S 64-64 variable __init__::what
+S 64-64 variable __init__::limit
+S 64-64 variable __init__::actual
 S 71-73 class StorageError
 S 72-72 field StorageError::code
 S 73-73 field StorageError::retryable
 S 76-94 class AuditRecord
 S 79-79 field AuditRecord::__slots__
 S 81-86 method AuditRecord::__init__
+S 81-81 variable __init__::actor
+S 81-81 variable __init__::action
+S 81-81 variable __init__::subject
+S 81-81 variable __init__::ok
 S 82-82 field AuditRecord::when
 S 83-83 field AuditRecord::actor
 S 84-84 field AuditRecord::action
@@ -332,74 +384,117 @@ S 89-89 variable __repr__::status
 S 92-94 method AuditRecord::as_line
 S 93-93 variable as_line::stamp
 S 97-101 function audit
+S 97-97 variable audit::actor
+S 97-97 variable audit::action
+S 97-97 variable audit::subject
+S 97-97 variable audit::ok
 S 98-98 variable audit::record
 S 104-110 function audit_trail
+S 104-104 variable audit_trail::actor
+S 104-104 variable audit_trail::failed_only
 S 105-105 variable audit_trail::records
 S 113-116 function clear_audit
 S 114-114 variable clear_audit::n
 S 119-143 function retry
+S 119-119 variable retry::attempts
+S 119-119 variable retry::delay
+S 119-119 variable retry::backoff
 S 122-141 function retry::decorator
+S 122-122 variable decorator::fn
 S 124-139 function decorator::wrapper
+S 124-124 variable wrapper::args
+S 124-124 variable wrapper::kwargs
 S 125-125 variable wrapper::wait
 S 126-126 variable wrapper::last
 S 127-127 variable wrapper::attempt
 S 130-130 variable wrapper::exc
 S 146-167 function audited
+S 146-146 variable audited::action
 S 152-165 function audited::decorator
+S 152-152 variable decorator::fn
 S 154-163 function decorator::wrapper
+S 154-154 variable wrapper::self
+S 154-154 variable wrapper::args
+S 154-154 variable wrapper::kwargs
 S 155-155 variable wrapper::actor
 S 156-156 variable wrapper::subject
 S 158-158 variable wrapper::result
 S 171-178 function translate_errors
+S 171-171 variable translate_errors::operation
 S 177-177 variable translate_errors::exc
 S 181-192 function error_response
+S 181-181 variable error_response::exc
 S 195-212 class Timer
 S 198-202 method Timer::__init__
+S 198-198 variable __init__::label
+S 198-198 variable __init__::threshold
 S 199-199 field Timer::label
 S 200-200 field Timer::threshold
 S 201-201 field Timer::elapsed
 S 202-202 field Timer::_start
 S 204-206 method Timer::__enter__
 S 208-212 method Timer::__exit__
+S 208-208 variable __exit__::exc_info
 S 215-242 class RateLimiter
 S 218-222 method RateLimiter::__init__
+S 218-218 variable __init__::rate
+S 218-218 variable __init__::capacity
 S 219-219 field RateLimiter::rate
 S 220-220 field RateLimiter::capacity
 S 221-221 field RateLimiter::_tokens
 S 222-222 field RateLimiter::_stamp
 S 224-230 method RateLimiter::_refill
+S 224-224 variable _refill::key
+S 224-224 variable _refill::now
 S 225-225 variable _refill::last
 S 226-226 variable _refill::tokens
 S 232-238 method RateLimiter::allow
+S 232-232 variable allow::key
+S 232-232 variable allow::now
 S 234-234 variable allow::tokens
 S 240-242 method RateLimiter::check
+S 240-240 variable check::key
 S 245-249 function summarize_errors
+S 245-245 variable summarize_errors::errors
 S 246-246 variable summarize_errors::counts
 S 247-247 variable summarize_errors::err
 S 252-255 function format_trail
+S 252-252 variable format_trail::records
+S 252-252 variable format_trail::limit
 S 253-253 variable format_trail::lines
 S 254-254 variable format_trail::header
 S 258-265 function safe_call
+S 258-258 variable safe_call::fn
+S 258-258 variable safe_call::args
+S 258-258 variable safe_call::default
+S 258-258 variable safe_call::kwargs
 S 262-262 variable safe_call::exc
 S 268-277 function chain_errors
+S 268-268 variable chain_errors::errors
 S 272-272 variable chain_errors::previous
 S 273-273 variable chain_errors::err
 S 280-281 function is_retryable
+S 280-280 variable is_retryable::exc
 S 284-290 function walk_causes
+S 284-284 variable walk_causes::exc
 S 285-285 variable walk_causes::seen
 S 286-286 variable walk_causes::current
 S 293-302 function collect_group
+S 293-293 variable collect_group::fn
 S 295-295 variable collect_group::caught
 S 298-298 variable collect_group::group
 S 305-320 class ErrorCatalog
 S 308-314 class ErrorCatalog::Entry
 S 309-311 method Entry::__init__
+S 309-309 variable __init__::code
+S 309-309 variable __init__::status
 S 310-310 field Entry::code
 S 311-311 field Entry::status
 S 313-314 method Entry::describe
 S 316-317 method ErrorCatalog::__init__
 S 317-317 field ErrorCatalog::entries
 S 319-320 method ErrorCatalog::lookup
+S 319-319 variable lookup::code
 R 8:8 imports errors -> functools
 R 9:8 imports errors -> logging
 R 10:8 imports errors -> time
@@ -486,7 +581,7 @@ R 124:43 references decorator::wrapper -> Any
 R 126:19 references decorator::wrapper -> Optional
 R 126:28 references decorator::wrapper -> LibraryError
 R 127:28 calls decorator::wrapper -> range
-R 129:28 calls decorator::wrapper -> fn (name-matched: library/reports.py)
+R 129:28 calls decorator::wrapper -> fn
 R 130:24 references decorator::wrapper -> LibraryError
 R 134:25 calls decorator::wrapper -> warning
 R 136:30 calls decorator::wrapper -> sleep
@@ -501,7 +596,7 @@ R 154:39 references decorator::wrapper -> Any
 R 154:54 references decorator::wrapper -> Any
 R 155:21 calls decorator::wrapper -> getattr
 R 156:23 calls decorator::wrapper -> str
-R 158:26 calls decorator::wrapper -> fn (name-matched: library/reports.py)
+R 158:26 calls decorator::wrapper -> fn
 R 159:20 references decorator::wrapper -> Exception
 R 160:17 calls decorator::wrapper -> audit
 R 162:13 calls decorator::wrapper -> audit
@@ -592,7 +687,7 @@ R 258:33 references safe_call -> Any
 R 258:46 references safe_call -> Any
 R 258:60 references safe_call -> Any
 R 258:82 references safe_call -> Any
-R 261:16 calls safe_call -> fn (name-matched: library/reports.py)
+R 261:16 calls safe_call -> fn
 R 262:12 references safe_call -> LibraryError
 R 263:9 calls safe_call -> audit
 R 263:38 calls safe_call -> getattr
@@ -623,7 +718,7 @@ R 293:23 references collect_group -> Callable
 R 293:36 references collect_group -> Any
 R 295:13 references collect_group -> list
 R 295:18 references collect_group -> LibraryError
-R 297:9 calls collect_group -> fn (name-matched: library/reports.py)
+R 297:9 calls collect_group -> fn
 R 298:13 references collect_group -> LibraryError
 R 299:16 calls collect_group -> extend (name-matched: library/reports.py)
 R 300:13 references collect_group -> OSError
@@ -655,6 +750,7 @@ S 31-31 field Genre::REFERENCE
 S 32-32 field Genre::PERIODICAL
 S 35-36 field Genre::loanable
 S 39-44 method Genre::parse
+S 39-39 variable parse::text
 S 40-40 variable parse::normalized
 S 41-41 variable parse::member
 S 47-53 enum MembershipTier
@@ -663,13 +759,17 @@ S 49-49 field MembershipTier::PLUS
 S 50-50 field MembershipTier::PATRON
 S 52-53 method MembershipTier::max_loans
 S 56-61 function normalize_isbn
+S 56-56 variable normalize_isbn::raw
 S 58-58 variable normalize_isbn::cleaned
 S 64-67 function isbn10_checksum
+S 64-64 variable isbn10_checksum::digits
 S 65-65 variable isbn10_checksum::total
 S 66-66 variable isbn10_checksum::check
 S 70-72 function isbn13_checksum
+S 70-70 variable isbn13_checksum::digits
 S 71-71 variable isbn13_checksum::total
 S 75-82 function is_valid_isbn
+S 75-75 variable is_valid_isbn::raw
 S 77-77 variable is_valid_isbn::isbn
 S 86-100 class Author
 S 89-89 field Author::family_name
@@ -689,9 +789,11 @@ S 116-120 method Book::__post_init__
 S 123-127 field Book::byline
 S 124-124 variable byline::names
 S 129-132 method Book::matches
+S 129-129 variable matches::query
 S 130-130 variable matches::needle
 S 131-131 variable matches::haystacks
 S 135-143 method Book::from_row
+S 135-135 variable from_row::row
 S 136-136 variable from_row::authors
 S 147-160 class Copy
 S 150-150 field Copy::barcode
@@ -700,6 +802,7 @@ S 152-152 field Copy::shelf
 S 153-153 field Copy::condition
 S 154-154 field Copy::withdrawn
 S 156-160 method Copy::withdraw
+S 156-156 variable withdraw::reason
 S 164-186 class Member
 S 165-165 field Member::member_id
 S 166-166 field Member::name
@@ -710,7 +813,10 @@ S 170-170 field Member::blocked_until
 S 172-172 field Member::EMAIL_RE
 S 174-176 method Member::__post_init__
 S 178-180 method Member::is_blocked
+S 178-178 variable is_blocked::today
 S 182-186 method Member::block
+S 182-182 variable block::days
+S 182-182 variable block::reason
 S 183-183 variable block::until
 S 190-222 class Loan
 S 191-191 field Loan::barcode
@@ -720,12 +826,18 @@ S 194-194 field Loan::due
 S 195-195 field Loan::returned
 S 196-196 field Loan::renewals
 S 199-201 method Loan::open
+S 199-199 variable open::barcode
+S 199-199 variable open::member_id
+S 199-199 variable open::days
 S 200-200 variable open::now
 S 204-205 field Loan::is_open
 S 207-210 method Loan::days_overdue
+S 207-207 variable days_overdue::at
 S 209-209 variable days_overdue::end
 S 212-218 method Loan::renew
+S 212-212 variable renew::days
 S 220-222 method Loan::close
+S 220-220 variable close::when
 S 226-232 class Hold
 S 229-229 field Hold::priority
 S 230-230 field Hold::placed
@@ -733,6 +845,10 @@ S 231-231 field Hold::member_id
 S 232-232 field Hold::isbn
 S 235-260 class Page
 S 238-242 method Page::__init__
+S 238-238 variable __init__::items
+S 238-238 variable __init__::total
+S 238-238 variable __init__::offset
+S 238-238 variable __init__::limit
 S 239-239 field Page::items
 S 240-240 field Page::total
 S 241-241 field Page::offset
@@ -741,27 +857,43 @@ S 244-245 method Page::__iter__
 S 247-248 method Page::__len__
 S 251-252 field Page::has_next
 S 254-255 method Page::map
+S 254-254 variable map::fn
 S 258-260 method Page::of
+S 258-258 variable of::items
+S 258-258 variable of::offset
+S 258-258 variable of::limit
 S 259-259 variable of::everything
 S 263-282 class Index
 S 266-268 method Index::__init__
+S 266-266 variable __init__::key
 S 267-267 field Index::_key
 S 268-268 field Index::_buckets
 S 270-271 method Index::add
+S 270-270 variable add::item
 S 273-276 method Index::discard
+S 273-273 variable discard::item
 S 274-274 variable discard::bucket
 S 278-279 method Index::get
+S 278-278 variable get::key
 S 281-282 method Index::__contains__
+S 281-281 variable __contains__::key
 S 285-291 function describe_book
+S 285-285 variable describe_book::book
+S 285-285 variable describe_book::with_tags
 S 287-287 variable describe_book::year
 S 288-288 variable describe_book::text
 S 294-306 function classify
+S 294-294 variable classify::book
 S 302-302 variable classify::prefix
 S 309-312 function café_hours
 S 311-311 variable café_hours::horaire
 S 315-317 function overdue_fee
+S 315-315 variable overdue_fee::loan
+S 315-315 variable overdue_fee::per_day
+S 315-315 variable overdue_fee::cap
 S 316-316 variable overdue_fee::days
 S 320-326 function group_by_genre
+S 320-320 variable group_by_genre::books
 S 321-321 variable group_by_genre::groups
 S 322-322 variable group_by_genre::book
 S 324-324 variable group_by_genre::genre
@@ -959,7 +1091,7 @@ R 251:27 references Page::has_next -> bool
 R 252:30 calls Page::has_next -> len
 R 250:5 references Page::has_next -> property
 R 255:16 calls Page::map -> Page
-R 255:22 calls Page::map -> fn (name-matched: library/reports.py)
+R 255:22 calls Page::map -> fn
 R 258:24 references Page::of -> Iterable
 R 258:45 references Page::of -> int
 R 258:61 references Page::of -> int
@@ -1021,8 +1153,11 @@ S 1-320 module reports
 S 21-21 variable _RENDERERS
 S 22-22 variable _REPORT_COUNT
 S 25-34 function renderer
+S 25-25 variable renderer::fmt
 S 28-32 function renderer::register
+S 28-28 variable register::fn
 S 37-38 function fmt_name
+S 37-37 variable fmt_name::parts
 S 41-44 class Row
 S 42-42 field Row::label
 S 43-43 field Row::value
@@ -1041,58 +1176,80 @@ S 63-63 field Report::created
 S 65-65 field Report::MAX_ROWS
 S 67-82 class Report::Style
 S 70-72 method Style::__init__
+S 70-70 variable __init__::width
+S 70-70 variable __init__::borders
 S 71-71 field Style::width
 S 72-72 field Style::borders
 S 74-75 method Style::rule
+S 74-74 variable rule::char
 S 77-82 class Style::Palette
 S 78-78 field Palette::header
 S 79-79 field Palette::zebra
 S 81-82 method Palette::pick
+S 81-81 variable pick::index
 S 84-91 method Report::add
+S 84-84 variable add::values
 S 93-96 method Report::extend
+S 93-93 variable extend::rows
 S 94-94 variable extend::row
 S 98-99 method Report::__lt__
+S 98-98 variable __lt__::other
 S 102-104 field Report::widths
 S 103-103 variable widths::cells
 S 106-111 method Report::render
+S 106-106 variable render::fmt
 S 108-108 variable render::fn
 S 115-123 function render_text
+S 115-115 variable render_text::report
 S 116-116 variable render_text::style
 S 117-117 variable render_text::lines
 S 120-120 variable render_text::row
 S 127-132 function render_markdown
+S 127-127 variable render_markdown::report
 S 128-128 variable render_markdown::head
 S 129-129 variable render_markdown::sep
 S 130-130 variable render_markdown::body
 S 131-131 variable render_markdown::notes
 S 136-141 function render_csv
+S 136-136 variable render_csv::report
 S 137-137 variable render_csv::buffer
 S 138-138 variable render_csv::writer
 S 144-147 function _next_report_number
 S 150-163 function genre_breakdown
+S 150-150 variable genre_breakdown::catalogue
 S 151-151 variable genre_breakdown::on_loan
 S 152-152 variable genre_breakdown::stats
 S 153-153 variable genre_breakdown::genre
 S 153-153 variable genre_breakdown::books
 S 154-154 variable genre_breakdown::copies
 S 166-171 function circulation_report
+S 166-166 variable circulation_report::catalogue
 S 167-167 variable circulation_report::report
 S 168-168 variable circulation_report::s
 S 169-169 variable circulation_report::ratio
 S 174-183 function overdue_report
+S 174-174 variable overdue_report::lending
+S 174-174 variable overdue_report::grace_days
 S 175-175 variable overdue_report::report
 S 176-176 variable overdue_report::total
 S 178-178 variable overdue_report::loan
 S 178-178 variable overdue_report::days
 S 179-179 variable overdue_report::fee
 S 186-190 function loan_durations
+S 186-186 variable loan_durations::loans
 S 187-187 variable loan_durations::loan
 S 193-202 function duration_summary
+S 193-193 variable duration_summary::loans
 S 194-194 variable duration_summary::durations
 S 206-207 function shelf_label
+S 206-206 variable shelf_label::genre
+S 206-206 variable shelf_label::family_name
 S 210-217 function popular_authors
+S 210-210 variable popular_authors::catalogue
+S 210-210 variable popular_authors::top
 S 211-211 variable popular_authors::counts
 S 220-241 function inventory
+S 220-220 variable inventory::catalogue
 S 221-221 variable inventory::report
 S 234-234 variable inventory::totals
 S 235-235 variable inventory::book
@@ -1103,29 +1260,47 @@ S 226-228 method Totals::__init__
 S 227-227 field Totals::titles
 S 228-228 field Totals::copies
 S 230-232 method Totals::count
+S 230-230 variable count::n
 S 244-245 function audit_report
+S 244-244 variable audit_report::actor
 S 248-249 function total_fees
+S 248-248 variable total_fees::loans
 S 252-255 function søk
+S 252-252 variable søk::catalogue
+S 252-252 variable søk::spørring
 S 254-254 variable søk::treff
 S 258-260 function 概要
+S 258-258 variable 概要::catalogue
 S 263-282 class ReportBundle
 S 266-267 method ReportBundle::__init__
+S 266-266 variable __init__::reports
 S 267-267 field ReportBundle::reports
 S 269-270 method ReportBundle::__iter__
 S 272-273 method ReportBundle::render_all
+S 272-272 variable render_all::fmt
 S 276-282 method ReportBundle::monthly
+S 276-276 variable monthly::lending
 S 277-277 variable monthly::catalogue
 S 285-287 function top_rows
+S 285-285 variable top_rows::report
+S 285-285 variable top_rows::n
+S 285-285 variable top_rows::key
 S 286-286 variable top_rows::rows
 S 290-291 function is_periodical
+S 290-290 variable is_periodical::book
 S 294-320 class ScheduledReport
 S 297-300 method ScheduledReport::__init__
+S 297-297 variable __init__::name
+S 297-297 variable __init__::build
+S 297-297 variable __init__::weekday
 S 298-298 field ScheduledReport::name
 S 299-299 field ScheduledReport::_build
 S 300-300 field ScheduledReport::_weekday
 S 303-314 field ScheduledReport::weekday
 S 316-317 method ScheduledReport::due
+S 316-316 variable due::today
 S 319-320 method ScheduledReport::run
+S 319-319 variable run::fmt
 R 6:8 imports reports -> csv
 R 7:8 imports reports -> io
 R 8:8 imports reports -> statistics
@@ -1300,7 +1475,7 @@ R 152:12 references genre_breakdown -> list
 R 152:17 references genre_breakdown -> GenreStats
 R 153:66 calls genre_breakdown -> items (name-matched: library/models.py)
 R 153:25 calls genre_breakdown -> group_by_genre (name-matched: library/models.py)
-R 153:56 calls genre_breakdown -> values (name-matched: library/repository.py)
+R 153:56 calls genre_breakdown -> values
 R 154:55 calls genre_breakdown -> copies_of (name-matched: library/repository.py)
 R 155:15 calls genre_breakdown -> append
 R 156:13 calls genre_breakdown -> GenreStats
@@ -1364,7 +1539,7 @@ R 221:14 calls inventory -> Report
 R 230:28 references Totals::count -> int
 R 234:14 calls inventory -> Totals
 R 235:17 calls inventory -> sorted
-R 235:40 calls inventory -> values (name-matched: library/repository.py)
+R 235:40 calls inventory -> values
 R 236:28 calls inventory -> copies_of (name-matched: library/repository.py)
 R 237:16 calls inventory -> count
 R 237:22 calls inventory -> len
@@ -1451,50 +1626,78 @@ S 25-25 method HasKey::key
 S 28-62 class Repository
 S 31-31 field Repository::kind
 S 34-35 method Repository::get
+S 34-34 variable get::key
 S 38-39 method Repository::put
+S 38-38 variable put::key
+S 38-38 variable put::value
 S 42-43 method Repository::delete
+S 42-42 variable delete::key
 S 46-47 method Repository::scan
 S 49-53 method Repository::require
+S 49-49 variable require::key
 S 50-50 variable require::value
 S 55-56 method Repository::values
 S 58-59 method Repository::count
 S 61-62 method Repository::page
+S 61-61 variable page::offset
+S 61-61 variable page::limit
 S 65-102 class MemoryRepository
 S 68-72 method MemoryRepository::__init__
+S 68-68 variable __init__::kind
 S 69-69 field MemoryRepository::kind
 S 70-70 field MemoryRepository::_data
 S 71-71 field MemoryRepository::_versions
 S 72-72 field MemoryRepository::_lock
 S 74-76 method MemoryRepository::get
+S 74-74 variable get::key
 S 78-81 method MemoryRepository::put
+S 78-78 variable put::key
+S 78-78 variable put::value
 S 83-89 method MemoryRepository::put_if_version
+S 83-83 variable put_if_version::key
+S 83-83 variable put_if_version::value
+S 83-83 variable put_if_version::expected
 S 85-85 variable put_if_version::current
 S 91-92 method MemoryRepository::version
+S 91-91 variable version::key
 S 94-97 method MemoryRepository::delete
+S 94-94 variable delete::key
 S 99-102 method MemoryRepository::scan
 S 101-101 variable scan::items
 S 105-105 variable SCHEMA
 S 128-165 class SqliteRepository
 S 131-137 method SqliteRepository::__init__
+S 131-131 variable __init__::conn
+S 131-131 variable __init__::table
+S 131-131 variable __init__::key_column
 S 134-134 field SqliteRepository::conn
 S 135-135 field SqliteRepository::table
 S 136-136 field SqliteRepository::key_column
 S 137-137 field SqliteRepository::kind
 S 140-145 method SqliteRepository::get
+S 140-140 variable get::key
 S 142-142 variable get::row
 S 148-154 method SqliteRepository::put
+S 148-148 variable put::key
+S 148-148 variable put::value
 S 149-149 variable put::body
 S 156-159 method SqliteRepository::delete
+S 156-156 variable delete::key
 S 158-158 variable delete::cur
 S 161-165 method SqliteRepository::scan
 S 163-163 variable scan::rows
 S 164-164 variable scan::key
 S 164-164 variable scan::body
 S 168-175 function _json_default
+S 168-168 variable _json_default::value
 S 178-182 function open_database
+S 178-178 variable open_database::path
 S 179-179 variable open_database::conn
 S 185-254 class Catalogue
 S 188-199 method Catalogue::__init__
+S 190-190 variable __init__::books
+S 191-191 variable __init__::copies
+S 192-192 variable __init__::members
 S 194-194 field Catalogue::books
 S 195-195 field Catalogue::copies
 S 196-196 field Catalogue::members
@@ -1502,36 +1705,53 @@ S 197-197 field Catalogue::loans
 S 198-198 field Catalogue::holds
 S 199-199 field Catalogue::_by_isbn
 S 201-203 method Catalogue::add_book
+S 201-201 variable add_book::book
 S 205-209 method Catalogue::add_copy
+S 205-205 variable add_copy::copy
 S 211-212 method Catalogue::copies_of
+S 211-211 variable copies_of::isbn
 S 214-219 method Catalogue::open_loans
+S 214-214 variable open_loans::member_id
 S 221-222 method Catalogue::loan_for
+S 221-221 variable loan_for::barcode
 S 224-229 method Catalogue::search
+S 224-224 variable search::query
+S 224-224 variable search::limit
 S 225-225 variable search::hits
 S 231-245 method Catalogue::export_csv
 S 232-232 variable export_csv::buffer
 S 233-233 variable export_csv::writer
 S 235-235 variable export_csv::book
 S 247-254 method Catalogue::import_csv
+S 247-247 variable import_csv::text
 S 248-248 variable import_csv::reader
 S 249-249 variable import_csv::imported
 S 250-250 variable import_csv::row
 S 251-251 variable import_csv::book
 S 257-266 function load_fixture
+S 257-257 variable load_fixture::path
 S 260-260 variable load_fixture::data
 S 261-261 variable load_fixture::catalogue
 S 262-262 variable load_fixture::raw
 S 269-277 function iter_batches
+S 269-269 variable iter_batches::items
+S 269-269 variable iter_batches::size
 S 270-270 variable iter_batches::batch
 S 271-271 variable iter_batches::item
 S 280-316 class UnitOfWork
 S 283-286 method UnitOfWork::__init__
+S 283-283 variable __init__::catalogue
 S 284-284 field UnitOfWork::catalogue
 S 285-285 field UnitOfWork::_pending
 S 286-286 field UnitOfWork::committed
 S 288-289 method UnitOfWork::__enter__
 S 291-296 method UnitOfWork::__exit__
+S 291-291 variable __exit__::exc_type
+S 291-291 variable __exit__::exc
+S 291-291 variable __exit__::tb
 S 298-299 method UnitOfWork::add
+S 298-298 variable add::kind
+S 298-298 variable add::entity
 S 301-313 method UnitOfWork::commit
 S 302-302 variable commit::kind
 S 302-302 variable commit::entity
@@ -1778,29 +1998,44 @@ S 55-57 class SystemClock
 S 56-57 method SystemClock::now
 S 60-71 class FixedClock
 S 63-64 method FixedClock::__init__
+S 63-63 variable __init__::at
 S 64-64 field FixedClock::_at
 S 66-67 method FixedClock::now
 S 69-71 method FixedClock::advance
+S 69-69 variable advance::delta
 S 74-87 class Notifier
 S 77-78 method Notifier::__init__
 S 78-78 field Notifier::sent
 S 81-81 method Notifier::deliver
+S 81-81 variable deliver::member
+S 81-81 variable deliver::message
 S 83-87 method Notifier::notify
+S 83-83 variable notify::member
+S 83-83 variable notify::message
 S 84-84 variable notify::ok
 S 90-98 class EmailNotifier
 S 91-94 method EmailNotifier::__init__
+S 91-91 variable __init__::sender
 S 93-93 field EmailNotifier::sender
 S 94-94 field EmailNotifier::outbox
 S 96-98 method EmailNotifier::deliver
+S 96-96 variable deliver::member
+S 96-96 variable deliver::message
 S 101-108 class SmsNotifier
 S 102-102 field SmsNotifier::MAX_LENGTH
 S 104-108 method SmsNotifier::deliver
+S 104-104 variable deliver::member
+S 104-104 variable deliver::message
 S 111-132 class EventBus
 S 114-115 method EventBus::__init__
 S 115-115 field EventBus::_listeners
 S 117-122 method EventBus::subscribe
+S 117-117 variable subscribe::topic
 S 118-120 function subscribe::register
+S 118-118 variable register::listener
 S 124-132 method EventBus::publish
+S 124-124 variable publish::topic
+S 124-124 variable publish::payload
 S 125-125 variable publish::delivered
 S 126-126 variable publish::listener
 S 135-166 class HoldQueue
@@ -1808,19 +2043,31 @@ S 138-140 method HoldQueue::__init__
 S 139-139 field HoldQueue::_heaps
 S 140-140 field HoldQueue::_counter
 S 142-147 method HoldQueue::place
+S 142-142 variable place::member
+S 142-142 variable place::isbn
+S 142-142 variable place::at
 S 143-143 variable place::priority
 S 144-144 variable place::hold
 S 149-151 method HoldQueue::pop
+S 149-149 variable pop::isbn
 S 150-150 variable pop::heap
 S 153-155 method HoldQueue::peek
+S 153-153 variable peek::isbn
 S 154-154 variable peek::heap
 S 157-163 method HoldQueue::cancel
+S 157-157 variable cancel::member_id
+S 157-157 variable cancel::isbn
 S 158-158 variable cancel::heap
 S 159-159 variable cancel::kept
 S 160-160 variable cancel::changed
 S 165-166 method HoldQueue::__len__
 S 169-299 class LendingService
 S 172-188 method LendingService::__init__
+S 174-174 variable __init__::catalogue
+S 176-176 variable __init__::clock
+S 177-177 variable __init__::notifier
+S 178-178 variable __init__::bus
+S 179-179 variable __init__::actor
 S 181-181 field LendingService::catalogue
 S 182-182 field LendingService::clock
 S 183-183 field LendingService::notifier
@@ -1831,9 +2078,13 @@ S 187-187 field LendingService::actor
 S 188-188 field LendingService::_loan_days
 S 191-198 field LendingService::loan_days
 S 200-201 method LendingService::_member
+S 200-200 variable _member::member_id
 S 203-207 method LendingService::_available_copy
+S 203-203 variable _available_copy::isbn
 S 204-204 variable _available_copy::copy
 S 210-228 method LendingService::checkout
+S 210-210 variable checkout::member_id
+S 210-210 variable checkout::isbn
 S 211-211 variable checkout::member
 S 214-214 variable checkout::book
 S 219-219 variable checkout::hold
@@ -1841,29 +2092,42 @@ S 221-221 variable checkout::copy
 S 222-222 variable checkout::loan
 S 223-223 variable checkout::uow
 S 231-242 method LendingService::return_copy
+S 231-231 variable return_copy::barcode
 S 232-232 variable return_copy::loan
 S 235-235 variable return_copy::days_late
 S 236-236 variable return_copy::fee
 S 239-239 variable return_copy::copy
 S 244-250 method LendingService::_offer_to_next_hold
+S 244-244 variable _offer_to_next_hold::copy
 S 245-245 variable _offer_to_next_hold::hold
 S 248-248 variable _offer_to_next_hold::member
 S 249-249 variable _offer_to_next_hold::book
 S 253-261 method LendingService::renew
+S 253-253 variable renew::barcode
+S 253-253 variable renew::days
 S 254-254 variable renew::loan
 S 257-257 variable renew::copy
 S 263-269 method LendingService::place_hold
+S 263-263 variable place_hold::member_id
+S 263-263 variable place_hold::isbn
 S 265-265 variable place_hold::member
 S 267-267 variable place_hold::hold
 S 272-272 method LendingService::find_loans
+S 272-272 variable find_loans::member
 S 275-275 method LendingService::find_loans
+S 275-275 variable find_loans::member
 S 277-279 method LendingService::find_loans
+S 277-277 variable find_loans::member
 S 278-278 variable find_loans::member_id
 S 281-287 method LendingService::overdue
+S 281-281 variable overdue::grace_days
 S 282-282 variable overdue::now
 S 287-287 variable overdue::days
 S 284-285 function overdue::late
+S 284-284 variable late::loan
 S 289-299 method LendingService::bulk_checkout
+S 289-289 variable bulk_checkout::member_id
+S 289-289 variable bulk_checkout::isbns
 S 290-290 variable bulk_checkout::loans
 S 291-291 variable bulk_checkout::errors
 S 292-292 variable bulk_checkout::batch
@@ -1871,47 +2135,73 @@ S 294-294 variable bulk_checkout::isbn
 S 297-297 variable bulk_checkout::exc
 S 302-341 class ReminderService
 S 305-308 method ReminderService::__init__
+S 305-305 variable __init__::lending
+S 305-305 variable __init__::concurrency
 S 306-306 field ReminderService::lending
 S 307-307 field ReminderService::concurrency
 S 308-308 field ReminderService::reminded
 S 310-313 method ReminderService::message_for
+S 310-310 variable message_for::loan
+S 310-310 variable message_for::days
 S 311-311 variable message_for::book
 S 312-312 variable message_for::fee
 S 315-322 method ReminderService::_send_one
+S 315-315 variable _send_one::sem
+S 315-315 variable _send_one::loan
+S 315-315 variable _send_one::days
 S 317-317 variable _send_one::member
 S 319-319 variable _send_one::ok
 S 324-333 method ReminderService::send_all
+S 324-324 variable send_all::grace_days
 S 325-325 variable send_all::sem
 S 326-326 variable send_all::tasks
 S 329-329 variable send_all::results
 S 330-330 variable send_all::failures
 S 331-331 variable send_all::failure
 S 335-338 method ReminderService::stream
+S 335-335 variable stream::grace_days
 S 336-336 variable stream::loan
 S 336-336 variable stream::days
 S 340-341 method ReminderService::run
+S 340-340 variable run::grace_days
 S 344-368 class UpgradePolicy
 S 347-347 field UpgradePolicy::thresholds
 S 349-350 method UpgradePolicy::__init__
+S 349-349 variable __init__::history
 S 350-350 field UpgradePolicy::history
 S 352-360 method UpgradePolicy::suggest
+S 352-352 variable suggest::member
 S 353-353 variable suggest::loans
 S 362-368 method UpgradePolicy::apply
+S 362-362 variable apply::members
+S 362-362 variable apply::dry_run
 S 363-363 variable apply::changes
 S 363-363 variable apply::t
 S 365-365 variable apply::member
 S 365-365 variable apply::tier
 S 371-373 function first_available
+S 371-371 variable first_available::items
+S 371-371 variable first_available::predicate
 S 376-377 function book_pairs
+S 376-376 variable book_pairs::books
 S 380-393 function make_counter
+S 380-380 variable make_counter::start
 S 382-382 variable make_counter::count
 S 384-387 function make_counter::increment
 S 389-391 function make_counter::reset
 S 396-409 function wire_default_listeners
+S 396-396 variable wire_default_listeners::bus
+S 396-396 variable wire_default_listeners::lending
 S 397-397 variable wire_default_listeners::increment
 S 400-402 function wire_default_listeners::on_open
+S 400-400 variable on_open::topic
+S 400-400 variable on_open::payload
 S 405-407 function wire_default_listeners::on_close
+S 405-405 variable on_close::topic
+S 405-405 variable on_close::payload
 S 412-417 function build_services
+S 412-412 variable build_services::catalogue
+S 412-412 variable build_services::clock
 S 414-414 variable build_services::bus
 S 415-415 variable build_services::lending
 R 10:8 imports services -> asyncio
@@ -2049,7 +2339,7 @@ R 161:15 calls HoldQueue::cancel -> heapify
 R 165:26 references HoldQueue::__len__ -> int
 R 166:16 calls HoldQueue::__len__ -> sum
 R 166:20 calls HoldQueue::__len__ -> len
-R 166:48 calls HoldQueue::__len__ -> values (name-matched: library/repository.py)
+R 166:48 calls HoldQueue::__len__ -> values (name-matched: library/reports.py)
 R 174:20 references LendingService::__init__ -> Catalogue (name-matched: library/repository.py)
 R 176:16 references LendingService::__init__ -> Optional
 R 176:25 references LendingService::__init__ -> Clock
@@ -2306,7 +2596,10 @@ S 16-16 field BookAdmin::search_fields
 S 17-17 field BookAdmin::inlines
 S 18-18 field BookAdmin::actions
 S 21-22 method BookAdmin::copy_count
+S 21-21 variable copy_count::obj
 S 25-29 method BookAdmin::mark_lost
+S 25-25 variable mark_lost::request
+S 25-25 variable mark_lost::queryset
 S 26-26 variable mark_lost::updated
 S 33-34 class PlainAdmin
 S 34-34 field PlainAdmin::date_hierarchy
@@ -2398,7 +2691,9 @@ S 36-37 method AuthorRecord::__str__
 S 40-48 class BookQuerySet
 S 41-42 method BookQuerySet::available
 S 44-45 method BookQuerySet::in_genre
+S 44-44 variable in_genre::genre
 S 47-48 method BookQuerySet::popular
+S 47-47 variable popular::limit
 S 51-81 class BookRecord
 S 52-52 field BookRecord::GENRE_CHOICES
 S 54-54 field BookRecord::isbn
@@ -2434,6 +2729,8 @@ S 111-112 field LoanRecord::is_overdue
 S 114-116 method LoanRecord::fee
 S 115-115 variable fee::days
 S 118-121 method LoanRecord::save
+S 118-118 variable save::args
+S 118-118 variable save::kwargs
 R 3:6 imports models -> datetime
 R 3:22 imports models -> timedelta
 R 4:6 imports models -> typing
@@ -2508,22 +2805,29 @@ R 100:21 calls LoanRecord -> ForeignKey
 R 103:18 calls LoanRecord -> DateTimeField
 R 104:23 calls LoanRecord -> DateTimeField
 R 111:29 references LoanRecord::is_overdue -> bool
-R 112:62 calls LoanRecord::is_overdue -> now (name-matched: library/models.py)
+R 112:62 calls LoanRecord::is_overdue -> now (name-matched: library/errors.py)
 R 110:5 references LoanRecord::is_overdue -> property
 R 114:22 references LoanRecord::fee -> float
-R 115:26 calls LoanRecord::fee -> now (name-matched: library/models.py)
+R 115:26 calls LoanRecord::fee -> now (name-matched: library/errors.py)
 R 116:16 calls LoanRecord::fee -> overdue_fee (name-matched: library/models.py)
 R 116:28 calls LoanRecord::fee -> max
 R 118:27 references LoanRecord::save -> Any
 R 118:42 references LoanRecord::save -> Any
-R 120:33 calls LoanRecord::save -> now (name-matched: library/models.py)
+R 120:33 calls LoanRecord::save -> now (name-matched: library/errors.py)
 R 121:17 calls LoanRecord::save -> save
 R 121:9 calls LoanRecord::save -> super
 
 == web/django_site/lending/signals.py (19 lines)
 S 1-19 module signals
 S 12-14 function mark_copy_on_loan
+S 12-12 variable mark_copy_on_loan::sender
+S 12-12 variable mark_copy_on_loan::instance
+S 12-12 variable mark_copy_on_loan::created
+S 12-12 variable mark_copy_on_loan::kwargs
 S 18-19 function audit_book_delete
+S 18-18 variable audit_book_delete::sender
+S 18-18 variable audit_book_delete::instance
+S 18-18 variable audit_book_delete::kwargs
 R 1:6 imports signals -> typing
 R 1:20 imports signals -> Any
 R 3:23 imports signals -> signals
@@ -2561,7 +2865,7 @@ R 1:13 imports urls -> contrib
 R 1:28 imports urls -> admin (name-matched: web/django_site/lending/admin.py)
 R 2:13 imports urls -> urls
 R 2:25 imports urls -> include
-R 2:34 imports urls -> path
+R 2:34 imports urls -> path (name-matched: library/cli.py)
 R 2:40 imports urls -> re_path
 R 4:7 imports urls -> views (name-matched: web/django_site/lending/views.py)
 R 5:5 imports urls -> BookCreateView (name-matched: web/django_site/lending/views.py)
@@ -2573,28 +2877,28 @@ R 10:5 imports urls -> checkout (name-matched: library/services.py)
 R 11:5 imports urls -> my_loans (name-matched: web/django_site/lending/views.py)
 R 12:5 imports urls -> overdue (name-matched: library/services.py)
 R 13:5 imports urls -> waive_fee (name-matched: web/django_site/lending/views.py)
-R 18:9 calls urls -> path
+R 18:9 calls urls -> path (name-matched: library/cli.py)
 R 18:31 calls urls -> as_view
-R 19:9 calls urls -> path
+R 19:9 calls urls -> path (name-matched: library/cli.py)
 R 19:37 calls urls -> as_view
-R 20:9 calls urls -> path
+R 20:9 calls urls -> path (name-matched: library/cli.py)
 R 20:44 calls urls -> as_view
-R 21:9 calls urls -> path
+R 21:9 calls urls -> path (name-matched: library/cli.py)
 R 21:49 calls urls -> as_view
-R 22:9 calls urls -> path
+R 22:9 calls urls -> path (name-matched: library/cli.py)
 R 22:38 references urls -> checkout (name-matched: library/services.py)
-R 29:9 calls urls -> path
+R 29:9 calls urls -> path (name-matched: library/cli.py)
 R 29:18 references urls -> my_loans (name-matched: web/django_site/lending/views.py)
-R 30:9 calls urls -> path
+R 30:9 calls urls -> path (name-matched: library/cli.py)
 R 30:26 references urls -> overdue (name-matched: library/services.py)
-R 31:9 calls urls -> path
+R 31:9 calls urls -> path (name-matched: library/cli.py)
 R 31:33 references urls -> waive_fee (name-matched: web/django_site/lending/views.py)
-R 37:5 calls urls -> path
-R 38:5 calls urls -> path
+R 37:5 calls urls -> path (name-matched: library/cli.py)
+R 38:5 calls urls -> path (name-matched: library/cli.py)
 R 38:20 calls urls -> include
-R 39:5 calls urls -> path
+R 39:5 calls urls -> path (name-matched: library/cli.py)
 R 39:20 calls urls -> include
-R 40:5 calls urls -> path
+R 40:5 calls urls -> path (name-matched: library/cli.py)
 R 40:30 calls urls -> as_view
 R 41:5 calls urls -> re_path
 R 41:64 calls urls -> as_view
@@ -2609,6 +2913,7 @@ S 32-36 method BookListView::get_queryset
 S 33-33 variable get_queryset::qs
 S 34-34 variable get_queryset::genre
 S 38-41 method BookListView::get_context_data
+S 38-38 variable get_context_data::kwargs
 S 39-39 variable get_context_data::context
 S 44-47 class BookDetailView
 S 45-45 field BookDetailView::model
@@ -2626,17 +2931,24 @@ S 60-60 field BookUpdateView::slug_url_kwarg
 S 63-72 class StatsView
 S 64-64 field StatsView::http_method_names
 S 66-72 method StatsView::get
+S 66-66 variable get::request
 S 67-67 variable get::rows
 S 77-99 function checkout
+S 77-77 variable checkout::request
+S 77-77 variable checkout::isbn
 S 78-78 variable checkout::book
 S 79-79 variable checkout::form
 S 83-83 variable checkout::copy
 S 92-92 variable checkout::exc
 S 105-110 function waive_fee
+S 105-105 variable waive_fee::request
+S 105-105 variable waive_fee::pk
 S 106-106 variable waive_fee::loan
 S 115-119 function overdue
+S 115-115 variable overdue::request
 S 116-116 variable overdue::loans
 S 123-125 function my_loans
+S 123-123 variable my_loans::request
 S 124-124 variable my_loans::loans
 R 3:6 imports views -> typing
 R 3:20 imports views -> Any
@@ -2724,7 +3036,7 @@ R 66:44 references StatsView::get -> JsonResponse
 R 66:28 references StatsView::get -> HttpRequest
 R 70:14 calls StatsView::get -> order_by
 R 69:14 calls StatsView::get -> annotate
-R 68:32 calls StatsView::get -> values (name-matched: library/repository.py)
+R 68:32 calls StatsView::get -> values (name-matched: library/reports.py)
 R 69:29 calls StatsView::get -> Count
 R 69:48 calls StatsView::get -> Count
 R 70:34 calls StatsView::get -> desc
@@ -2760,7 +3072,7 @@ R 105:24 references waive_fee -> HttpRequest
 R 105:41 references waive_fee -> int
 R 106:12 calls waive_fee -> get_object_or_404
 R 106:30 references waive_fee -> LoanRecord (name-matched: web/django_site/lending/models.py)
-R 107:47 calls waive_fee -> now (name-matched: library/models.py)
+R 107:47 calls waive_fee -> now (name-matched: library/errors.py)
 R 108:10 calls waive_fee -> save (name-matched: web/django_site/lending/models.py)
 R 109:14 calls waive_fee -> success
 R 110:12 calls waive_fee -> redirect
@@ -2770,7 +3082,7 @@ R 104:1 references waive_fee -> require_POST
 R 115:38 references overdue -> JsonResponse
 R 115:22 references overdue -> HttpRequest
 R 116:32 calls overdue -> filter
-R 116:79 calls overdue -> now (name-matched: library/models.py)
+R 116:79 calls overdue -> now (name-matched: library/errors.py)
 R 117:12 calls overdue -> JsonResponse
 R 118:50 calls overdue -> fee (name-matched: library/cli.py)
 R 118:75 calls overdue -> select_related
@@ -2790,15 +3102,23 @@ S 45-45 variable F
 S 47-47 variable DEFAULT_PAGE_SIZE
 S 48-48 variable MAX_PAGE_SIZE
 S 56-65 function login_required
+S 56-56 variable login_required::view
 S 60-63 function login_required::guarded
+S 60-60 variable guarded::args
+S 60-60 variable guarded::kwargs
 S 68-80 function staff_only
+S 68-68 variable staff_only::role
 S 71-78 function staff_only::decorate
+S 71-71 variable decorate::view
 S 73-76 function decorate::checked
+S 73-73 variable checked::args
+S 73-73 variable checked::kwargs
 S 83-87 function page_args
 S 85-85 variable page_args::page
 S 86-86 variable page_args::size
 S 90-94 function lending_service
 S 97-103 function book_payload
+S 97-97 variable book_payload::book
 S 110-110 variable auth
 S 111-111 variable catalogue_bp
 S 112-112 variable api
@@ -2811,14 +3131,19 @@ S 139-139 variable index::page
 S 139-139 variable index::size
 S 140-140 variable index::books
 S 145-149 function detail
+S 145-145 variable detail::isbn
 S 146-146 variable detail::book
 S 153-159 function by_genre
+S 153-153 variable by_genre::genre
 S 155-155 variable by_genre::wanted
 S 158-158 variable by_genre::books
 S 164-167 function checkout
+S 164-164 variable checkout::isbn
 S 165-165 variable checkout::loan
 S 173-175 function return_copy
+S 173-173 variable return_copy::isbn
 S 179-181 function format_isbn
+S 179-179 variable format_isbn::value
 S 180-180 variable format_isbn::digits
 S 185-186 function inject_genres
 S 195-198 function list_books
@@ -2826,14 +3151,17 @@ S 196-196 variable list_books::page
 S 196-196 variable list_books::size
 S 197-197 variable list_books::books
 S 202-206 function get_book
+S 202-202 variable get_book::isbn
 S 203-203 variable get_book::book
 S 209-240 class LoanAPI
 S 212-212 field LoanAPI::init_every_request
 S 213-213 field LoanAPI::decorators
 S 215-216 method LoanAPI::__init__
+S 215-215 variable __init__::lending
 S 216-216 field LoanAPI::lending
 S 218-219 method LoanAPI::_service
 S 221-228 method LoanAPI::get
+S 221-221 variable get::loan_id
 S 223-223 variable get::loans
 S 225-225 variable get::loan
 S 230-236 method LoanAPI::post
@@ -2841,6 +3169,7 @@ S 231-231 variable post::body
 S 232-232 variable post::isbn
 S 235-235 variable post::loan
 S 238-240 method LoanAPI::delete
+S 238-238 variable delete::loan_id
 S 243-253 class GenreAPI
 S 246-246 field GenreAPI::methods
 S 248-253 method GenreAPI::get
@@ -2848,18 +3177,27 @@ S 249-249 variable get::counts
 S 250-250 variable get::book
 S 251-251 variable get::name
 S 256-261 function register_api
+S 256-256 variable register_api::bp
+S 256-256 variable register_api::view
+S 256-256 variable register_api::endpoint
+S 256-256 variable register_api::url
 S 258-258 variable register_api::view_func
 S 272-332 function create_app
+S 272-272 variable create_app::config
 S 273-273 variable create_app::app
 S 288-289 function create_app::home
 S 292-293 function create_app::health
 S 296-299 function create_app::not_found
+S 296-296 variable not_found::exc
 S 302-304 function create_app::library_error
+S 302-302 variable library_error::exc
 S 303-303 variable library_error::body
 S 303-303 variable library_error::status
 S 307-308 function create_app::start_timer
 S 311-313 function create_app::add_headers
+S 311-311 variable add_headers::response
 S 316-319 function create_app::close_services
+S 316-316 variable close_services::exc
 S 317-317 variable close_services::lending
 S 322-326 function create_app::seed
 S 324-324 variable seed::catalogue
@@ -2871,6 +3209,7 @@ S 349-354 function search
 S 350-350 variable search::query
 S 353-353 variable search::hits
 S 357-359 function route_table
+S 357-357 variable route_table::flask_app
 R 18:8 imports flask_app -> functools
 R 19:8 imports flask_app -> logging
 R 20:6 imports flask_app -> http
@@ -2888,7 +3227,7 @@ R 28:5 imports flask_app -> g
 R 29:5 imports flask_app -> jsonify
 R 30:5 imports flask_app -> redirect
 R 31:5 imports flask_app -> render_template
-R 32:5 imports flask_app -> request
+R 32:5 imports flask_app -> request (name-matched: web/django_site/lending/admin.py)
 R 33:5 imports flask_app -> session
 R 34:5 imports flask_app -> url_for
 R 36:12 imports flask_app -> views (name-matched: web/django_site/lending/views.py)
