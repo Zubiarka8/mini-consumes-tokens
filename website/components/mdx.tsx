@@ -1,6 +1,6 @@
-import defaultMdxComponents from 'fumadocs-ui/mdx';
-import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
-import type { MDXComponents } from 'mdx/types';
+import defaultMdxComponents from "fumadocs-ui/mdx";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+import type { MDXComponents } from "mdx/types";
 
 // Fiber augments JSX with Three.js elements. Keep those synthetic intrinsic keys
 // out of the inferred documentation defaults; the runtime object is unchanged.

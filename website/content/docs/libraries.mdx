@@ -5,11 +5,11 @@ description: Which package manifests are read, which frameworks are understood, 
 
 "Library support" covers three separate jobs. Each one is independent: you can do one without the others. This page first says what the index knows today, then how to extend it.
 
-| Goal | Where | Example |
-| --- | --- | --- |
-| [List the libraries a project **declares**](#manifests) | `crates/mct-index/src/manifests.rs` and `manifests/<ecosystem>.rs` | read `composer.json` for PHP |
-| [Mark calls **into** a library as external](#external-calls) | the language's parser | `std::collections::HashMap` is not in your repo |
-| [Understand a **framework's** patterns](#frameworks) | the language's parser and its corpus | React components, Django views |
+| Goal                                                         | Where                                                              | Example                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------- |
+| [List the libraries a project **declares**](#manifests)      | `crates/mct-index/src/manifests.rs` and `manifests/<ecosystem>.rs` | read `composer.json` for PHP                    |
+| [Mark calls **into** a library as external](#external-calls) | the language's parser                                              | `std::collections::HashMap` is not in your repo |
+| [Understand a **framework's** patterns](#frameworks)         | the language's parser and its corpus                               | React components, Django views                  |
 
 To add a whole new language, see [Adding a language](/docs/extending) first.
 
@@ -19,30 +19,30 @@ These are the libraries and frameworks the parsers name today, from the code and
 
 ### Web routes, endpoints and templates
 
-| Library | Language | What the index records |
-| --- | --- | --- |
-| Flask, Quart | Python | `@app.route` views, `render` and the framework's imports. Endpoints from routes. |
-| FastAPI, Starlette | Python | `@app.get` and the other verb decorators as endpoints. |
-| requests, httpx | Python | Client calls with a literal path use the endpoint they reach. |
-| Django | Python | Views, `@login_required` and `render`. The template a view renders is not linked yet. |
-| Express | JS/TS | Routes with a literal path, such as `app.get("/path", handler)`. |
-| fetch, axios, jQuery `$.ajax`/`$.get`, `XMLHttpRequest` | JS/TS | Calls with a literal path use the endpoint they reach. |
-| React, Vue (`.vue`), Angular, Astro, Next.js, Nuxt | JS/TS | Components, template tags, `@Component` template and style files, route files and the entry points the framework loads by file name. Details in [Frameworks](#frameworks). |
-| jQuery | JS/TS | Plugins added to `$.fn`. |
-| net/http (Go 1.22 patterns), gin, echo, fiber, chi, gorilla/mux | Go | Routes registered with a literal path. `httptest.NewRequest` uses one. |
-| Laravel | PHP | Routes (`Route::get`, `resource`, `apiResource`, `controller`), views and Blade `@extends`/`@include`, Artisan commands, Eloquent model metadata, container bindings and policies, event listeners, macros and migrations. |
-| OpenResty (`ngx_lua`) | Lua | Module tables and `ngx.*` calls, recorded by name. The nginx phase bindings are not read. |
+| Library                                                         | Language | What the index records                                                                                                                                                                                                     |
+| --------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flask, Quart                                                    | Python   | `@app.route` views, `render` and the framework's imports. Endpoints from routes.                                                                                                                                           |
+| FastAPI, Starlette                                              | Python   | `@app.get` and the other verb decorators as endpoints.                                                                                                                                                                     |
+| requests, httpx                                                 | Python   | Client calls with a literal path use the endpoint they reach.                                                                                                                                                              |
+| Django                                                          | Python   | Views, `@login_required` and `render`. The template a view renders is not linked yet.                                                                                                                                      |
+| Express                                                         | JS/TS    | Routes with a literal path, such as `app.get("/path", handler)`.                                                                                                                                                           |
+| fetch, axios, jQuery `$.ajax`/`$.get`, `XMLHttpRequest`         | JS/TS    | Calls with a literal path use the endpoint they reach.                                                                                                                                                                     |
+| React, Vue (`.vue`), Angular, Astro, Next.js, Nuxt              | JS/TS    | Components, template tags, `@Component` template and style files, route files and the entry points the framework loads by file name. Details in [Frameworks](#frameworks).                                                 |
+| jQuery                                                          | JS/TS    | Plugins added to `$.fn`.                                                                                                                                                                                                   |
+| net/http (Go 1.22 patterns), gin, echo, fiber, chi, gorilla/mux | Go       | Routes registered with a literal path. `httptest.NewRequest` uses one.                                                                                                                                                     |
+| Laravel                                                         | PHP      | Routes (`Route::get`, `resource`, `apiResource`, `controller`), views and Blade `@extends`/`@include`, Artisan commands, Eloquent model metadata, container bindings and policies, event listeners, macros and migrations. |
+| OpenResty (`ngx_lua`)                                           | Lua      | Module tables and `ngx.*` calls, recorded by name. The nginx phase bindings are not read.                                                                                                                                  |
 
 ### Styling
 
-| Library | Language | What the index records |
-| --- | --- | --- |
-| Bootstrap | CSS | Application CSS and its imports. HTML class references resolve to the CSS rules. |
-| Tailwind (v3 and v4 apps) | CSS | Selectors, including escaped utility names. `@source`, `@theme` and some `@import` forms are not read. |
-| Bulma | CSS | Selectors only. There is no Bulma-specific fixture. |
-| Lodash, Underscore | JS/TS | `_.f(…)` is external when `_` comes from one of those packages, or is unbound. |
-| GSAP (including `TweenMax`, `TweenLite`, `TimelineMax`, `TimelineLite`) | JS/TS | `gsap.f(…)` is external when it comes from `gsap`, or is unbound. |
-| Modernizr | JS/TS | `Modernizr.addTest`, `on`, `mq` and `prefixed` are external. |
+| Library                                                                 | Language | What the index records                                                                                 |
+| ----------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| Bootstrap                                                               | CSS      | Application CSS and its imports. HTML class references resolve to the CSS rules.                       |
+| Tailwind (v3 and v4 apps)                                               | CSS      | Selectors, including escaped utility names. `@source`, `@theme` and some `@import` forms are not read. |
+| Bulma                                                                   | CSS      | Selectors only. There is no Bulma-specific fixture.                                                    |
+| Lodash, Underscore                                                      | JS/TS    | `_.f(…)` is external when `_` comes from one of those packages, or is unbound.                         |
+| GSAP (including `TweenMax`, `TweenLite`, `TimelineMax`, `TimelineLite`) | JS/TS    | `gsap.f(…)` is external when it comes from `gsap`, or is unbound.                                      |
+| Modernizr                                                               | JS/TS    | `Modernizr.addTest`, `on`, `mq` and `prefixed` are external.                                           |
 
 ### Python packages with pattern coverage
 
@@ -54,34 +54,34 @@ Each of these has a regression module in `crates/mct-lang-python/src/libraries/<
 
 A call into a standard library is external, so it never links to a symbol of yours with the same name.
 
-| Language | Recognized as standard |
-| --- | --- |
-| Rust | `std`, `core`, `alloc` |
-| Go | The 176 public packages of Go 1.24, such as `fmt`, `errors`, `net/http` and `encoding/json` |
-| Java | `java.*`, `javax.*`, `jdk.*` |
-| Kotlin | `kotlin.*`, plus `java.*` and `javax.*` |
-| C# | `System.*` and `Microsoft.*` |
-| C++ | `std::` |
-| Python | The CPython built-ins (`print`, `len`, `dict`…), `typing` and `typing_extensions` |
-| Lua | The Lua globals and `ngx.*`. `resty.*` modules resolve to nothing in your repo. |
+| Language | Recognized as standard                                                                      |
+| -------- | ------------------------------------------------------------------------------------------- |
+| Rust     | `std`, `core`, `alloc`                                                                      |
+| Go       | The 176 public packages of Go 1.24, such as `fmt`, `errors`, `net/http` and `encoding/json` |
+| Java     | `java.*`, `javax.*`, `jdk.*`                                                                |
+| Kotlin   | `kotlin.*`, plus `java.*` and `javax.*`                                                     |
+| C#       | `System.*` and `Microsoft.*`                                                                |
+| C++      | `std::`                                                                                     |
+| Python   | The CPython built-ins (`print`, `len`, `dict`…), `typing` and `typing_extensions`           |
+| Lua      | The Lua globals and `ngx.*`. `resty.*` modules resolve to nothing in your repo.             |
 
 ## Manifests [#manifests]
 
 While indexing, every file whose **name** is a known manifest is read, and its direct dependencies are saved in the [`dependencies`](/docs/schema#dependencies) table. You can see them in [`status`](/docs/cli#status) and [`get_indexing_status`](/docs/tools#get_indexing_status).
 
-| File | Ecosystem | What is read |
-| --- | --- | --- |
-| `Cargo.toml` | `rust` | `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]`, `[workspace.dependencies]`. Renamed path dependencies are also recorded, for `use alias::…`. |
-| `package.json` | `javascript_typescript` | `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies`. Subpath `imports` too. |
-| `tsconfig.json` | (path aliases) | `compilerOptions.paths`, and the configs it extends. Used to resolve imports, not listed as dependencies. |
-| `requirements.txt` | `python` | One requirement per line; options such as `-r` and `-e` are skipped. |
-| `pyproject.toml` | `python` | PEP 621 dependencies and optional dependencies, PEP 735 dependency groups, and Poetry's dependency tables. The `python` interpreter entry is skipped. The build backend is not a dependency. |
-| `Pipfile` | `python` | `[packages]` and `[dev-packages]`. |
-| `go.mod` | `go` | The `require` block and single-line `require`. `go.sum` is not read. |
-| `composer.json` | `php` | `require` and `require-dev`. `php`, `ext-*`, `lib-*` and `composer-plugin-api` are platform requirements, not packages, and are skipped. |
-| `*.csproj` | `csharp` | `<PackageReference>` items, with the version from the attribute or a `<Version>` element. A reference inside an XML comment is ignored. |
-| `*.rockspec` | `lua` | LuaRocks dependencies, plus `luarocks.lock` and the local tree manifest, read statically. Nothing runs. |
-| `project.godot` | `gdscript` | The enabled editor plugins. Autoloads are symbols, parsed by the GDScript parser. |
+| File               | Ecosystem               | What is read                                                                                                                                                                                 |
+| ------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Cargo.toml`       | `rust`                  | `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]`, `[workspace.dependencies]`. Renamed path dependencies are also recorded, for `use alias::…`.                                 |
+| `package.json`     | `javascript_typescript` | `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies`. Subpath `imports` too.                                                                                        |
+| `tsconfig.json`    | (path aliases)          | `compilerOptions.paths`, and the configs it extends. Used to resolve imports, not listed as dependencies.                                                                                    |
+| `requirements.txt` | `python`                | One requirement per line; options such as `-r` and `-e` are skipped.                                                                                                                         |
+| `pyproject.toml`   | `python`                | PEP 621 dependencies and optional dependencies, PEP 735 dependency groups, and Poetry's dependency tables. The `python` interpreter entry is skipped. The build backend is not a dependency. |
+| `Pipfile`          | `python`                | `[packages]` and `[dev-packages]`.                                                                                                                                                           |
+| `go.mod`           | `go`                    | The `require` block and single-line `require`. `go.sum` is not read.                                                                                                                         |
+| `composer.json`    | `php`                   | `require` and `require-dev`. `php`, `ext-*`, `lib-*` and `composer-plugin-api` are platform requirements, not packages, and are skipped.                                                     |
+| `*.csproj`         | `csharp`                | `<PackageReference>` items, with the version from the attribute or a `<Version>` element. A reference inside an XML comment is ignored.                                                      |
+| `*.rockspec`       | `lua`                   | LuaRocks dependencies, plus `luarocks.lock` and the local tree manifest, read statically. Nothing runs.                                                                                      |
+| `project.godot`    | `gdscript`              | The enabled editor plugins. Autoloads are symbols, parsed by the GDScript parser.                                                                                                            |
 
 Only direct dependencies declared in manifests are recorded in the dependencies table. LuaRocks detail also reads `luarocks.lock` and the local tree at query time; lock files are not used for general dependency resolution. The version is kept as written (`^18.3.1`, `>=2.0,<3.0`), and is empty for path, git and workspace dependencies. Manifests inside excluded folders (`node_modules/`, `vendor/`…) are ignored.
 
@@ -115,37 +115,39 @@ out.relation_targets.push(RelationTarget {
 
 When you only know **which module** the name comes through, set `module` instead. `rand::random()` gets `module: Some("rand")`: the call then resolves only to a symbol under a `rand` folder or file. For a third-party crate, that means it resolves to nothing, which is correct.
 
-| Evidence | Field | Example |
-| --- | --- | --- |
+| Evidence                             | Field            | Example                                 |
+| ------------------------------------ | ---------------- | --------------------------------------- |
 | Target is certainly outside the repo | `external: true` | `std::`, `java.lang.`, Python built-ins |
-| Target comes through a named module | `module` | `rand::random()`, `np.array()` |
-| Target is declared in a named type | `qualifier` | `Value::from()` |
+| Target comes through a named module  | `module`         | `rand::random()`, `np.array()`          |
+| Target is declared in a named type   | `qualifier`      | `Value::from()`                         |
 
 <Callout type="warn">
-  Set a field only when the source code proves it. A guess turns into a wrong link in `find_callers` and `impact_analysis`. `external` must never be set just because no definition matched.
+  Set a field only when the source code proves it. A guess turns into a wrong
+  link in `find_callers` and `impact_analysis`. `external` must never be set
+  just because no definition matched.
 </Callout>
 
 ## Frameworks [#frameworks]
 
 A framework is code written in a language that is already supported, so it is handled **inside that language's parser**. No new crate is needed. The status of each framework is tracked per feature in the [parser checklists](/docs/checklists#libraries). The summary below is what the checklists record today.
 
-| Framework | Language | Status |
-| --- | --- | --- |
-| Django | Python | Views, `render` and Django imports are indexed. The template a view renders is not linked to its file yet. |
-| Flask | Python | Views (`@app.route`), `render` and Flask imports are indexed. The template is not linked yet. |
-| React | JS/TS | Components are ordinary functions and classes. JSX elements are not symbols; component use in JSX is a generic reference. |
-| Vue (`.vue`) | JS/TS | The `<script>` blocks are parsed at the file's own lines, and template component tags are `renders` relations. |
-| Astro (`.astro`) | JS/TS | One module per file. Page and middleware handlers are entry points when `package.json` declares `astro`. |
-| Angular | JS/TS | Component classes and their `@Component` decorator. `templateUrl` and `styleUrl` are imports. No hook model. |
-| Next.js and Nuxt | JS/TS | Route files are indexed, and the exports Next.js loads by file name (App Router and Pages Router) are entry points. |
-| jQuery | JS/TS | Plugins on `$.fn` are `jQuery.fn` methods. |
-| Lodash, Underscore, GSAP, Modernizr | JS/TS | Calls into the library are external when the library is imported. |
-| Express | JS/TS | A route declared with a literal path, such as `app.get("/path", handler)`, is recorded as an HTTP endpoint. Calls to `fetch`, `axios`, jQuery and `XMLHttpRequest` with a literal path are recorded as uses of that endpoint. Paths built at run time are not recorded. |
-| Svelte, Fastify, Handlebars, EJS, Pug | JS/TS | Not understood yet. Svelte files and these template files are not indexed. |
-| Bootstrap, Tailwind, Bulma | CSS, with HTML | Class selectors in HTML resolve to the CSS rules that define them. |
-| OpenResty (`ngx_lua`) | Lua | Module tables and `ngx.*` calls are recorded by name. nginx phase bindings are not indexed. |
-| Laravel | PHP | Event listeners are recorded as entry points, because the framework calls them. |
-| cffi | Python | The one Python library module that holds production code. The other Python modules are pattern tests. |
+| Framework                             | Language       | Status                                                                                                                                                                                                                                                                  |
+| ------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Django                                | Python         | Views, `render` and Django imports are indexed. The template a view renders is not linked to its file yet.                                                                                                                                                              |
+| Flask                                 | Python         | Views (`@app.route`), `render` and Flask imports are indexed. The template is not linked yet.                                                                                                                                                                           |
+| React                                 | JS/TS          | Components are ordinary functions and classes. JSX elements are not symbols; component use in JSX is a generic reference.                                                                                                                                               |
+| Vue (`.vue`)                          | JS/TS          | The `<script>` blocks are parsed at the file's own lines, and template component tags are `renders` relations.                                                                                                                                                          |
+| Astro (`.astro`)                      | JS/TS          | One module per file. Page and middleware handlers are entry points when `package.json` declares `astro`.                                                                                                                                                                |
+| Angular                               | JS/TS          | Component classes and their `@Component` decorator. `templateUrl` and `styleUrl` are imports. No hook model.                                                                                                                                                            |
+| Next.js and Nuxt                      | JS/TS          | Route files are indexed, and the exports Next.js loads by file name (App Router and Pages Router) are entry points.                                                                                                                                                     |
+| jQuery                                | JS/TS          | Plugins on `$.fn` are `jQuery.fn` methods.                                                                                                                                                                                                                              |
+| Lodash, Underscore, GSAP, Modernizr   | JS/TS          | Calls into the library are external when the library is imported.                                                                                                                                                                                                       |
+| Express                               | JS/TS          | A route declared with a literal path, such as `app.get("/path", handler)`, is recorded as an HTTP endpoint. Calls to `fetch`, `axios`, jQuery and `XMLHttpRequest` with a literal path are recorded as uses of that endpoint. Paths built at run time are not recorded. |
+| Svelte, Fastify, Handlebars, EJS, Pug | JS/TS          | Not understood yet. Svelte files and these template files are not indexed.                                                                                                                                                                                              |
+| Bootstrap, Tailwind, Bulma            | CSS, with HTML | Class selectors in HTML resolve to the CSS rules that define them.                                                                                                                                                                                                      |
+| OpenResty (`ngx_lua`)                 | Lua            | Module tables and `ngx.*` calls are recorded by name. nginx phase bindings are not indexed.                                                                                                                                                                             |
+| Laravel                               | PHP            | Event listeners are recorded as entry points, because the framework calls them.                                                                                                                                                                                         |
+| cffi                                  | Python         | The one Python library module that holds production code. The other Python modules are pattern tests.                                                                                                                                                                   |
 
 For the Python packages the index sees (`requests`, `urllib3`, `boto3`, `pygame`, `pyside6`, `kivy` and others), the parser has pattern tests and no framework model. Their calls are recorded by name.
 

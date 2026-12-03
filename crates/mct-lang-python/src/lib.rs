@@ -88,6 +88,10 @@ impl LanguageParser for PythonParser {
         walker.visit_children(root, module_id, None, 0);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
+        mct_core::add_qualified_aliases(
+            &mut parsed,
+            &mct_core::path_module(&file.relative_path, &[".pyi", ".py"], &["__init__"], None),
+        );
         Ok(parsed)
     }
 }
@@ -604,6 +608,16 @@ impl<'a> Walker<'a> {
         let class = class_name.and_then(|_| self.class_scopes.last());
         let frame = receivers::Frame::of(node, self.source, class, &self.scope, &self.classes);
         self.frames.push(frame);
+        if let Some(params) = node.child_by_field_name("parameters") {
+            mct_tree_sitter::push_parameters(
+                &mut self.symbols,
+                &mut self.next_id,
+                &self.details,
+                &[params],
+                self.source,
+                id,
+            );
+        }
         if let Some(body) = node.child_by_field_name("body") {
             mct_tree_sitter::push_locals(
                 &mut self.symbols,

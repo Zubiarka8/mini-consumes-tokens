@@ -255,6 +255,27 @@ impl<'a> Walker<'a> {
     /// The name of `owner` when it is a function or method: the parent of a
     /// function declared in its body, as a Rust nested fn is owned by the
     /// enclosing fn. A module or class owner gives none.
+    /// The parameters of `function_node`, the node that declares the
+    /// function or method `id`, as variables of it (a single arrow
+    /// parameter, `x => …`, included). An accessor's field gets none.
+    fn push_parameters(&mut self, function_node: Node, id: SymbolId) {
+        if self.enclosing_function(id).is_none() {
+            return;
+        }
+        let list: Vec<Node> = ["parameters", "parameter"]
+            .into_iter()
+            .filter_map(|field| function_node.child_by_field_name(field))
+            .collect();
+        mct_tree_sitter::push_parameters(
+            &mut self.symbols,
+            &mut self.next_id,
+            &self.details,
+            &list,
+            self.source,
+            id,
+        );
+    }
+
     fn enclosing_function(&self, owner: SymbolId) -> Option<String> {
         self.symbols
             .iter()
@@ -306,6 +327,7 @@ impl<'a> Walker<'a> {
             }
         };
         self.push_decorators(node, id, depth);
+        self.push_parameters(node, id);
         self.visit_function_like_body(node, id, depth);
     }
 
@@ -633,6 +655,7 @@ impl<'a> Walker<'a> {
                 let id = self.push_symbol(name, SymbolKind::Function, location(node), parent);
                 self.details
                     .push(details::function_detail(node, node, id, self.source));
+                self.push_parameters(node, id);
                 self.visit_function_like_body(node, id, depth);
             }
             "class_declaration" | "abstract_class_declaration" => {
@@ -803,6 +826,7 @@ impl<'a> Walker<'a> {
                         );
                     }
                 }
+                self.push_parameters(node, id);
                 self.visit_function_like_body(node, id, depth);
             }
             // JS's `field_definition` vs TS's `public_field_definition` —
@@ -843,6 +867,7 @@ impl<'a> Walker<'a> {
                                 &[],
                             );
                         }
+                        self.push_parameters(value, id);
                         self.visit_function_like_body(value, id, depth);
                         id
                     }
@@ -913,6 +938,7 @@ impl<'a> Walker<'a> {
                     );
                     self.details
                         .push(details::function_detail(node, value, id, self.source));
+                    self.push_parameters(value, id);
                     self.visit_function_like_body(value, id, depth);
                     return;
                 }

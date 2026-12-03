@@ -101,7 +101,9 @@
   width: 1px;
   height: 100%;
   background: var(--border);
-  transition: background-color 120ms, width 120ms;
+  transition:
+    background-color 120ms,
+    width 120ms;
 }
 .rw-separator:hover::before,
 .rw-separator[data-separator="active"]::before,

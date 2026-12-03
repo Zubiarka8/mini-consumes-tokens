@@ -173,7 +173,7 @@ In sections 1 and 2, ✅ indicates that the parser emits the kind or relation, n
 | XAML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (`x:Name`/`Name`) |
 | Markdown | — | — | — | — | — | — | — | — | ✅ (note) | — | — | — | — | ✅ (headings) |
 
-Global variable: a module-level, package-level or top-level variable. Java has none outside a class, and a GDScript script variable is a `Field` of the script class. Local variable: a variable declared inside a function or method, whose parent is that function. Every language with functions indexes locals: the names a body declares (assignments in Python and PowerShell, `local`/`declare`/`typeset` in Bash), first binding only. An anonymous lambda, closure or block has no symbol, so its locals belong to the enclosing function, as its calls do; a named lambda (a `function`) and a nested function have their own. The index never treats a local as the enclosing definition of a line: a literal or a change on `x = …` still belongs to the function. Rust, PHP and GDScript also index parameters (see the next table). Objective-C and Swift protocols are `Interface`s.
+Global variable: a module-level, package-level or top-level variable. Java has none outside a class, and a GDScript script variable is a `Field` of the script class. Local variable: a variable declared inside a function or method, whose parent is that function. Every language with functions indexes locals: the names a body declares (assignments in Python and PowerShell, `local`/`declare`/`typeset` in Bash), first binding only. An anonymous lambda, closure or block has no symbol, so its locals belong to the enclosing function, as its calls do; a named lambda (a `function`) and a nested function have their own. The index never treats a local as the enclosing definition of a line: a literal or a change on `x = …` still belongs to the function. Every language with parameters also indexes them (see the next table). Objective-C and Swift protocols are `Interface`s.
 
 ### Parameters and return types
 
@@ -182,22 +182,24 @@ Functions and methods carry declaration details ([ADR-034](../../01-architecture
 | Language | Parameters | Parameter types | Return type | Parameters as symbols |
 |---|---|---|---|---|
 | Rust | ✅ | ✅ | ✅ | ✅ (`Variable` of the function) |
-| Python | ✅ | ✅ (annotations) | ✅ (`-> T`) | ❌ |
-| JavaScript / TypeScript | ✅ | ✅ (TS annotations, else JSDoc `@param`) | ✅ (TS annotation, else JSDoc `@returns`) | ❌ |
-| Java | ✅ | ✅ | ✅ | ❌ |
-| Kotlin | ✅ | ✅ | ⚠️ (written only; an expression body without a type has none) | ❌ |
-| C# | ✅ | ✅ | ✅ | ❌ |
-| C | ✅ | ✅ | ✅ | ❌ |
-| C++ | ✅ | ✅ | ✅ (`auto` without `-> T` stays `auto`) | ❌ |
-| Go | ✅ | ✅ | ✅ (a result list is one type: `(bool, error)`) | ❌ |
+| Python | ✅ | ✅ (annotations) | ✅ (`-> T`) | ✅ (`Variable` of the function) |
+| JavaScript / TypeScript | ✅ | ✅ (TS annotations, else JSDoc `@param`) | ✅ (TS annotation, else JSDoc `@returns`) | ✅ (`Variable` of the function) |
+| Java | ✅ | ✅ | ✅ | ✅ (`Variable` of the function) |
+| Kotlin | ✅ | ✅ | ⚠️ (written only; an expression body without a type has none) | ✅ (`Variable` of the function) |
+| C# | ✅ | ✅ | ✅ | ✅ (`Variable` of the function) |
+| C | ✅ | ✅ | ✅ | ✅ (`Variable` of the function) |
+| C++ | ✅ | ✅ | ✅ (`auto` without `-> T` stays `auto`) | ✅ (`Variable` of the function) |
+| Go | ✅ | ✅ | ✅ (a result list is one type: `(bool, error)`) | ✅ (`Variable` of the function) |
 | PHP | ✅ | ✅ (else PHPDoc `@param`) | ✅ (else PHPDoc `@return`) | ✅ (`Variable` of the function, named with `$`) |
-| Objective-C | ✅ | ✅ | ✅ (the implicit `id` is not recorded) | ❌ |
-| Swift | ✅ | ✅ | ✅ (`-> T`) | ❌ |
-| Lua | ✅ | ⚠️ (LuaLS `---@param` only) | ⚠️ (LuaLS `---@return` only) | ❌ (scope only) |
+| Objective-C | ✅ | ✅ | ✅ (the implicit `id` is not recorded) | ✅ (`Variable` of the function) |
+| Swift | ✅ | ✅ | ✅ (`-> T`) | ✅ (`Variable` of the function) |
+| Lua | ✅ | ⚠️ (LuaLS `---@param` only) | ⚠️ (LuaLS `---@return` only) | ✅ (`Variable` of a named function) |
 | GDScript | ✅ | ✅ (when written) | ✅ (`-> T`) | ✅ (`Variable` of the function) |
 | Bash | — (a function reads `$1`, `$@`: recorded as unknown) | — | — | — |
-| PowerShell | ✅ (inline list or `param()` block) | ✅ (`[type]`) | ✅ (a function's `[OutputType()]`; a class method's `[type]`) | ❌ |
+| PowerShell | ✅ (inline list or `param()` block) | ✅ (`[type]`) | ✅ (a function's `[OutputType()]`; a class method's `[type]`) | ✅ (`Variable` of the function) |
 | HTML, CSS, XML, XAML, Markdown | — | — | — | — |
+
+A parameter symbol is a `variable` of its function, at the parameter's name, listed before the function's locals. A receiver (`self`, `this`, a Go receiver), an unnamed slot and a destructuring pattern declare none, and neither does an anonymous lambda or callback, which has no symbol. The names come from the declaration details above, so a parameter is a symbol exactly when its details name it.
 
 ## 2. Relations emitted by the parser
 
@@ -231,22 +233,22 @@ Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 
 | Language | Import resolution evidence | Prose literals | Symbol aliases | Duplicate analysis (token source) | Dependency manifest | Framework module |
 |---|---|---|---|---|---|---|
-| Rust | ⚠️ | ✅ | ❌ | ✅ | ✅ `Cargo.toml` | ❌ |
-| Python | ⚠️ | ✅ | ❌ | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask and other libraries (tests only) |
-| JavaScript / TypeScript | ⚠️ | ✅ | ❌ | ✅ | ✅ `package.json` | ⚠️ React, Vue, Angular, jQuery (tests only) |
-| Java | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Kotlin | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| C# | ⚠️ | ✅ | ❌ | ✅ | ✅ `*.csproj` | ❌ |
-| C | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| C++ | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Go | ⚠️ | ✅ | ❌ | ✅ | ✅ `go.mod` | ❌ |
+| Rust | ⚠️ | ✅ | ✅ module path (`crate::billing::Invoice`) | ✅ | ✅ `Cargo.toml` | ❌ |
+| Python | ⚠️ | ✅ | ✅ dotted module path (`shop.models.Order`) | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask and other libraries (tests only) |
+| JavaScript / TypeScript | ⚠️ | ✅ | — (a module is its file; imports bind names) | ✅ | ✅ `package.json` | ⚠️ React, Vue, Angular, jQuery (tests only) |
+| Java | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
+| Kotlin | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
+| C# | ⚠️ | ✅ | ✅ namespace-qualified | ✅ | ✅ `*.csproj` | ❌ |
+| C | ⚠️ | ✅ | — (no namespaces) | ✅ | ❌ | ❌ |
+| C++ | ⚠️ | ✅ | ✅ namespace-qualified (`a::b::C`) | ✅ | ❌ | ❌ |
+| Go | ⚠️ | ✅ | ✅ package-qualified (`billing.Invoice`) | ✅ | ✅ `go.mod` | ❌ |
 | PHP | ⚠️ | ✅ | ✅ | ✅ | ✅ `composer.json` | ⚠️ Laravel (tests only) |
-| Objective-C | ⚠️ | ✅ (`@"…"` too) | ❌ | ✅ | ❌ | ❌ |
-| Swift | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Lua | ⚠️ | ✅ | ❌ | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
+| Objective-C | ⚠️ | ✅ (`@"…"` too) | — (no namespaces) | ✅ | ❌ | ❌ |
+| Swift | ⚠️ | ✅ | ✅ type-qualified (`Invoice.Line`) | ✅ | ❌ | ❌ |
+| Lua | ⚠️ | ✅ | — (no namespaces; a module is a returned table) | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
 | GDScript | ⚠️ | ✅ | ✅ | ✅ | ✅ `project.godot` (editor plugins) | — |
-| Bash | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
-| PowerShell | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
+| Bash | ⚠️ | ✅ | — (no namespaces) | ✅ | — | ❌ |
+| PowerShell | ⚠️ | ✅ | — (a module scope is not written in source) | ✅ | — | ❌ |
 | HTML | ✅ | ✅ element text, `title`/`alt`/`placeholder`/`aria-label` | ❌ | ❌ | — | — |
 | CSS | ⚠️ | ✅ `content` strings | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
 | XML | — | ✅ element text, CDATA | ❌ | ❌ | — | — |
@@ -254,6 +256,8 @@ Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 | Markdown | ✅ | ✅ | ✅ | ❌ | — | — |
 
 A prose literal is human-readable text an agent can paste into an exact-phrase search (`search_literals`), kept by the shared filter in `mct-core/src/literal.rs`. In code it is a string literal: each fixed run between two interpolations. A Swift raw string (`#"…"#`) keeps its backslashes, and its delimiters are no text. In markup it is what a reader sees: each run of an element's own text (a child element ends it), with character references decoded. HTML adds quoted `title`, `alt`, `placeholder`, `aria-label`, `aria-description` and `label` values. Markup decoding handles numeric references and the named references `amp`, `lt`, `gt`, `quot`, `apos` and `nbsp`. XAML adds UI text attributes (`Text`, `Content`, `ToolTip`, `AutomationProperties.Name`, …) but not bindings (`{Binding …}`). XML adds CDATA sections, preserving their text verbatim before whitespace normalization. CSS has only `content: "…"` strings. Script and style bodies, ids, classes, URLs and other attributes are not text.
+
+A symbol alias is another name a declaration answers to. PHP records the namespace-qualified name (`\App\Models\User`), GDScript the file name of a `class_name` class, Markdown the `aliases:` of a note. Rust, Python, Java, Kotlin, C#, C++, Go and Swift record the qualified name ([ADR-055](../../01-architecture/adrs/055-qualified-name-aliases.md)): the enclosing namespaces (a package, a namespace, a Rust or Python module path from the file's place), then the enclosing types, joined by `.`. A method declared outside its type's body (a Go receiver, a Rust `impl`, a Swift extension) is qualified through its type. A declaration inside a function has none. `search_symbols` and `hybrid_search` rank the declarations that answer to a qualified query (`com.acme.Order`, `crate::billing::Invoice`, or a trailing part such as `models.Order`) first. The languages marked — have no namespace written in source.
 
 Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift, PHP, Bash, PowerShell and GDScript have a token source, so `mct-cli duplicates` reports every other language as unsupported.
 
@@ -326,7 +330,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### Lua
 - **Classes and inheritance** are recognized from syntax only. `Extends` is emitted for a table-valued `__index` (`setmetatable({}, { __index = Base })`, `setmetatable(T, Base)`), for `class(...)` helpers and for `Base:extend()` / `Base:subclass()`; the helper must be provable (`class` is not defined in the file, and the base or receiver is an imported module or a class of the file). A base reached through `require` links to the required module's `Module` symbol (resolved by package and file name), or to the named field of it (`require("m").Base`). The index cannot know which class a module exports, so an `Extends` points at the module, not at a `Class` inside it. A functional `__index` that is exactly `return T[key]` is a `References` relation, not inheritance; any other `__index` function proves nothing and records nothing.
-- **Variables:** lexical scopes cover parameters, locals, `local function` names, numeric and generic loop variables and nested blocks. Locals and loop variables inside a function are `Variable`s whose parent is the function; a global is indexed once, at its first assignment, with no parent; reassignments and shadowed names declare nothing. Parameters are scope-only and not symbols. Non-identifier table keys are `Field`s (or `Method`s) of a named table, named by the string (`["api-key"]`) or the bracketed expression as written (`[10]`, `[prefix .. "x"]`); positional entries have no key and are not indexed. `self.x = …` in a method of a class is a `Field` of that class, and `local x <const>` a `Constant` (`<close>` stays a `Variable`). Not done: `References` from a function to the variables it reads.
+- **Variables:** lexical scopes cover parameters, locals, `local function` names, numeric and generic loop variables and nested blocks. Locals and loop variables inside a function are `Variable`s whose parent is the function; a global is indexed once, at its first assignment, with no parent; reassignments and shadowed names declare nothing. A named function's parameters are `Variable`s of it; an anonymous function's are scope-only. Non-identifier table keys are `Field`s (or `Method`s) of a named table, named by the string (`["api-key"]`) or the bracketed expression as written (`[10]`, `[prefix .. "x"]`); positional entries have no key and are not indexed. `self.x = …` in a method of a class is a `Field` of that class, and `local x <const>` a `Constant` (`<close>` stays a `Variable`). Not done: `References` from a function to the variables it reads.
 - **`dofile` and `loadfile`** take their path relative to the process working directory, which source cannot prove. A call with a literal path records the literal as written (`Imports` for `dofile`, which runs the file; `References` for `loadfile`, which only compiles it) and never links it to a file. Computed paths and member calls are plain calls. This replaces an earlier assumption that the working directory is the repository root.
 - **Module paths:** `require("a.b")` matches `a/b.lua` or `a/b/init.lua` under any root, because the index compares the module path with the components of each indexed path (so `src/`, `lib/` and nested roots need no configuration). The same module under two roots is reported ambiguous, never guessed. Not done: a file whose name differs from its module (`build.modules = { ["a.b"] = "src/impl/x.lua" }`, a `package.path` template such as `src/?/main.lua`) is not linked, and neither the rockspec map nor `package.path` is interpreted, because a `LanguageParser` sees one file and cannot read project configuration. `package.path` assignments, including dynamic ones, have no effect. `vendor/` is excluded from indexing by default.
 - **LuaRocks:** a rockspec is analysed, never executed. A section (`dependencies`, `build_dependencies`, `test_dependencies`, `build.modules`, `build.install.lua`, `platforms`) is `complete` only if the whole file was folded exactly; any other statement or expression (a call, `if`, `t[#t + 1] = …`, an unknown name), a reached limit or invalid UTF-8 makes every section `incomplete`, and what was recovered stays listed. Platform entries are shown as declared under a platform, never as active. Installed rocks come from each project-local store's `manifest` (`lua_modules/lib/luarocks/rocks-<lua>/`); user and system trees are never inspected, so "not found" always means "in the project-local trees", and an unreadable, oversized, corrupt or excluded store makes the answer incomplete or unknown instead of absent. A provider is called sole only when every relevant source was read, and `ProvidedButUndeclared` only when the rockspec's declarations were complete. `luarocks.lock` is read when present (pin, whether the pinned version is installed, whether it meets the constraint). Limits: see the verification table; the effective run-time version is not predicted, and a project `.luarocks/config-*.lua` that may name other trees is reported but not read.

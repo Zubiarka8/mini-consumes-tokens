@@ -211,7 +211,9 @@ fn top_level_and_local_functions_are_functions() {
         expires,
         [
             (Field, Some("Reservation")),
-            (Variable, Some("reserveLine"))
+            (Variable, Some("reserveLine")),
+            (Variable, Some("splitLine")),
+            (Variable, Some("newReservation"))
         ]
     );
 }
