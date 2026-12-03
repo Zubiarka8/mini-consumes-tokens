@@ -715,7 +715,7 @@ async fn get_indexing_status_reports_every_language_and_the_detected_manifests()
     );
 
     assert!(
-        text.contains("38 files indexed, 222 symbols total."),
+        text.contains("39 files indexed, 228 symbols total."),
         "got: {text}"
     );
     assert!(text.contains("Coverage by language:"), "got: {text}");
@@ -790,7 +790,7 @@ async fn reindex_tool_reports_an_incremental_no_op_then_a_full_reparse_when_forc
     );
     assert!(
         incremental
-            .starts_with("Reindex complete: 0 parsed, 38 unchanged, 0 removed, 0 symbols written."),
+            .starts_with("Reindex complete: 0 parsed, 39 unchanged, 0 removed, 0 symbols written."),
         "nothing changed on disk, so nothing should be re-parsed: {incremental}"
     );
 
@@ -802,7 +802,7 @@ async fn reindex_tool_reports_an_incremental_no_op_then_a_full_reparse_when_forc
     );
     assert!(
         forced.starts_with(
-            "Reindex complete: 38 parsed, 0 unchanged, 0 removed, 222 symbols written."
+            "Reindex complete: 39 parsed, 0 unchanged, 0 removed, 228 symbols written."
         ),
         "force must bypass the hash check for every file: {forced}"
     );
@@ -815,7 +815,7 @@ async fn reindex_tool_reports_an_incremental_no_op_then_a_full_reparse_when_forc
             .unwrap(),
     );
     assert!(
-        status.contains("38 files indexed, 222 symbols total."),
+        status.contains("39 files indexed, 228 symbols total."),
         "got: {status}"
     );
 }

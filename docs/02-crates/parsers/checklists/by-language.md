@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 24 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 25 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -43,6 +43,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Ruby | 18 | 2 | 9 | 8 | 16 |
 | Dart | 22 | 2 | 10 | 7 | 12 |
 | Solidity | 23 | 2 | 8 | 7 | 13 |
+| R | 10 | 3 | 12 | 7 | 21 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1517,6 +1518,83 @@ Done 23 · Partial 2 · Not done 8 · Not verified 7 · Not applicable 13
 - — DA04 Global / module-level variable: Solidity has no module-level mutable variables
 - — DA07 Macro / preprocessor define: Solidity has no macros
 - — RE09 Struct / type embedding: Solidity has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## R (`r`)
+
+Done 10 · Partial 3 · Not done 12 · Not verified 7 · Not applicable 21
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: `name <- function(…)` at file scope is a `function`
+- [ ] FN02 Nested function: a function defined inside another function is not a symbol
+- [ ] FN03 Lambda or closure assigned to a name: a closure assigned inside a function is not a symbol
+- [x] FN04 Method: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
+- [~] FN05 Constructor: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
+- [x] FN07 Operator overload: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
+- [~] FN09 Property accessors (get/set): R6 `active` bindings are methods; there are no getter and setter pairs
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `setClass`, `setRefClass` and `R6Class` are `class`es
+- [~] TY07 Trait / mixin: S4 class unions (`setClassUnion`) are not recorded
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: S4 slots, reference-class `fields` and R6 non-function members are `field`s
+- [x] DA04 Global / module-level variable: file-scope bindings that are not functions or classes are `variable`s
+- [ ] DA05 Local variable: local variables are not symbols
+- [ ] DA06 Parameter: parameters are not symbols
+**Relations**
+
+- [x] RE01 Calls: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
+- [ ] RE02 Constructor call: `ClassName$new()` and `new("A")` record a call to `new`, not to the class
+- [ ] RE03 Super / base constructor call: `callSuper()` and `super$f()` are calls to those names
+- [x] RE04 Imports: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
+- [x] RE05 Class extends class: `contains` and R6 `inherit` give `extends`
+- [ ] RE06 Implements interface / trait: R has no interface declaration; `setClassUnion` is not recorded
+- [ ] RE08 Decorator / annotation / attribute: R has no decorators; roxygen tags in comments are not read
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: `DESCRIPTION` and `renv.lock` are not read
+
+**Not applicable:**
+
+- — FN06 Destructor / finalizer: R has no destructors; R6 `finalize` is an ordinary method
+- — FN08 Abstract / pure virtual method: R has no abstract methods
+- — FN10 Overloads kept apart: R has no overloads; `setMethod` signatures give separate rows with different parents
+- — TY02 Abstract class: R has no abstract class declaration
+- — TY03 Struct: R has no struct
+- — TY04 Union: R has no unions
+- — TY05 Interface / protocol: R has no interface declaration
+- — TY06 Interface members: R has no interface members
+- — TY08 Enum: R has no enum declaration
+- — TY09 Enum members: R has no enum declaration
+- — TY10 Record / data class: R has no record declaration; S4 classes are TY01
+- — TY11 Nested / inner class: R has no nested class declaration
+- — TY12 Anonymous class: R has no anonymous class declaration
+- — TY13 Partial class: R has no partial classes
+- — TY14 Singleton / companion object: R has no singleton declaration
+- — TY15 Type alias: R has no type aliases
+- — DA02 Constructor-promoted field: R has no constructor-promoted fields
+- — DA03 Constant (module or global): R has no constants
+- — DA07 Macro / preprocessor define: R has no macros
+- — RE07 Interface extends interface / supertrait: R has no interface inheritance
+- — RE09 Struct / type embedding: R has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 

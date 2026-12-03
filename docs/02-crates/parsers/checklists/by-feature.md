@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Primary view. Each feature lists all 24 languages in the same order: a checkbox, or a named not-applicable
+Primary view. Each feature lists all 25 languages in the same order: a checkbox, or a named not-applicable
 reason. Definitions are in [features.md](../features.md). Same data as [by-language.md](by-language.md).
 Libraries and packages are in [by-library.md](by-library.md).
 
@@ -44,6 +44,7 @@ Callable code: free functions, nested and anonymous ones, and methods with their
 - [x] Ruby: file-scope `def`
 - [x] Dart: top-level `function`
 - [x] Solidity: free `function` at file scope
+- [x] R: `name <- function(…)` at file scope is a `function`
 - — HTML: HTML is markup; it has no top-level function
 - — CSS: CSS is markup; it has no top-level function
 - — XML: XML is markup; it has no top-level function
@@ -52,7 +53,7 @@ Callable code: free functions, nested and anonymous ones, and methods with their
 
 *Done when:* Free function at file or module top level, indexed as `function`.
 
-Done 16 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
+Done 17 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 
 ### FN02 Nested function
 
@@ -75,6 +76,7 @@ Done 16 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 - [ ] Ruby: a `def` inside a method is not a symbol
 - [ ] Dart: a local function is not a symbol; its calls belong to the function around it
 - [ ] Solidity: Solidity has no nested functions
+- [ ] R: a function defined inside another function is not a symbol
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
 - — XML: XML is markup; it has no nested function
@@ -83,7 +85,7 @@ Done 16 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 
 *Done when:* Named function inside another function, indexed as `function` with the outer function as parent.
 
-Done 3 · Partial 6 · Not done 4 · Not verified 0 · Not applicable 11
+Done 3 · Partial 6 · Not done 5 · Not verified 0 · Not applicable 11
 
 ### FN03 Lambda or closure assigned to a name
 
@@ -106,6 +108,7 @@ Done 3 · Partial 6 · Not done 4 · Not verified 0 · Not applicable 11
 - [ ] Ruby: a lambda or proc assigned to a name is not a symbol
 - [ ] Dart: a closure assigned to a name is not a symbol
 - — Solidity: Solidity has no closures
+- [ ] R: a closure assigned inside a function is not a symbol
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
 - — XML: XML is markup; it has no lambda or closure assigned to a name
@@ -114,7 +117,7 @@ Done 3 · Partial 6 · Not done 4 · Not verified 0 · Not applicable 11
 
 *Done when:* `f = <lambda>` or `f := func…` gives a symbol, not only a `calls` relation.
 
-Done 5 · Partial 2 · Not done 9 · Not verified 0 · Not applicable 8
+Done 5 · Partial 2 · Not done 10 · Not verified 0 · Not applicable 8
 
 ### FN04 Method
 
@@ -137,6 +140,7 @@ Done 5 · Partial 2 · Not done 9 · Not verified 0 · Not applicable 8
 - [x] Ruby: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
 - [x] Dart: members of a class, mixin, enum or extension are `method`s of it
 - [x] Solidity: functions and modifiers of a contract, interface or library are `method`s
+- [x] R: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
 - — HTML: HTML is markup; it has no method
 - — CSS: CSS is markup; it has no method
 - — XML: XML is markup; it has no method
@@ -145,7 +149,7 @@ Done 5 · Partial 2 · Not done 9 · Not verified 0 · Not applicable 8
 
 *Done when:* Function declared in a class, struct, impl or table, indexed as `method` with its owner as parent.
 
-Done 16 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
+Done 17 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 
 ### FN05 Constructor
 
@@ -168,6 +172,7 @@ Done 16 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 - [x] Ruby: `initialize` is a method named `initialize`
 - [x] Dart: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
 - [x] Solidity: `constructor` is a `method` named `constructor`; `receive` and `fallback` likewise
+- [~] R: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
 - — HTML: HTML is markup; it has no constructor
 - — CSS: CSS is markup; it has no constructor
 - — XML: XML is markup; it has no constructor
@@ -176,7 +181,7 @@ Done 16 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 
 *Done when:* Constructor indexed as `method`, named after the class or as a special name.
 
-Done 11 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 11
+Done 11 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 11
 
 ### FN06 Destructor / finalizer
 
@@ -199,6 +204,7 @@ Done 11 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 11
 - — Ruby: Ruby has no destructors
 - — Dart: Dart has no destructors
 - — Solidity: Solidity has no destructors
+- — R: R has no destructors; R6 `finalize` is an ordinary method
 - — HTML: HTML is markup; it has no destructor / finalizer
 - — CSS: CSS is markup; it has no destructor / finalizer
 - — XML: XML is markup; it has no destructor / finalizer
@@ -207,7 +213,7 @@ Done 11 · Partial 0 · Not done 2 · Not verified 0 · Not applicable 11
 
 *Done when:* Destructor or finalizer indexed as `method`.
 
-Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
+Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
 
 ### FN07 Operator overload
 
@@ -230,6 +236,7 @@ Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 - [x] Ruby: `def ==(o)` and other operator definitions are methods named by the operator
 - [x] Dart: `operator ==` and other operators are `method`s named `operator <op>`
 - — Solidity: Solidity has no operator overloading except `using for` operator bindings
+- [x] R: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
 - — HTML: HTML is markup; it has no operator overload
 - — CSS: CSS is markup; it has no operator overload
 - — XML: XML is markup; it has no operator overload
@@ -238,7 +245,7 @@ Done 6 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 18
 
 *Done when:* Operator implementation indexed as `method`.
 
-Done 8 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 15
+Done 9 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 15
 
 ### FN08 Abstract / pure virtual method
 
@@ -261,6 +268,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 15
 - — Ruby: Ruby has no abstract or bodiless methods
 - [x] Dart: an abstract signature (`void f();`, `int get x;`) is a `method`
 - [x] Solidity: an interface function without a body is a `method`
+- — R: R has no abstract methods
 - — HTML: HTML is markup; it has no abstract / pure virtual method
 - — CSS: CSS is markup; it has no abstract / pure virtual method
 - — XML: XML is markup; it has no abstract / pure virtual method
@@ -269,7 +277,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 1 · Not applicable 15
 
 *Done when:* Method without a body (abstract, pure virtual, interface) indexed as `method`.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
+Done 13 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 12
 
 ### FN09 Property accessors (get/set)
 
@@ -292,6 +300,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
 - [x] Ruby: `attr_accessor :a` gives one `field` row per name, not a getter and a setter
 - [x] Dart: a getter and a setter are two `method` rows with the same name and parent
 - — Solidity: Solidity has no accessor pairs; a `public` state variable is a field
+- [~] R: R6 `active` bindings are methods; there are no getter and setter pairs
 - — HTML: HTML is markup; it has no property accessors (get/set)
 - — CSS: CSS is markup; it has no property accessors (get/set)
 - — XML: XML is markup; it has no property accessors (get/set)
@@ -300,7 +309,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* A getter and setter give one symbol, or two rows that are documented as the same property.
 
-Done 6 · Partial 2 · Not done 1 · Not verified 1 · Not applicable 14
+Done 6 · Partial 3 · Not done 1 · Not verified 1 · Not applicable 14
 
 ### FN10 Overloads kept apart
 
@@ -323,6 +332,7 @@ Done 6 · Partial 2 · Not done 1 · Not verified 1 · Not applicable 14
 - [?] Ruby: not verified
 - — Dart: Dart has no overloads
 - [x] Solidity: overloads are separate rows with the same name and parent
+- — R: R has no overloads; `setMethod` signatures give separate rows with different parents
 - — HTML: HTML is markup; it has no overloads kept apart
 - — CSS: CSS is markup; it has no overloads kept apart
 - — XML: XML is markup; it has no overloads kept apart
@@ -331,7 +341,7 @@ Done 6 · Partial 2 · Not done 1 · Not verified 1 · Not applicable 14
 
 *Done when:* Each overload is its own row with the same name and parent.
 
-Done 5 · Partial 1 · Not done 0 · Not verified 2 · Not applicable 16
+Done 5 · Partial 1 · Not done 0 · Not verified 2 · Not applicable 17
 
 ## Types and object-oriented programming
 
@@ -358,6 +368,7 @@ Named types and what they contain: classes, structs, interfaces, traits, enums, 
 - [x] Ruby: `class`
 - [x] Dart: `class`, including `class A = B with C`
 - [x] Solidity: `contract`
+- [x] R: `setClass`, `setRefClass` and `R6Class` are `class`es
 - — HTML: HTML is markup; it has no class
 - — CSS: CSS is markup; it has no class
 - — XML: XML is markup; it has no class
@@ -366,7 +377,7 @@ Named types and what they contain: classes, structs, interfaces, traits, enums, 
 
 *Done when:* Class indexed as `class`.
 
-Done 13 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
+Done 14 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 
 ### TY02 Abstract class
 
@@ -389,6 +400,7 @@ Done 13 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 - — Ruby: Ruby has no abstract classes
 - [x] Dart: `abstract class` is a `class`
 - [x] Solidity: `abstract contract` is a `class`
+- — R: R has no abstract class declaration
 - — HTML: HTML is markup; it has no abstract class
 - — CSS: CSS is markup; it has no abstract class
 - — XML: XML is markup; it has no abstract class
@@ -397,7 +409,7 @@ Done 13 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Abstract class indexed as `class` (the abstract flag is not stored).
 
-Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
+Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 
 ### TY03 Struct
 
@@ -420,6 +432,7 @@ Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - — Ruby: Ruby has no struct keyword; `Struct.new` is TY10
 - — Dart: Dart has no struct
 - [x] Solidity: `struct`, with its members as `field`s
+- — R: R has no struct
 - — HTML: HTML is markup; it has no struct
 - — CSS: CSS is markup; it has no struct
 - — XML: XML is markup; it has no struct
@@ -428,7 +441,7 @@ Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* Struct indexed as `struct`.
 
-Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
+Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 17
 
 ### TY04 Union
 
@@ -451,6 +464,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
 - — Ruby: Ruby has no unions
 - — Dart: Dart has no unions
 - — Solidity: Solidity has no unions
+- — R: R has no unions
 - — HTML: HTML is markup; it has no union
 - — CSS: CSS is markup; it has no union
 - — XML: XML is markup; it has no union
@@ -459,7 +473,7 @@ Done 8 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
 
 *Done when:* Union indexed as its own kind or as `struct`, with its members.
 
-Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 20
+Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 21
 
 ### TY05 Interface / protocol
 
@@ -482,6 +496,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 20
 - — Ruby: Ruby has no interfaces; modules are TY07
 - — Dart: every Dart class is an interface; `interface class` is a `class` (TY01)
 - [x] Solidity: `interface` as `interface`
+- — R: R has no interface declaration
 - — HTML: HTML is markup; it has no interface / protocol
 - — CSS: CSS is markup; it has no interface / protocol
 - — XML: XML is markup; it has no interface / protocol
@@ -490,7 +505,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 20
 
 *Done when:* Interface indexed as `interface`.
 
-Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
+Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
 
 ### TY06 Interface members
 
@@ -513,6 +528,7 @@ Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 - — Ruby: Ruby has no interfaces
 - — Dart: Dart has no separate interface declaration
 - [x] Solidity: interface functions are `method`s of the interface
+- — R: R has no interface members
 - — HTML: HTML is markup; it has no interface members
 - — CSS: CSS is markup; it has no interface members
 - — XML: XML is markup; it has no interface members
@@ -521,7 +537,7 @@ Done 9 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 
 *Done when:* Methods and properties inside an interface indexed as `method` or `field`.
 
-Done 9 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 14
+Done 9 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
 
 ### TY07 Trait / mixin
 
@@ -544,6 +560,7 @@ Done 9 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 14
 - [x] Ruby: `module` as `module`, the closest kind, with its methods as members
 - [x] Dart: `mixin` as `trait`, with its members
 - [x] Solidity: `library` as `module`, with its functions as members
+- [~] R: S4 class unions (`setClassUnion`) are not recorded
 - — HTML: HTML is markup; it has no trait / mixin
 - — CSS: CSS is markup; it has no trait / mixin
 - — XML: XML is markup; it has no trait / mixin
@@ -552,7 +569,7 @@ Done 9 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 14
 
 *Done when:* Trait or mixin indexed as `trait`, or as the closest kind, with its members.
 
-Done 5 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 18
+Done 5 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 18
 
 ### TY08 Enum
 
@@ -575,6 +592,7 @@ Done 5 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 18
 - — Ruby: Ruby has no enum declaration
 - [x] Dart: `enum`
 - [x] Solidity: `enum`
+- — R: R has no enum declaration
 - — HTML: HTML is markup; it has no enum
 - — CSS: CSS is markup; it has no enum
 - — XML: XML is markup; it has no enum
@@ -583,7 +601,7 @@ Done 5 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 18
 
 *Done when:* Enum indexed as `enum`.
 
-Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
+Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 10
 
 ### TY09 Enum members
 
@@ -606,6 +624,7 @@ Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
 - — Ruby: Ruby has no enum declaration
 - [x] Dart: enum values as `constant` of the enum
 - [x] Solidity: enum values as `constant` of the enum
+- — R: R has no enum declaration
 - — HTML: HTML is markup; it has no enum members
 - — CSS: CSS is markup; it has no enum members
 - — XML: XML is markup; it has no enum members
@@ -614,7 +633,7 @@ Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Enum values indexed as `field` or `constant`.
 
-Done 12 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 9
+Done 12 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 10
 
 ### TY10 Record / data class
 
@@ -637,6 +656,7 @@ Done 12 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 9
 - [~] Ruby: `Struct.new` and `Data.define` assigned to a constant are classes, but their members are not fields
 - [~] Dart: an `extension type` is a `class` with its representation field; records are anonymous types and give no symbol
 - — Solidity: Solidity has no record or data class
+- — R: R has no record declaration; S4 classes are TY01
 - — HTML: HTML is markup; it has no record / data class
 - — CSS: CSS is markup; it has no record / data class
 - — XML: XML is markup; it has no record / data class
@@ -645,7 +665,7 @@ Done 12 · Partial 1 · Not done 2 · Not verified 0 · Not applicable 9
 
 *Done when:* Record or data class indexed as `class`, with its components as `field`.
 
-Done 3 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 18
+Done 3 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 19
 
 ### TY11 Nested / inner class
 
@@ -668,6 +688,7 @@ Done 3 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 18
 - [x] Ruby: a class declared in another has the outer type as parent
 - — Dart: Dart has no nested classes
 - [x] Solidity: a struct or enum declared in a contract has the contract as parent
+- — R: R has no nested class declaration
 - — HTML: HTML is markup; it has no nested / inner class
 - — CSS: CSS is markup; it has no nested / inner class
 - — XML: XML is markup; it has no nested / inner class
@@ -676,7 +697,7 @@ Done 3 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 18
 
 *Done when:* Class declared inside another, with the outer class as parent.
 
-Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
+Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 15
 
 ### TY12 Anonymous class
 
@@ -699,6 +720,7 @@ Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - — Ruby: Ruby has no anonymous class declaration
 - — Dart: Dart has no anonymous classes
 - — Solidity: Solidity has no anonymous contract
+- — R: R has no anonymous class declaration
 - — HTML: HTML is markup; it has no anonymous class
 - — CSS: CSS is markup; it has no anonymous class
 - — XML: XML is markup; it has no anonymous class
@@ -707,7 +729,7 @@ Done 10 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* Anonymous class indexed with its members attached to it.
 
-Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 19
+Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 20
 
 ### TY13 Partial class
 
@@ -730,6 +752,7 @@ Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 19
 - [x] Ruby: reopening a class gives a row per `class` block; members keep the class as parent
 - — Dart: Dart has no partial classes
 - — Solidity: Solidity has no partial contract
+- — R: R has no partial classes
 - — HTML: HTML is markup; it has no partial class
 - — CSS: CSS is markup; it has no partial class
 - — XML: XML is markup; it has no partial class
@@ -738,7 +761,7 @@ Done 0 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 19
 
 *Done when:* Each declaration of a partial class gives a row; members keep the class as parent.
 
-Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 20
+Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 21
 
 ### TY14 Singleton / companion object
 
@@ -761,6 +784,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 20
 - [~] Ruby: methods of `class << self` keep the enclosing type as parent; the singleton class gets no row
 - — Dart: Dart has no singleton or companion declaration
 - — Solidity: Solidity has no singleton declaration
+- — R: R has no singleton declaration
 - — HTML: HTML is markup; it has no singleton / companion object
 - — CSS: CSS is markup; it has no singleton / companion object
 - — XML: XML is markup; it has no singleton / companion object
@@ -769,7 +793,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 20
 
 *Done when:* Singleton or companion object indexed, with its members under it.
 
-Done 1 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 21
+Done 1 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 22
 
 ### TY15 Type alias
 
@@ -792,6 +816,7 @@ Done 1 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 21
 - — Ruby: Ruby has no type aliases
 - [x] Dart: `typedef` as `type_alias`
 - [x] Solidity: `type T is uint256` as `type_alias`
+- — R: R has no type aliases
 - — HTML: HTML is markup; it has no type alias
 - — CSS: CSS is markup; it has no type alias
 - — XML: XML is markup; it has no type alias
@@ -800,7 +825,7 @@ Done 1 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 21
 
 *Done when:* Alias indexed as `type_alias`.
 
-Done 11 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 12
+Done 11 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 13
 
 ### TY16 Module / namespace / package
 
@@ -823,6 +848,7 @@ Done 11 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 12
 - [x] Ruby: file `module`, plus `module` blocks
 - [x] Dart: file `module` row
 - [x] Solidity: file `module` row
+- [x] R: file `module` row
 - — HTML: HTML is markup; it has no module / namespace / package
 - — CSS: CSS is markup; it has no module / namespace / package
 - — XML: XML is markup; it has no module / namespace / package
@@ -831,7 +857,7 @@ Done 11 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 12
 
 *Done when:* File-level `module` row, plus namespace or package blocks where the language has them.
 
-Done 16 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 5
+Done 17 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 5
 
 ## Fields, constants and variables
 
@@ -858,6 +884,7 @@ Data declared in code, from instance fields to parameters and macros.
 - [x] Ruby: `attr_*`, `@x` assigned in a method and `@@x` as `field` of the type
 - [x] Dart: `Type a, b;` and `static const k = 1;` in a type as `field`
 - [x] Solidity: state variables as `field` of the contract
+- [x] R: S4 slots, reference-class `fields` and R6 non-function members are `field`s
 - — HTML: HTML is markup; it has no field / instance attribute
 - — CSS: CSS is markup; it has no field / instance attribute
 - — XML: XML is markup; it has no field / instance attribute
@@ -866,7 +893,7 @@ Data declared in code, from instance fields to parameters and macros.
 
 *Done when:* Instance or class field indexed as `field`.
 
-Done 16 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
+Done 17 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
 
 ### DA02 Constructor-promoted field
 
@@ -889,6 +916,7 @@ Done 16 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
 - — Ruby: Ruby has no constructor-promoted fields
 - [~] Dart: the representation field of an `extension type` is a `field`; `this.x` parameters are not (the field is declared separately and indexed)
 - — Solidity: Solidity has no constructor-promoted fields
+- — R: R has no constructor-promoted fields
 - — HTML: HTML is markup; it has no constructor-promoted field
 - — CSS: CSS is markup; it has no constructor-promoted field
 - — XML: XML is markup; it has no constructor-promoted field
@@ -897,7 +925,7 @@ Done 16 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 6
 
 *Done when:* Constructor parameter that becomes a field (`val`/`var`, `public x`) indexed as `field`.
 
-Done 3 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 19
+Done 3 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 20
 
 ### DA03 Constant (module or global)
 
@@ -920,6 +948,7 @@ Done 3 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 19
 - [x] Ruby: `NAME = value` as `constant`
 - [x] Dart: top-level `const` and `final` as `constant`
 - [x] Solidity: `constant` and `immutable` state variables and file-level `constant`s as `constant`
+- — R: R has no constants
 - — HTML: HTML is markup; it has no constant (module or global)
 - — CSS: CSS is markup; it has no constant (module or global)
 - — XML: XML is markup; it has no constant (module or global)
@@ -928,7 +957,7 @@ Done 3 · Partial 1 · Not done 1 · Not verified 0 · Not applicable 19
 
 *Done when:* Constant indexed as `constant`.
 
-Done 13 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
+Done 13 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 8
 
 ### DA04 Global / module-level variable
 
@@ -951,6 +980,7 @@ Done 13 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
 - [x] Ruby: `$name = value` as `variable`
 - [x] Dart: other top-level variables as `variable`
 - — Solidity: Solidity has no module-level mutable variables
+- [x] R: file-scope bindings that are not functions or classes are `variable`s
 - — HTML: HTML is markup; it has no global / module-level variable
 - — CSS: CSS is markup; it has no global / module-level variable
 - — XML: XML is markup; it has no global / module-level variable
@@ -959,7 +989,7 @@ Done 13 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 7
 
 *Done when:* Module-level or global variable indexed as `variable`.
 
-Done 14 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
+Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 
 ### DA05 Local variable
 
@@ -982,6 +1012,7 @@ Done 14 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 - [ ] Ruby: local variables are not symbols
 - [ ] Dart: local variables are not symbols
 - [ ] Solidity: local variables are not symbols
+- [ ] R: local variables are not symbols
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
 - — XML: XML is markup; it has no local variable
@@ -990,7 +1021,7 @@ Done 14 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Variable inside a function indexed as a symbol.
 
-Done 3 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
+Done 3 · Partial 0 · Not done 17 · Not verified 0 · Not applicable 5
 
 ### DA06 Parameter
 
@@ -1013,6 +1044,7 @@ Done 3 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
 - [ ] Ruby: parameters are not symbols
 - [ ] Dart: parameters are not symbols
 - [ ] Solidity: parameters are not symbols
+- [ ] R: parameters are not symbols
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
 - — XML: XML is markup; it has no parameter
@@ -1021,7 +1053,7 @@ Done 3 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
 
 *Done when:* Function parameter indexed as a symbol.
 
-Done 2 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 6
+Done 2 · Partial 0 · Not done 17 · Not verified 0 · Not applicable 6
 
 ### DA07 Macro / preprocessor define
 
@@ -1044,6 +1076,7 @@ Done 2 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 6
 - — Ruby: Ruby has no macro definitions
 - — Dart: Dart has no macros or preprocessor
 - — Solidity: Solidity has no macros
+- — R: R has no macros
 - — HTML: HTML is markup; it has no macro / preprocessor define
 - — CSS: CSS is markup; it has no macro / preprocessor define
 - — XML: XML is markup; it has no macro / preprocessor define
@@ -1052,7 +1085,7 @@ Done 2 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 6
 
 *Done when:* `#define` or `macro_rules!` indexed as a symbol.
 
-Done 4 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
+Done 4 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 21
 
 ## Relations
 
@@ -1079,6 +1112,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 - [x] Ruby: `f(x)` and `a.f(x)` call `f`
 - [x] Dart: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
 - [x] Solidity: `f(x)`, `a.f(x)` and header modifiers call their name
+- [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
 - — HTML: HTML is markup; it has no calls
 - — CSS: CSS is markup; it has no calls
 - — XML: XML is markup; it has no calls
@@ -1087,7 +1121,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 
 *Done when:* Call from one symbol to another, as a `calls` relation.
 
-Done 19 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
+Done 20 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 
 ### RE02 Constructor call
 
@@ -1110,6 +1144,7 @@ Done 19 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 - [x] Ruby: `Foo.new` calls `Foo`
 - [x] Dart: `new T()`, `const T()` and `T()` call `T`
 - [x] Solidity: `new T(…)` calls `T`
+- [ ] R: `ClassName$new()` and `new("A")` record a call to `new`, not to the class
 - — HTML: HTML is markup; it has no constructor call
 - — CSS: CSS is markup; it has no constructor call
 - — XML: XML is markup; it has no constructor call
@@ -1118,7 +1153,7 @@ Done 19 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 
 *Done when:* `new X()` or `X()` gives `calls X`.
 
-Done 11 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
+Done 11 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 11
 
 ### RE03 Super / base constructor call
 
@@ -1141,6 +1176,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 - [ ] Ruby: `super` is not recorded
 - [ ] Dart: `super(...)` initializers are not recorded
 - [~] Solidity: a base constructor invoked in the constructor header (`Base(o)`) is a call; `super.f()` calls `f`
+- [ ] R: `callSuper()` and `super$f()` are calls to those names
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -1149,7 +1185,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* `super()`, `parent::__construct()` or a base initializer gives a call to the base constructor.
 
-Done 6 · Partial 4 · Not done 2 · Not verified 0 · Not applicable 12
+Done 6 · Partial 4 · Not done 3 · Not verified 0 · Not applicable 12
 
 ### RE04 Imports
 
@@ -1172,6 +1208,7 @@ Done 6 · Partial 4 · Not done 2 · Not verified 0 · Not applicable 12
 - [x] Ruby: `require`, `require_relative` and `load` give `imports` with the path as written
 - [x] Dart: `import`, `export` and `part` give `imports` with the URI as written
 - [x] Solidity: `import` gives `imports` with the path, quotes removed
+- [x] R: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
 - — XML: XML is markup; it has no imports
@@ -1180,7 +1217,7 @@ Done 6 · Partial 4 · Not done 2 · Not verified 0 · Not applicable 12
 
 *Done when:* Import, include or require gives an `imports` relation for the module and each name.
 
-Done 18 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
+Done 19 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 
 ### RE05 Class extends class
 
@@ -1203,6 +1240,7 @@ Done 18 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 - [x] Ruby: `class A < B` gives `extends B`
 - [x] Dart: `extends` gives `extends`
 - [x] Solidity: `contract A is B` gives `extends B`
+- [x] R: `contains` and R6 `inherit` give `extends`
 - — HTML: HTML is markup; it has no class extends class
 - — CSS: CSS is markup; it has no class extends class
 - — XML: XML is markup; it has no class extends class
@@ -1211,7 +1249,7 @@ Done 18 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 
 *Done when:* Base class gives `extends`.
 
-Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
+Done 13 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
 
 ### RE06 Implements interface / trait
 
@@ -1234,6 +1272,7 @@ Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
 - [x] Ruby: `include`, `extend` and `prepend` give `implements`
 - [x] Dart: `with` and `implements` give `implements`
 - [~] Solidity: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
+- [ ] R: R has no interface declaration; `setClassUnion` is not recorded
 - — HTML: HTML is markup; it has no implements interface / trait
 - — CSS: CSS is markup; it has no implements interface / trait
 - — XML: XML is markup; it has no implements interface / trait
@@ -1242,7 +1281,7 @@ Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Interface or trait implementation gives `implements`, owned by the implementing type.
 
-Done 7 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 12
+Done 7 · Partial 4 · Not done 2 · Not verified 0 · Not applicable 12
 
 ### RE07 Interface extends interface / supertrait
 
@@ -1265,6 +1304,7 @@ Done 7 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 12
 - — Ruby: Ruby has no interfaces; a module including a module is RE06
 - [x] Dart: a mixin's `on` clause gives `extends`
 - [x] Solidity: `interface I is J` gives `extends J`
+- — R: R has no interface inheritance
 - — HTML: HTML is markup; it has no interface extends interface / supertrait
 - — CSS: CSS is markup; it has no interface extends interface / supertrait
 - — XML: XML is markup; it has no interface extends interface / supertrait
@@ -1273,7 +1313,7 @@ Done 7 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 12
 
 *Done when:* Interface inheritance gives `extends`.
 
-Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
+Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 ### RE08 Decorator / annotation / attribute
 
@@ -1296,6 +1336,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 - — Ruby: Ruby has no decorators or attributes; macros such as `has_many` are calls (RE01)
 - [ ] Dart: annotations such as `@override` are not recorded
 - [ ] Solidity: `override`, `virtual` and `using for` are not recorded
+- [ ] R: R has no decorators; roxygen tags in comments are not read
 - — HTML: HTML is markup; it has no decorator / annotation / attribute
 - — CSS: CSS is markup; it has no decorator / annotation / attribute
 - — XML: XML is markup; it has no decorator / annotation / attribute
@@ -1304,7 +1345,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 13
 
 *Done when:* Decorator or attribute gives a `references` relation.
 
-Done 8 · Partial 0 · Not done 4 · Not verified 0 · Not applicable 12
+Done 8 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 12
 
 ### RE09 Struct / type embedding
 
@@ -1327,6 +1368,7 @@ Done 8 · Partial 0 · Not done 4 · Not verified 0 · Not applicable 12
 - — Ruby: Ruby has no struct embedding
 - — Dart: Dart has no struct embedding
 - — Solidity: Solidity has no struct embedding
+- — R: R has no struct embedding
 - — HTML: HTML is markup; it has no struct / type embedding
 - — CSS: CSS is markup; it has no struct / type embedding
 - — XML: XML is markup; it has no struct / type embedding
@@ -1335,7 +1377,7 @@ Done 8 · Partial 0 · Not done 4 · Not verified 0 · Not applicable 12
 
 *Done when:* Embedded field or type gives a relation.
 
-Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 23
+Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 24
 
 ### RE10 Cross-language HTTP link
 
@@ -1358,6 +1400,7 @@ Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 23
 - [ ] Ruby: no HTTP route detection
 - [ ] Dart: no HTTP route detection
 - [ ] Solidity: no HTTP route detection
+- [ ] R: no HTTP route detection
 - [~] HTML: `<form action method>` is a use; `<a href>` and `<script>` calls are not read
 - — CSS: CSS is markup; it has no cross-language HTTP link
 - — XML: XML is markup; it has no cross-language HTTP link
@@ -1366,7 +1409,7 @@ Done 1 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 23
 
 *Done when:* A literal server route and client call link to the route handler.
 
-Done 1 · Partial 13 · Not done 6 · Not verified 0 · Not applicable 4
+Done 1 · Partial 13 · Not done 7 · Not verified 0 · Not applicable 4
 
 ## Search and lookup
 
@@ -1393,6 +1436,7 @@ What the search and query tools return for a language, checked end to end throug
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
 - — XML: XML is markup; it has no find a definition
@@ -1401,7 +1445,7 @@ What the search and query tools return for a language, checked end to end throug
 
 *Done when:* `find_symbol`, `list_symbols` and `search_symbols` return the symbol.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
+Done 13 · Partial 0 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### SE02 Callers and callees
 
@@ -1424,6 +1468,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
 - — XML: XML is markup; it has no callers and callees
@@ -1432,7 +1477,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `find_callers` and `find_calls` return the relation, including inside macros.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
+Done 13 · Partial 0 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### SE03 Every use
 
@@ -1455,6 +1500,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
@@ -1463,7 +1509,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `find_references` returns each use of the symbol.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
+Done 8 · Partial 5 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### SE04 Blast radius and context
 
@@ -1486,6 +1532,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
 - — XML: XML is markup; it has no blast radius and context
@@ -1494,7 +1541,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `impact_analysis` and `build_context_pack` include callers, references and tests.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
+Done 8 · Partial 5 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### SE05 Exact text in strings
 
@@ -1517,6 +1564,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 - [ ] Ruby: string literals are not collected
 - [ ] Dart: string literals are not collected
 - [ ] Solidity: string literals are not collected
+- [ ] R: string literals are not collected
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1525,7 +1573,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 5 · Partial 0 · Not done 14 · Not verified 0 · Not applicable 5
+Done 5 · Partial 0 · Not done 15 · Not verified 0 · Not applicable 5
 
 ## Code quality
 
@@ -1552,6 +1600,7 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
 - — XML: XML is markup; it has no dead code
@@ -1560,7 +1609,7 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 
 *Done when:* `find_dead_code` reports unused symbols of the kinds it checks, without false positives.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
+Done 8 · Partial 5 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### QU02 Repeated code
 
@@ -1583,6 +1632,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 - [ ] Ruby: no token source for `duplicates`
 - [ ] Dart: no token source for `duplicates`
 - [ ] Solidity: no token source for `duplicates`
+- [ ] R: no token source for `duplicates`
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
 - — XML: XML is markup; it has no repeated code
@@ -1591,7 +1641,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `mct-cli duplicates` covers the language (it has a token source).
 
-Done 4 · Partial 0 · Not done 15 · Not verified 0 · Not applicable 5
+Done 4 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
 
 ## Structure
 
@@ -1618,6 +1668,7 @@ How the project fits together: the import graph, the outline of a file and the d
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
 - — XML: XML is markup; it has no import graph
@@ -1626,7 +1677,7 @@ How the project fits together: the import graph, the outline of a file and the d
 
 *Done when:* `get_dependency_graph` shows local import edges without false external entries.
 
-Done 11 · Partial 2 · Not done 0 · Not verified 6 · Not applicable 5
+Done 11 · Partial 2 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### ST02 File outline
 
@@ -1649,6 +1700,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] Ruby: not verified
 - [?] Dart: not verified
 - [?] Solidity: not verified
+- [?] R: not verified
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
 - — XML: XML is markup; it has no file outline
@@ -1657,7 +1709,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `get_file_skeleton` shows the file's declarations with bodies collapsed.
 
-Done 9 · Partial 4 · Not done 0 · Not verified 6 · Not applicable 5
+Done 9 · Partial 4 · Not done 0 · Not verified 7 · Not applicable 5
 
 ### ST03 Declared dependencies
 
@@ -1680,6 +1732,7 @@ Done 9 · Partial 4 · Not done 0 · Not verified 6 · Not applicable 5
 - [ ] Ruby: no manifest the index reads (`Gemfile`, `*.gemspec`)
 - [ ] Dart: `pubspec.yaml` is not read
 - [ ] Solidity: no manifest the index reads (`foundry.toml`, `hardhat.config`)
+- [ ] R: `DESCRIPTION` and `renv.lock` are not read
 - — HTML: HTML is markup; it has no declared dependencies
 - — CSS: CSS is markup; it has no declared dependencies
 - — XML: XML is markup; it has no declared dependencies
@@ -1688,11 +1741,11 @@ Done 9 · Partial 4 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `get_indexing_status` reads the language's manifest.
 
-Done 12 · Partial 2 · Not done 4 · Not verified 0 · Not applicable 6
+Done 12 · Partial 2 · Not done 5 · Not verified 0 · Not applicable 6
 
 ## Markup and style features
 
-Each markup feature lists all 24 languages. Code languages have no markup features: they are marked not applicable.
+Each markup feature lists all 25 languages. Code languages have no markup features: they are marked not applicable.
 
 ### MK01 Find a definition
 
@@ -1715,6 +1768,7 @@ Each markup feature lists all 24 languages. Code languages have no markup featur
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [x] HTML: by `id`
 - [x] CSS: by selector
 - [x] XML: by `id`, `name` or `Name`
@@ -1723,7 +1777,7 @@ Each markup feature lists all 24 languages. Code languages have no markup featur
 
 *Done when:* Element, selector, heading or note is found by its name.
 
-Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
+Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 
 ### MK02 Find references
 
@@ -1746,6 +1800,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [x] HTML: `#id` and `.class` of an identified element
 - [x] CSS: HTML class and ID selectors resolve to their CSS elements (integration tests)
 - [ ] XML: XML parser emits no references or other relations (corpus and parse tests)
@@ -1754,7 +1809,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
 
 *Done when:* `find_references` returns the links to the element.
 
-Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 19
+Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 20
 
 ### MK03 Dead code
 
@@ -1777,6 +1832,7 @@ Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 19
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [ ] HTML: `find_dead_code` reports no candidates for a markup-only project
 - [ ] CSS: `find_dead_code` reports no candidates for a markup-only project
 - [ ] XML: `find_dead_code` reports no candidates for a markup-only project
@@ -1785,7 +1841,7 @@ Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 19
 
 *Done when:* `find_dead_code` reports unused elements. Markup is never reported.
 
-Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 19
+Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 20
 
 ### MK04 Repeated code
 
@@ -1808,6 +1864,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 19
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [ ] HTML: markup-only `duplicates` run produced zero candidates
 - [ ] CSS: markup-only `duplicates` run produced zero candidates
 - [ ] XML: markup-only `duplicates` run produced zero candidates
@@ -1816,7 +1873,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 19
 
 *Done when:* `mct-cli duplicates` covers the language.
 
-Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 19
+Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 20
 
 ### MK05 Import graph
 
@@ -1839,6 +1896,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 19
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [x] HTML: `<link>` and `<script src>` edges, no external
 - [x] CSS: local `@import` edge, no external
 - [ ] XML: parser emits no imports (confirmed by parse tests)
@@ -1847,7 +1905,7 @@ Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 19
 
 *Done when:* `get_dependency_graph` shows local file edges.
 
-Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 19
+Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 20
 
 ### MK06 File outline
 
@@ -1870,6 +1928,7 @@ Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 19
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [x] HTML: `get_file_skeleton` returns its element outline
 - [x] CSS: `get_file_skeleton` returns its selector outline
 - [x] XML: `get_file_skeleton` returns its element outline
@@ -1878,7 +1937,7 @@ Done 2 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 19
 
 *Done when:* `get_file_skeleton` shows the structure of the file.
 
-Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
+Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 
 ### MK07 Exact text in strings
 
@@ -1901,6 +1960,7 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
 - — Ruby: code language; markup feature does not apply
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
+- — R: code language; markup feature does not apply
 - [x] HTML: Exact-phrase search finds element text and reader-facing attributes.
 - [x] CSS: Exact-phrase search finds generated text in `content` strings.
 - [x] XML: Exact-phrase search finds element text and CDATA.
@@ -1909,4 +1969,4 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 19
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 19
+Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 20
