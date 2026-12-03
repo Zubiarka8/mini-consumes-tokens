@@ -1,0 +1,15 @@
+[package]
+name = "mct-lang-dart"
+description = "Dart language plugin (tree-sitter-dart) for mini-consumes-tokens's LanguageParser trait. Registered in the production mct-cli/mct-mcp-server registries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["mcp", "tree-sitter", "dart", "code-index"]
+categories = ["development-tools", "parser-implementations"]
+
+[dependencies]
+mct-core.workspace = true
+mct-tree-sitter.workspace = true
+tree-sitter.workspace = true
+tree-sitter-dart = "0.3.0"
