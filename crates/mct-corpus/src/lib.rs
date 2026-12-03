@@ -435,8 +435,17 @@ pub fn assert_reindex_is_incremental(
 /// indexing reported no issues; unlike [`open_indexed`] it does not pin the
 /// number of parsed files.
 pub fn open_fixture_indexed(root: &Path, parser: Arc<dyn LanguageParser>) -> Index {
+    open_fixture_indexed_with(root, vec![parser])
+}
+
+/// [`open_fixture_indexed`] with several parsers registered, for a fixture
+/// whose files call across languages (an HTML `onclick` and the script it
+/// calls).
+pub fn open_fixture_indexed_with(root: &Path, parsers: Vec<Arc<dyn LanguageParser>>) -> Index {
     let mut registry = LanguageRegistry::new();
-    registry.register(parser);
+    for parser in parsers {
+        registry.register(parser);
+    }
     let mut index = Index::open_in_memory(root, ExcludeSet::default()).unwrap();
     let report = index.reindex(&registry, false).unwrap();
     assert!(report.issues.is_empty(), "{:?}", report.issues);

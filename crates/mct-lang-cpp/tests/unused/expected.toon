@@ -1,0 +1,21 @@
+dead[6]{file,name}:
+  shapes.cpp,UnusedShape
+  shapes.cpp,UnusedPoint
+  shapes.cpp,UnusedMode
+  shapes.cpp,UnusedAlias
+  shapes.cpp,unused_template
+  shapes.cpp,unused_function
+alive[13]{file,name}:
+  shapes.cpp,Shape
+  shapes.cpp,Square
+  shapes.cpp,Point
+  shapes.cpp,Mode
+  shapes.cpp,Meters
+  shapes.cpp,twice
+  shapes.cpp,current_mode
+  shapes.cpp,on_event
+  shapes.cpp,helper
+  shapes.cpp,used_helper
+  shapes.cpp,total
+  main.cpp,main
+  main.cpp,total

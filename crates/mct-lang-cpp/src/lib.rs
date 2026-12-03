@@ -480,7 +480,14 @@ impl<'a> Walker<'a> {
                         if lambdas.contains(&declarator.id()) {
                             continue;
                         }
-                        if let Some(func_declarator) = find_function_declarator(*declarator) {
+                        if let Some(value) = declarator.child_by_field_name("value") {
+                            // `int (*handler)(int) = on_event;` stores the
+                            // function: a use of it.
+                            self.reference_function_value(value, ctx.owner);
+                        }
+                        let func_declarator = find_function_declarator(*declarator)
+                            .filter(|f| !declares_function_pointer(*f));
+                        if let Some(func_declarator) = func_declarator {
                             let (name, parent, kind) = self.function_identity(
                                 func_declarator.child_by_field_name("declarator"),
                                 ctx,
@@ -494,7 +501,9 @@ impl<'a> Walker<'a> {
                             ));
                             self.push_overrides(id, func_declarator, ctx);
                             self.push_parameter_type_uses(id, func_declarator);
-                        } else if let Some(name_node) = plain_declarator_identifier(*declarator) {
+                        } else if let Some(name_node) = plain_declarator_identifier(*declarator)
+                            .or_else(|| function_pointer_identifier(*declarator))
+                        {
                             let kind = if !ctx.in_type()
                                 && declares_constant(node, *declarator, self.source)
                             {
@@ -665,22 +674,30 @@ impl<'a> Walker<'a> {
         let mut cursor = arguments.walk();
         let values: Vec<Node<'a>> = arguments.named_children(&mut cursor).collect();
         for value in values {
-            if value.kind() != "identifier" {
-                continue;
-            }
-            let name = text(value, self.source);
-            let is_function = self
-                .symbols
-                .iter()
-                .any(|s| s.name == name && s.kind == SymbolKind::Function);
-            if is_function && !is_enclosing_parameter(value, name, self.source) {
-                self.push_relation(
-                    owner,
-                    RelationKind::References,
-                    name.to_string(),
-                    location(value),
-                );
-            }
+            self.reference_function_value(value, owner);
+        }
+    }
+
+    /// A `References` relation from `owner` when `value` is the bare name of
+    /// a function this file declares (a callback argument, a function
+    /// pointer's initializer), unless a parameter of an enclosing function
+    /// shadows it.
+    fn reference_function_value(&mut self, value: Node<'a>, owner: SymbolId) {
+        if value.kind() != "identifier" {
+            return;
+        }
+        let name = text(value, self.source);
+        let is_function = self
+            .symbols
+            .iter()
+            .any(|s| s.name == name && s.kind == SymbolKind::Function);
+        if is_function && !is_enclosing_parameter(value, name, self.source) {
+            self.push_relation(
+                owner,
+                RelationKind::References,
+                name.to_string(),
+                location(value),
+            );
         }
     }
 
@@ -1242,6 +1259,24 @@ pub(crate) fn named_lambda(declarator: Node) -> Option<(Node, Node)> {
         value
     };
     (lambda.kind() == "lambda_expression").then_some((name, lambda))
+}
+
+/// Whether `function_declarator` declares a pointer to a function
+/// (`int (*handler)(int)`), a variable, rather than a function: its name is
+/// parenthesized.
+pub(crate) fn declares_function_pointer(function_declarator: Node) -> bool {
+    function_declarator
+        .child_by_field_name("declarator")
+        .is_some_and(|d| d.kind() == "parenthesized_declarator")
+}
+
+/// The variable a function-pointer declarator names: `handler` in
+/// `int (*handler)(int) = f`.
+fn function_pointer_identifier(declarator: Node) -> Option<Node> {
+    let function =
+        find_function_declarator(declarator).filter(|f| declares_function_pointer(*f))?;
+    let inner = function.child_by_field_name("declarator")?.named_child(0)?;
+    plain_declarator_identifier(inner)
 }
 
 fn plain_declarator_identifier(node: Node) -> Option<Node> {
