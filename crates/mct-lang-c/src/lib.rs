@@ -222,6 +222,8 @@ impl<'a> Walker<'a> {
     /// `scope` declares known, so reading one is not a use of a global. The
     /// locals become variables of `ctx.owner`.
     pub fn visit_body(&mut self, scope: Node<'a>, body: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+        self.out
+            .push_parameters(&locals::parameter_lists(scope), self.source, ctx.owner);
         self.out.push_locals(
             body,
             self.source,

@@ -1009,6 +1009,17 @@ impl<'a> Walker<'a> {
                 let id = self.push_symbol(name, kind, location(node), parent);
                 self.details
                     .push(details::function_detail(node, id, self.source));
+                let params: Vec<Node> = find_child(node, "function_value_parameters")
+                    .into_iter()
+                    .collect();
+                mct_tree_sitter::push_parameters(
+                    &mut self.symbols,
+                    &mut self.next_id,
+                    &self.details,
+                    &params,
+                    self.source,
+                    id,
+                );
                 if let Some(body) = locals::body(node) {
                     mct_tree_sitter::push_locals(
                         &mut self.symbols,
@@ -1286,6 +1297,16 @@ impl<'a> Walker<'a> {
         );
         self.details
             .push(details::lambda_detail(node, lambda, id, self.source));
+        // A lambda's parameters precede its body: the first leaf with a
+        // parameter's name is that parameter.
+        mct_tree_sitter::push_parameters(
+            &mut self.symbols,
+            &mut self.next_id,
+            &self.details,
+            &[lambda],
+            self.source,
+            id,
+        );
         mct_tree_sitter::push_locals(
             &mut self.symbols,
             &mut self.next_id,

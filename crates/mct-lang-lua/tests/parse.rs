@@ -458,8 +458,10 @@ fn loop_variables_of_nested_scopes_belong_to_the_enclosing_function() {
         assert_eq!(found[0].kind, SymbolKind::Variable);
         assert_eq!(found[0].parent.as_deref(), Some("process"), "{name}");
     }
-    // Parameters are scope only, not symbols.
-    assert!(variables(&parsed, "items").is_empty());
+    // A named function's parameter is a variable of it.
+    let items = variables(&parsed, "items");
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0].parent.as_deref(), Some("process"));
 }
 
 #[test]

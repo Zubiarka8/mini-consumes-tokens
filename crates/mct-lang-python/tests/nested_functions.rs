@@ -53,6 +53,8 @@ fn a_nested_def_belongs_to_its_enclosing_function() {
             ("Shop", SymbolKind::Class, None),
             ("total", SymbolKind::Method, Some("Shop")),
             ("add", SymbolKind::Function, Some("total")),
+            ("a", SymbolKind::Variable, Some("add")),
+            ("b", SymbolKind::Variable, Some("add")),
             ("Inner", SymbolKind::Class, Some("Shop")),
             ("run", SymbolKind::Method, Some("Inner")),
         ]

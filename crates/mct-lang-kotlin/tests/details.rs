@@ -38,7 +38,9 @@ fn detail(parsed: &ParsedFile, name: &str) -> SymbolDetail {
     let symbols: Vec<_> = parsed
         .symbols
         .iter()
+        // `load(id: Int)` has a parameter named like the `id` property.
         .filter(|s| s.name == name && s.kind != SymbolKind::Module)
+        .filter(|s| !(s.kind == SymbolKind::Variable && s.parent.is_some()))
         .collect();
     assert_eq!(symbols.len(), 1, "{name}: {symbols:?}");
     parsed

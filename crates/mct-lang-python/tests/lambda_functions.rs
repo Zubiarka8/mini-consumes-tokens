@@ -65,6 +65,7 @@ fn a_lambda_bound_to_one_name_is_a_function_or_a_method() {
             // A lambda bound inside a function is a local variable of it.
             row("inner", SymbolKind::Variable, Some("outer"), 7),
             row("helper", SymbolKind::Function, None, 9),
+            row("v", SymbolKind::Variable, Some("helper"), 9),
         ]
     );
     assert_eq!(

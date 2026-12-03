@@ -363,9 +363,9 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // for bare JS/TS imports (ADR-048, #563), and 32 reads Vite `@` aliases
     // (ADR-050, #563), and 33 offers an alias to a path-pinned relation
     // (ADR-051, #628), 34 reparses Rust for declared tests (#630), 35
-    // records each file's role (#634), and 36 adds the path catalog
-    // (ADR-052, #629).
-    assert_eq!(before, 36);
+    // records each file's role (#634), 36 adds the path catalog
+    // (ADR-052, #629), and 37 scopes a function's locals to it.
+    assert_eq!(before, 37);
     drop(conn);
 
     let mut index = Index::open(&dir, &db, ExcludeSet::default()).unwrap();

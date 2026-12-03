@@ -87,7 +87,11 @@ fn methods_and_nested_classes_hang_off_their_class() {
         .iter()
         .all(|(_, s)| s.kind == Method && s.parent.as_deref() == Some("LendingService")));
     // A property's getter, setter and deleter are one field of the class.
-    let weekday = corpus().symbols_named("weekday");
+    let weekday: Vec<_> = corpus()
+        .symbols_named("weekday")
+        .into_iter()
+        .filter(|(_, s)| s.kind != SymbolKind::Variable)
+        .collect();
     assert_eq!(weekday.len(), 1);
     assert!(weekday.iter().all(
         |(_, s)| s.kind == SymbolKind::Field && s.parent.as_deref() == Some("ScheduledReport")
