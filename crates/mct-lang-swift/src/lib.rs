@@ -19,6 +19,7 @@ use mct_core::{
     MAX_TRAVERSAL_DEPTH,
 };
 mod details;
+mod literals;
 mod locals;
 pub mod tokens;
 
@@ -60,7 +61,9 @@ impl LanguageParser for SwiftParser {
             },
             0,
         );
-        Ok(walker.out.finish())
+        let mut parsed = walker.out.finish();
+        parsed.literals = literals::collect(root, &file.contents);
+        Ok(parsed)
     }
 }
 

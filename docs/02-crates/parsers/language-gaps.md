@@ -237,21 +237,23 @@ Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 | Java | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Kotlin | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | C# | ⚠️ | ✅ | ❌ | ✅ | ✅ `*.csproj` | ❌ |
-| C | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| C | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | C++ | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Go | ⚠️ | ✅ | ❌ | ✅ | ✅ `go.mod` | ❌ |
 | PHP | ⚠️ | ✅ | ✅ | ✅ | ✅ `composer.json` | ⚠️ Laravel (tests only) |
-| Objective-C | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Swift | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Objective-C | ⚠️ | ✅ (`@"…"` too) | ❌ | ✅ | ❌ | ❌ |
+| Swift | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
 | Lua | ⚠️ | ✅ | ❌ | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
 | GDScript | ⚠️ | ✅ | ✅ | ✅ | ✅ `project.godot` (editor plugins) | — |
 | Bash | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
 | PowerShell | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
-| HTML | ✅ | ❌ | ❌ | ❌ | — | — |
-| CSS | ⚠️ | ❌ | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
-| XML | — | ❌ | ❌ | ❌ | — | — |
-| XAML | ⚠️ | ❌ | ❌ | ❌ | — | — |
+| HTML | ✅ | ✅ element text, `title`/`alt`/`placeholder`/`aria-label` | ❌ | ❌ | — | — |
+| CSS | ⚠️ | ✅ `content` strings | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
+| XML | — | ✅ element text, CDATA | ❌ | ❌ | — | — |
+| XAML | ⚠️ | ✅ element text, UI text attributes | ❌ | ❌ | — | — |
 | Markdown | ✅ | ✅ | ✅ | ❌ | — | — |
+
+A prose literal is human-readable text an agent can paste into an exact-phrase search (`search_literals`), kept by the shared filter in `mct-core/src/literal.rs`. In code it is a string literal: each fixed run between two interpolations. A Swift raw string (`#"…"#`) keeps its backslashes, and its delimiters are no text. In markup it is what a reader sees: each run of an element's own text (a child element ends it), with character references decoded. HTML adds `title`, `alt`, `placeholder` and `aria-label` values. XAML adds UI text attributes (`Text`, `Content`, `ToolTip`, `AutomationProperties.Name`, …) but not bindings (`{Binding …}`). XML adds CDATA sections. CSS has only `content: "…"` strings. Script and style bodies, ids, classes, URLs and other attributes are not text.
 
 Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift, PHP, Bash, PowerShell and GDScript have a token source, so `mct-cli duplicates` reports every other language as unsupported.
 
