@@ -23,6 +23,12 @@
   --danger-soft: rgba(239, 68, 68, 0.16);
   --info-soft: rgba(96, 165, 250, 0.16);
   --accent-soft: rgba(56, 189, 248, 0.14);
+  /* Solid status fills carry white text in both themes (each pair is at least 4.5:1). */
+  --success-fill: #15803d;
+  --warning-fill: #a16207;
+  --danger-fill: #b91c1c;
+  --neutral-fill: #57606a;
+  --on-fill: #ffffff;
   --text: #f1f5f9;
   --text-2: #94a3b8;
   --text-3: #94a3b8;
@@ -153,6 +159,15 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+/* Browser defaults fall below 4.5:1 on these surfaces; theme them from the palette. */
+::placeholder {
+  color: var(--text-2);
+  opacity: 1;
+}
+::selection {
+  background: var(--primary-soft);
+  color: var(--text);
 }
 :focus-visible {
   outline: 2px solid var(--focus);
@@ -671,9 +686,9 @@ mark {
   border-color: var(--primary-hover);
 }
 .btn.danger {
-  background: #b91c1c;
-  border-color: #b91c1c;
-  color: #fff;
+  background: var(--danger-fill);
+  border-color: var(--danger-fill);
+  color: var(--on-fill);
 }
 .btn.warn {
   border-color: var(--warning);
@@ -981,19 +996,19 @@ label.field {
   display: grid;
   place-items: center;
   flex: none;
-  color: #fff;
+  color: var(--on-fill);
 }
 .check-ico.ok {
-  background: #1f883d;
+  background: var(--success-fill);
 }
 .check-ico.warn {
-  background: #bf8700;
+  background: var(--warning-fill);
 }
 .check-ico.bad {
-  background: #cf222e;
+  background: var(--danger-fill);
 }
 .check-ico.info {
-  background: #57606a;
+  background: var(--neutral-fill);
 }
 .count-list a,
 .count-list button {
@@ -1543,7 +1558,7 @@ table.t {
   height: auto;
   padding: 0;
   border: 0;
-  color: var(--primary);
+  color: var(--primary-ink);
   font: inherit;
 }
 .pager .pager-clear:hover {
@@ -3057,8 +3072,8 @@ textarea.input:focus-visible {
   position: absolute;
   top: 4px;
   right: 4px;
-  background: var(--danger);
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-fill);
   border-radius: 999px;
   font-size: 10px;
   padding: 0 5px;
