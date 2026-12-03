@@ -1,8 +1,11 @@
 //! A `def`'s locals are `variable`s parented to it: the first binding of
 //! each name by assignment (tuple targets included), `for` target,
-//! `with … as` or walrus. Parameters, `global`/`nonlocal` names, `_`, and
-//! what a nested `def`, lambda or class binds are not its locals; a nested
-//! `def` has its own.
+//! `with … as` or walrus. A parameter assigned again, `global`/`nonlocal`
+//! names, `_`, and what a nested `def`, lambda or class binds are not its
+//! locals; a nested `def` has its own.
+//!
+//! Its parameters (not a receiver) are `variable`s of it too, listed
+//! before its locals.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -48,6 +51,12 @@ fn a_functions_bindings_are_its_locals() {
     assert_eq!(
         mct_corpus::local_variables(&PythonParser, "src/loader.py", "Python", SOURCE),
         [
+            // Parameters of `load`.
+            row("path", "load"),
+            row("retries", "load"),
+            row("args", "load"),
+            row("mode", "load"),
+            row("options", "load"),
             row("data", "load"),
             row("size", "load"),
             row("line", "load"),

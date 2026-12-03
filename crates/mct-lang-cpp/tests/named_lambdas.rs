@@ -50,10 +50,14 @@ fn a_lambda_bound_to_a_name_is_a_function() {
         [
             ("helper", SymbolKind::Function, None),
             ("twice", SymbolKind::Function, None),
+            ("x", SymbolKind::Variable, Some("twice")),
             ("add", SymbolKind::Function, Some("ns")),
+            ("a", SymbolKind::Variable, Some("add")),
+            ("b", SymbolKind::Variable, Some("add")),
             ("S", SymbolKind::Struct, None),
             ("cb", SymbolKind::Field, Some("S")),
             ("run", SymbolKind::Function, None),
+            ("v", SymbolKind::Variable, Some("run")),
             ("local", SymbolKind::Function, Some("run")),
         ]
     );

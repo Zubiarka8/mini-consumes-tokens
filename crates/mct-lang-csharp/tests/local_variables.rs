@@ -3,6 +3,9 @@
 //! `catch`, `is` patterns and `out` declarations bind, first binding only.
 //! A lambda bound to a name is a `function` with its own locals; an
 //! anonymous lambda's locals are the method's; a local function has its own.
+//!
+//! Its parameters (not a receiver) are `variable`s of it too, listed
+//! before its locals.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -41,6 +44,8 @@ fn a_methods_declarations_are_its_locals() {
     assert_eq!(
         mct_corpus::local_variables(&CSharpParser, "src/Loader.cs", "C#", SOURCE),
         [
+            // Parameters of `Load`.
+            row("path", "Load"),
             row("data", "Load"),
             row("first", "Load"),
             row("second", "Load"),
@@ -53,6 +58,8 @@ fn a_methods_declarations_are_its_locals() {
             row("text", "Load"),
             row("parsed", "Load"),
             row("inLambda", "Load"),
+            // Parameters of `square`.
+            row("n", "square"),
             row("hidden", "square"),
             row("nested", "Inner"),
         ]

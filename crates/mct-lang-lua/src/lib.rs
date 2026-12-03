@@ -327,6 +327,7 @@ impl<'a> Walker<'a> {
                         self.source,
                     ));
                     self.enclosing.push(name);
+                    self.push_parameters(node, id);
                     self.visit_function_body(node, id, depth);
                     self.enclosing.pop();
                 }
@@ -430,6 +431,23 @@ impl<'a> Walker<'a> {
             "table_constructor" => self.visit_table(node, None, owner, depth),
             _ => self.visit_children(node, owner, depth + 1),
         }
+    }
+
+    /// The parameters of `function_node`, which declares the function `id`,
+    /// as variables of it. An anonymous function has no symbol, so none.
+    fn push_parameters(&mut self, function_node: Node, id: SymbolId) {
+        let list: Vec<Node> = function_node
+            .child_by_field_name("parameters")
+            .into_iter()
+            .collect();
+        mct_tree_sitter::push_parameters(
+            &mut self.symbols,
+            &mut self.next_id,
+            &self.details,
+            &list,
+            self.source,
+            id,
+        );
     }
 
     fn visit_function_body(&mut self, function_node: Node, owner: SymbolId, depth: u32) {
@@ -633,6 +651,7 @@ impl<'a> Walker<'a> {
                             id,
                             self.source,
                         ));
+                        self.push_parameters(*value, id);
                         self.visit_function_body(*value, id, depth);
                         continue;
                     }
@@ -1474,6 +1493,7 @@ impl<'a> Walker<'a> {
                         id,
                         self.source,
                     ));
+                    self.push_parameters(value, id);
                     self.visit_function_body(value, id, depth);
                 }
                 (Some(table_name), Some(name), Some(value)) if is_literal_value(value) => {
