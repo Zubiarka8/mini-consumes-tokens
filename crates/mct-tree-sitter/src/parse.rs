@@ -101,6 +101,19 @@ impl ParseBuilder {
         );
     }
 
+    /// Pushes `function`'s parameters as variables of it (see
+    /// [`crate::push_parameters`]), from its details already pushed.
+    pub fn push_parameters(&mut self, list: &[Node], source: &str, function: SymbolId) {
+        crate::push_parameters(
+            &mut self.symbols,
+            &mut self.next_id,
+            &self.details,
+            list,
+            source,
+            function,
+        );
+    }
+
     /// Adds the declaration details of a symbol already pushed.
     pub fn push_detail(&mut self, detail: SymbolDetail) {
         self.details.push(detail);

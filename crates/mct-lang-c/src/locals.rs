@@ -23,14 +23,15 @@ fn names<'t>(node: Node<'t>, _: &str, out: &mut Vec<Node<'t>>) {
                 }
             }
         }
-        // Objective-C fast enumeration: `type` then the loop variable.
+        // Objective-C fast enumeration: `type`, then the loop variable's
+        // declarator (`*line` in `NSString *line`), then the collection.
         "for_statement" if node.child_by_field_name("initializer").is_none() => {
-            if node.child_by_field_name("type").is_some() {
+            if let Some(ty) = node.child_by_field_name("type") {
                 let mut cursor = node.walk();
                 let variable = node
                     .named_children(&mut cursor)
-                    .find(|c| c.kind() == "identifier");
-                out.extend(variable);
+                    .find(|c| c.start_byte() >= ty.end_byte());
+                out.extend(variable.and_then(declarator_name));
             }
         }
         "catch_clause" => {
@@ -44,4 +45,23 @@ fn names<'t>(node: Node<'t>, _: &str, out: &mut Vec<Node<'t>>) {
         }
         _ => {}
     }
+}
+
+/// Where a function or Objective-C method writes its parameters: a C
+/// function's outermost `function_declarator` list (not a function-pointer
+/// parameter's own), or a method's `method_parameter`s.
+pub(crate) fn parameter_lists(scope: Node) -> Vec<Node> {
+    let mut declarator = scope.child_by_field_name("declarator");
+    while let Some(node) = declarator {
+        if node.kind() == "function_declarator" {
+            return node.child_by_field_name("parameters").into_iter().collect();
+        }
+        declarator = node.child_by_field_name("declarator");
+    }
+    let mut cursor = scope.walk();
+    let parameters = scope
+        .named_children(&mut cursor)
+        .filter(|c| c.kind() == "method_parameter")
+        .collect();
+    parameters
 }

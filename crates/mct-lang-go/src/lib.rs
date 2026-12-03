@@ -796,6 +796,14 @@ impl<'a> Walker<'a> {
             }
         }
         if let Some(params) = node.child_by_field_name("parameters") {
+            mct_tree_sitter::push_parameters(
+                &mut self.symbols,
+                &mut self.next_id,
+                &self.details,
+                &[params],
+                self.source,
+                id,
+            );
             self.visit_children(params, id, package_name, depth + 1);
         }
         if let Some(body) = node.child_by_field_name("body") {

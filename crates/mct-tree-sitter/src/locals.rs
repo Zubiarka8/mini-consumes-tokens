@@ -4,7 +4,9 @@
 //! rule are shared, so every parser indexes locals the same way.
 
 use crate::{location, push_symbol};
-use mct_core::{SymbolId, SymbolKind, SymbolRecord, MAX_TRAVERSAL_DEPTH};
+use mct_core::{
+    ParameterKind, SymbolDetail, SymbolId, SymbolKind, SymbolRecord, MAX_TRAVERSAL_DEPTH,
+};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -81,6 +83,79 @@ pub fn push_locals(
     }
 }
 
+/// Pushes one `Variable` per named parameter of `function`, parented to it,
+/// at the name's node inside `list` (the parameter list as written). The
+/// names come from the function's entry in `details`, so a parser need not
+/// say again which nodes name a parameter: each is the next leaf of `list`,
+/// in source order, whose text is the name (or `$name`, as PowerShell
+/// writes it). A receiver (`self`, `this`, a Go receiver), an unnamed
+/// slot and a destructuring pattern declare nothing. Call it before
+/// [`push_locals`], so a local rebinding a parameter is not pushed twice.
+pub fn push_parameters(
+    symbols: &mut Vec<SymbolRecord>,
+    next_id: &mut SymbolId,
+    details: &[SymbolDetail],
+    list: &[Node],
+    source: &str,
+    function: SymbolId,
+) {
+    let Some(detail) = details.iter().rev().find(|d| d.symbol == function) else {
+        return;
+    };
+    let Some(parent) = symbols
+        .iter()
+        .rev()
+        .find(|s| s.id == function)
+        .map(|s| s.name.clone())
+    else {
+        return;
+    };
+    let mut leaves = Vec::new();
+    for node in list {
+        collect_leaves(*node, &mut leaves, 0);
+    }
+    let mut leaves = leaves.into_iter();
+    for parameter in &detail.parameters {
+        if parameter.kind == ParameterKind::Receiver {
+            continue;
+        }
+        let Some(name) = parameter.name.as_deref() else {
+            continue;
+        };
+        let found = leaves.by_ref().find(|leaf| {
+            let text = leaf.utf8_text(source.as_bytes()).unwrap_or_default();
+            text == name || text.strip_prefix('$') == Some(name)
+        });
+        if let Some(leaf) = found {
+            push_symbol(
+                symbols,
+                next_id,
+                name.to_string(),
+                SymbolKind::Variable,
+                location(leaf),
+                Some(parent.clone()),
+            );
+        }
+    }
+}
+
+/// The named leaves under `node`, in source order.
+fn collect_leaves<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>, depth: u32) {
+    if depth >= MAX_TRAVERSAL_DEPTH {
+        return;
+    }
+    if node.named_child_count() == 0 {
+        if node.is_named() {
+            out.push(node);
+        }
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.named_children(&mut cursor) {
+        collect_leaves(child, out, depth + 1);
+    }
+}
+
 fn walk<'t>(
     node: Node<'t>,
     source: &str,
@@ -131,6 +206,72 @@ mod tests {
                     .to_string()
             })
             .collect()
+    }
+
+    #[test]
+    fn parameters_are_variables_at_their_names_skipping_receivers() {
+        let source = "f() { echo \"$a\" b a; }\n";
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_bash::LANGUAGE.into())
+            .expect("bash grammar");
+        let tree = parser.parse(source, None).expect("parse");
+        let mut symbols = Vec::new();
+        let mut next_id = 0;
+        let root = tree.root_node();
+        let function = push_symbol(
+            &mut symbols,
+            &mut next_id,
+            "f".to_string(),
+            SymbolKind::Function,
+            location(root),
+            None,
+        );
+        let parameter = |name: Option<&str>, kind| mct_core::Parameter {
+            name: name.map(str::to_string),
+            type_text: None,
+            default: None,
+            kind,
+        };
+        let parameters = [
+            parameter(Some("this"), ParameterKind::Receiver),
+            parameter(Some("a"), ParameterKind::Positional),
+            parameter(None, ParameterKind::Positional),
+            parameter(Some("b"), ParameterKind::Positional),
+            parameter(Some("missing"), ParameterKind::Positional),
+        ];
+        let details = [SymbolDetail {
+            symbol: function,
+            parameters: parameters.to_vec(),
+            ..Default::default()
+        }];
+        push_parameters(
+            &mut symbols,
+            &mut next_id,
+            &details,
+            &[root],
+            source,
+            function,
+        );
+        let rows: Vec<_> = symbols[1..]
+            .iter()
+            .map(|s| {
+                (
+                    s.name.as_str(),
+                    s.kind,
+                    s.parent.as_deref(),
+                    s.location.column,
+                )
+            })
+            .collect();
+        // The `a` of `$a` is the first leaf named `a`; `b` is searched after it.
+        assert_eq!(
+            rows,
+            [
+                ("a", SymbolKind::Variable, Some("f"), 14),
+                ("b", SymbolKind::Variable, Some("f"), 17),
+            ]
+        );
     }
 
     #[test]

@@ -55,9 +55,12 @@ fn a_nested_function_belongs_to_its_enclosing_function() {
             ("deepest", SymbolKind::Function, Some("helper")),
             ("Table", SymbolKind::Function, None),
             ("show", SymbolKind::Function, Some("Table")),
+            ("n", SymbolKind::Variable, Some("show")),
             ("Shop", SymbolKind::Class, None),
             ("total", SymbolKind::Method, Some("Shop")),
             ("add", SymbolKind::Function, Some("total")),
+            ("a", SymbolKind::Variable, Some("add")),
+            ("b", SymbolKind::Variable, Some("add")),
             ("boot", SymbolKind::Function, None),
         ]
     );

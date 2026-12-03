@@ -1,4 +1,4 @@
-symbols[36]{file,name,kind,parent}:
+symbols[37]{file,name,kind,parent}:
   Coverage.swift,maxRetries,constant,
   Coverage.swift,requestCount,variable,
   Coverage.swift,ping,function,
@@ -35,6 +35,7 @@ symbols[36]{file,name,kind,parent}:
   Coverage.swift,largest,function,
   Coverage.swift,bounded,variable,clamp
   Coverage.swift,sound,variable,describe
+  Coverage.swift,factor,variable,scaled
 relations[10]{file,from,kind,to}:
   Coverage.swift,Coverage,imports,Foundation
   Coverage.swift,Coverage,imports,os.log
@@ -57,5 +58,4 @@ details[10]{file,name,params,returns}:
   Coverage.swift,increment,,Int
   Coverage.swift,subscript,index,Double
   Coverage.swift,largest,items,T?
-absent[1]{file,name}:
-  Coverage.swift,factor
+absent[0]{file,name}:

@@ -54,12 +54,14 @@ fn a_package_func_value_is_a_function() {
             (SymbolKind::Function, "now"),
             (SymbolKind::Function, "format"),
             (SymbolKind::Variable, "limit"),
+            (SymbolKind::Variable, "v"),
             (SymbolKind::Variable, "a"),
             (SymbolKind::Variable, "b"),
             (SymbolKind::Variable, "typed"),
             (SymbolKind::Function, "clock"),
             (SymbolKind::Function, "render"),
             // A func literal bound inside a func is a local variable.
+            (SymbolKind::Variable, "v"),
             (SymbolKind::Variable, "local"),
         ]
     );

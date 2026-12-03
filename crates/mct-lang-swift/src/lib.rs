@@ -253,6 +253,12 @@ impl<'a> Walker<'a> {
         );
         self.out
             .push_detail(details::callable_detail(node, id, self.source));
+        let mut cursor = node.walk();
+        let parameters: Vec<Node> = node
+            .named_children(&mut cursor)
+            .filter(|c| c.kind() == "parameter")
+            .collect();
+        self.out.push_parameters(&parameters, self.source, id);
         if let Some(body) = node.child_by_field_name("body") {
             self.out
                 .push_locals(body, self.source, &locals::GRAMMAR, id, &Default::default());
