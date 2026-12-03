@@ -197,10 +197,25 @@ pub struct DiffImpact {
     /// Changed files with no indexed definition a change falls in, and no
     /// removed one: unsupported, unparsed, or a change between definitions.
     pub unmapped: Vec<String>,
+    /// Changed definitions not traced, per file: those of a minified file
+    /// (see [`MINIFIED_LINE`]) and those past the first [`MAX_TRACED`].
+    /// They are counted, but their callers and tests were not looked up.
+    pub untraced: BTreeMap<String, usize>,
 }
 
 /// How far back the tests of a definition are looked for.
 pub const TEST_DEPTH: u32 = 8;
+
+/// Most changed definitions whose callers and tests one diff looks up.
+/// Each costs up to two graph walks, so a rewritten minified bundle (every
+/// definition on one changed line) would otherwise take hours.
+pub const MAX_TRACED: usize = 200;
+
+/// A head version with a line longer than this many bytes is a minified
+/// or generated file (a bundle): its definitions are counted, not traced.
+/// Every one of them sits on the changed line, and their one-letter names
+/// (`n`, `t`) each match thousands of relations across the project.
+pub const MINIFIED_LINE: usize = 1_000;
 
 /// Most relations listed per definition and section.
 const PER_SECTION: usize = 20;
@@ -254,8 +269,17 @@ pub(crate) fn diff_impact(
         if touched.is_empty() && removed.is_empty() {
             report.unmapped.push(file.path.clone());
         }
+        let minified = file.head_bytes.as_deref().is_some_and(|bytes| {
+            bytes
+                .split(|&b| b == b'\n')
+                .any(|line| line.len() > MINIFIED_LINE)
+        });
         for (symbol, changes) in touched {
-            report.affected.push(affected(index, symbol, changes)?);
+            if !minified && report.affected.len() < MAX_TRACED {
+                report.affected.push(affected(index, symbol, changes)?);
+            } else {
+                *report.untraced.entry(file.path.clone()).or_default() += 1;
+            }
         }
         report.removed.extend(removed);
     }

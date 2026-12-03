@@ -2884,11 +2884,12 @@ pub fn diff_impact(
     toon: bool,
 ) -> String {
     let head = diff.head.as_deref().unwrap_or("working tree");
+    let untraced: usize = report.untraced.values().sum();
     let mut out = format!(
         "Diff impact {}..{head}: {} file(s) changed, {} definition(s) changed, {} removed.\n",
         diff.base,
         diff.files.len(),
-        report.affected.len(),
+        report.affected.len() + untraced,
         report.removed.len()
     );
     if diff.files.is_empty() {
@@ -2907,6 +2908,19 @@ pub fn diff_impact(
         out.push_str(&format!(
             "No indexed definition covers the change in: {}\n",
             report.unmapped.join(", ")
+        ));
+    }
+    if untraced > 0 {
+        let files: Vec<String> = report
+            .untraced
+            .iter()
+            .map(|(path, count)| format!("{path} ({count})"))
+            .collect();
+        out.push_str(&format!(
+            "Not traced: {untraced} changed definition(s) in a minified file or past the first \
+             {}, so their callers and tests were not looked up: {}\n",
+            mct_index::MAX_TRACED,
+            files.join(", ")
         ));
     }
     let ranges = |changes: &[(u32, u32)]| {
