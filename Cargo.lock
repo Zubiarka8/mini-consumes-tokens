@@ -1724,6 +1724,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mct-lang-solidity"
+version = "0.3.2"
+dependencies = [
+ "mct-core",
+ "mct-tree-sitter",
+ "tree-sitter",
+ "tree-sitter-solidity",
+]
+
+[[package]]
 name = "mct-lang-swift"
 version = "0.3.2"
 dependencies = [
@@ -1785,6 +1795,7 @@ dependencies = [
  "mct-lang-python",
  "mct-lang-ruby",
  "mct-lang-rust",
+ "mct-lang-solidity",
  "mct-lang-swift",
  "mct-lang-xaml",
  "mct-lang-xml",
@@ -3400,6 +3411,16 @@ name = "tree-sitter-rust"
 version = "0.24.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "439e577dbe07423ec2582ac62c7531120dbfccfa6e5f92406f93dd271a120e45"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-solidity"
+version = "1.2.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4eacf8875b70879f0cb670c60b233ad0b68752d9e1474e6c3ef168eea8a90b25"
 dependencies = [
  "cc",
  "tree-sitter-language",

@@ -32,6 +32,7 @@ pub fn build_registry() -> LanguageRegistry {
     registry.register(Arc::new(mct_lang_swift::SwiftParser));
     registry.register(Arc::new(mct_lang_ruby::RubyParser));
     registry.register(Arc::new(mct_lang_dart::DartParser));
+    registry.register(Arc::new(mct_lang_solidity::SolidityParser));
     registry
 }
 
@@ -107,6 +108,7 @@ mod tests {
             ("swift", "swift"),
             ("rb", "ruby"),
             ("dart", "dart"),
+            ("sol", "solidity"),
             ("hpp", "cpp"),
             ("cs", "csharp"),
             ("css", "css"),

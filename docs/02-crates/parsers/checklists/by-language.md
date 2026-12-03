@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 23 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 24 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -42,6 +42,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Swift | 23 | 5 | 6 | 10 | 9 |
 | Ruby | 18 | 2 | 9 | 8 | 16 |
 | Dart | 22 | 2 | 10 | 7 | 12 |
+| Solidity | 23 | 2 | 8 | 7 | 13 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1439,6 +1440,83 @@ Done 22 · Partial 2 · Not done 10 · Not verified 7 · Not applicable 12
 - — TY14 Singleton / companion object: Dart has no singleton or companion declaration
 - — DA07 Macro / preprocessor define: Dart has no macros or preprocessor
 - — RE09 Struct / type embedding: Dart has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Solidity (`solidity`)
+
+Done 23 · Partial 2 · Not done 8 · Not verified 7 · Not applicable 13
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: free `function` at file scope
+- [ ] FN02 Nested function: Solidity has no nested functions
+- [x] FN04 Method: functions and modifiers of a contract, interface or library are `method`s
+- [x] FN05 Constructor: `constructor` is a `method` named `constructor`; `receive` and `fallback` likewise
+- [x] FN08 Abstract / pure virtual method: an interface function without a body is a `method`
+- [x] FN10 Overloads kept apart: overloads are separate rows with the same name and parent
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `contract`
+- [x] TY02 Abstract class: `abstract contract` is a `class`
+- [x] TY03 Struct: `struct`, with its members as `field`s
+- [x] TY05 Interface / protocol: `interface` as `interface`
+- [x] TY06 Interface members: interface functions are `method`s of the interface
+- [x] TY07 Trait / mixin: `library` as `module`, with its functions as members
+- [x] TY08 Enum: `enum`
+- [x] TY09 Enum members: enum values as `constant` of the enum
+- [x] TY11 Nested / inner class: a struct or enum declared in a contract has the contract as parent
+- [x] TY15 Type alias: `type T is uint256` as `type_alias`
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: state variables as `field` of the contract
+- [x] DA03 Constant (module or global): `constant` and `immutable` state variables and file-level `constant`s as `constant`
+- [ ] DA05 Local variable: local variables are not symbols
+- [ ] DA06 Parameter: parameters are not symbols
+**Relations**
+
+- [x] RE01 Calls: `f(x)`, `a.f(x)` and header modifiers call their name
+- [x] RE02 Constructor call: `new T(…)` calls `T`
+- [~] RE03 Super / base constructor call: a base constructor invoked in the constructor header (`Base(o)`) is a call; `super.f()` calls `f`
+- [x] RE04 Imports: `import` gives `imports` with the path, quotes removed
+- [x] RE05 Class extends class: `contract A is B` gives `extends B`
+- [~] RE06 Implements interface / trait: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
+- [x] RE07 Interface extends interface / supertrait: `interface I is J` gives `extends J`
+- [ ] RE08 Decorator / annotation / attribute: `override`, `virtual` and `using for` are not recorded
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: no manifest the index reads (`foundry.toml`, `hardhat.config`)
+
+**Not applicable:**
+
+- — FN03 Lambda or closure assigned to a name: Solidity has no closures
+- — FN06 Destructor / finalizer: Solidity has no destructors
+- — FN07 Operator overload: Solidity has no operator overloading except `using for` operator bindings
+- — FN09 Property accessors (get/set): Solidity has no accessor pairs; a `public` state variable is a field
+- — TY04 Union: Solidity has no unions
+- — TY10 Record / data class: Solidity has no record or data class
+- — TY12 Anonymous class: Solidity has no anonymous contract
+- — TY13 Partial class: Solidity has no partial contract
+- — TY14 Singleton / companion object: Solidity has no singleton declaration
+- — DA02 Constructor-promoted field: Solidity has no constructor-promoted fields
+- — DA04 Global / module-level variable: Solidity has no module-level mutable variables
+- — DA07 Macro / preprocessor define: Solidity has no macros
+- — RE09 Struct / type embedding: Solidity has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 
