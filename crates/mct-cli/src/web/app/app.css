@@ -139,6 +139,12 @@ a {
 }
 a:hover {
   text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Browser-drawn surfaces follow the theme instead of the platform default. */
+html {
+  scrollbar-color: var(--control-border) transparent;
+  caret-color: var(--primary-ink);
 }
 code,
 pre,
@@ -189,6 +195,10 @@ textarea {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  /* A frozen spinner reads as a hung page: keep it turning, slowly. */
+  .spinner {
+    animation: spin 2.4s linear infinite !important;
   }
 }
 
@@ -657,7 +667,9 @@ mark {
   border-color: var(--text-3);
 }
 .btn:disabled,
-.btn[aria-disabled="true"] {
+.btn[aria-disabled="true"],
+.icon-btn:disabled,
+.seg button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1535,7 +1547,7 @@ table.t {
   border-color: var(--primary);
 }
 .pager button:disabled {
-  opacity: 0.4;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 .pager .pager-clear {
