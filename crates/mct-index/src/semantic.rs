@@ -25,8 +25,8 @@ use rusqlite::Connection;
 
 use crate::queries::{push_scope, symbol_hit, BoundValues, ResolvedScope, SymbolHit};
 use crate::search::{
-    exact_phrase, phrase_tier, qualified_parts, search_php_qualified, search_phrase,
-    search_symbols_with, split_identifier, LexicalOptions,
+    exact_phrase, phrase_tier, qualified_first, qualified_parts, search_php_qualified,
+    search_phrase, search_symbols_with, split_identifier, LexicalOptions,
 };
 use crate::{IndexError, Result};
 
@@ -847,7 +847,8 @@ pub fn hybrid_search(
                 synonyms: true,
                 qualified: true,
             };
-            search_symbols_with(conn, query, scope, options)?
+            let hits = search_symbols_with(conn, query, scope, options)?;
+            qualified_first(conn, query, scope, hits)?
         }
     };
     let semantic = match semantic {

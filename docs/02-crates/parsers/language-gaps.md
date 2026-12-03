@@ -233,27 +233,29 @@ Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 
 | Language | Import resolution evidence | Prose literals | Symbol aliases | Duplicate analysis (token source) | Dependency manifest | Framework module |
 |---|---|---|---|---|---|---|
-| Rust | ⚠️ | ✅ | ❌ | ✅ | ✅ `Cargo.toml` | ❌ |
-| Python | ⚠️ | ✅ | ❌ | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask and other libraries (tests only) |
-| JavaScript / TypeScript | ⚠️ | ✅ | ❌ | ✅ | ✅ `package.json` | ⚠️ React, Vue, Angular, jQuery (tests only) |
-| Java | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Kotlin | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| C# | ⚠️ | ✅ | ❌ | ✅ | ✅ `*.csproj` | ❌ |
-| C | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| C++ | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Go | ⚠️ | ✅ | ❌ | ✅ | ✅ `go.mod` | ❌ |
+| Rust | ⚠️ | ✅ | ✅ module path (`crate::billing::Invoice`) | ✅ | ✅ `Cargo.toml` | ❌ |
+| Python | ⚠️ | ✅ | ✅ dotted module path (`shop.models.Order`) | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask and other libraries (tests only) |
+| JavaScript / TypeScript | ⚠️ | ✅ | — (a module is its file; imports bind names) | ✅ | ✅ `package.json` | ⚠️ React, Vue, Angular, jQuery (tests only) |
+| Java | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
+| Kotlin | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
+| C# | ⚠️ | ✅ | ✅ namespace-qualified | ✅ | ✅ `*.csproj` | ❌ |
+| C | ⚠️ | ❌ | — (no namespaces) | ✅ | ❌ | ❌ |
+| C++ | ⚠️ | ✅ | ✅ namespace-qualified (`a::b::C`) | ✅ | ❌ | ❌ |
+| Go | ⚠️ | ✅ | ✅ package-qualified (`billing.Invoice`) | ✅ | ✅ `go.mod` | ❌ |
 | PHP | ⚠️ | ✅ | ✅ | ✅ | ✅ `composer.json` | ⚠️ Laravel (tests only) |
-| Objective-C | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Swift | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Lua | ⚠️ | ✅ | ❌ | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
+| Objective-C | ⚠️ | ❌ | — (no namespaces) | ✅ | ❌ | ❌ |
+| Swift | ⚠️ | ❌ | ✅ type-qualified (`Invoice.Line`) | ✅ | ❌ | ❌ |
+| Lua | ⚠️ | ✅ | — (no namespaces; a module is a returned table) | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
 | GDScript | ⚠️ | ✅ | ✅ | ✅ | ✅ `project.godot` (editor plugins) | — |
-| Bash | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
-| PowerShell | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
+| Bash | ⚠️ | ✅ | — (no namespaces) | ✅ | — | ❌ |
+| PowerShell | ⚠️ | ✅ | — (a module scope is not written in source) | ✅ | — | ❌ |
 | HTML | ✅ | ❌ | ❌ | ❌ | — | — |
 | CSS | ⚠️ | ❌ | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
 | XML | — | ❌ | ❌ | ❌ | — | — |
 | XAML | ⚠️ | ❌ | ❌ | ❌ | — | — |
 | Markdown | ✅ | ✅ | ✅ | ❌ | — | — |
+
+A symbol alias is another name a declaration answers to. PHP records the namespace-qualified name (`\App\Models\User`), GDScript the file name of a `class_name` class, Markdown the `aliases:` of a note. Rust, Python, Java, Kotlin, C#, C++, Go and Swift record the qualified name ([ADR-055](../../01-architecture/adrs/055-qualified-name-aliases.md)): the enclosing namespaces (a package, a namespace, a Rust or Python module path from the file's place), then the enclosing types, joined by `.`. A method declared outside its type's body (a Go receiver, a Rust `impl`, a Swift extension) is qualified through its type. A declaration inside a function has none. `search_symbols` and `hybrid_search` rank the declarations that answer to a qualified query (`com.acme.Order`, `crate::billing::Invoice`, or a trailing part such as `models.Order`) first. The languages marked — have no namespace written in source.
 
 Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift, PHP, Bash, PowerShell and GDScript have a token source, so `mct-cli duplicates` reports every other language as unsupported.
 

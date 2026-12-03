@@ -60,7 +60,11 @@ impl LanguageParser for SwiftParser {
             },
             0,
         );
-        Ok(walker.out.finish())
+        let mut parsed = walker.out.finish();
+        // Swift has no namespace in source: a nested type or a member
+        // answers to `Outer.Inner.member`.
+        mct_core::add_qualified_aliases(&mut parsed, "");
+        Ok(parsed)
     }
 }
 
