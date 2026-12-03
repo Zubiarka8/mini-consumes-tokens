@@ -308,6 +308,8 @@ const es = {
     "Decisiones registradas por día. MCT no guarda análisis anteriores, por eso no hay serie histórica de hallazgos.",
   "dash.noHistoryTitle": "Sin decisiones de revisión todavía",
   "dash.noHistory": "Cuando confirmes, descartes o resuelvas hallazgos aparecerán aquí.",
+  "dash.startDuplicates": "Revisar código duplicado",
+  "dash.startDead": "Revisar código sin uso",
   "dash.noRecentTitle": "Sin actividad en este rango",
   "dash.noRecent": "No hay decisiones en los últimos {n} días.",
   "dash.reviewState": "Estado de revisión",

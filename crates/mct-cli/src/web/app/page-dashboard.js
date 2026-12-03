@@ -26,10 +26,31 @@ const LINE_SERIES = [
   ["dismissed", "state.dismissed", "var(--text-3)"],
 ];
 
+/** A first visit has nothing to chart yet: point at the findings waiting for a first decision. */
+function firstReviewActions(summary) {
+  const actions = [];
+  if (summary.duplicates.groups > 0)
+    actions.push(h("a", { class: "btn primary", href: hrefTo("duplicados", "") }, t("dash.startDuplicates")));
+  if (summary.deadCode.candidates > 0)
+    actions.push(
+      h(
+        "a",
+        { class: actions.length ? "btn" : "btn primary", href: hrefTo("codigo-muerto", "") },
+        t("dash.startDead"),
+      ),
+    );
+  return actions;
+}
+
 function activityChart(summary, range) {
   const events = summary.reviewActivity;
   if (!events.length)
-    return emptyState({ iconName: "chart", title: t("dash.noHistoryTitle"), text: t("dash.noHistory") });
+    return emptyState({
+      iconName: "chart",
+      title: t("dash.noHistoryTitle"),
+      text: t("dash.noHistory"),
+      actions: firstReviewActions(summary),
+    });
   const end = Math.floor(Date.now() / 1000 / DAY) * DAY;
   const days = Array.from({ length: range }, (_, i) => end - (range - 1 - i) * DAY);
   const byDay = new Map(events.map((e) => [e.day, e.counts]));
