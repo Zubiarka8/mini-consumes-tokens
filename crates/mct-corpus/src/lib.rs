@@ -35,7 +35,7 @@
 // over untrusted repo content outside a test.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -188,13 +188,24 @@ pub fn assert_overload_calls(index: &Index, caller: &str, target: &str, count: u
     );
 }
 
-/// Function-local assignments must not become top-level variable symbols.
+/// Function-local assignments must not become top-level variable symbols:
+/// every `Variable` is a local, parented to a function or method.
 pub fn assert_no_variables(parsed: &ParsedFile) {
+    let callables: HashSet<&str> = parsed
+        .symbols
+        .iter()
+        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+        .map(|s| s.name.as_str())
+        .collect();
     assert!(
         parsed
             .symbols
             .iter()
-            .all(|symbol| symbol.kind != SymbolKind::Variable),
+            .all(|symbol| symbol.kind != SymbolKind::Variable
+                || symbol
+                    .parent
+                    .as_deref()
+                    .is_some_and(|p| callables.contains(p))),
         "function-local assignment must not become a top-level Variable symbol"
     );
 }
@@ -326,6 +337,33 @@ pub fn parse_source(
             contents: src.to_string(),
         })
         .unwrap_or_else(|_| panic!("valid {language} source should parse"))
+}
+
+/// The local variables `src` declares, as `(name, function)` in symbol
+/// order: each `Variable` whose parent is a function or method of the file.
+/// For a language crate's `tests/local_variables.rs`.
+pub fn local_variables(
+    parser: &dyn LanguageParser,
+    relative_path: &str,
+    language: &str,
+    src: &str,
+) -> Vec<(String, String)> {
+    let parsed = parse_source(parser, relative_path, language, src);
+    let callables: HashSet<&str> = parsed
+        .symbols
+        .iter()
+        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+        .map(|s| s.name.as_str())
+        .collect();
+    parsed
+        .symbols
+        .iter()
+        .filter(|s| s.kind == SymbolKind::Variable)
+        .filter_map(|s| {
+            let parent = s.parent.as_deref().filter(|p| callables.contains(p))?;
+            Some((s.name.clone(), parent.to_string()))
+        })
+        .collect()
 }
 
 /// Indexes the fixture project at `root` in memory with only `parser`
@@ -953,6 +991,30 @@ impl Corpus {
             .flat_map(|f| f.parsed.symbols.iter().map(move |s| (f.path.as_str(), s)))
             .filter(|(_, s)| s.name == name)
             .collect()
+    }
+
+    /// Asserts that `name` is a local: some `variable` has that name, and
+    /// every one has a function or method of its file as parent. A field or
+    /// type of the same name is not checked.
+    pub fn assert_local(&self, name: &str) {
+        let variables: Vec<_> = self
+            .symbols_named(name)
+            .into_iter()
+            .filter(|(_, s)| s.kind == SymbolKind::Variable)
+            .collect();
+        assert!(!variables.is_empty(), "{name} is not indexed as a variable");
+        for (path, s) in variables {
+            let file = self.files.iter().find(|f| f.path == path).unwrap();
+            let in_callable = file.parsed.symbols.iter().any(|p| {
+                matches!(p.kind, SymbolKind::Function | SymbolKind::Method)
+                    && s.parent.as_deref() == Some(p.name.as_str())
+            });
+            assert!(
+                in_callable,
+                "{name} in {path} is a variable of {:?}, not a local",
+                s.parent
+            );
+        }
     }
 
     /// Relations whose target *name* is also defined in another corpus

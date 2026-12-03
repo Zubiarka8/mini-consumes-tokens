@@ -65,6 +65,13 @@ fn a_file_level_declaration_is_a_parentless_symbol() {
             ("count".to_string(), SymbolKind::Variable, None, 7),
             ("low".to_string(), SymbolKind::Variable, None, 8),
             ("high".to_string(), SymbolKind::Variable, None, 8),
+            // A function's local has the function as parent.
+            (
+                "local".to_string(),
+                SymbolKind::Variable,
+                Some("f".to_string()),
+                11
+            ),
             (
                 "size".to_string(),
                 SymbolKind::Field,

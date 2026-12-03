@@ -1,4 +1,4 @@
-# language=csharp files=6 symbols=478 relations=1180 name_matched_across_files=268
+# language=csharp files=6 symbols=598 relations=1180 name_matched_across_files=269
 
 == Warehouse/Errors.cs (379 lines)
 S 1-379 module Errors
@@ -28,6 +28,7 @@ S 58-58 field WarehouseException::Code
 S 60-60 field WarehouseException::Context
 S 62-66 method WarehouseException::With
 S 68-76 method WarehouseException::Describe
+S 70-70 variable Describe::parts
 S 78-78 method WarehouseException::ToString
 S 81-96 class Warehouse.Errors::NotFoundException
 S 84-89 method NotFoundException::NotFoundException
@@ -41,6 +42,7 @@ S 109-112 method ValidationException::ValidationException
 S 114-114 field ValidationException::Errors
 S 116-116 field ValidationException::Code
 S 118-122 method ValidationException::Describe
+S 120-120 variable Describe::head
 S 125-136 class Warehouse.Errors::OutOfStockException
 S 127-131 method OutOfStockException::OutOfStockException
 S 133-133 field OutOfStockException::Shortfall
@@ -88,10 +90,14 @@ S 275-275 field Entry::Severity
 S 277-277 method Entry::Render
 S 280-290 class ErrorCatalog::Http
 S 282-289 method Http::StatusFor
+S 287-287 variable StatusFor::c
 S 292-305 method ErrorCatalog::Build
+S 294-294 variable Build::entries
 S 295-296 function Build::Add
 S 307-314 method ErrorCatalog::Explain
+S 309-309 variable Explain::entry
 S 316-321 method ErrorCatalog::SeverityOf
+S 318-318 variable SeverityOf::code
 S 325-378 class Warehouse.Errors::RateLimiter
 S 327-327 field RateLimiter::_gate
 S 328-328 field RateLimiter::_capacity
@@ -102,6 +108,8 @@ S 333-339 method RateLimiter::RateLimiter
 S 341-353 method RateLimiter::TryAcquire
 S 355-361 method RateLimiter::Acquire
 S 363-369 method RateLimiter::Refill
+S 365-365 variable Refill::now
+S 366-366 variable Refill::earned
 S 371-377 class RateLimiter::QuotaExceededException
 S 373-374 method QuotaExceededException::QuotaExceededException
 S 376-376 field QuotaExceededException::Code
@@ -154,7 +162,7 @@ R 185:20 calls Result::Bind -> next
 R 185:49 calls Result::Bind -> Fail
 R 189:63 calls Result::operator Result -> Ok
 R 204:14 references Guard::NotBlank -> CallerArgumentExpressionAttribute
-R 204:46 references Guard::NotBlank -> value
+R 204:46 references Guard::NotBlank -> value (name-matched: Warehouse/Program.cs)
 R 206:24 calls Guard::NotBlank -> IsNullOrWhiteSpace
 R 208:27 calls Guard::NotBlank -> ValidationException
 R 210:26 calls Guard::NotBlank -> Trim
@@ -265,6 +273,7 @@ S 27-27 constant OrderStatus::Shipped
 S 28-28 constant OrderStatus::Cancelled
 S 32-67 struct Warehouse.Models::Sku
 S 34-42 method Sku::Sku
+S 36-36 variable Sku::text
 S 44-44 field Sku::Value
 S 46-46 field Sku::Family
 S 48-49 method Sku::IsValid
@@ -279,6 +288,7 @@ S 72-72 field Price::Zero
 S 74-74 method Price::Validated
 S 76-80 method Price::operator +
 S 82-82 method Price::operator *
+S 82-82 variable operator *::quantity
 S 84-84 method Price::operator >
 S 86-86 method Price::operator <
 S 88-92 method Price::Compare
@@ -300,6 +310,7 @@ S 139-139 field Entity::CreatedAt
 S 141-141 field Entity::UpdatedAt
 S 143-147 method Entity::Bump
 S 149-150 method Entity::Equals
+S 150-150 variable Equals::other
 S 152-152 method Entity::GetHashCode
 S 156-202 class Warehouse.Models::Product
 S 158-158 field Product::_tags
@@ -312,12 +323,14 @@ S 176-176 field Product::Discontinued
 S 178-183 method Product::Rename
 S 185-190 method Product::Reprice
 S 192-199 method Product::Tag
+S 194-194 variable Tag::tag
 S 201-201 method Product::Discontinue
 S 205-225 class Warehouse.Models::Location
 S 205-205 field Location::Aisle
 S 205-205 field Location::Rack
 S 205-205 field Location::Shelf
 S 207-215 method Location::Parse
+S 209-209 variable Parse::parts
 S 217-219 method Location::CompareTo
 S 221-222 method Location::Distance
 S 224-224 method Location::ToString
@@ -345,11 +358,14 @@ S 291-291 field Order::this
 S 293-293 field Order::Count
 S 295-295 field Order::Total
 S 297-313 method Order::Add
+S 304-304 variable Add::existing
 S 315-315 method Order::GetEnumerator
 S 317-317 method Order::GetEnumerator
 S 320-352 class Warehouse.Models::Order
 S 322-327 field Order::Transitions
 S 329-338 method Order::MoveTo
+S 331-331 variable MoveTo::allowed
+S 331-331 variable MoveTo::targets
 S 340-346 method Order::EnsureStatus
 S 348-351 method Order::~Order
 S 355-355 type_alias Warehouse.Models::StockChanged
@@ -358,6 +374,7 @@ S 360-391 class Warehouse.Models::ModelExtensions
 S 362-363 method ModelExtensions::TotalAvailable
 S 365-372 method ModelExtensions::Nearest
 S 374-382 method ModelExtensions::Project
+S 378-378 variable Project::item
 S 384-390 method ModelExtensions::Describe
 R 5:1 imports Models -> System
 R 5:1 imports Models -> System
@@ -563,7 +580,14 @@ R 384:40 references ModelExtensions::Describe -> Product
 
 == Warehouse/Program.cs (302 lines)
 S 1-302 module Program
+S 15-15 variable cancel
+S 22-22 variable host
+S 23-23 variable registry
+S 24-24 variable exitCode
 S 27-56 function RunAsync
+S 34-34 variable RunAsync::command
+S 43-43 variable RunAsync::options
+S 46-46 variable RunAsync::error
 S 58-65 function PrintUsage
 S 67-302 module Warehouse.Cli
 S 70-82 class Warehouse.Cli::CommandAttribute
@@ -575,9 +599,15 @@ S 87-87 field Options::_named
 S 88-88 field Options::_positional
 S 90-90 field Options::Positional
 S 92-121 method Options::Parse
+S 94-94 variable Parse::options
+S 95-95 variable Parse::pending
+S 96-96 variable Parse::word
 S 123-124 method Options::Required
+S 124-124 variable Required::value
 S 126-126 method Options::Get
 S 128-135 method Options::Int
+S 130-130 variable Int::raw
+S 134-134 variable Int::value
 S 137-137 method Options::Flag
 S 141-157 class Warehouse.Cli::Command
 S 143-143 method Command::Command
@@ -590,18 +620,35 @@ S 156-156 method Command::Say
 S 159-183 class Warehouse.Cli::ReceiveCommand
 S 162-165 method ReceiveCommand::ReceiveCommand
 S 167-182 method ReceiveCommand::RunAsync
+S 169-169 variable RunAsync::result
+S 174-174 variable RunAsync::ok
+S 174-174 variable RunAsync::line
+S 174-174 variable RunAsync::error
 S 185-217 class Warehouse.Cli::OrderCommand
 S 188-191 method OrderCommand::OrderCommand
 S 193-209 method OrderCommand::RunAsync
+S 195-195 variable RunAsync::lines
+S 196-196 variable RunAsync::order
+S 197-197 variable RunAsync::placed
 S 211-216 method OrderCommand::ParseLine
+S 213-213 variable ParseLine::parts
+S 214-214 variable ParseLine::quantity
+S 214-214 variable ParseLine::q
 S 219-229 class Warehouse.Cli::CancelCommand
 S 222-228 method CancelCommand::RunAsync
+S 224-224 variable RunAsync::id
+S 225-225 variable RunAsync::cancelled
 S 231-258 class Warehouse.Cli::ReportCommand
 S 234-237 method ReportCommand::ReportCommand
 S 239-257 method ReportCommand::RunAsync
+S 242-242 variable RunAsync::format
+S 243-243 variable RunAsync::which
+S 244-244 variable RunAsync::output
 S 260-277 class Warehouse.Cli::TagsCommand
 S 263-266 method TagsCommand::TagsCommand
 S 268-276 method TagsCommand::RunAsync
+S 270-270 variable RunAsync::products
+S 271-271 variable RunAsync::product
 S 280-301 class Warehouse.Cli::CommandRegistry
 S 282-282 field CommandRegistry::_commands
 S 284-289 method CommandRegistry::Default
@@ -837,6 +884,8 @@ S 61-61 field Report::Title
 S 63-63 field Report::Headers
 S 65-65 method Report::Rows
 S 67-74 method Report::RenderWith
+S 69-69 variable RenderWith::writer
+S 70-70 variable RenderWith::rows
 S 76-76 method Report::ToString
 S 79-103 class Warehouse.Reporting::InventoryReport
 S 81-81 field InventoryReport::_products
@@ -844,6 +893,8 @@ S 82-82 field InventoryReport::_counts
 S 84-89 method InventoryReport::InventoryReport
 S 91-91 field InventoryReport::Headers
 S 93-100 method InventoryReport::Rows
+S 95-95 variable Rows::product
+S 97-97 variable Rows::quantity
 S 102-102 method InventoryReport::GrandTotal
 S 105-118 class Warehouse.Reporting::BacklogReport
 S 107-107 field BacklogReport::_orders
@@ -856,12 +907,19 @@ S 125-125 field Renderers::Text
 S 127-127 field Renderers::Csv
 S 129-133 method Renderers::Register
 S 135-136 method Renderers::Get
+S 136-136 variable Get::renderer
 S 138-138 field Renderers::Names
 S 140-176 class Renderers::TextRenderer
 S 142-142 field TextRenderer::Name
 S 144-162 method TextRenderer::Render
+S 146-146 variable Render::widths
+S 151-151 variable Render::row
 S 157-161 function Render::WriteRow
+S 159-159 variable WriteRow::padded
 S 164-175 method TextRenderer::Widths
+S 166-166 variable Widths::widths
+S 167-167 variable Widths::row
+S 169-169 variable Widths::i
 S 178-194 class Renderers::CsvRenderer
 S 180-180 field CsvRenderer::_separator
 S 182-182 method CsvRenderer::CsvRenderer
@@ -872,6 +930,7 @@ S 198-236 class Warehouse.Reporting::Layout
 S 200-201 method Layout::Pad
 S 203-204 method Layout::IsNumeric
 S 206-210 method Layout::Quote
+S 208-208 variable Quote::needs
 S 212-213 method Layout::Truncate
 S 215-235 class Layout::Style
 S 217-217 field Style::MaxWidth
@@ -885,16 +944,29 @@ S 231-231 field Palette::Reset
 S 233-233 method Palette::Emphasize
 S 239-291 class Warehouse.Reporting::ReportBuilder
 S 241-246 method ReportBuilder::InventoryAsync
+S 243-243 variable InventoryAsync::products
+S 244-244 variable InventoryAsync::counts
 S 248-252 method ReportBuilder::BacklogAsync
+S 250-250 variable BacklogAsync::open
 S 254-270 method ReportBuilder::Errors
+S 256-256 variable Errors::builder
+S 257-257 variable Errors::grouped
+S 260-260 variable Errors::group
+S 262-262 variable Errors::status
+S 264-264 variable Errors::error
 S 272-277 method ReportBuilder::Render
+S 275-275 variable Render::renderer
 S 279-290 method ReportBuilder::Checksum
+S 283-283 variable Checksum::hash
+S 284-284 variable Checksum::ch
 S 294-318 struct Warehouse.Reporting::Summary
 S 296-301 method Summary::Summary
 S 303-303 field Summary::Products
 S 305-305 field Summary::OpenOrders
 S 307-307 field Summary::StockValue
 S 309-314 method Summary::ComputeAsync
+S 311-311 variable ComputeAsync::inventory
+S 312-312 variable ComputeAsync::open
 S 316-317 method Summary::operator string
 R 5:1 imports Reports -> System
 R 5:1 imports Reports -> System
@@ -1111,6 +1183,7 @@ S 42-55 interface Warehouse.Data::IReadRepository
 S 46-46 method IReadRepository::FindAsync
 S 48-48 method IReadRepository::ListAsync
 S 50-54 method IReadRepository::GetAsync
+S 52-52 variable GetAsync::found
 S 58-67 interface Warehouse.Data::IRepository
 S 62-62 field IRepository::Changed
 S 64-64 method IRepository::SaveAsync
@@ -1124,14 +1197,20 @@ S 79-79 field InMemoryRepository::_disposed
 S 81-84 method InMemoryRepository::InMemoryRepository
 S 86-89 method InMemoryRepository::InMemoryRepository
 S 91-98 method InMemoryRepository::InMemoryRepository
+S 94-94 variable InMemoryRepository::entity
 S 100-100 field InMemoryRepository::Instances
 S 102-102 field InMemoryRepository::Count
 S 104-104 field InMemoryRepository::this
 S 106-110 field InMemoryRepository::Changed
 S 112-116 method InMemoryRepository::FindAsync
+S 115-115 variable FindAsync::entity
 S 118-123 method InMemoryRepository::ListAsync
+S 121-121 variable ListAsync::result
 S 125-141 method InMemoryRepository::SaveAsync
+S 128-128 variable SaveAsync::kind
+S 130-130 variable SaveAsync::current
 S 143-152 method InMemoryRepository::RemoveAsync
+S 146-146 variable RemoveAsync::removed
 S 154-157 method InMemoryRepository::OnChanged
 S 159-170 method InMemoryRepository::Read
 S 172-184 method InMemoryRepository::Write
@@ -1140,16 +1219,20 @@ S 198-264 module Warehouse.Data::Specialized
 S 201-219 class Specialized::ProductRepository
 S 203-206 method ProductRepository::ProductRepository
 S 208-212 method ProductRepository::ByTagAsync
+S 210-210 variable ByTagAsync::all
 S 214-218 method ProductRepository::ByFamilyAsync
+S 216-216 variable ByFamilyAsync::all
 S 222-247 class Specialized::StockRepository
 S 224-227 method StockRepository::StockRepository
 S 229-232 method StockRepository::ForSkuAsync
 S 234-238 method StockRepository::AvailableAsync
+S 236-236 variable AvailableAsync::lines
 S 240-244 method StockRepository::OnChanged
 S 246-246 field StockRepository::LastChanged
 S 250-263 class Specialized::OrderRepository
 S 252-253 method OrderRepository::OpenAsync
 S 255-262 method OrderRepository::StreamAsync
+S 257-257 variable StreamAsync::order
 S 267-313 class Warehouse.Data::UnitOfWork
 S 269-269 field UnitOfWork::_pending
 S 270-270 field UnitOfWork::_limiter
@@ -1158,11 +1241,18 @@ S 273-273 method UnitOfWork::UnitOfWork
 S 275-275 field UnitOfWork::Pending
 S 277-277 field UnitOfWork::Commits
 S 279-286 method UnitOfWork::Save
+S 283-283 variable Save::expected
 S 288-294 method UnitOfWork::Remove
 S 296-306 method UnitOfWork::CommitAsync
+S 299-299 variable CommitAsync::batch
+S 301-301 variable CommitAsync::step
 S 308-312 method UnitOfWork::DisposeAsync
 S 316-335 class Warehouse.Data::Seed
 S 318-334 method Seed::Demo
+S 320-320 variable Demo::products
+S 327-327 variable Demo::stock
+S 328-328 variable Demo::product
+S 330-330 variable Demo::line
 R 5:1 imports Repository -> System.Threading.Tasks
 R 5:1 imports Repository -> Tasks
 R 7:1 imports Repository -> System
@@ -1409,9 +1499,20 @@ S 68-74 method InventoryService::InventoryService
 S 76-76 field InventoryService::StockChanged
 S 78-78 field InventoryService::LowStockThreshold
 S 80-100 method InventoryService::ReceiveAsync
+S 84-84 variable ReceiveAsync::sku
+S 86-86 variable ReceiveAsync::location
+S 87-87 variable ReceiveAsync::line
+S 88-88 variable ReceiveAsync::before
+S 89-89 variable ReceiveAsync::expected
+S 95-95 variable ReceiveAsync::error
 S 102-112 method InventoryService::MoveAsync
+S 104-104 variable MoveAsync::source
+S 107-107 variable MoveAsync::target
 S 114-123 method InventoryService::CountAsync
+S 116-116 variable CountAsync::lines
+S 117-117 variable CountAsync::totals
 S 125-132 method InventoryService::LowStockCheck
+S 127-127 variable LowStockCheck::available
 S 136-269 class Warehouse.Services::OrderService
 S 138-138 field OrderService::_orders
 S 139-139 field OrderService::_inventory
@@ -1422,11 +1523,30 @@ S 143-143 field OrderService::_clock
 S 145-155 method OrderService::OrderService
 S 157-157 field OrderService::PickingDeadline
 S 159-176 method OrderService::DraftAsync
+S 161-161 variable DraftAsync::errors
+S 162-162 variable DraftAsync::order
+S 165-165 variable DraftAsync::sku
+S 170-170 variable DraftAsync::product
 S 178-211 method OrderService::PlaceAsync
+S 180-180 variable PlaceAsync::order
+S 181-181 variable PlaceAsync::reserved
+S 184-184 variable PlaceAsync::line
+S 186-186 variable PlaceAsync::candidates
+S 187-187 variable PlaceAsync::bin
+S 197-197 variable PlaceAsync::error
 S 203-210 function PlaceAsync::Rollback
 S 213-230 method OrderService::PickAsync
+S 215-215 variable PickAsync::order
+S 216-216 variable PickAsync::started
+S 218-218 variable PickAsync::watch
+S 219-219 variable PickAsync::line
 S 232-246 method OrderService::PickLineAsync
+S 234-234 variable PickLineAsync::bins
+S 235-235 variable PickLineAsync::remaining
+S 236-236 variable PickLineAsync::bin
+S 238-238 variable PickLineAsync::take
 S 248-266 method OrderService::CancelAsync
+S 250-250 variable CancelAsync::order
 S 268-268 method OrderService::SnapshotAsync
 S 272-313 class Warehouse.Services::ServiceHost
 S 274-282 method ServiceHost::ServiceHost

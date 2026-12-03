@@ -93,13 +93,12 @@ fn top_level_assignments_are_variables_and_locals_are_not() {
     lines("lib/log.sh", "__TIMERS", Variable);
     // Assigned in both branches of a top-level `if`: two definitions.
     assert_eq!(c.symbols_named("C_RED").len(), 2);
-    // `local`/function-scoped assignments are not symbols.
-    for local in ["level", "attempts", "archive", "DRY_RUN_FLAG"] {
-        assert!(
-            c.symbols_named(local).is_empty(),
-            "{local} is function-local and should not be a symbol"
-        );
+    // `local` declarations are variables of their function, not globals.
+    for local in ["level", "attempts", "archive"] {
+        c.assert_local(local);
     }
+    // A plain assignment in a function is not a declaration.
+    assert!(c.symbols_named("DRY_RUN_FLAG").is_empty());
     // A command's prefix assignment (`LC_ALL=C TZ=UTC main "$@"`) only sets
     // that command's environment.
     assert!(c.symbols_named("LC_ALL").is_empty());

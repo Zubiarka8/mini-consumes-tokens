@@ -63,18 +63,10 @@ fn macros_globals_and_prototypes_are_extracted() {
 }
 
 #[test]
-fn locals_and_parameters_are_not_symbols() {
-    for f in &corpus().files {
-        for local in ["found", "mask", "number", "written", "opts", "store"] {
-            assert!(
-                !f.parsed
-                    .symbols
-                    .iter()
-                    .any(|s| s.name == local && s.kind == SymbolKind::Variable),
-                "{local} in {} is a local",
-                f.path
-            );
-        }
+fn locals_are_variables_of_their_function() {
+    let c = corpus();
+    for local in ["found", "mask", "number", "written", "opts", "store"] {
+        c.assert_local(local);
     }
 }
 

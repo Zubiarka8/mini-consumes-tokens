@@ -59,6 +59,8 @@ fn a_package_func_value_is_a_function() {
             (SymbolKind::Variable, "typed"),
             (SymbolKind::Function, "clock"),
             (SymbolKind::Function, "render"),
+            // A func literal bound inside a func is a local variable.
+            (SymbolKind::Variable, "local"),
         ]
     );
     let signature = |name: &str| {

@@ -35,6 +35,7 @@ use tree_sitter::{Node, Parser};
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod tokens;
 
 pub use tokens::BashTokenSource;
@@ -393,6 +394,15 @@ impl<'a> Walker<'a> {
                 self.details
                     .push(details::function_detail(node, id, self.source));
                 if let Some(body) = node.child_by_field_name("body") {
+                    mct_tree_sitter::push_locals(
+                        &mut self.symbols,
+                        &mut self.next_id,
+                        body,
+                        self.source,
+                        &locals::GRAMMAR,
+                        id,
+                        &Default::default(),
+                    );
                     self.visit_children(body, id, &name, module_id, depth + 1);
                 }
             }

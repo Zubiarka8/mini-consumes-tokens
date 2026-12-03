@@ -1,4 +1,4 @@
-symbols[24]{file,name,kind,parent}:
+symbols[27]{file,name,kind,parent}:
   Coverage.m,Coverage,module,
   Coverage.m,gCounter,variable,
   Coverage.m,kGreeting,variable,
@@ -23,6 +23,9 @@ symbols[24]{file,name,kind,parent}:
   Coverage.m,MoodHappy,constant,Mood
   Coverage.m,Trait,enum,
   Coverage.m,TraitLoyal,constant,Trait
+  Coverage.m,sum,variable,AddNumbers
+  Coverage.m,line,variable,describe
+  Coverage.m,i,variable,fetch:times:
 relations[13]{file,from,kind,to}:
   Coverage.m,Coverage,imports,Foundation/Foundation.h
   Coverage.m,Coverage,imports,Coverage.h
@@ -46,8 +49,5 @@ details[8]{file,name,params,returns}:
   Coverage.m,fetch:times:,item|times,void
   Coverage.m,groom,,void
   Coverage.m,speak,,NSString *
-absent[4]{file,name}:
-  Coverage.m,sum
-  Coverage.m,line
-  Coverage.m,i
+absent[1]{file,name}:
   Coverage.m,self

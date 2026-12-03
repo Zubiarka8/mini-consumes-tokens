@@ -109,15 +109,10 @@ fn file_scope_functions_and_bindings() {
 }
 
 #[test]
-fn locals_are_not_symbols() {
-    for f in &corpus().files {
-        for local in ["imported", "budget", "kept", "merged", "units"] {
-            assert!(
-                !f.parsed.symbols.iter().any(|s| s.name == local),
-                "{local} in {} is a local",
-                f.path
-            );
-        }
+fn locals_are_variables_of_their_function() {
+    let c = corpus();
+    for local in ["imported", "budget", "kept", "merged", "units"] {
+        c.assert_local(local);
     }
 }
 

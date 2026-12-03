@@ -1,23 +1,54 @@
-# language=javascript_typescript files=7 symbols=402 relations=1059 name_matched_across_files=210
+# language=javascript_typescript files=7 symbols=587 relations=1059 name_matched_across_files=208
 
 == scripts/seed.cjs (302 lines)
 S 1-302 module seed
 S 23-68 constant fixtures
 S 70-76 constant DEFAULTS
 S 82-116 function parseArgs
+S 83-83 variable parseArgs::options
+S 84-84 variable parseArgs::i
+S 85-85 variable parseArgs::arg
 S 118-129 function printHelp
 S 135-174 function createApi
+S 136-136 variable createApi::sent
 S 138-165 function createApi::request
+S 146-146 variable request::response
+S 156-156 variable request::retryAfter
+S 161-161 variable request::text
 S 170-172 function sent
 S 180-188 function seedStock
+S 181-181 variable seedStock::item
 S 190-197 function seedCustomers
+S 191-191 variable seedCustomers::created
+S 192-192 variable seedCustomers::customer
+S 193-193 variable seedCustomers::result
 S 199-210 function randomBasket
+S 200-200 variable randomBasket::skus
+S 201-201 variable randomBasket::lines
+S 202-202 variable randomBasket::count
+S 204-204 variable randomBasket::sku
 S 213-222 function mulberry32
+S 214-214 variable mulberry32::a
+S 217-217 variable mulberry32::t
 S 224-224 constant TARGET_STATES
 S 226-242 function advance
+S 227-227 variable advance::number
 S 244-257 function seedOrders
+S 245-245 variable seedOrders::rng
+S 246-246 variable seedOrders::byState
+S 247-247 variable seedOrders::i
+S 248-248 variable seedOrders::customerId
+S 249-249 variable seedOrders::order
+S 250-250 variable seedOrders::target
 S 259-262 function writeReport
 S 268-287 function main
+S 269-269 variable main::options
+S 270-270 variable main::api
+S 271-271 variable main::started
+S 272-272 variable main::stock
+S 273-273 variable main::customers
+S 274-274 variable main::orders
+S 275-275 variable main::report
 R 13:12 imports seed -> node:fs
 R 14:14 imports seed -> node:path
 R 15:21 imports seed -> delay
@@ -45,7 +76,7 @@ R 157:13 calls createApi::request -> delay
 R 158:14 calls createApi::request -> request
 R 161:35 calls createApi::request -> text
 R 162:17 calls createApi::request -> Error
-R 164:54 calls createApi::request -> json
+R 164:54 calls createApi::request -> json (name-matched: src/api/client.ts)
 R 168:23 calls createApi -> request
 R 169:30 calls createApi -> request
 R 182:15 calls seedStock -> post (name-matched: src/api/client.ts)
@@ -53,13 +84,13 @@ R 182:30 calls seedStock -> encodeURIComponent
 R 193:30 calls seedCustomers -> post (name-matched: src/api/client.ts)
 R 194:13 calls seedCustomers -> push
 R 200:31 calls randomBasket -> map
-R 202:26 calls randomBasket -> floor
+R 202:26 calls randomBasket -> floor (name-matched: src/money.ts)
 R 202:32 calls randomBasket -> rng
-R 204:27 calls randomBasket -> floor
+R 204:27 calls randomBasket -> floor (name-matched: src/money.ts)
 R 204:33 calls randomBasket -> rng
 R 205:16 calls randomBasket -> some
 R 206:13 calls randomBasket -> push
-R 206:44 calls randomBasket -> floor
+R 206:44 calls randomBasket -> floor (name-matched: src/money.ts)
 R 206:50 calls randomBasket -> rng
 R 218:14 calls mulberry32 -> imul
 R 219:19 calls mulberry32 -> imul
@@ -98,10 +129,10 @@ R 289:80 references seed -> main
 R 290:27 references seed -> DEFAULTS
 R 291:25 references seed -> TARGET_STATES
 R 294:11 calls seed -> on
-R 295:13 calls seed -> error (name-matched: src/ui/OrderTable.tsx)
+R 295:13 calls seed -> error (name-matched: src/api/client.ts)
 R 298:10 calls seed -> catch
 R 298:3 calls seed -> main
-R 299:13 calls seed -> error (name-matched: src/ui/OrderTable.tsx)
+R 299:13 calls seed -> error (name-matched: src/api/client.ts)
 
 == src/api/client.ts (300 lines)
 S 1-300 module client
@@ -138,6 +169,7 @@ S 65-65 field StockJson::onHand
 S 66-66 field StockJson::reserved
 S 67-67 field StockJson::available
 S 71-79 function sleep
+S 73-73 variable sleep::timer
 S 85-112 class RateLimiter
 S 86-86 field RateLimiter::#tokens
 S 87-87 field RateLimiter::#last
@@ -146,29 +178,54 @@ S 90-90 field RateLimiter::capacity
 S 91-91 field RateLimiter::refillPerSecond
 S 92-92 field RateLimiter::now
 S 98-102 method RateLimiter::#refill
+S 99-99 variable #refill::t
 S 104-111 method RateLimiter::take
 S 115-120 function withTimeout
 S 122-125 function backoff
+S 123-123 variable backoff::base
 S 127-254 class WarehouseClient
 S 128-128 field WarehouseClient::#options
 S 129-129 field WarehouseClient::#rates
 S 131-133 method WarehouseClient::constructor
 S 139-165 method WarehouseClient::#request
+S 140-140 variable #request::requestId
+S 142-142 variable #request::attempt
+S 143-143 variable #request::response
+S 157-157 variable #request::problem
+S 158-158 variable #request::error
+S 162-162 variable #request::retryAfter
 S 167-169 method WarehouseClient::get
 S 171-173 method WarehouseClient::post
 S 179-189 method WarehouseClient::placeOrder
+S 181-181 variable placeOrder::order
 S 191-193 method WarehouseClient::order
 S 195-197 method WarehouseClient::cancel
 S 199-201 method WarehouseClient::approve
 S 204-214 method WarehouseClient::orders
+S 205-205 variable orders::cursor
+S 207-207 variable orders::query
+S 208-208 variable orders::page
+S 209-209 variable orders::json
 S 217-224 method WarehouseClient::events
+S 218-218 variable events::source
+S 220-220 variable events::event
 S 230-234 method WarehouseClient::stock
+S 231-231 variable stock::query
+S 232-232 variable stock::rows
 S 236-239 method WarehouseClient::price
+S 237-237 variable price::json
 S 241-244 method WarehouseClient::refreshRates
+S 242-242 variable refreshRates::rates
 S 246-253 method WarehouseClient::rate
+S 247-247 variable rate::fromRate
+S 248-248 variable rate::toRate
 S 261-273 function waitUntilShipped
+S 267-267 variable waitUntilShipped::order
 S 276-282 function snapshot
+S 277-277 variable snapshot::all
+S 278-278 variable snapshot::order
 S 285-294 function validatePlaceOrder
+S 286-286 variable validatePlaceOrder::errors
 S 296-298 function createClient
 R 1:1 imports client -> money (name-matched: src/money.ts)
 R 1:10 imports client -> Currency (name-matched: src/money.ts)
@@ -214,7 +271,7 @@ R 118:9 calls withTimeout -> Promise
 R 118:39 calls withTimeout -> setTimeout
 R 118:56 calls withTimeout -> reject
 R 118:67 calls withTimeout -> Error
-R 124:22 calls backoff -> floor
+R 124:22 calls backoff -> floor (name-matched: src/money.ts)
 R 124:33 calls backoff -> random
 R 127:41 implements WarehouseClient -> ExchangeRates (name-matched: src/money.ts)
 R 128:22 references client -> Required
@@ -313,7 +370,7 @@ R 276:78 references snapshot -> Order (name-matched: src/order.ts)
 R 277:19 calls snapshot -> Map
 R 277:31 references snapshot -> Order (name-matched: src/order.ts)
 R 278:36 calls snapshot -> orders
-R 279:9 calls snapshot -> set
+R 279:9 calls snapshot -> set (name-matched: src/inventory.ts)
 R 285:45 references validatePlaceOrder -> PlaceOrderRequest
 R 287:27 calls validatePlaceOrder -> trim
 R 287:42 calls validatePlaceOrder -> push
@@ -333,9 +390,14 @@ S 11-11 field Location::zone
 S 12-12 field Location::aisle
 S 13-13 field Location::level
 S 16-23 function parseLocation
+S 17-17 variable parseLocation::match
+S 21-21 variable parseLocation::zone
+S 21-21 variable parseLocation::aisle
+S 21-21 variable parseLocation::level
 S 25-27 function formatLocation
 S 29-30 function compareLocations
 S 33-39 function pickingRoute
+S 35-35 variable pickingRoute::byAisle
 S 41-46 interface StockLevel
 S 42-42 field StockLevel::sku
 S 43-43 field StockLevel::location
@@ -353,6 +415,7 @@ S 69-69 method StockSource::levels
 S 73-91 class Observable
 S 74-74 field Observable::#subscribers
 S 76-84 method Observable::subscribe
+S 77-77 variable subscribe::set
 S 86-88 method Observable::notify
 S 90-90 method Observable::get
 S 93-154 class StockCache
@@ -365,12 +428,19 @@ S 100-100 field StockCache::ttlMs
 S 101-101 field StockCache::now
 S 106-108 method StockCache::get
 S 110-123 method StockCache::levels
+S 111-111 variable levels::loadedAt
+S 115-115 variable levels::pending
+S 120-120 variable levels::levels
 S 125-128 method StockCache::available
+S 126-126 variable available::levels
 S 131-139 method StockCache::check
+S 132-132 variable check::results
+S 134-134 variable check::free
 S 141-147 method StockCache::invalidate
 S 149-153 method StockCache::#store
 S 157-166 function httpStockSource
 S 159-164 function levels
+S 160-160 variable levels::rows
 S 172-178 interface CycleCount
 S 173-173 field CycleCount::sku
 S 174-174 field CycleCount::location
@@ -379,8 +449,17 @@ S 176-176 field CycleCount::counted
 S 177-177 field CycleCount::reason
 S 180-180 function difference
 S 182-188 function describeCount
+S 183-183 variable describeCount::diff
+S 184-184 variable describeCount::where
 S 191-199 function partitionForReview
+S 192-192 variable partitionForReview::review
+S 193-193 variable partitionForReview::fine
+S 194-194 variable partitionForReview::count
+S 195-195 variable partitionForReview::needsReason
 S 202-222 function postCounts
+S 203-203 variable postCounts::posted
+S 204-204 variable postCounts::count
+S 205-205 variable postCounts::attempt
 S 228-235 interface Reservation
 S 229-229 field Reservation::id
 S 230-230 field Reservation::orderId
@@ -400,10 +479,20 @@ S 258-258 field PickListBuilder::#missing
 S 260-260 method PickListBuilder::constructor
 S 260-260 field PickListBuilder::levels
 S 262-276 method PickListBuilder::add
+S 263-263 variable add::line
+S 264-264 variable add::source
+S 266-266 variable add::free
+S 270-270 variable add::zone
+S 271-271 variable add::tasks
 S 278-282 method PickListBuilder::#bestLocation
 S 284-291 method PickListBuilder::build
+S 285-285 variable build::byZone
+S 286-286 variable build::zone
+S 286-286 variable build::tasks
+S 287-287 variable build::route
 S 295-300 function splitLines
-R 1:1 imports inventory -> order (name-matched: src/api/client.ts)
+S 297-297 variable splitLines::best
+R 1:1 imports inventory -> order (name-matched: scripts/seed.cjs)
 R 1:15 imports inventory -> Order (name-matched: src/order.ts)
 R 1:22 imports inventory -> OrderId (name-matched: src/order.ts)
 R 1:31 imports inventory -> Line (name-matched: src/order.ts)
@@ -471,7 +560,7 @@ R 127:52 calls StockCache::available -> available
 R 131:31 references StockCache::check -> Line (name-matched: src/order.ts)
 R 131:40 references StockCache::check -> Promise
 R 131:48 references StockCache::check -> OutOfStockError
-R 132:35 calls StockCache::check -> all
+R 132:35 calls StockCache::check -> all (name-matched: src/api/client.ts)
 R 133:13 calls StockCache::check -> map
 R 134:33 calls StockCache::check -> available
 R 135:43 calls StockCache::check -> OutOfStockError
@@ -588,7 +677,11 @@ S 45-50 class MoneyFormatError
 S 46-49 method MoneyFormatError::constructor
 S 52-52 constant formatters
 S 54-62 function formatterFor
+S 55-55 variable formatterFor::key
+S 56-56 variable formatterFor::formatter
 S 65-71 function roundHalfEven
+S 66-66 variable roundHalfEven::floor
+S 67-67 variable roundHalfEven::diff
 S 73-82 function round
 S 84-241 class Money
 S 85-85 field Money::#minor
@@ -596,8 +689,14 @@ S 86-86 field Money::currency
 S 88-94 method Money::constructor
 S 100-102 method Money::ofMinor
 S 104-110 method Money::of
+S 105-105 variable of::value
 S 112-114 method Money::zero
 S 117-128 method Money::parse
+S 118-118 variable parse::parts
+S 122-122 variable parse::a
+S 122-122 variable parse::b
+S 123-123 variable parse::amount
+S 123-123 variable parse::code
 S 130-132 method Money::fromJSON
 S 138-140 field Money::minor
 S 142-144 field Money::amount
@@ -609,7 +708,13 @@ S 168-170 method Money::times
 S 172-174 method Money::negate
 S 176-178 method Money::percent
 S 181-190 method Money::split
+S 185-185 variable split::share
+S 186-186 variable split::remainder
 S 193-205 method Money::allocate
+S 194-194 variable allocate::total
+S 198-198 variable allocate::shares
+S 199-199 variable allocate::leftover
+S 200-200 variable allocate::i
 S 207-211 method Money::#requireSameCurrency
 S 217-220 method Money::compareTo
 S 222-224 method Money::equals
@@ -630,6 +735,8 @@ S 276-276 field MoneyRange::max
 S 283-285 method MoneyRange::contains
 S 287-289 field MoneyRange::width
 S 291-294 method MoneyRange::parse
+S 292-292 variable parse::min
+S 292-292 variable parse::max
 S 298-300 interface ExchangeRates
 S 299-299 method ExchangeRates::rate
 S 302-309 constant identityRates
@@ -657,7 +764,7 @@ R 54:49 references formatterFor -> Currency
 R 54:65 references formatterFor -> NumberFormat
 R 56:30 calls formatterFor -> get (name-matched: src/api/client.ts)
 R 58:26 calls formatterFor -> NumberFormat
-R 59:16 calls formatterFor -> set
+R 59:16 calls formatterFor -> set (name-matched: src/inventory.ts)
 R 66:22 calls roundHalfEven -> floor
 R 73:44 references round -> RoundingMode
 R 76:14 calls round -> roundHalfEven
@@ -861,6 +968,7 @@ S 96-96 type_alias OrderEvent
 S 98-98 type_alias EventOfType
 S 100-102 function isEvent
 S 104-121 function describe
+S 117-117 variable describe::unreachable
 S 123-130 class IllegalTransitionError
 S 124-129 method IllegalTransitionError::constructor
 S 125-125 field IllegalTransitionError::from
@@ -878,7 +986,9 @@ S 147-147 field Order::number
 S 148-148 field Order::customerId
 S 149-149 field Order::currency
 S 152-160 method Order::place
+S 156-156 variable place::order
 S 162-169 method Order::fromJSON
+S 163-163 variable fromJSON::order
 S 171-173 field Order::state
 S 175-177 field Order::lines
 S 179-181 field Order::total
@@ -901,11 +1011,17 @@ S 262-262 field OrderJson::currency
 S 263-263 field OrderJson::state
 S 264-264 field OrderJson::lines
 S 271-277 function countByState
+S 272-272 variable countByState::counts
+S 273-273 variable countByState::order
 S 279-281 function largest
 S 284-290 function stalePayments
+S 285-285 variable stalePayments::now
 S 286-288 function stalePayments::waitedMinutes
 S 293-297 function pages
+S 294-294 variable pages::i
 S 300-309 function packingSlip
+S 303-303 variable packingSlip::out
+S 304-304 variable packingSlip::line
 S 301-301 function packingSlip::rule
 S 302-302 function packingSlip::row
 R 1:1 imports order -> money (name-matched: src/money.ts)
@@ -972,7 +1088,7 @@ R 156:46 calls Order::place -> randomUUID
 R 157:11 calls Order::place -> forEach
 R 157:35 calls Order::place -> #addLine
 R 158:11 calls Order::place -> #record
-R 158:66 calls Order::place -> now (name-matched: src/api/client.ts)
+R 158:66 calls Order::place -> now
 R 162:25 references Order::fromJSON -> OrderJson
 R 162:37 references Order::fromJSON -> Order
 R 163:23 calls Order::fromJSON -> Order
@@ -990,22 +1106,22 @@ R 184:23 calls Order::isLarge -> compareTo (name-matched: src/money.ts)
 R 191:38 references Order::reserve -> Reserved
 R 192:10 calls Order::reserve -> #moveTo
 R 193:17 calls Order::reserve -> #record
-R 193:73 calls Order::reserve -> now (name-matched: src/api/client.ts)
+R 193:73 calls Order::reserve -> now
 R 196:34 references Order::pay -> Money (name-matched: src/money.ts)
 R 196:42 references Order::pay -> Paid
 R 197:17 calls Order::pay -> equals (name-matched: src/money.ts)
 R 198:17 calls Order::pay -> Error
 R 200:10 calls Order::pay -> #moveTo
 R 201:17 calls Order::pay -> #record
-R 201:69 calls Order::pay -> now (name-matched: src/api/client.ts)
+R 201:69 calls Order::pay -> now
 R 204:50 references Order::ship -> Shipped
 R 205:10 calls Order::ship -> #moveTo
 R 207:17 calls Order::ship -> #record
-R 207:72 calls Order::ship -> now (name-matched: src/api/client.ts)
+R 207:72 calls Order::ship -> now
 R 210:27 references Order::cancel -> Cancelled
 R 211:10 calls Order::cancel -> #moveTo
 R 212:17 calls Order::cancel -> #record
-R 212:74 calls Order::cancel -> now (name-matched: src/api/client.ts)
+R 212:74 calls Order::cancel -> now
 R 215:21 references Order::onEvent -> Listener
 R 216:21 calls Order::onEvent -> push
 R 218:41 calls Order::onEvent -> filter
@@ -1032,7 +1148,7 @@ R 271:56 references countByState -> Map
 R 271:60 references countByState -> State
 R 272:22 calls countByState -> Map
 R 272:26 references countByState -> State
-R 274:12 calls countByState -> set
+R 274:12 calls countByState -> set (name-matched: src/inventory.ts)
 R 274:37 calls countByState -> get (name-matched: src/api/client.ts)
 R 279:42 references largest -> Order
 R 279:63 references largest -> Order
@@ -1044,7 +1160,7 @@ R 284:71 references stalePayments -> Order
 R 284:81 references stalePayments -> Date
 R 284:107 references stalePayments -> Order
 R 285:27 calls stalePayments -> getTime
-R 285:21 calls stalePayments -> now (name-matched: src/api/client.ts)
+R 285:21 calls stalePayments -> now
 R 286:33 references stalePayments::waitedMinutes -> Order
 R 287:35 calls stalePayments::waitedMinutes -> getTime
 R 287:19 calls stalePayments::waitedMinutes -> placedAt
@@ -1109,20 +1225,53 @@ S 34-34 field TableState::sortKey
 S 35-35 field TableState::ascending
 S 38-44 constant initialState
 S 46-70 function reducer
+S 53-53 variable reducer::selected
 S 72-72 constant LARGE_ORDER
 S 74-83 function compareBy
 S 85-93 function applyFilters
+S 86-86 variable applyFilters::query
 S 99-119 function useOrders
+S 100-100 variable useOrders::state
+S 100-100 variable useOrders::dispatch
+S 102-102 variable useOrders::reload
+S 104-104 variable useOrders::orders
+S 105-105 variable useOrders::order
 S 121-137 function useStock
+S 122-122 variable useStock::free
+S 122-122 variable useStock::setFree
+S 124-124 variable useStock::cancelled
+S 128-128 variable useStock::unsubscribe
 S 139-146 function useDebounced
+S 140-140 variable useDebounced::debounced
+S 140-140 variable useDebounced::setDebounced
+S 142-142 variable useDebounced::timer
 S 152-154 function StatusPill
 S 156-160 function StockBadge
+S 157-157 variable StockBadge::free
 S 162-186 function Toolbar
 S 189-214 function OrderDetail
+S 190-190 variable OrderDetail::history
+S 190-190 variable OrderDetail::setHistory
+S 194-194 variable OrderDetail::stop
 S 216-299 function OrderTable
+S 217-217 variable OrderTable::state
+S 217-217 variable OrderTable::dispatch
+S 217-217 variable OrderTable::reload
+S 218-218 variable OrderTable::filters
+S 218-218 variable OrderTable::setFilters
+S 219-219 variable OrderTable::query
+S 220-220 variable OrderTable::preview
+S 222-222 variable OrderTable::visible
+S 228-228 variable OrderTable::counts
+S 229-229 variable OrderTable::selectedTotal
+S 223-223 variable OrderTable::filtered
+S 224-224 variable OrderTable::sorted
 S 234-240 function OrderTable::cancelSelected
+S 235-235 variable cancelSelected::number
 S 242-246 function OrderTable::showSlip
 S 302-306 function createOrderTable
+S 303-303 variable createOrderTable::client
+S 304-304 variable createOrderTable::cache
 R 1:8 imports OrderTable -> React
 R 1:17 imports OrderTable -> useCallback
 R 1:30 imports OrderTable -> useEffect
@@ -1135,13 +1284,13 @@ R 3:1 imports OrderTable -> money (name-matched: src/money.ts)
 R 3:10 imports OrderTable -> Money (name-matched: src/money.ts)
 R 3:17 imports OrderTable -> Currency (name-matched: src/money.ts)
 R 3:27 imports OrderTable -> sum (name-matched: src/money.ts)
-R 4:1 imports OrderTable -> order (name-matched: src/api/client.ts)
+R 4:1 imports OrderTable -> order
 R 4:8 imports OrderTable -> Order (name-matched: src/order.ts)
 R 4:17 imports OrderTable -> State (name-matched: src/order.ts)
 R 4:24 imports OrderTable -> countByState (name-matched: src/order.ts)
 R 4:38 imports OrderTable -> describe (name-matched: src/order.ts)
 R 4:48 imports OrderTable -> packingSlip (name-matched: src/order.ts)
-R 5:1 imports OrderTable -> client (name-matched: src/api/client.ts)
+R 5:1 imports OrderTable -> client
 R 5:10 imports OrderTable -> WarehouseClient (name-matched: src/api/client.ts)
 R 5:27 imports OrderTable -> ApiError (name-matched: src/api/client.ts)
 R 5:37 imports OrderTable -> validatePlaceOrder (name-matched: src/api/client.ts)
@@ -1296,6 +1445,9 @@ S 13-13 constant SCAN_PREFIX_LOCATION
 S 14-14 constant SCAN_PREFIX_ITEM
 S 15-15 constant IDLE_MS
 S 18-28 function classifyScan
+S 19-19 variable classifyScan::code
+S 24-24 variable classifyScan::sku
+S 24-24 variable classifyScan::quantity
 S 34-118 class PickSession
 S 35-35 field PickSession::#nextId
 S 36-36 field PickSession::sessions
@@ -1306,11 +1458,17 @@ S 41-41 field PickSession::#position
 S 42-42 field PickSession::#listeners
 S 44-50 method PickSession::constructor
 S 52-59 method PickSession::forZone
+S 53-53 variable forZone::session
 S 61-63 field PickSession::current
 S 65-67 field PickSession::done
 S 69-71 field PickSession::progress
 S 74-90 method PickSession::handleScan
+S 75-75 variable handleScan::scan
+S 76-76 variable handleScan::task
+S 81-81 variable handleScan::expected
+S 82-82 variable handleScan::actual
 S 92-98 method PickSession::skip
+S 93-93 variable skip::task
 S 100-103 method PickSession::onChange
 S 105-108 method PickSession::#advance
 S 110-112 method PickSession::#emit
@@ -1321,20 +1479,47 @@ S 124-126 method ScanErrorBoundary::getDerivedStateFromError
 S 128-130 method ScanErrorBoundary::componentDidCatch
 S 132-134 method ScanErrorBoundary::retry
 S 136-147 method ScanErrorBoundary::render
+S 138-138 variable render::message
 S 151-184 function createScanner
+S 152-152 variable createScanner::buffer
+S 153-153 variable createScanner::lastKey
 S 155-171 function createScanner::onKeyDown
+S 156-156 variable onKeyDown::now
 S 174-176 function start
 S 177-179 function stop
 S 180-182 function pending
 S 186-202 function useIdleLogout
+S 187-187 variable useIdleLogout::timer
 S 189-192 function useIdleLogout::reset
 S 204-213 function usePickSession
+S 205-205 variable usePickSession::state
+S 205-205 variable usePickSession::setState
+S 208-208 variable usePickSession::scanner
 S 215-226 function TaskCard
+S 216-216 variable TaskCard::onHand
 S 228-241 function Feedback
 S 243-253 function ProgressBar
+S 244-244 variable ProgressBar::percent
 S 255-294 function Board
+S 256-256 variable Board::event
+S 256-256 variable Board::progress
+S 257-257 variable Board::stock
+S 257-257 variable Board::setStock
+S 258-258 variable Board::task
+S 264-264 variable Board::cancelled
 S 297-316 function openSession
+S 298-298 variable openSession::existing
+S 302-302 variable openSession::open
+S 303-303 variable openSession::order
+S 308-308 variable openSession::levels
+S 309-309 variable openSession::sku
+S 312-312 variable openSession::builder
+S 314-314 variable openSession::byZone
 S 318-339 function PickBoard
+S 319-319 variable PickBoard::client
+S 320-320 variable PickBoard::cache
+S 321-321 variable PickBoard::session
+S 321-321 variable PickBoard::setSession
 S 328-332 function PickBoard::finish
 R 1:8 imports PickBoard -> React
 R 1:17 imports PickBoard -> Component
@@ -1349,9 +1534,9 @@ R 2:39 imports PickBoard -> formatLocation (name-matched: src/inventory.ts)
 R 2:55 imports PickBoard -> httpStockSource (name-matched: src/inventory.ts)
 R 2:72 imports PickBoard -> parseLocation (name-matched: src/inventory.ts)
 R 2:87 imports PickBoard -> pickingRoute (name-matched: src/inventory.ts)
-R 3:1 imports PickBoard -> order (name-matched: src/api/client.ts)
-R 3:8 imports PickBoard -> orders (name-matched: src/api/client.ts)
-R 4:1 imports PickBoard -> client (name-matched: src/api/client.ts)
+R 3:1 imports PickBoard -> order
+R 3:8 imports PickBoard -> orders (name-matched: scripts/seed.cjs)
+R 4:1 imports PickBoard -> client
 R 4:10 imports PickBoard -> ApiError (name-matched: src/api/client.ts)
 R 4:20 imports PickBoard -> createClient (name-matched: src/api/client.ts)
 R 19:34 calls classifyScan -> trim
@@ -1371,7 +1556,7 @@ R 46:38 calls PickSession::constructor -> map
 R 47:13 calls PickSession::constructor -> find
 R 47:28 calls PickSession::constructor -> formatLocation (name-matched: src/inventory.ts)
 R 47:62 calls PickSession::constructor -> formatLocation (name-matched: src/inventory.ts)
-R 49:26 calls PickSession::constructor -> set
+R 49:26 calls PickSession::constructor -> set (name-matched: src/inventory.ts)
 R 53:48 calls PickSession::forZone -> values
 R 75:18 calls PickSession::handleScan -> classifyScan
 R 78:19 calls PickSession::handleScan -> #emit
@@ -1395,7 +1580,7 @@ R 121:40 extends ScanErrorBoundary -> Component
 R 129:16 calls ScanErrorBoundary::componentDidCatch -> onError
 R 133:10 calls ScanErrorBoundary::retry -> setState
 R 138:51 references ScanErrorBoundary::render -> ApiError (name-matched: src/api/client.ts)
-R 156:22 calls createScanner::onKeyDown -> now (name-matched: src/api/client.ts)
+R 156:22 calls createScanner::onKeyDown -> now
 R 163:9 calls createScanner::onKeyDown -> onScan
 R 175:14 calls start -> addEventListener
 R 178:14 calls stop -> removeEventListener
@@ -1425,7 +1610,7 @@ R 256:31 calls Board -> usePickSession
 R 257:29 calls Board -> useState
 R 260:3 calls Board -> useEffect
 R 265:28 calls Board -> then
-R 265:11 calls Board -> levels (name-matched: src/inventory.ts)
+R 265:11 calls Board -> levels
 R 267:9 calls Board -> setStock
 R 275:3 calls Board -> useEffect
 R 277:7 calls Board -> onFinish
@@ -1434,14 +1619,14 @@ R 287:8 renders Board -> TaskCard
 R 288:8 renders Board -> Feedback
 R 289:55 calls Board -> skip
 R 298:32 calls openSession -> forZone
-R 303:36 calls openSession -> orders (name-matched: src/api/client.ts)
+R 303:36 calls openSession -> orders (name-matched: scripts/seed.cjs)
 R 305:12 calls openSession -> push
 R 308:22 calls openSession -> Map
 R 309:25 calls openSession -> Set
 R 309:34 calls openSession -> flatMap
 R 309:65 calls openSession -> map
-R 310:12 calls openSession -> set
-R 310:33 calls openSession -> levels (name-matched: src/inventory.ts)
+R 310:12 calls openSession -> set (name-matched: src/inventory.ts)
+R 310:33 calls openSession -> levels
 R 312:23 calls openSession -> PickListBuilder (name-matched: src/inventory.ts)
 R 313:8 calls openSession -> forEach
 R 313:35 calls openSession -> add (name-matched: src/inventory.ts)
@@ -1464,7 +1649,7 @@ R 330:13 calls PickBoard::finish -> close
 R 331:5 calls PickBoard::finish -> setSession
 R 331:22 calls PickBoard::finish -> openSession
 R 335:6 renders PickBoard -> ScanErrorBoundary
-R 335:52 calls PickBoard -> error (name-matched: src/ui/OrderTable.tsx)
+R 335:52 calls PickBoard -> error (name-matched: src/api/client.ts)
 R 336:19 renders PickBoard -> Board
 R 175:42 references start -> onKeyDown
 R 178:45 references stop -> onKeyDown

@@ -16,6 +16,7 @@ mod details;
 mod http_routes;
 mod libraries;
 mod literals;
+mod locals;
 mod receivers;
 mod scope;
 mod tokens;
@@ -603,6 +604,17 @@ impl<'a> Walker<'a> {
         let class = class_name.and_then(|_| self.class_scopes.last());
         let frame = receivers::Frame::of(node, self.source, class, &self.scope, &self.classes);
         self.frames.push(frame);
+        if let Some(body) = node.child_by_field_name("body") {
+            mct_tree_sitter::push_locals(
+                &mut self.symbols,
+                &mut self.next_id,
+                body,
+                self.source,
+                &locals::GRAMMAR,
+                id,
+                &locals::excluded(node, self.source),
+            );
+        }
         self.functions.push(Some(name));
         if let Some(params) = node.child_by_field_name("parameters") {
             self.visit_children(params, id, None, depth + 1);
@@ -730,6 +742,8 @@ impl<'a> Walker<'a> {
                 // it, like a method does.
                 let kind = if self.is_enum(node) {
                     SymbolKind::Enum
+                } else if self.is_protocol(node) {
+                    SymbolKind::Interface
                 } else {
                     SymbolKind::Class
                 };
@@ -814,31 +828,55 @@ impl<'a> Walker<'a> {
     }
 
     /// Whether one of the `decorated_definition`'s decorators is PEP 698's
-    /// `override`: a bare name only `typing`/`typing_extensions` imports
-    /// bind, or `override` on a module alias of one of them.
+    /// `override`.
     fn has_override(&self, decorated: Node) -> bool {
         let mut cursor = decorated.walk();
         let found = decorated
             .children(&mut cursor)
             .filter(|d| d.kind() == "decorator")
             .filter_map(|d| d.named_child(0))
-            .any(|expr| match expr.kind() {
-                "identifier" => self.scope.is_typing_override(text(expr, self.source)),
-                "attribute" => {
-                    let attribute = expr.child_by_field_name("attribute");
-                    let object = expr.child_by_field_name("object");
-                    attribute.is_some_and(|a| text(a, self.source) == "override")
-                        && object.is_some_and(|o| {
-                            o.kind() == "identifier"
-                                && self
-                                    .scope
-                                    .module_alias(text(o, self.source))
-                                    .is_some_and(|m| scope::TYPING_MODULES.contains(&m))
-                        })
-                }
-                _ => false,
-            });
+            .any(|expr| self.is_typing_member(expr, "override"));
         found
+    }
+
+    /// Whether the `class_definition` is a PEP 544 protocol: one of its
+    /// bases is `typing.Protocol` (`class Sized(Protocol)`,
+    /// `class Box(Protocol[T])`). A protocol must name `Protocol` itself,
+    /// even when it extends another protocol.
+    fn is_protocol(&self, class: Node) -> bool {
+        let Some(bases) = class.child_by_field_name("superclasses") else {
+            return false;
+        };
+        let mut cursor = bases.walk();
+        let found = bases.named_children(&mut cursor).any(|base| {
+            let generic = (base.kind() == "subscript")
+                .then(|| base.child_by_field_name("value"))
+                .flatten();
+            self.is_typing_member(generic.unwrap_or(base), "Protocol")
+        });
+        found
+    }
+
+    /// Whether `expr` can only be `member` of `typing`/`typing_extensions`:
+    /// a bare name only their imports bind, or `member` on a module alias of
+    /// one of them.
+    fn is_typing_member(&self, expr: Node, member: &str) -> bool {
+        match expr.kind() {
+            "identifier" => self.scope.is_typing_member(text(expr, self.source), member),
+            "attribute" => {
+                let attribute = expr.child_by_field_name("attribute");
+                let object = expr.child_by_field_name("object");
+                attribute.is_some_and(|a| text(a, self.source) == member)
+                    && object.is_some_and(|o| {
+                        o.kind() == "identifier"
+                            && self
+                                .scope
+                                .module_alias(text(o, self.source))
+                                .is_some_and(|m| scope::TYPING_MODULES.contains(&m))
+                    })
+            }
+            _ => false,
+        }
     }
 
     /// One `overrides` relation per candidate supertype of the enclosing
@@ -1477,7 +1515,7 @@ fn is_final(annotation: &str) -> bool {
 /// The identifiers an assignment target binds: `x`, and each name of
 /// `a, b` / `(a, b)` / `[a, b]`. Attribute and subscript targets bind no
 /// name of this scope.
-fn target_names<'a>(target: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
+pub(crate) fn target_names<'a>(target: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
     if depth >= MAX_TRAVERSAL_DEPTH {
         return;
     }

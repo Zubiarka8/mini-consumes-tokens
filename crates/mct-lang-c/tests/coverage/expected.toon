@@ -1,4 +1,4 @@
-symbols[28]{file,name,kind,parent}:
+symbols[33]{file,name,kind,parent}:
   coverage.c,coverage,module,
   coverage.c,MAX_ITEMS,constant,
   coverage.c,SQUARE,function,
@@ -27,6 +27,11 @@ symbols[28]{file,name,kind,parent}:
   coverage.c,area,function,
   coverage.c,copy_name,function,
   coverage.c,main,function,
+  coverage.c,w,variable,area
+  coverage.c,out,variable,copy_name
+  coverage.c,i,variable,copy_name
+  coverage.c,r,variable,main
+  coverage.c,total,variable,main
 relations[9]{file,from,kind,to}:
   coverage.c,coverage,imports,stdio.h
   coverage.c,coverage,imports,stdlib.h
@@ -45,9 +50,3 @@ details[7]{file,name,params,returns}:
   coverage.c,copy_name,name|len|_,char *
   coverage.c,main,argc|argv,int
   coverage.c,SQUARE,x,
-absent[5]{file,name}:
-  coverage.c,w
-  coverage.c,out
-  coverage.c,i
-  coverage.c,r
-  coverage.c,total

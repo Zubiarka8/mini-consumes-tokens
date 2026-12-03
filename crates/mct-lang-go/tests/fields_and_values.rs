@@ -107,6 +107,16 @@ fn fields_constants_and_variables_are_symbols() {
             row("items", Field, "Cart", 17, "items []Item", false),
             row("x", Field, "Cart", 18, "x int", false),
             row("Y", Field, "Cart", 18, "Y int", true),
+            // A func's local is a variable of the func, with no declaration
+            // details; its `const` is not indexed.
+            (
+                "count".to_string(),
+                Variable,
+                Some("run".to_string()),
+                24,
+                None,
+                None
+            ),
         ]
     );
 }

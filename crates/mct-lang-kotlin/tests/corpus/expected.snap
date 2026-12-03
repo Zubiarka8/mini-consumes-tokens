@@ -1,4 +1,4 @@
-# language=kotlin files=5 symbols=488 relations=1348 name_matched_across_files=216
+# language=kotlin files=5 symbols=605 relations=1348 name_matched_across_files=217
 
 == app/WarehouseApp.kt (305 lines)
 S 1-305 module WarehouseApp
@@ -51,13 +51,29 @@ S 105-105 field OrderService::outbox
 S 106-106 field OrderService::clock
 S 107-107 field OrderService::largeOrderThreshold
 S 109-120 method OrderService::place
+S 110-110 variable place::lines
+S 111-111 variable place::now
+S 112-112 variable place::order
+S 113-113 variable place::quote
+S 114-114 variable place::totalInEuro
 S 122-130 method OrderService::approve
+S 123-123 variable approve::order
 S 132-136 method OrderService::confirmPayment
+S 133-133 variable confirmPayment::order
 S 138-143 method OrderService::cancel
+S 139-139 variable cancel::order
 S 145-157 method OrderService::reserveOrReject
+S 146-146 variable reserveOrReject::now
+S 148-148 variable reserveOrReject::ids
+S 152-152 variable reserveOrReject::e
 S 159-163 method OrderService::priceLines
+S 160-160 variable priceLines::sku
+S 160-160 variable priceLines::quantity
+S 161-161 variable priceLines::price
 S 165-168 method OrderService::save
 S 170-170 method OrderService::dashboard
+S 170-170 variable dashboard::state
+S 170-170 variable dashboard::n
 S 172-172 method OrderService::packingSlip
 S 180-180 class Request
 S 180-180 field Request::method
@@ -77,6 +93,12 @@ S 197-197 method Router::get
 S 199-199 method Router::post
 S 201-203 method Router::add
 S 205-212 method Router::handle
+S 206-206 variable handle::segments
+S 207-207 variable handle::match
+S 207-207 variable handle::method
+S 207-207 variable handle::pattern
+S 209-209 variable handle::p
+S 209-209 variable handle::s
 S 216-225 enum Scope
 S 216-216 field Scope::claim
 S 217-217 field Scope::ORDERS_READ
@@ -84,14 +106,30 @@ S 218-218 field Scope::ORDERS_WRITE
 S 219-219 field Scope::STOCK_READ
 S 222-223 method Scope::parse
 S 228-236 function requireScope
+S 229-229 variable requireScope::token
+S 230-230 variable requireScope::scopes
 S 239-254 function orderRoutes
+S 242-242 variable orderRoutes::number
+S 246-246 variable orderRoutes::customer
+S 247-247 variable orderRoutes::quantities
+S 248-248 variable orderRoutes::outcome
 S 261-261 class Flags
 S 261-261 field Flags::expire
 S 261-261 field Flags::verbose
 S 261-261 field Flags::tier
 S 263-270 function parseFlags
 S 272-285 function demoService
+S 273-273 variable demoService::outbox
+S 274-274 variable demoService::rates
+S 275-275 variable demoService::inventory
+S 282-282 variable demoService::prices
+S 283-283 variable demoService::service
 S 287-305 function main
+S 288-288 variable main::flags
+S 289-289 variable main::service
+S 289-289 variable main::outbox
+S 290-290 variable main::outcome
+S 291-291 variable main::message
 R 3:1 imports WarehouseApp -> Inventory (name-matched: inventory/Inventory.kt)
 R 3:1 imports WarehouseApp -> Inventory (name-matched: inventory/Inventory.kt)
 R 4:1 imports WarehouseApp -> InventoryListener (name-matched: inventory/Inventory.kt)
@@ -202,7 +240,7 @@ R 110:21 calls OrderService::place -> priceLines
 R 111:25 calls OrderService::place -> instant
 R 112:27 calls OrderService::place -> place
 R 112:46 calls OrderService::place -> next
-R 113:29 calls OrderService::place -> quote (name-matched: pricing/Pricing.kt)
+R 113:29 calls OrderService::place -> quote
 R 114:39 calls OrderService::place -> convert (name-matched: money/Money.kt)
 R 114:78 calls OrderService::place -> now
 R 116:13 calls OrderService::place -> save
@@ -394,6 +432,9 @@ S 27-27 field Location::isChilled
 S 29-30 method Location::compareTo
 S 32-32 method Location::toString
 S 35-40 method Location::parse
+S 36-36 variable parse::zone
+S 36-36 variable parse::aisle
+S 36-36 variable parse::level
 S 45-71 class StockLevel
 S 45-45 field StockLevel::sku
 S 45-45 field StockLevel::location
@@ -457,22 +498,43 @@ S 167-167 method Inventory::available
 S 169-170 method Inventory::availableByLocation
 S 172-172 method Inventory::levelsOf
 S 174-178 method Inventory::levelAt
+S 175-175 variable levelAt::list
 S 185-199 method Inventory::reserve
+S 187-187 variable reserve::made
+S 189-189 variable reserve::line
+S 192-192 variable reserve::e
 S 201-210 method Inventory::reserveLine
+S 202-202 variable reserveLine::expiresAt
+S 203-203 variable reserveLine::single
 S 212-228 method Inventory::splitLine
+S 213-213 variable splitLine::remaining
+S 214-214 variable splitLine::parts
+S 215-215 variable splitLine::level
+S 217-217 variable splitLine::take
 S 230-232 method Inventory::newReservation
 S 234-239 method Inventory::release
 S 241-246 method Inventory::consume
+S 242-242 variable consume::r
 S 249-257 method Inventory::expire
+S 250-250 variable expire::now
+S 251-251 variable expire::due
 S 260-266 method Inventory::startExpiryJob
+S 262-262 variable startExpiryJob::released
 S 268-269 method Inventory::reservationsOf
 S 271-274 method Inventory::undo
 S 276-280 method Inventory::checkReorderPoint
+S 277-277 variable checkReorderPoint::point
+S 278-278 variable checkReorderPoint::available
 S 283-287 method Inventory::applyCount
+S 285-285 variable applyCount::level
 S 290-295 method Inventory::transfer
+S 291-291 variable transfer::source
 S 298-308 method Inventory::recomputeReorderPoint
+S 304-304 variable recomputeReorderPoint::safety
+S 305-305 variable recomputeReorderPoint::point
 S 299-299 function recomputeReorderPoint::mean
 S 300-303 function recomputeReorderPoint::stdDev
+S 301-301 variable stdDev::m
 R 3:1 imports Inventory -> Line (name-matched: order/Order.kt)
 R 3:1 imports Inventory -> Line (name-matched: order/Order.kt)
 R 4:1 imports Inventory -> Order (name-matched: order/Order.kt)
@@ -739,9 +801,16 @@ S 71-71 method Money::times
 S 73-73 method Money::unaryMinus
 S 75-75 method Money::percentOf
 S 77-82 method Money::split
+S 79-79 variable split::share
+S 80-80 variable split::remainder
 S 84-97 method Money::allocate
+S 85-85 variable allocate::total
+S 88-88 variable allocate::shares
+S 89-89 variable allocate::leftover
+S 90-90 variable allocate::i
 S 99-100 method Money::convert
 S 102-107 method Money::format
+S 103-103 variable format::formatter
 S 109-111 method Money::requireSameCurrency
 S 113-116 method Money::compareTo
 S 118-119 method Money::equals
@@ -752,6 +821,10 @@ S 128-128 method Money::of
 S 130-130 method Money::ofMinor
 S 132-132 method Money::zero
 S 135-144 method Money::parse
+S 136-136 variable parse::parts
+S 139-139 variable parse::first
+S 139-139 variable parse::second
+S 141-141 variable parse::e
 S 149-157 class MoneyRange
 S 149-149 field MoneyRange::min
 S 149-149 field MoneyRange::max
@@ -764,12 +837,15 @@ S 173-173 method ExchangeRates::perEuro
 S 178-187 class FixedRates
 S 178-178 field FixedRates::perEuro
 S 179-183 method FixedRates::rate
+S 180-180 variable rate::fromRate
+S 181-181 variable rate::toRate
 S 185-186 method FixedRates::missing
 S 190-205 class CachingRates
 S 190-190 field CachingRates::source
 S 191-191 field CachingRates::cache
 S 192-193 field CachingRates::hits
 S 195-202 method CachingRates::rate
+S 196-196 variable rate::key
 S 204-204 method CachingRates::clear
 S 212-212 method Iterable::sum
 S 214-214 method Iterable::maxOrNull
@@ -781,6 +857,7 @@ S 226-227 function describeRate
 S 230-230 function vat
 S 233-233 function gross
 S 236-240 function distributeDiscount
+S 238-238 variable distributeDiscount::weights
 S 251-277 class Budget
 S 251-251 field Budget::currency
 S 252-252 field Budget::limits
@@ -801,6 +878,8 @@ S 285-289 method MoneyStats::add
 S 291-292 field MoneyStats::average
 S 294-294 method MoneyStats::report
 S 298-299 method Iterable::totalsByCurrency
+S 299-299 variable totalsByCurrency::currency
+S 299-299 variable totalsByCurrency::amounts
 S 302-303 function auditLine
 R 3:1 imports Money -> BigDecimal
 R 3:1 imports Money -> BigDecimal
@@ -1172,6 +1251,7 @@ S 200-200 method Collection::countByState
 S 203-203 method Collection::largest
 S 206-212 method Collection::stalePayments
 S 207-210 function stalePayments::isStale
+S 208-208 variable isStale::waited
 S 219-219 class Violation
 S 219-219 field Violation::field
 S 219-219 field Violation::message
@@ -1181,8 +1261,10 @@ S 224-224 field OrderValidator::maxQuantity
 S 225-225 field OrderValidator::restrictedSkus
 S 227-233 method OrderValidator::validate
 S 235-242 method OrderValidator::validateLine
+S 236-236 variable validateLine::field
 S 244-248 method OrderValidator::duplicateSkus
 S 250-255 method OrderValidator::requireValid
+S 251-251 variable requireValid::violations
 S 263-286 class OrderHistory
 S 263-263 field OrderHistory::orderId
 S 264-264 field OrderHistory::entries
@@ -1192,6 +1274,8 @@ S 273-273 method OrderHistory::lastState
 S 275-275 method OrderHistory::lines
 S 277-285 method OrderHistory::stateAfter
 S 289-306 function packingSlip
+S 290-290 variable packingSlip::width
+S 300-300 variable packingSlip::line
 S 292-292 function packingSlip::rule
 S 294-294 function packingSlip::row
 R 3:1 imports Order -> Currency (name-matched: money/Money.kt)
@@ -1382,7 +1466,7 @@ R 203:5 references Collection::largest -> Collection
 R 203:16 references Collection::largest -> Order
 R 203:40 references Collection::largest -> List
 R 203:45 references Collection::largest -> Order
-R 203:93 calls Collection::largest -> take
+R 203:93 calls Collection::largest -> take (name-matched: inventory/Inventory.kt)
 R 203:54 calls Collection::largest -> sortedByDescending
 R 206:5 references Collection::stalePayments -> Collection
 R 206:16 references Collection::stalePayments -> Order
@@ -1505,6 +1589,7 @@ S 40-40 field PricingContext::date
 S 43-50 interface DiscountRule
 S 44-44 method DiscountRule::discount
 S 46-49 method DiscountRule::then
+S 47-47 variable then::first
 S 53-62 enum VatCategory
 S 53-53 field VatCategory::percent
 S 54-54 field VatCategory::GENERAL
@@ -1515,9 +1600,12 @@ S 60-60 method VatCategory::forSku
 S 69-75 class VolumeDiscount
 S 69-69 field VolumeDiscount::thresholds
 S 70-74 method VolumeDiscount::discount
+S 71-71 variable discount::units
+S 72-72 variable discount::percent
 S 78-83 class LoyaltyDiscount
 S 78-78 field LoyaltyDiscount::tiers
 S 79-82 method LoyaltyDiscount::discount
+S 80-80 variable discount::percent
 S 86-91 class CouponDiscount
 S 86-86 field CouponDiscount::code
 S 86-86 field CouponDiscount::off
@@ -1532,6 +1620,7 @@ S 106-106 field PricingBuilder::rules
 S 107-107 field PricingBuilder::vatCatalog
 S 109-111 method PricingBuilder::volume
 S 113-117 method PricingBuilder::loyalty
+S 114-114 variable loyalty::existing
 S 119-121 method PricingBuilder::coupon
 S 123-125 method PricingBuilder::rule
 S 127-128 method PricingBuilder::build
@@ -1545,6 +1634,14 @@ S 150-150 field PricingEngine::rule
 S 151-151 field PricingEngine::vatCatalog
 S 152-152 field PricingEngine::rates
 S 155-167 method PricingEngine::quote
+S 156-156 variable quote::converted
+S 157-157 variable quote::subtotals
+S 158-158 variable quote::subtotal
+S 159-159 variable quote::discount
+S 160-160 variable quote::perLine
+S 161-161 variable quote::quoted
+S 162-162 variable quote::net
+S 163-163 variable quote::category
 S 170-171 method PricingEngine::shelfPrice
 S 174-180 method PricingEngine::explain
 S 188-206 class Promotion
@@ -1558,6 +1655,8 @@ S 195-195 field BuyXGetY::sku
 S 195-195 field BuyXGetY::buy
 S 195-195 field BuyXGetY::free
 S 196-200 method BuyXGetY::toRule
+S 197-197 variable toRule::line
+S 198-198 variable toRule::freeUnits
 S 203-205 class Promotion::FreeShipping
 S 204-204 method FreeShipping::toRule
 S 209-226 class PriceHistory
@@ -1565,21 +1664,39 @@ S 209-209 field PriceHistory::sku
 S 210-210 field PriceHistory::changes
 S 212-215 method PriceHistory::record
 S 217-217 method PriceHistory::priceOn
+S 217-217 variable priceOn::from
 S 220-223 method PriceHistory::lowestBefore
+S 221-221 variable lowestBefore::from
 S 225-225 method PriceHistory::toString
 S 229-230 function priceList
+S 230-230 variable priceList::sku
+S 230-230 variable priceList::amount
 S 233-233 class ImportError
 S 233-233 field ImportError::lineNumber
 S 233-233 field ImportError::text
 S 233-233 field ImportError::reason
 S 239-255 function importPriceList
+S 240-240 variable importPriceList::prices
+S 241-241 variable importPriceList::errors
+S 243-243 variable importPriceList::text
+S 244-244 variable importPriceList::index
+S 245-245 variable importPriceList::fields
+S 248-248 variable importPriceList::sku
+S 248-248 variable importPriceList::amount
+S 248-248 variable importPriceList::code
+S 250-250 variable importPriceList::e
 S 258-259 function missingPrices
 S 262-263 method Map::convertedTo
+S 263-263 variable convertedTo::price
 S 266-270 method Quote::cashTotal
+S 267-267 variable cashTotal::cents
+S 268-268 variable cashTotal::rounded
 S 273-280 function describeRules
 S 283-285 function seasonal
 S 288-297 function defaultEngine
 S 300-304 function selfCheck
+S 301-301 variable selfCheck::one
+S 302-302 variable selfCheck::quote
 R 3:1 imports Pricing -> Currency (name-matched: money/Money.kt)
 R 3:1 imports Pricing -> Currency (name-matched: money/Money.kt)
 R 4:1 imports Pricing -> ExchangeRates (name-matched: money/Money.kt)
@@ -1705,7 +1822,7 @@ R 155:22 references PricingEngine::quote -> List
 R 155:27 references PricingEngine::quote -> Line (name-matched: order/Order.kt)
 R 155:44 references PricingEngine::quote -> Currency (name-matched: money/Money.kt)
 R 155:90 references PricingEngine::quote -> LocalDate
-R 155:112 calls PricingEngine::quote -> now
+R 155:112 calls PricingEngine::quote -> now (name-matched: app/WarehouseApp.kt)
 R 156:31 calls PricingEngine::quote -> map
 R 156:40 calls PricingEngine::quote -> copy
 R 156:70 calls PricingEngine::quote -> convert (name-matched: money/Money.kt)

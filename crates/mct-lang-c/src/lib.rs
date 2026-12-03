@@ -23,6 +23,7 @@ use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseB
 use tree_sitter::{Language, Node};
 
 mod details;
+mod locals;
 pub mod tokens;
 
 pub use tokens::CTokenSource;
@@ -218,8 +219,16 @@ impl<'a> Walker<'a> {
     }
 
     /// Walks a function or method `body` with the parameters and locals
-    /// `scope` declares known, so reading one is not a use of a global.
+    /// `scope` declares known, so reading one is not a use of a global. The
+    /// locals become variables of `ctx.owner`.
     pub fn visit_body(&mut self, scope: Node<'a>, body: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+        self.out.push_locals(
+            body,
+            self.source,
+            &locals::GRAMMAR,
+            ctx.owner,
+            &Default::default(),
+        );
         let mut locals = HashSet::new();
         collect_locals(scope, self.source, &mut locals, depth);
         let outer = std::mem::replace(&mut self.locals, locals);

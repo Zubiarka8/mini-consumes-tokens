@@ -2,7 +2,7 @@
 
 ## Language and library overview
 
-All 18 language parsers are registered in `crates/mct-languages/src/lib.rs`.
+All 21 language parsers are registered in `crates/mct-languages/src/lib.rs`.
 The following is a coverage summary, not a claim that every construct is
 supported or independently verified. The detailed inventories and limitations
 remain in sections 1–6. Duplicate and dead-code analysis are outside this table.
@@ -15,10 +15,10 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | Python | Registered; symbols and relations | `requirements.txt`, `pyproject.toml`, `Pipfile`; Django and Flask source fixtures | `setup.py` and `setup.cfg` are not read; framework fixtures test the generic parser. |
 | JavaScript / TypeScript | Registered; symbols, imports, exports and JSX references | `package.json` four dependency sections; React source fixtures | Generic JSX references are not framework-specific render resolution; some imports are unresolved. |
 | Java | Registered; symbols and relations | No Maven or Gradle manifest reader | Some constructor calls and method references are not emitted. |
-| Kotlin | Registered; symbols and relations | No Gradle manifest reader | `typealias`, companion objects and some call forms are not emitted. |
+| Kotlin | Registered; symbols and relations | No Gradle manifest reader | Companion objects are no symbol of their own, and some call forms are not emitted. |
 | C# | Registered; symbols and relations | `.csproj` `PackageReference` items (version from the attribute or a `<Version>` element); `Directory.Packages.props`, `packages.config` and other project files such as `.fsproj` are not read | Base-type classification is heuristic. |
 | C++ | Registered; symbols and relations | No CMake, vcpkg or Conan manifest reader | Include-path resolution is limited; some valid syntax can be rejected. |
-| Go | Registered; symbols and imports | `go.mod` require entries | Implicit interface implementations and package fields are not indexed. |
+| Go | Registered; symbols and imports | `go.mod` require entries | Implicit interface implementations are not indexed. |
 | PHP | Registered; symbols and relations | `composer.json` `require` and `require-dev` packages (`vendor/name`); platform entries (`php`, `ext-*`, `lib-*`, `composer-plugin-api`) are skipped and `composer.lock` is not read | Some imports and computed includes are not resolved. |
 | Lua | Registered; symbols, relations and duplicate analysis | `*.rockspec` declarations (scope, constraints, platform tables, module maps) with installed and pinned state read from project-local trees and `luarocks.lock`, through `get_indexing_status` and `get_dependency_graph` | Module files whose name differs from their module (custom `package.path` templates) are not linked; `dofile`/`loadfile` stay unresolved; the version LuaRocks would select at run time is not predicted. See section 5. |
 | GDScript | Godot `.gd` scripts, symbols, calls, imports and literals; `.tscn`/`.tres` resource links and editor signal connections; `project.godot` autoloads | `project.godot` enabled editor plugins | Computed resource paths are outside the resolved graph. A member reached through an autoload, or through `extends "x.gd"`, of a script that declares another `class_name` stays unresolved; calls through untyped values stay ambiguous. tree-sitter-gdscript 6.1.0 rejects non-ASCII identifiers, so such a file is not indexed. [Feature checklist](checklists/by-language.md#gdscript-gdscript). |
@@ -149,64 +149,104 @@ In sections 1 and 2, ✅ indicates that the parser emits the kind or relation, n
 
 ## 1. Symbols emitted by the parser
 
-| Language | Function | Method | Class | Struct | Interface | Enum | Trait | TypeAlias | Module | Field | Constant | Variable | Element / Rule |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Rust | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Python | ✅ | ✅ | ✅ | — | ❌ | ❌ | — | ✅ | ✅ | ❌ | ❌ | ❌ | — |
-| JavaScript / TypeScript | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ❌ | ❌ | — |
-| Java | — | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ❌ | ❌ | — |
-| Kotlin | ✅ | ✅ | ✅ | — | ✅ | ❌ | — | ❌ | ✅ | ✅ | ❌ | ❌ | — |
-| C# | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ❌ | — |
-| C++ | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Go | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ❌ | ❌ | ❌ | — |
-| PHP | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ❌ | — |
-| Lua | ✅ | ✅ | ⚠️ | — | — | — | — | — | ✅ | ⚠️ | ⚠️ | ⚠️ | — |
-| Bash | ✅ | — | — | — | — | — | — | — | ✅ | — | — | ✅ | — |
-| PowerShell | ✅ | ❌ | ❌ | — | — | ❌ | — | — | ✅ | ❌ | — | ✅ | — |
-| HTML | — | — | — | — | — | — | — | — | ✅ | — | — | — | ✅ (elements with `id`) |
-| CSS | — | — | — | — | — | — | — | — | ✅ | — | — | — | ✅ (selectors and rules) |
-| XML | — | — | — | — | — | — | — | — | ✅ | — | — | — | ✅ (`id`/`name`/`Name`) |
-| XAML | — | — | — | — | — | — | — | — | ✅ | — | — | — | ✅ (`x:Name`/`Name`) |
-| Markdown | — | — | — | — | — | — | — | — | ✅ (note) | — | — | — | ✅ (headings) |
+| Language | Function | Method | Class | Struct | Interface | Enum | Trait | TypeAlias | Module | Field | Constant | Global variable | Local variable | Element / Rule |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Rust | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Python | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| JavaScript / TypeScript | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Java | — | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | — | ✅ | — |
+| Kotlin | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| C# | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| C | ✅ | — | — | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| C++ | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Go | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| PHP | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Objective-C | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Swift | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Lua | ✅ | ✅ | ⚠️ | — | — | — | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| GDScript | ✅ | ✅ | ✅ | — | — | ✅ | — | — | ✅ | ✅ | ✅ | ✅ (`Field`) | ✅ | — |
+| Bash | ✅ | — | — | — | — | — | — | — | ✅ | — | — | ✅ | ✅ | — |
+| PowerShell | ✅ | ✅ | ✅ | — | — | ✅ | — | — | ✅ | ✅ | — | ✅ | ✅ | — |
+| HTML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (elements with `id`) |
+| CSS | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (selectors and rules) |
+| XML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (`id`/`name`/`Name`) |
+| XAML | — | — | — | — | — | — | — | — | ✅ | — | — | — | — | ✅ (`x:Name`/`Name`) |
+| Markdown | — | — | — | — | — | — | — | — | ✅ (note) | — | — | — | — | ✅ (headings) |
+
+Global variable: a module-level, package-level or top-level variable. Java has none outside a class, and a GDScript script variable is a `Field` of the script class. Local variable: a variable declared inside a function or method, whose parent is that function. Every language with functions indexes locals: the names a body declares (assignments in Python and PowerShell, `local`/`declare`/`typeset` in Bash), first binding only. An anonymous lambda, closure or block has no symbol, so its locals belong to the enclosing function, as its calls do; a named lambda (a `function`) and a nested function have their own. The index never treats a local as the enclosing definition of a line: a literal or a change on `x = …` still belongs to the function. Rust, PHP and GDScript also index parameters (see the next table). Objective-C and Swift protocols are `Interface`s.
+
+### Parameters and return types
+
+Functions and methods carry declaration details ([ADR-034](../../01-architecture/adrs/034-symbol-details.md)): each parameter's name, type, default and kind, and the return type. A type comes from the syntax as written (`syntax`) or from a doc comment (`doc`); nothing is inferred, so an untyped parameter with a default (`b = "x"`) has no type. [symbol-coverage.md](symbol-coverage.md#what-the-index-can-hold) lists which declarations carry details in each language.
+
+| Language | Parameters | Parameter types | Return type | Parameters as symbols |
+|---|---|---|---|---|
+| Rust | ✅ | ✅ | ✅ | ✅ (`Variable` of the function) |
+| Python | ✅ | ✅ (annotations) | ✅ (`-> T`) | ❌ |
+| JavaScript / TypeScript | ✅ | ✅ (TS annotations, else JSDoc `@param`) | ✅ (TS annotation, else JSDoc `@returns`) | ❌ |
+| Java | ✅ | ✅ | ✅ | ❌ |
+| Kotlin | ✅ | ✅ | ⚠️ (written only; an expression body without a type has none) | ❌ |
+| C# | ✅ | ✅ | ✅ | ❌ |
+| C | ✅ | ✅ | ✅ | ❌ |
+| C++ | ✅ | ✅ | ✅ (`auto` without `-> T` stays `auto`) | ❌ |
+| Go | ✅ | ✅ | ✅ (a result list is one type: `(bool, error)`) | ❌ |
+| PHP | ✅ | ✅ (else PHPDoc `@param`) | ✅ (else PHPDoc `@return`) | ✅ (`Variable` of the function, named with `$`) |
+| Objective-C | ✅ | ✅ | ✅ (the implicit `id` is not recorded) | ❌ |
+| Swift | ✅ | ✅ | ✅ (`-> T`) | ❌ |
+| Lua | ✅ | ⚠️ (LuaLS `---@param` only) | ⚠️ (LuaLS `---@return` only) | ❌ (scope only) |
+| GDScript | ✅ | ✅ (when written) | ✅ (`-> T`) | ✅ (`Variable` of the function) |
+| Bash | — (a function reads `$1`, `$@`: recorded as unknown) | — | — | — |
+| PowerShell | ✅ (inline list or `param()` block) | ✅ (`[type]`) | ✅ (a function's `[OutputType()]`; a class method's `[type]`) | ❌ |
+| HTML, CSS, XML, XAML, Markdown | — | — | — | — |
 
 ## 2. Relations emitted by the parser
 
 | Language | Calls | Imports | Extends | Implements | References |
 |---|---|---|---|---|---|
 | Rust | ✅ | ✅ | ✅ (supertraits) | ✅ (trait impls) | ✅ |
-| Python | ✅ | ✅ | ✅ | — | ✅ (decorators) |
-| JavaScript / TypeScript | ✅ | ✅ | ✅ | ✅ | ✅ (exports, JSX components) |
-| Java | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Kotlin | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Python | ✅ | ✅ | ✅ | — | ✅ |
+| JavaScript / TypeScript | ✅ | ✅ | ✅ | ✅ | ✅ (exports, types, JSX components) |
+| Java | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Kotlin | ✅ | ✅ | ✅ | ✅ | ✅ |
 | C# | ✅ | ✅ | ✅ | ✅ (heuristic) | ✅ |
-| C++ | ✅ | ✅ | ✅ | — | ❌ |
-| Go | ✅ | ✅ | — | ❌ (implicit interfaces, deferred) | ❌ |
+| C | ✅ | ✅ | — | — | ✅ (written types, function values) |
+| C++ | ✅ | ✅ | ✅ | — | ✅ |
+| Go | ✅ | ✅ | ✅ (embedding) | ❌ (implicit interfaces, deferred) | ✅ |
 | PHP | ✅ | ✅ | ✅ | ✅ (also `use Trait`) | ✅ |
+| Objective-C | ✅ | ✅ | ✅ | ✅ (adopted protocols) | ✅ |
+| Swift | ✅ | ✅ | ✅ | ✅ (protocol conformance) | ✅ |
 | Lua | ✅ | ✅ | ⚠️ | — | ⚠️ |
+| GDScript | ✅ | ✅ | ✅ | — | ✅ |
 | Bash | ✅ | ✅ | — | — | ❌ |
-| PowerShell | ✅ | ✅ | — | — | ❌ |
+| PowerShell | ✅ | ✅ | — | — | ✅ (exported functions, call operator) |
 | HTML | — | ✅ | — | — | ✅ (`#id`, `.class`) |
-| CSS | — | ✅ | — | — | ❌ |
+| CSS | — | ✅ | — | — | ✅ |
 | XML | ❌ | ❌ | ❌ | ❌ | ❌ (no relations by design) |
 | XAML | — | ✅ | — | — | ✅ (event handlers) |
 | Markdown | — | ✅ (`![[embed]]`) | — | — | ✅ (`[[wikilink]]`, `#tag`) |
+
+Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 
 ## 3. Index features beyond symbols and relations
 
 | Language | Import resolution evidence | Prose literals | Symbol aliases | Duplicate analysis (token source) | Dependency manifest | Framework module |
 |---|---|---|---|---|---|---|
 | Rust | ⚠️ | ✅ | ❌ | ✅ | ✅ `Cargo.toml` | ❌ |
-| Python | ⚠️ | ❌ | ❌ | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask (tests only) |
-| JavaScript / TypeScript | ⚠️ | ❌ | ❌ | ❌ | ✅ `package.json` | ⚠️ React (generic JSX references only) |
-| Java | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Kotlin | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| C# | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| C++ | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Go | ⚠️ | ❌ | ❌ | ❌ | ✅ `go.mod` | ❌ |
-| PHP | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Lua | ⚠️ | ❌ | ❌ | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
-| Bash | ⚠️ | ❌ | ❌ | ❌ | — | ❌ |
-| PowerShell | ⚠️ | ❌ | ❌ | ❌ | — | ❌ |
+| Python | ⚠️ | ✅ | ❌ | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask and other libraries (tests only) |
+| JavaScript / TypeScript | ⚠️ | ✅ | ❌ | ✅ | ✅ `package.json` | ⚠️ React, Vue, Angular, jQuery (tests only) |
+| Java | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Kotlin | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| C# | ⚠️ | ✅ | ❌ | ✅ | ✅ `*.csproj` | ❌ |
+| C | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| C++ | ⚠️ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Go | ⚠️ | ✅ | ❌ | ✅ | ✅ `go.mod` | ❌ |
+| PHP | ⚠️ | ✅ | ✅ | ✅ | ✅ `composer.json` | ⚠️ Laravel (tests only) |
+| Objective-C | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Swift | ⚠️ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Lua | ⚠️ | ✅ | ❌ | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
+| GDScript | ⚠️ | ✅ | ✅ | ✅ | ✅ `project.godot` (editor plugins) | — |
+| Bash | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
+| PowerShell | ⚠️ | ✅ | ❌ | ✅ | — | ❌ |
 | HTML | ✅ | ❌ | ❌ | ❌ | — | — |
 | CSS | ⚠️ | ❌ | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
 | XML | — | ❌ | ❌ | ❌ | — | — |
@@ -233,52 +273,47 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - Token benchmarks are not done yet, as `ROADMAP.md` notes.
 
 ### Python
-- Not emitted: `Field` (class attributes), `Constant`, `Variable` (module-level assignments), `Enum` (enum classes are `Class`), and `Interface` (Protocols are plain `Class`).
+- Symbol kinds: class attributes and `self.x` assignments are `Field`s, module-level assignments `Variable`s (`Constant` only when annotated `Final`), a subclass of a standard `enum` base an `Enum`, and a subclass of `typing.Protocol` an `Interface`. An abstract base class (`ABC`) stays a `Class`, and an `ALL_CAPS` name without `Final` stays a `Variable`.
 - `import pkg` (a package's `__init__.py`) and `from . import x` do not resolve. Standard-library and third-party imports are not marked `external`.
 - Dependency manifests: `requirements.txt`, `pyproject.toml` (PEP 621, PEP 735, Poetry) and `Pipfile`; `setup.py` and `setup.cfg` are not read (`docs/01-architecture/library-support.md`).
 - Django and Flask have test modules under `src/libraries/`, but no framework-specific extraction (`docs/01-architecture/library-support.md`).
 - Token benchmarks are not done yet, as `ROADMAP.md` notes.
 
 ### JavaScript / TypeScript
-- Not emitted: `Constant` and `Variable` (module-level `const`/`let` values). `Field` exists only for class fields.
+- Module-level `const` values are `Constant`s and `let`/`var` values `Variable`s; a `const` bound to an arrow function or function expression is a `Function`.
 - Imports: bare specifiers (`lodash`) and path aliases (`@/x`) record nothing. An extensionless `./dir` that resolves to `dir/index.ts` does not resolve. `.json` and asset imports are skipped.
 - JSX has no dedicated render relation and no framework-specific resolution (issue #51). Vue `.vue` SFCs: only `<script>` blocks, template component tags and the script names template expressions read are indexed; `<style>`, `src=` blocks, props and events are not (issue #51).
-- No token source for duplicate analysis.
+- A token source exists (`build_token_sources`).
 
 ### Java
 - `this(...)`, `super(...)` and method references such as `Money::plus` produce no `Calls` relation. No issue filed yet.
-- Not emitted: `Constant` and `Variable`. `static final` fields are plain `Field` symbols.
+- `static final` fields are `Constant`s. A method's locals (declarations, enhanced `for`, `catch`, try-with-resources) are `Variable`s parented to it; Java has no top-level variable.
 - Package wildcard imports (`import a.b.*`) record nothing.
-- No `References` relation.
-- No manifest detection (`pom.xml`, Gradle).
-- No token source and no framework module.
+- No manifest detection (`pom.xml`, Gradle) and no framework module. A token source exists.
 
 ### Kotlin
-- Companion objects and `typealias` declarations produce no symbol. No issue filed yet.
-- No `Enum` kind: `enum class` is indexed as `Class`, and its entries as `Field`.
-- Not emitted: `Constant`, `Variable`, `References`.
+- `typealias` is a `TypeAlias`, `enum class` an `Enum` (entries are `Field`s), top-level `const val` a `Constant` and other top-level `val`/`var` `Variable`s. A companion object's members are members of the enclosing class; the companion itself is no symbol.
 - Infix and operator expressions do not produce `Calls` relations (see `tests/corpus.rs::documented_limits_of_the_parser`).
 - Imports: top-level function imports and wildcard imports record nothing. Resolution assumes the file is named after the type (`Type.kt`).
-- No manifest detection (`build.gradle.kts`), no token source, no framework module.
+- No manifest detection (`build.gradle.kts`) and no framework module. A token source exists.
 
 ### C#
 - The `Implements` heuristic treats the first base type as `Extends` and the rest as `Implements`. C# syntax does not distinguish them. This is an accepted limitation.
 - `using static` and generic aliases are not recorded as imports.
-- Not emitted: `Variable`.
+- Top-level statements (C# 9) declare `Variable`s (`const` ones are `Constant`s) with no parent; their initializer calls stay the file module's. A member's or local function's locals are `Variable`s parented to it; a named lambda's are the lambda's, an anonymous lambda's the member's.
 - Manifest detection reads `.csproj` `PackageReference` items only (`crates/mct-index/src/manifests/csproj.rs`). A central-package-management reference keeps no version, because `Directory.Packages.props` is not read; `packages.config`, `<ProjectReference>` and `<Reference>` are not packages. A token source exists (`build_token_sources`); there is no framework module under `src/libraries/`.
 
 ### C++
 - Some valid C++ is rejected by tree-sitter-cpp. See issue #82 (open).
 - Angle-bracket `#include` never resolves to a repository file. Includes that rely on `-I` paths do not resolve either.
 - A header declaration (`.h`) and its definition (`.cpp`) stay two symbols, matched by name and parent. This is by design.
-- No `References` relation.
-- No manifest detection (CMake, vcpkg, Conan), no token source, no framework module.
+- No manifest detection (CMake, vcpkg, Conan) and no framework module. A token source exists.
 
 ### Go
 - No `Implements` relation. Go interfaces are implicit, and `find_implementations` is deferred (`internal/checklist.md`, open decision #3).
-- Not emitted: `Field` (struct fields), `Constant` and `Variable` (package-level `const`/`var`).
+- Struct fields are `Field`s, package-level `const` values `Constant`s and `var` values `Variable`s.
 - Imports: standard-library paths (`errors`, `encoding/json`) and dotless local module names do not resolve. A multi-file package reports `ambiguous`.
-- No token source.
+- A token source exists (`build_token_sources`).
 
 ### PHP
 - `use TraitName;` is recorded as `Implements`, because no mixin relation kind exists in `mct-core` (module docs in `crates/mct-lang-php/src/lib.rs`).
@@ -289,7 +324,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### Lua
 - **Classes and inheritance** are recognized from syntax only. `Extends` is emitted for a table-valued `__index` (`setmetatable({}, { __index = Base })`, `setmetatable(T, Base)`), for `class(...)` helpers and for `Base:extend()` / `Base:subclass()`; the helper must be provable (`class` is not defined in the file, and the base or receiver is an imported module or a class of the file). A base reached through `require` links to the required module's `Module` symbol (resolved by package and file name), or to the named field of it (`require("m").Base`). The index cannot know which class a module exports, so an `Extends` points at the module, not at a `Class` inside it. A functional `__index` that is exactly `return T[key]` is a `References` relation, not inheritance; any other `__index` function proves nothing and records nothing.
-- **Variables:** lexical scopes cover parameters, locals, `local function` names, numeric and generic loop variables and nested blocks. Locals and loop variables inside a function are `Variable`s whose parent is the function; a global is indexed once, at its first assignment, with no parent; reassignments and shadowed names declare nothing. Parameters are scope-only and not symbols. Non-identifier table keys are `Field`s (or `Method`s) of a named table, named by the string (`["api-key"]`) or the bracketed expression as written (`[10]`, `[prefix .. "x"]`); positional entries have no key and are not indexed. Not done: `self.x = …` property assignments, and `References` from a function to the variables it reads.
+- **Variables:** lexical scopes cover parameters, locals, `local function` names, numeric and generic loop variables and nested blocks. Locals and loop variables inside a function are `Variable`s whose parent is the function; a global is indexed once, at its first assignment, with no parent; reassignments and shadowed names declare nothing. Parameters are scope-only and not symbols. Non-identifier table keys are `Field`s (or `Method`s) of a named table, named by the string (`["api-key"]`) or the bracketed expression as written (`[10]`, `[prefix .. "x"]`); positional entries have no key and are not indexed. `self.x = …` in a method of a class is a `Field` of that class, and `local x <const>` a `Constant` (`<close>` stays a `Variable`). Not done: `References` from a function to the variables it reads.
 - **`dofile` and `loadfile`** take their path relative to the process working directory, which source cannot prove. A call with a literal path records the literal as written (`Imports` for `dofile`, which runs the file; `References` for `loadfile`, which only compiles it) and never links it to a file. Computed paths and member calls are plain calls. This replaces an earlier assumption that the working directory is the repository root.
 - **Module paths:** `require("a.b")` matches `a/b.lua` or `a/b/init.lua` under any root, because the index compares the module path with the components of each indexed path (so `src/`, `lib/` and nested roots need no configuration). The same module under two roots is reported ambiguous, never guessed. Not done: a file whose name differs from its module (`build.modules = { ["a.b"] = "src/impl/x.lua" }`, a `package.path` template such as `src/?/main.lua`) is not linked, and neither the rockspec map nor `package.path` is interpreted, because a `LanguageParser` sees one file and cannot read project configuration. `package.path` assignments, including dynamic ones, have no effect. `vendor/` is excluded from indexing by default.
 - **LuaRocks:** a rockspec is analysed, never executed. A section (`dependencies`, `build_dependencies`, `test_dependencies`, `build.modules`, `build.install.lua`, `platforms`) is `complete` only if the whole file was folded exactly; any other statement or expression (a call, `if`, `t[#t + 1] = …`, an unknown name), a reached limit or invalid UTF-8 makes every section `incomplete`, and what was recovered stays listed. Platform entries are shown as declared under a platform, never as active. Installed rocks come from each project-local store's `manifest` (`lua_modules/lib/luarocks/rocks-<lua>/`); user and system trees are never inspected, so "not found" always means "in the project-local trees", and an unreadable, oversized, corrupt or excluded store makes the answer incomplete or unknown instead of absent. A provider is called sole only when every relevant source was read, and `ProvidedButUndeclared` only when the rockspec's declarations were complete. `luarocks.lock` is read when present (pin, whether the pinned version is installed, whether it meets the constraint). Limits: see the verification table; the effective run-time version is not predicted, and a project `.luarocks/config-*.lua` that may name other trees is reported but not read.
@@ -301,13 +336,13 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - `Variable` symbols are top-level only.
 - `Calls` only for literal command names. Dynamic command names record nothing.
 - `source "$VAR/x.sh"` proves only the file stem, so it resolves weakly.
-- No token source.
+- A token source exists (`build_token_sources`).
 
 ### PowerShell
 - Classes (properties as `field`, methods and constructors as `method`) and enums (members as `field`) are indexed, and `[Location]::new(…)` or `New-Object Location` calls the class; a class's first base is `extends` unless named like `IFoo` (the rest `implements`); any other type literal (`[StorageZone]::Frozen`) gives no relation.
 - Computed dot-source paths (`$PSScriptRoot`-based) and bare module names (`Import-Module Pester`) do not resolve.
 - `Variable` symbols are top-level scope-prefixed assignments only.
-- No token source.
+- A token source exists (`build_token_sources`).
 
 ### HTML
 - Only elements with an `id` become symbols. Elements with only a `class` are omitted.

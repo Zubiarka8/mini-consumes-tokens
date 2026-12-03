@@ -190,9 +190,9 @@ pub(crate) struct ModuleScope {
     /// Names an assignment in a class body binds: class attributes, which
     /// rebind nothing outside that body.
     class_attributes: HashSet<String>,
-    /// Names an import binds to `override` of `typing` or
-    /// `typing_extensions` (`from typing import override [as o]`).
-    typing_override: HashSet<String>,
+    /// The `typing`/`typing_extensions` member each name an import binds
+    /// stands for (`override` for `from typing import override [as o]`).
+    typing_members: HashMap<String, String>,
     /// Names some other import binds.
     other_imports: HashSet<String>,
     /// Names an import binds to an [`ENUM_BASES`] class of the standard
@@ -266,13 +266,13 @@ impl ModuleScope {
             && !self.other.contains(name)
     }
 
-    /// Whether a bare `name` can only be `typing.override`: every binding of
-    /// it is an import of `override` from `typing` or `typing_extensions`
+    /// Whether a bare `name` can only be `typing.<member>`: every binding
+    /// of it is an import of `member` from `typing` or `typing_extensions`
     /// (`try: from typing import … except ImportError: from
-    /// typing_extensions import …` binds it twice, to the same decorator).
-    pub(crate) fn is_typing_override(&self, name: &str) -> bool {
+    /// typing_extensions import …` binds it twice, to the same member).
+    pub(crate) fn is_typing_member(&self, name: &str, member: &str) -> bool {
         !self.opaque
-            && self.typing_override.contains(name)
+            && self.typing_members.get(name).is_some_and(|m| m == member)
             && !self.other_imports.contains(name)
             && !self.functions.contains(name)
             && !self.rebound.contains(name)
@@ -360,10 +360,18 @@ impl ModuleScope {
         }
     }
 
-    fn mark_override(&mut self, name: &str, typing_override: bool) {
-        if typing_override {
-            self.typing_override.insert(name.to_string());
-        } else {
+    /// Records that an import binds `name` to `typing_member` of `typing`
+    /// or `typing_extensions`, or to something else (`None`). Two different
+    /// members make `name` prove nothing.
+    fn mark_typing(&mut self, name: &str, typing_member: Option<&str>) {
+        let Some(member) = typing_member else {
+            self.other_imports.insert(name.to_string());
+            return;
+        };
+        let previous = self
+            .typing_members
+            .insert(name.to_string(), member.to_string());
+        if previous.is_some_and(|p| p != member) {
             self.other_imports.insert(name.to_string());
         }
     }
@@ -575,10 +583,7 @@ impl ModuleScope {
                         } else {
                             original.map(|n| Import::Module(n.to_string()))
                         };
-                        self.mark_override(
-                            text(alias, source),
-                            from_typing && original == Some("override"),
-                        );
+                        self.mark_typing(text(alias, source), original.filter(|_| from_typing));
                         self.mark_enum_base(
                             text(alias, source),
                             from_enum && original.is_some_and(|o| ENUM_BASES.contains(&o)),
@@ -608,9 +613,9 @@ impl ModuleScope {
                         } else {
                             Some(Import::Module(name.to_string()))
                         };
-                        self.mark_override(
+                        self.mark_typing(
                             name,
-                            from_typing && child.named_child_count() == 1 && name == "override",
+                            (from_typing && child.named_child_count() == 1).then_some(name),
                         );
                         self.mark_enum_base(
                             name,

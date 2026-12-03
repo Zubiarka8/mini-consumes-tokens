@@ -16,6 +16,7 @@ mod details;
 mod http_routes;
 mod jdk;
 mod literals;
+mod locals;
 mod receivers;
 mod tokens;
 use receivers::Bindings;
@@ -598,6 +599,17 @@ impl<'a> Walker<'a> {
                 );
                 self.details
                     .push(details::method_detail(node, id, self.source));
+                if let Some(body) = node.child_by_field_name("body") {
+                    mct_tree_sitter::push_locals(
+                        &mut self.symbols,
+                        &mut self.next_id,
+                        body,
+                        self.source,
+                        &locals::GRAMMAR,
+                        id,
+                        &Default::default(),
+                    );
+                }
                 self.push_annotations(node, id);
                 if self.spring && node.kind() == "method_declaration" {
                     self.join_points

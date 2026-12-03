@@ -19,7 +19,7 @@ use mct_lang_kotlin::KotlinParser;
 mct_corpus::standard_tests!(KotlinParser);
 
 use RelationKind::{Calls, Extends, Implements, Imports};
-use SymbolKind::{Class, Enum, Field, Function, Interface, Method, Module};
+use SymbolKind::{Class, Enum, Field, Function, Interface, Method, Module, Variable};
 
 fn parent<'a>(path: &str, name: &str, kind: SymbolKind) -> Option<&'a str> {
     corpus().symbol(path, name, kind).parent.as_deref()
@@ -196,17 +196,24 @@ fn top_level_and_local_functions_are_functions() {
         Some("recomputeReorderPoint")
     );
     // A local `val` is no field of the class (`Line.subtotal` in Order.kt
-    // is a real property).
+    // is a real property): in Pricing.kt it is a variable of its function.
     assert!(c
         .symbols_named("subtotal")
         .iter()
-        .all(|(p, _)| !p.ends_with("Pricing.kt")));
+        .filter(|(p, _)| p.ends_with("Pricing.kt"))
+        .all(|(_, s)| s.kind == Variable));
     let expires: Vec<_> = c
         .symbols_named("expiresAt")
         .into_iter()
-        .map(|(_, s)| s.parent.as_deref())
+        .map(|(_, s)| (s.kind, s.parent.as_deref()))
         .collect();
-    assert_eq!(expires, [Some("Reservation")]);
+    assert_eq!(
+        expires,
+        [
+            (Field, Some("Reservation")),
+            (Variable, Some("reserveLine"))
+        ]
+    );
 }
 
 #[test]

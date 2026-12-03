@@ -24,6 +24,7 @@ use tree_sitter::{Node, Parser};
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod receivers;
 mod tokens;
 
@@ -416,6 +417,9 @@ impl<'a> Walker<'a> {
                 self.push_overrides(id, func_declarator, ctx);
                 self.push_type_use(ctx.owner, node);
                 self.push_parameter_type_uses(id, func_declarator);
+                if let Some(body) = node.child_by_field_name("body") {
+                    self.push_locals(body, id);
+                }
                 let inner = ctx.in_body_of(id);
                 if let Some(params) = func_declarator.child_by_field_name("parameters") {
                     self.visit_children(params, inner, depth + 1);
@@ -1008,7 +1012,23 @@ impl<'a> Walker<'a> {
             id,
             self.source,
         ));
+        if let Some(body) = lambda.child_by_field_name("body") {
+            self.push_locals(body, id);
+        }
         self.visit_children(lambda, ctx.in_body_of(id), depth + 1);
+    }
+
+    /// The locals of `body` as variables of the function `function`.
+    fn push_locals(&mut self, body: Node, function: SymbolId) {
+        mct_tree_sitter::push_locals(
+            &mut self.symbols,
+            &mut self.next_id,
+            body,
+            self.source,
+            &locals::GRAMMAR,
+            function,
+            &Default::default(),
+        );
     }
 
     /// The class, struct, enum or alias a declaration's type names
