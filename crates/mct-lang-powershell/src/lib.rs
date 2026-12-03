@@ -527,6 +527,15 @@ impl<'a> Walker<'a> {
                     .push(details::function_detail(node, id, self.source));
                 // The whole block: a plain statement list or a
                 // `begin`/`process`/`end` named block list, plus `param()`.
+                let parameters: Vec<Node> = locals::parameter_list(node).into_iter().collect();
+                mct_tree_sitter::push_parameters(
+                    &mut self.symbols,
+                    &mut self.next_id,
+                    &self.details,
+                    &parameters,
+                    self.source,
+                    id,
+                );
                 if let Some(block) = find_child(node, "script_block") {
                     self.push_locals(node, block, &name);
                     self.visit_children(block, id, &name, module_id, depth + 1);

@@ -1,4 +1,4 @@
-# language=java files=6 symbols=546 relations=1688 name_matched_across_files=268
+# language=java files=6 symbols=794 relations=1688 name_matched_across_files=257
 
 == com/example/warehouse/app/OrderService.java (303 lines)
 S 1-303 module OrderService
@@ -23,10 +23,13 @@ S 62-63 class OrderService::Rejected
 S 62-62 method Rejected::reason
 S 66-69 interface OrderService::PriceList
 S 68-68 method PriceList::unitPrice
+S 68-68 variable unitPrice::sku
+S 68-68 variable unitPrice::currency
 S 72-84 class OrderService::OrderNumbers
 S 73-73 field OrderNumbers::sequence
 S 74-74 field OrderNumbers::clock
 S 76-78 method OrderNumbers::OrderNumbers
+S 76-76 variable OrderNumbers::clock
 S 80-83 method OrderNumbers::next
 S 81-81 variable next::year
 S 86-86 field OrderService::orders
@@ -38,43 +41,72 @@ S 91-91 field OrderService::clock
 S 92-92 field OrderService::largeOrderThreshold
 S 93-93 field OrderService::subscribers
 S 95-104 method OrderService::OrderService
+S 95-95 variable OrderService::orders
+S 95-95 variable OrderService::inventory
+S 95-95 variable OrderService::prices
+S 96-96 variable OrderService::rates
+S 96-96 variable OrderService::clock
+S 96-96 variable OrderService::largeOrderThreshold
 S 106-108 method OrderService::subscribe
+S 106-106 variable subscribe::subscriber
 S 114-134 method OrderService::place
+S 115-115 variable place::request
 S 116-116 variable place::lines
 S 117-117 variable place::now
 S 118-118 variable place::order
 S 119-119 variable place::totalInEuro
 S 127-127 variable place::e
 S 136-154 method OrderService::approve
+S 137-137 variable approve::id
+S 137-137 variable approve::approved
+S 137-137 variable approve::supervisor
 S 138-138 variable approve::order
 S 139-139 variable approve::now
 S 147-147 variable approve::e
 S 156-163 method OrderService::confirmPayment
+S 157-157 variable confirmPayment::orderNumber
+S 157-157 variable confirmPayment::paymentId
+S 157-157 variable confirmPayment::amount
 S 158-158 variable confirmPayment::order
 S 165-171 method OrderService::cancel
+S 166-166 variable cancel::id
+S 166-166 variable cancel::reason
 S 167-167 variable cancel::order
 S 173-176 method OrderService::reserve
+S 173-173 variable reserve::order
+S 173-173 variable reserve::now
 S 174-174 variable reserve::reservationIds
 S 178-186 method OrderService::priceLines
+S 178-178 variable priceLines::request
 S 179-179 variable priceLines::lines
 S 180-180 variable priceLines::number
 S 181-181 variable priceLines::entry
 S 182-182 variable priceLines::price
 S 188-196 method OrderService::save
+S 188-188 variable save::order
 S 189-189 variable save::published
 S 192-192 variable save::event
 S 202-204 method OrderService::find
+S 202-202 variable find::number
 S 206-208 method OrderService::countByState
+S 206-206 variable countByState::limit
 S 210-215 method OrderService::largest
+S 210-210 variable largest::n
 S 217-220 method OrderService::revenueSince
+S 217-217 variable revenueSince::window
 S 218-218 variable revenueSince::to
 S 223-256 class OrderService::DailyReport
 S 224-224 field DailyReport::byState
 S 225-225 field DailyReport::revenue
 S 226-226 field DailyReport::largest
 S 228-232 method DailyReport::DailyReport
+S 228-228 variable DailyReport::byState
+S 228-228 variable DailyReport::revenue
+S 228-228 variable DailyReport::largest
 S 234-239 method DailyReport::build
+S 234-234 variable build::service
 S 241-243 method DailyReport::count
+S 241-241 variable count::state
 S 245-247 method DailyReport::revenue
 S 249-255 method DailyReport::render
 S 250-250 variable render::out
@@ -83,11 +115,13 @@ S 261-261 field OrderService::runs
 S 263-270 method OrderService::run
 S 266-266 variable run::expired
 S 275-287 method OrderService::demo
+S 275-275 variable demo::clock
 S 276-276 variable demo::orders
 S 277-277 variable demo::inventory
 S 280-280 variable demo::prices
 S 285-285 variable demo::rates
 S 289-302 method OrderService::main
+S 289-289 variable main::args
 S 290-290 variable main::service
 S 292-292 variable main::outcome
 S 293-293 variable main::message
@@ -217,7 +251,7 @@ R 123:74 calls OrderService::place -> total
 R 126:13 calls OrderService::place -> reserve
 R 127:18 references OrderService::place -> OutOfStockException (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 128:19 calls OrderService::place -> cancel
-R 128:47 calls OrderService::place -> sku (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 128:47 calls OrderService::place -> sku
 R 129:13 calls OrderService::place -> save
 R 130:24 calls OrderService::place -> Rejected
 R 130:35 calls OrderService::place -> getMessage
@@ -240,7 +274,7 @@ R 143:24 calls OrderService::approve -> Rejected
 R 146:13 calls OrderService::approve -> reserve
 R 147:18 references OrderService::approve -> OutOfStockException (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 148:19 calls OrderService::approve -> cancel
-R 148:62 calls OrderService::approve -> sku (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 148:62 calls OrderService::approve -> sku
 R 149:13 calls OrderService::approve -> save
 R 150:24 calls OrderService::approve -> Rejected
 R 150:35 calls OrderService::approve -> getMessage
@@ -324,7 +358,7 @@ R 207:50 calls OrderService::countByState -> collect
 R 207:41 calls OrderService::countByState -> stream
 R 207:23 calls OrderService::countByState -> findAll (name-matched: com/example/warehouse/persistence/Repository.java)
 R 207:58 calls OrderService::countByState -> groupingBy
-R 207:76 references OrderService::countByState -> state (name-matched: com/example/warehouse/order/Order.java)
+R 207:76 references OrderService::countByState -> state
 R 207:83 calls OrderService::countByState -> counting
 R 210:12 references OrderService::largest -> List
 R 210:17 references OrderService::largest -> Order (name-matched: com/example/warehouse/order/Order.java)
@@ -445,9 +479,11 @@ S 31-31 method Location::zone
 S 31-31 method Location::aisle
 S 31-31 method Location::level
 S 32-38 method Location::parse
+S 32-32 variable parse::code
 S 33-33 variable parse::parts
 S 40-42 method Location::isChilled
 S 44-50 method Location::compareTo
+S 45-45 variable compareTo::other
 S 52-55 method Location::toString
 S 59-111 class Inventory::StockLevel
 S 60-60 field StockLevel::sku
@@ -455,15 +491,22 @@ S 61-61 field StockLevel::location
 S 62-62 field StockLevel::onHand
 S 63-63 field StockLevel::reserved
 S 65-69 method StockLevel::StockLevel
+S 65-65 variable StockLevel::sku
+S 65-65 variable StockLevel::location
+S 65-65 variable StockLevel::onHand
 S 71-73 method StockLevel::sku
 S 75-77 method StockLevel::location
 S 79-81 method StockLevel::onHand
 S 83-85 method StockLevel::reserved
 S 87-89 method StockLevel::available
 S 91-97 method StockLevel::tryReserve
+S 91-91 variable tryReserve::quantity
 S 99-101 method StockLevel::release
+S 99-99 variable release::quantity
 S 103-106 method StockLevel::consume
+S 103-103 variable consume::quantity
 S 108-110 method StockLevel::receive
+S 108-108 variable receive::quantity
 S 114-118 class Inventory::Reservation
 S 114-114 method Reservation::id
 S 114-114 method Reservation::orderId
@@ -472,20 +515,32 @@ S 114-114 method Reservation::location
 S 114-114 method Reservation::quantity
 S 114-114 method Reservation::expiresAt
 S 115-117 method Reservation::isExpired
+S 115-115 variable isExpired::now
 S 121-140 class Inventory::OutOfStockException
 S 122-122 field OutOfStockException::sku
 S 123-123 field OutOfStockException::requested
 S 124-124 field OutOfStockException::available
 S 126-131 method OutOfStockException::OutOfStockException
+S 126-126 variable OutOfStockException::sku
+S 126-126 variable OutOfStockException::requested
+S 126-126 variable OutOfStockException::available
 S 133-135 method OutOfStockException::sku
 S 137-139 method OutOfStockException::shortfall
 S 143-162 interface Inventory::Listener
 S 144-144 method Listener::stockReserved
+S 144-144 variable stockReserved::reservation
 S 146-146 method Listener::stockReleased
+S 146-146 variable stockReleased::reservation
+S 146-146 variable stockReleased::reason
 S 148-149 method Listener::reorderPointReached
+S 148-148 variable reorderPointReached::sku
+S 148-148 variable reorderPointReached::available
 S 151-161 method Listener::noop
 S 153-155 method Listener::stockReserved
+S 154-154 variable stockReserved::reservation
 S 157-159 method Listener::stockReleased
+S 158-158 variable stockReleased::reservation
+S 158-158 variable stockReleased::reason
 S 168-168 field Inventory::levels
 S 169-169 field Inventory::reservations
 S 170-170 field Inventory::reorderPoints
@@ -494,32 +549,59 @@ S 172-172 field Inventory::clock
 S 173-173 field Inventory::reservationTtl
 S 174-174 field Inventory::listener
 S 176-180 method Inventory::Inventory
+S 176-176 variable Inventory::clock
+S 176-176 variable Inventory::reservationTtl
+S 176-176 variable Inventory::listener
 S 186-188 method Inventory::receive
+S 186-186 variable receive::sku
+S 186-186 variable receive::location
+S 186-186 variable receive::quantity
 S 190-192 method Inventory::setReorderPoint
+S 190-190 variable setReorderPoint::sku
+S 190-190 variable setReorderPoint::point
 S 194-196 method Inventory::available
+S 194-194 variable available::sku
 S 198-202 method Inventory::availableByLocation
+S 198-198 variable availableByLocation::sku
 S 204-206 method Inventory::levelsOf
+S 204-204 variable levelsOf::sku
 S 208-218 method Inventory::levelAt
+S 208-208 variable levelAt::sku
+S 208-208 variable levelAt::location
 S 209-209 variable levelAt::list
 S 210-210 variable levelAt::level
 S 215-215 variable levelAt::created
 S 228-246 method Inventory::reserve
+S 228-228 variable reserve::order
 S 231-231 variable reserve::made
 S 233-233 variable reserve::line
 S 236-236 variable reserve::e
 S 248-257 method Inventory::reserveLine
+S 248-248 variable reserveLine::orderId
+S 248-248 variable reserveLine::line
 S 249-249 variable reserveLine::expiresAt
 S 250-250 variable reserveLine::single
 S 259-278 method Inventory::splitLine
+S 259-259 variable splitLine::orderId
+S 259-259 variable splitLine::line
+S 259-259 variable splitLine::expiresAt
 S 260-260 variable splitLine::remaining
 S 261-261 variable splitLine::parts
 S 262-262 variable splitLine::candidates
 S 266-266 variable splitLine::level
 S 267-267 variable splitLine::take
 S 280-284 method Inventory::newReservation
+S 280-280 variable newReservation::orderId
+S 280-280 variable newReservation::sku
+S 280-280 variable newReservation::location
+S 280-280 variable newReservation::quantity
+S 280-280 variable newReservation::expiresAt
 S 281-281 variable newReservation::reservation
 S 287-292 method Inventory::release
+S 287-287 variable release::orderId
+S 287-287 variable release::reason
 S 295-300 method Inventory::consume
+S 295-295 variable consume::orderId
 S 303-329 method Inventory::expire
 S 304-304 variable expire::now
 S 317-317 variable expire::expired
@@ -528,13 +610,19 @@ S 321-321 variable expire::r
 S 305-316 class Inventory::Expired
 S 306-306 field Expired::count
 S 308-315 method Expired::test
+S 309-309 variable test::reservation
 S 310-310 variable test::expired
 S 331-336 method Inventory::reservationsOf
+S 331-331 variable reservationsOf::orderId
 S 338-341 method Inventory::undo
+S 338-338 variable undo::reservation
+S 338-338 variable undo::reason
 S 343-349 method Inventory::checkReorderPoint
+S 343-343 variable checkReorderPoint::sku
 S 344-344 variable checkReorderPoint::point
 S 345-345 variable checkReorderPoint::available
 S 351-358 method Inventory::withLock
+S 351-351 variable withLock::action
 R 3:1 imports Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 3:1 imports Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 4:1 imports Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
@@ -861,30 +949,54 @@ S 1-315 module ExchangeRates
 S 1-315 module com.example.warehouse.money
 S 30-315 interface ExchangeRates
 S 34-34 method ExchangeRates::rate
+S 34-34 variable rate::from
+S 34-34 variable rate::to
+S 34-34 variable rate::date
 S 36-42 method ExchangeRates::convert
+S 36-36 variable convert::amount
+S 36-36 variable convert::to
+S 36-36 variable convert::date
 S 40-40 variable convert::rate
 S 44-46 method ExchangeRates::convertToday
+S 44-44 variable convertToday::amount
+S 44-44 variable convertToday::to
+S 44-44 variable convertToday::clock
 S 48-50 method ExchangeRates::fixed
+S 48-48 variable fixed::perEuro
 S 52-59 method ExchangeRates::identity
 S 66-71 interface ExchangeRates::ThreadSafe
 S 74-78 interface ExchangeRates::Remote
 S 85-100 interface ExchangeRates::RateSource
 S 87-87 method RateSource::eurRates
+S 87-87 variable eurRates::date
 S 89-99 method RateSource::withFallback
+S 89-89 variable withFallback::fallback
 S 90-90 variable withFallback::primary
 S 94-94 variable withFallback::e
 S 103-107 class ExchangeRates::RateSourceException
 S 104-106 method RateSourceException::RateSourceException
+S 104-104 variable RateSourceException::message
+S 104-104 variable RateSourceException::cause
 S 110-114 class ExchangeRates::UnknownRateException
 S 111-113 method UnknownRateException::UnknownRateException
+S 111-111 variable UnknownRateException::from
+S 111-111 variable UnknownRateException::to
+S 111-111 variable UnknownRateException::date
 S 121-146 class ExchangeRates::FixedRates
 S 123-123 field FixedRates::perEuro
 S 125-130 method FixedRates::FixedRates
+S 125-125 variable FixedRates::perEuro
 S 126-126 variable FixedRates::copy
 S 132-137 method FixedRates::rate
+S 133-133 variable rate::from
+S 133-133 variable rate::to
+S 133-133 variable rate::date
 S 134-134 variable rate::fromRate
 S 135-135 variable rate::toRate
 S 139-145 method FixedRates::lookup
+S 139-139 variable lookup::currency
+S 139-139 variable lookup::other
+S 139-139 variable lookup::date
 S 140-140 variable lookup::rate
 S 152-248 class ExchangeRates::CachedRates
 S 154-154 field CachedRates::source
@@ -897,36 +1009,56 @@ S 161-165 class CachedRates::Entry
 S 161-161 method Entry::rates
 S 161-161 method Entry::loadedAt
 S 162-164 method Entry::isFresh
+S 162-162 variable isFresh::now
+S 162-162 variable isFresh::ttl
 S 167-171 method CachedRates::CachedRates
+S 167-167 variable CachedRates::source
+S 167-167 variable CachedRates::clock
+S 167-167 variable CachedRates::ttl
 S 173-183 method CachedRates::rate
+S 175-175 variable rate::from
+S 175-175 variable rate::to
+S 175-175 variable rate::date
 S 176-176 variable rate::rates
 S 177-177 variable rate::fromRate
 S 179-179 variable rate::toRate
 S 185-197 method CachedRates::ratesFor
+S 185-185 variable ratesFor::date
 S 186-186 variable ratesFor::now
 S 189-189 variable ratesFor::entry
 S 199-213 method CachedRates::refresh
+S 199-199 variable refresh::date
+S 199-199 variable refresh::now
 S 202-202 variable refresh::entry
 S 206-206 variable refresh::loaded
 S 215-224 method CachedRates::load
+S 215-215 variable load::date
 S 217-217 variable load::rates
 S 220-220 variable load::e
 S 227-229 method CachedRates::warmUp
 S 231-233 method CachedRates::stats
 S 235-237 method CachedRates::count
+S 235-235 variable count::key
 S 239-247 method CachedRates::close
 S 254-274 class ExchangeRates::Memo
 S 255-255 field Memo::values
 S 256-256 field Memo::compute
 S 258-260 method Memo::Memo
+S 258-258 variable Memo::compute
 S 262-265 method Memo::apply
+S 263-263 variable apply::key
 S 267-269 method Memo::of
+S 267-267 variable of::compute
 S 271-273 method Memo::andThenMemo
+S 271-271 variable andThenMemo::next
 S 277-292 method ExchangeRates::constant
+S 277-277 variable constant::rates
 S 279-279 field ExchangeRates::calls
 S 281-285 method ExchangeRates::eurRates
+S 282-282 variable eurRates::date
 S 287-290 method ExchangeRates::toString
 S 295-314 method ExchangeRates::lazyDefault
+S 295-295 variable lazyDefault::clock
 S 297-297 field ExchangeRates::instance
 S 299-312 method ExchangeRates::get
 S 301-301 variable get::local
@@ -982,13 +1114,13 @@ R 36:13 references ExchangeRates::convert -> Money (name-matched: com/example/wa
 R 36:27 references ExchangeRates::convert -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 36:41 references ExchangeRates::convert -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 36:54 references ExchangeRates::convert -> LocalDate
-R 37:20 calls ExchangeRates::convert -> currency (name-matched: com/example/warehouse/app/OrderService.java)
+R 37:20 calls ExchangeRates::convert -> currency
 R 40:9 references ExchangeRates::convert -> BigDecimal
 R 40:27 calls ExchangeRates::convert -> rate
-R 40:39 calls ExchangeRates::convert -> currency (name-matched: com/example/warehouse/app/OrderService.java)
+R 40:39 calls ExchangeRates::convert -> currency
 R 41:22 calls ExchangeRates::convert -> of
 R 41:41 calls ExchangeRates::convert -> multiply
-R 41:32 calls ExchangeRates::convert -> amount (name-matched: com/example/warehouse/money/Money.java)
+R 41:32 calls ExchangeRates::convert -> amount
 R 44:13 references ExchangeRates::convertToday -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 44:32 references ExchangeRates::convertToday -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 44:46 references ExchangeRates::convertToday -> Currency (name-matched: com/example/warehouse/money/Money.java)
@@ -1236,9 +1368,12 @@ S 32-32 field Currency::JPY
 S 34-34 field Currency::scale
 S 35-35 field Currency::symbol
 S 37-40 method Currency::Currency
+S 37-37 variable Currency::scale
+S 37-37 variable Currency::symbol
 S 42-44 method Currency::scale
 S 46-48 method Currency::symbol
 S 50-57 method Currency::parse
+S 50-50 variable parse::code
 S 51-51 variable parse::c
 S 61-82 enum Money::RoundingPolicy
 S 62-67 field RoundingPolicy::HALF_EVEN
@@ -1252,11 +1387,21 @@ S 84-84 constant Money::DEFAULT_ROUNDING
 S 86-86 field Money::amount
 S 87-87 field Money::currency
 S 89-92 method Money::Money
+S 89-89 variable Money::amount
+S 89-89 variable Money::currency
 S 98-100 method Money::of
+S 98-98 variable of::amount
+S 98-98 variable of::currency
 S 102-104 method Money::of
+S 102-102 variable of::amount
+S 102-102 variable of::currency
 S 106-108 method Money::of
+S 106-106 variable of::minorUnits
+S 106-106 variable of::currency
 S 110-112 method Money::zero
+S 110-110 variable zero::currency
 S 115-128 method Money::parse
+S 115-115 variable parse::text
 S 116-116 variable parse::parts
 S 125-125 variable parse::e
 S 134-136 method Money::amount
@@ -1266,14 +1411,22 @@ S 146-148 method Money::isZero
 S 150-152 method Money::isNegative
 S 154-156 method Money::isPositive
 S 162-165 method Money::plus
+S 162-162 variable plus::other
 S 167-170 method Money::minus
+S 167-167 variable minus::other
 S 172-174 method Money::times
+S 172-172 variable times::factor
 S 176-178 method Money::times
+S 176-176 variable times::factor
 S 180-182 method Money::negate
 S 184-186 method Money::percent
+S 184-184 variable percent::rate
 S 188-190 method Money::max
+S 188-188 variable max::other
 S 192-194 method Money::min
+S 192-192 variable min::other
 S 200-213 method Money::split
+S 200-200 variable split::parts
 S 204-204 variable split::total
 S 205-205 variable split::share
 S 206-206 variable split::remainder
@@ -1281,20 +1434,29 @@ S 207-207 variable split::shares
 S 208-208 variable split::i
 S 209-209 variable split::units
 S 216-218 method Money::allocate
+S 216-216 variable allocate::weights
 S 220-224 method Money::requireSameCurrency
+S 220-220 variable requireSameCurrency::other
 S 230-234 method Money::compareTo
+S 231-231 variable compareTo::other
 S 236-245 method Money::equals
+S 237-237 variable equals::o
 S 247-250 method Money::hashCode
 S 252-255 method Money::toString
 S 257-261 method Money::format
+S 257-257 variable format::locale
 S 258-258 variable format::format
 S 268-271 method Money::summing
+S 268-268 variable summing::currency
 S 269-269 variable summing::add
 S 273-275 method Money::byAmount
 S 282-326 class Money::Allocation
 S 283-283 field Allocation::shares
 S 285-287 method Allocation::Allocation
+S 285-285 variable Allocation::shares
 S 289-313 method Allocation::of
+S 289-289 variable of::total
+S 289-289 variable of::weights
 S 290-290 variable of::sum
 S 291-291 variable of::w
 S 300-300 variable of::units
@@ -1304,21 +1466,27 @@ S 304-304 variable of::share
 S 308-308 variable of::i
 S 315-317 method Allocation::shares
 S 319-321 method Allocation::share
+S 319-319 variable share::index
 S 323-325 method Allocation::total
 S 329-345 class Money::Range
 S 329-329 method Range::min
 S 329-329 method Range::max
 S 330-336 method Range::Range
 S 338-340 method Range::contains
+S 338-338 variable contains::value
 S 342-344 method Range::width
 S 348-365 class Money::CurrencyMismatchException
 S 349-349 field CurrencyMismatchException::expected
 S 350-350 field CurrencyMismatchException::actual
 S 352-356 method CurrencyMismatchException::CurrencyMismatchException
+S 352-352 variable CurrencyMismatchException::expected
+S 352-352 variable CurrencyMismatchException::actual
 S 358-360 method CurrencyMismatchException::expected
 S 362-364 method CurrencyMismatchException::actual
 S 368-372 class Money::MoneyFormatException
 S 369-371 method MoneyFormatException::MoneyFormatException
+S 369-369 variable MoneyFormatException::input
+S 369-369 variable MoneyFormatException::reason
 R 3:1 imports Money -> BigDecimal
 R 3:1 imports Money -> BigDecimal
 R 4:1 imports Money -> RoundingMode
@@ -1569,6 +1737,7 @@ S 25-25 method Id::value
 S 26-28 method Id::Id
 S 30-32 method Id::random
 S 34-36 method Id::parse
+S 34-34 variable parse::text
 S 40-55 class Order::Line
 S 40-40 method Line::number
 S 40-40 method Line::sku
@@ -1577,6 +1746,7 @@ S 40-40 method Line::unitPrice
 S 41-46 method Line::Line
 S 48-50 method Line::subtotal
 S 52-54 method Line::withQuantity
+S 52-52 variable withQuantity::newQuantity
 S 61-124 enum Order::State
 S 62-67 field State::NEW
 S 63-66 method NEW::next
@@ -1597,6 +1767,7 @@ S 109-112 method CANCELLED::isTerminal
 S 115-115 method State::next
 S 117-119 method State::isTerminal
 S 121-123 method State::canMoveTo
+S 121-121 variable canMoveTo::target
 S 127-135 interface Order::OrderEvent
 S 128-128 method OrderEvent::orderId
 S 130-130 method OrderEvent::at
@@ -1636,6 +1807,8 @@ S 159-176 class Order::IllegalTransitionException
 S 160-160 field IllegalTransitionException::from
 S 161-161 field IllegalTransitionException::to
 S 163-167 method IllegalTransitionException::IllegalTransitionException
+S 163-163 variable IllegalTransitionException::from
+S 163-163 variable IllegalTransitionException::to
 S 169-171 method IllegalTransitionException::from
 S 173-175 method IllegalTransitionException::to
 S 182-182 field Order::id
@@ -1647,17 +1820,43 @@ S 187-187 field Order::pending
 S 188-188 field Order::state
 S 189-189 field Order::trackingNumber
 S 191-196 method Order::Order
+S 191-191 variable Order::id
+S 191-191 variable Order::number
+S 191-191 variable Order::customerId
+S 191-191 variable Order::currency
 S 199-207 method Order::place
+S 199-199 variable place::number
+S 199-199 variable place::customerId
+S 199-199 variable place::currency
+S 199-199 variable place::lines
+S 199-199 variable place::at
 S 203-203 variable place::order
 S 209-214 method Order::addLine
+S 209-209 variable addLine::line
 S 220-223 method Order::reserve
+S 220-220 variable reserve::reservationIds
+S 220-220 variable reserve::at
 S 225-231 method Order::pay
+S 225-225 variable pay::paymentId
+S 225-225 variable pay::amount
+S 225-225 variable pay::at
 S 233-236 method Order::pick
+S 233-233 variable pick::picker
+S 233-233 variable pick::at
 S 238-242 method Order::ship
+S 238-238 variable ship::carrier
+S 238-238 variable ship::trackingNumber
+S 238-238 variable ship::at
 S 244-247 method Order::invoice
+S 244-244 variable invoice::invoiceNumber
+S 244-244 variable invoice::at
 S 249-252 method Order::cancel
+S 249-249 variable cancel::reason
+S 249-249 variable cancel::at
 S 254-259 method Order::moveTo
+S 254-254 variable moveTo::target
 S 261-264 method Order::record
+S 261-261 variable record::event
 S 270-272 method Order::id
 S 274-276 method Order::number
 S 278-280 method Order::customerId
@@ -1666,8 +1865,11 @@ S 286-288 method Order::lines
 S 290-292 method Order::trackingNumber
 S 294-296 method Order::total
 S 298-300 method Order::isLarge
+S 298-298 variable isLarge::threshold
 S 303-306 method Order::drainEvents
+S 303-303 variable drainEvents::sink
 S 309-319 method Order::describe
+S 309-309 variable describe::event
 S 322-330 method Order::summary
 S 323-323 variable summary::template
 S 332-335 method Order::toString
@@ -1920,79 +2122,125 @@ S 1-303 module Repository
 S 1-303 module com.example.warehouse.persistence
 S 34-303 interface Repository
 S 36-36 method Repository::findById
+S 36-36 variable findById::id
 S 38-38 method Repository::findAll
+S 38-38 variable findAll::limit
+S 38-38 variable findAll::offset
 S 40-40 method Repository::save
+S 40-40 variable save::aggregate
 S 42-42 method Repository::delete
+S 42-42 variable delete::id
 S 44-46 method Repository::getById
+S 44-44 variable getById::id
 S 48-50 method Repository::exists
+S 48-48 variable exists::id
 S 52-54 method Repository::saveAll
+S 52-52 variable saveAll::aggregates
 S 56-58 method Repository::close
 S 61-67 interface Repository::Transactional
 S 70-74 class Repository::NotFoundException
 S 71-73 method NotFoundException::NotFoundException
+S 71-71 variable NotFoundException::id
 S 77-88 class Repository::PersistenceException
 S 78-78 field PersistenceException::sql
 S 80-83 method PersistenceException::PersistenceException
+S 80-80 variable PersistenceException::sql
+S 80-80 variable PersistenceException::cause
 S 85-87 method PersistenceException::sql
 S 91-100 class Repository::Page
 S 91-91 method Page::items
 S 91-91 method Page::offset
 S 91-91 method Page::hasMore
 S 92-95 method Page::of
+S 92-92 variable of::fetched
+S 92-92 variable of::limit
+S 92-92 variable of::offset
 S 93-93 variable of::more
 S 97-99 method Page::nextOffset
 S 103-106 interface Repository::RowMapper
 S 105-105 method RowMapper::map
+S 105-105 variable map::rs
 S 113-144 class Repository::InMemory
 S 114-114 field InMemory::rows
 S 115-115 field InMemory::idOf
 S 117-119 method InMemory::InMemory
+S 117-117 variable InMemory::idOf
 S 121-124 method InMemory::findById
+S 122-122 variable findById::id
 S 126-129 method InMemory::findAll
+S 127-127 variable findAll::limit
+S 127-127 variable findAll::offset
 S 131-134 method InMemory::save
+S 132-132 variable save::aggregate
 S 136-139 method InMemory::delete
+S 137-137 variable delete::id
 S 141-143 method InMemory::size
 S 151-221 class Repository::Jdbc
 S 152-152 field Jdbc::dataSource
 S 153-153 field Jdbc::table
 S 155-158 method Jdbc::Jdbc
+S 155-155 variable Jdbc::dataSource
+S 155-155 variable Jdbc::table
 S 160-160 method Jdbc::mapper
 S 162-162 method Jdbc::insertValues
+S 162-162 variable insertValues::aggregate
 S 164-164 method Jdbc::insertSql
 S 166-171 method Jdbc::findById
+S 168-168 variable findById::id
 S 169-169 variable findById::found
 S 173-177 method Jdbc::findAll
+S 175-175 variable findAll::limit
+S 175-175 variable findAll::offset
 S 179-183 method Jdbc::save
+S 181-181 variable save::aggregate
 S 185-189 method Jdbc::delete
+S 187-187 variable delete::id
 S 191-203 method Jdbc::query
+S 191-191 variable query::sql
+S 191-191 variable query::rowMapper
+S 191-191 variable query::params
 S 192-192 variable query::c
 S 193-193 variable query::ps
 S 194-194 variable query::rs
 S 195-195 variable query::out
 S 200-200 variable query::e
 S 205-212 method Jdbc::update
+S 205-205 variable update::sql
+S 205-205 variable update::params
 S 206-206 variable update::c
 S 207-207 variable update::ps
 S 209-209 variable update::e
 S 214-220 method Jdbc::prepare
+S 214-214 variable prepare::c
+S 214-214 variable prepare::sql
+S 214-214 variable prepare::params
 S 215-215 variable prepare::ps
 S 216-216 variable prepare::i
 S 224-283 class Repository::Orders
 S 225-229 constant Orders::INSERT
 S 231-231 field Orders::outbox
 S 233-236 method Orders::Orders
+S 233-233 variable Orders::dataSource
+S 233-233 variable Orders::outbox
 S 238-243 method Orders::mapper
 S 245-248 method Orders::insertSql
 S 250-257 method Orders::insertValues
+S 251-251 variable insertValues::order
 S 252-252 variable insertValues::total
 S 259-264 method Orders::save
+S 261-261 variable save::order
 S 266-273 method Orders::findIdByNumber
+S 267-267 variable findIdByNumber::number
 S 268-268 variable findIdByNumber::ids
 S 275-282 method Orders::revenue
+S 276-276 variable revenue::currency
+S 276-276 variable revenue::from
+S 276-276 variable revenue::to
 S 277-277 variable revenue::totals
 S 286-302 class Repository::Outbox
 S 287-287 field Outbox::buffer
 S 289-291 method Outbox::append
+S 289-289 variable append::event
 S 293-297 method Outbox::drain
 S 294-294 variable drain::out
 S 299-301 method Outbox::size
@@ -2188,15 +2436,15 @@ R 251:41 references Orders::insertValues -> Order (name-matched: com/example/war
 R 252:13 references Orders::insertValues -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 252:33 calls Orders::insertValues -> total
 R 253:24 references Orders::insertValues -> Object
-R 254:28 calls Orders::insertValues -> value (name-matched: com/example/warehouse/order/Order.java)
-R 254:23 calls Orders::insertValues -> id (name-matched: com/example/warehouse/app/OrderService.java)
-R 254:43 calls Orders::insertValues -> number (name-matched: com/example/warehouse/app/OrderService.java)
+R 254:28 calls Orders::insertValues -> value (name-matched: com/example/warehouse/money/Money.java)
+R 254:23 calls Orders::insertValues -> id
+R 254:43 calls Orders::insertValues -> number
 R 254:59 calls Orders::insertValues -> customerId (name-matched: com/example/warehouse/app/OrderService.java)
 R 254:87 calls Orders::insertValues -> name
-R 254:79 calls Orders::insertValues -> state (name-matched: com/example/warehouse/order/Order.java)
-R 255:23 calls Orders::insertValues -> amount (name-matched: com/example/warehouse/money/Money.java)
+R 254:79 calls Orders::insertValues -> state (name-matched: com/example/warehouse/app/OrderService.java)
+R 255:23 calls Orders::insertValues -> amount (name-matched: com/example/warehouse/app/OrderService.java)
 R 255:50 calls Orders::insertValues -> name
-R 255:39 calls Orders::insertValues -> currency (name-matched: com/example/warehouse/app/OrderService.java)
+R 255:39 calls Orders::insertValues -> currency
 R 259:10 references Orders::save -> Override
 R 260:10 references Orders::save -> Transactional
 R 261:21 overrides Orders::save -> save
@@ -2228,8 +2476,8 @@ R 277:34 calls Orders::revenue -> query
 R 279:29 calls Orders::revenue -> of
 R 279:35 calls Orders::revenue -> getBigDecimal
 R 280:26 calls Orders::revenue -> name
-R 280:44 calls Orders::revenue -> from (name-matched: com/example/warehouse/order/Order.java)
-R 280:66 calls Orders::revenue -> from (name-matched: com/example/warehouse/order/Order.java)
+R 280:44 calls Orders::revenue -> from
+R 280:66 calls Orders::revenue -> from
 R 281:36 calls Orders::revenue -> collect
 R 281:27 calls Orders::revenue -> stream
 R 281:50 calls Orders::revenue -> summing (name-matched: com/example/warehouse/money/Money.java)

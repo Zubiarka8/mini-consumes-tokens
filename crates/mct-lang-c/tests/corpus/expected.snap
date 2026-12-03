@@ -1,4 +1,4 @@
-# language=c files=5 symbols=364 relations=566 name_matched_across_files=80
+# language=c files=5 symbols=562 relations=566 name_matched_across_files=73
 
 == src/arena.c (346 lines)
 S 1-346 module arena
@@ -26,63 +26,112 @@ S 42-42 constant arena_status::ARENA_NO_MEMORY
 S 43-43 constant arena_status::ARENA_TOO_LARGE
 S 46-46 variable arena_limit
 S 48-58 function block_new
+S 48-48 variable block_new::capacity
 S 50-50 variable block_new::block
 S 60-67 function block_size_for
+S 60-60 variable block_size_for::request
 S 62-62 variable block_size_for::size
 S 69-82 function arena_create
 S 71-71 variable arena_create::a
 S 84-87 function arena_set_limit
+S 84-84 variable arena_set_limit::bytes
 S 89-92 function arena_get_limit
 S 94-108 function arena_grow
+S 94-94 variable arena_grow::a
+S 94-94 variable arena_grow::request
 S 96-96 variable arena_grow::size
 S 100-100 variable arena_grow::block
 S 110-127 function arena_alloc
+S 110-110 variable arena_alloc::a
+S 110-110 variable arena_alloc::size
 S 112-112 variable arena_alloc::aligned
 S 113-113 variable arena_alloc::block
 S 120-120 variable arena_alloc::out
 S 129-136 function arena_zalloc
+S 129-129 variable arena_zalloc::a
+S 129-129 variable arena_zalloc::size
 S 131-131 variable arena_zalloc::out
 S 138-145 function arena_copy
+S 138-138 variable arena_copy::a
+S 138-138 variable arena_copy::src
+S 138-138 variable arena_copy::size
 S 140-140 variable arena_copy::out
 S 147-156 function arena_strndup
+S 147-147 variable arena_strndup::a
+S 147-147 variable arena_strndup::src
+S 147-147 variable arena_strndup::len
 S 149-149 variable arena_strndup::out
 S 158-161 function arena_strdup
+S 158-158 variable arena_strdup::a
+S 158-158 variable arena_strdup::src
 S 163-175 function arena_concat
+S 163-163 variable arena_concat::a
+S 163-163 variable arena_concat::left
+S 163-163 variable arena_concat::right
 S 165-165 variable arena_concat::l
 S 166-166 variable arena_concat::r
 S 167-167 variable arena_concat::out
 S 177-191 function arena_reset
+S 177-177 variable arena_reset::a
 S 179-179 variable arena_reset::block
 S 181-181 variable arena_reset::next
 S 193-205 function arena_destroy
+S 193-193 variable arena_destroy::a
 S 198-198 variable arena_destroy::block
 S 200-200 variable arena_destroy::next
 S 207-210 function arena_used
+S 207-207 variable arena_used::a
 S 212-215 function arena_peak
+S 212-212 variable arena_peak::a
 S 217-220 function arena_blocks
+S 217-217 variable arena_blocks::a
 S 224-228 function sv_from
+S 224-224 variable sv_from::text
 S 226-226 variable sv_from::view
 S 230-240 function sv_slice
+S 230-230 variable sv_slice::view
+S 230-230 variable sv_slice::start
+S 230-230 variable sv_slice::len
 S 238-238 variable sv_slice::out
 S 242-245 function sv_equal
+S 242-242 variable sv_equal::a
+S 242-242 variable sv_equal::b
 S 247-251 function sv_starts_with
+S 247-247 variable sv_starts_with::view
+S 247-247 variable sv_starts_with::prefix
 S 249-249 variable sv_starts_with::n
 S 253-256 function is_space
+S 253-253 variable is_space::c
 S 258-269 function sv_trim
+S 258-258 variable sv_trim::view
 S 260-260 variable sv_trim::start
 S 261-261 variable sv_trim::end
 S 271-279 function sv_find
+S 271-271 variable sv_find::view
+S 271-271 variable sv_find::needle
 S 273-273 variable sv_find::i
 S 281-290 function sv_split_once
+S 281-281 variable sv_split_once::view
+S 281-281 variable sv_split_once::sep
+S 281-281 variable sv_split_once::left
+S 281-281 variable sv_split_once::right
 S 283-283 variable sv_split_once::at
 S 292-295 function sv_to_cstr
+S 292-292 variable sv_to_cstr::a
+S 292-292 variable sv_to_cstr::view
 S 297-316 function sv_parse_u64
+S 297-297 variable sv_parse_u64::view
+S 297-297 variable sv_parse_u64::out
 S 299-299 variable sv_parse_u64::value
 S 303-303 variable sv_parse_u64::i
 S 304-304 variable sv_parse_u64::c
 S 308-308 variable sv_parse_u64::digit
 S 320-331 function arena_status_name
+S 320-320 variable arena_status_name::status
 S 333-346 function arena_describe
+S 333-333 variable arena_describe::a
+S 333-333 variable arena_describe::buf
+S 333-333 variable arena_describe::cap
 S 338-338 variable arena_describe::used
 S 339-339 variable arena_describe::peak
 S 340-340 variable arena_describe::blocks
@@ -207,36 +256,67 @@ S 38-38 field buffer::cap
 S 35-39 type_alias buffer
 S 41-41 variable op_names
 S 43-59 function buffer_reserve
+S 43-43 variable buffer_reserve::b
+S 43-43 variable buffer_reserve::extra
 S 48-48 variable buffer_reserve::cap
 S 52-52 variable buffer_reserve::data
 S 61-70 function buffer_append
+S 61-61 variable buffer_append::b
+S 61-61 variable buffer_append::text
+S 61-61 variable buffer_append::len
 S 72-75 function buffer_append_str
+S 72-72 variable buffer_append_str::b
+S 72-72 variable buffer_append_str::text
 S 77-80 function buffer_append_char
+S 77-77 variable buffer_append_char::b
+S 77-77 variable buffer_append_char::c
 S 82-90 function buffer_append_u64
+S 82-82 variable buffer_append_u64::b
+S 82-82 variable buffer_append_u64::value
 S 84-84 variable buffer_append_u64::digits
 S 85-85 variable buffer_append_u64::n
 S 92-98 function buffer_free
+S 92-92 variable buffer_free::b
 S 100-113 function key_is_valid
+S 100-100 variable key_is_valid::key
 S 102-102 variable key_is_valid::len
 S 106-106 variable key_is_valid::i
 S 107-107 variable key_is_valid::c
 S 115-143 function escape_value
+S 115-115 variable escape_value::out
+S 115-115 variable escape_value::value
+S 115-115 variable escape_value::len
 S 117-117 variable escape_value::i
 S 118-118 variable escape_value::c
 S 119-119 variable escape_value::rc
 S 132-132 variable escape_value::hex
 S 145-157 function hex_value
+S 145-145 variable hex_value::c
 S 159-203 function unescape_value
+S 159-159 variable unescape_value::out
+S 159-159 variable unescape_value::text
+S 159-159 variable unescape_value::len
 S 161-161 variable unescape_value::i
 S 162-162 variable unescape_value::c
 S 186-186 variable unescape_value::hi
 S 187-187 variable unescape_value::lo
 S 205-230 function encode_op
+S 205-205 variable encode_op::out
+S 205-205 variable encode_op::op
 S 232-240 function op_kind_from
+S 232-232 variable op_kind_from::word
+S 232-232 variable op_kind_from::len
 S 234-234 variable op_kind_from::i
 S 242-250 function next_word
+S 242-242 variable next_word::cursor
+S 242-242 variable next_word::end
+S 242-242 variable next_word::len
 S 244-244 variable next_word::start
 S 252-298 function decode_op
+S 252-252 variable decode_op::arena
+S 252-252 variable decode_op::line
+S 252-252 variable decode_op::len
+S 252-252 variable decode_op::out
 S 254-254 variable decode_op::end
 S 255-255 variable decode_op::word_len
 S 256-256 variable decode_op::word
@@ -244,6 +324,8 @@ S 262-262 variable decode_op::cursor
 S 276-276 variable decode_op::number
 S 285-285 variable decode_op::value
 S 300-304 function encode_record
+S 300-300 variable encode_record::out
+S 300-300 variable encode_record::record
 S 302-302 variable encode_record::op
 R 9:1 imports codec -> stdint.h
 R 10:1 imports codec -> stdio.h
@@ -295,7 +377,7 @@ R 229:12 calls encode_op -> buffer_append_char
 R 235:13 calls op_kind_from -> strlen
 R 235:43 calls op_kind_from -> memcmp
 R 239:12 references op_kind_from -> OP_INVALID
-R 252:22 references decode_op -> arena (name-matched: src/arena.c)
+R 252:22 references decode_op -> arena
 R 252:73 references decode_op -> op
 R 256:24 calls decode_op -> next_word
 R 257:5 calls decode_op -> memset
@@ -314,7 +396,7 @@ R 291:9 calls decode_op -> buffer_free
 R 294:18 calls decode_op -> arena_copy (name-matched: src/arena.c)
 R 296:5 calls decode_op -> buffer_free
 R 300:19 references encode_record -> buffer
-R 300:45 references encode_record -> record (name-matched: src/main.c)
+R 300:45 references encode_record -> record
 R 302:12 references encode_record -> op
 R 302:22 references encode_record -> OP_SET
 R 303:12 calls encode_record -> encode_op
@@ -341,23 +423,43 @@ S 37-37 type_alias journal_logger
 S 39-39 variable logger
 S 40-40 variable last_error
 S 42-45 function journal_set_logger
+S 42-42 variable journal_set_logger::log
 S 47-52 function journal_log
+S 47-47 variable journal_log::message
+S 47-47 variable journal_log::line
 S 54-59 function fail
+S 54-54 variable fail::error
+S 54-54 variable fail::message
+S 54-54 variable fail::line
 S 61-64 function journal_last_error
 S 66-69 function write_magic
+S 66-66 variable write_magic::file
 S 71-78 function check_magic
+S 71-71 variable check_magic::file
 S 73-73 variable check_magic::header
 S 80-101 function journal_open
+S 80-80 variable journal_open::path
+S 80-80 variable journal_open::read_only
 S 82-82 variable journal_open::j
 S 103-114 function journal_close
+S 103-103 variable journal_close::j
 S 116-126 function journal_sync
+S 116-116 variable journal_sync::j
 S 128-152 function journal_append
+S 128-128 variable journal_append::j
+S 128-128 variable journal_append::op
 S 133-133 variable journal_append::line
 S 142-142 variable journal_append::written
 S 154-169 function apply_op
+S 154-154 variable apply_op::table
+S 154-154 variable apply_op::op
 S 171-178 function strip_newline
+S 171-171 variable strip_newline::line
 S 173-173 variable strip_newline::len
 S 180-215 function journal_replay
+S 180-180 variable journal_replay::j
+S 180-180 variable journal_replay::table
+S 180-180 variable journal_replay::arena
 S 183-183 variable journal_replay::magic
 S 190-190 variable journal_replay::line
 S 194-194 variable journal_replay::number
@@ -369,18 +471,26 @@ S 218-218 field compact_context::out
 S 219-219 field compact_context::written
 S 220-220 field compact_context::failed
 S 223-235 function write_live_record
+S 223-223 variable write_live_record::record
+S 223-223 variable write_live_record::context
 S 225-225 variable write_live_record::ctx
 S 226-226 variable write_live_record::line
 S 237-245 function tmp_path_for
+S 237-237 variable tmp_path_for::path
 S 239-239 variable tmp_path_for::len
 S 240-240 variable tmp_path_for::tmp
 S 247-283 function journal_compact
+S 247-247 variable journal_compact::j
+S 247-247 variable journal_compact::table
 S 252-252 variable journal_compact::tmp
 S 256-256 variable journal_compact::out
 S 261-261 variable journal_compact::ctx
 S 285-288 function journal_appended
+S 285-285 variable journal_appended::j
 S 290-293 function journal_replayed
+S 290-290 variable journal_replayed::j
 S 295-310 function journal_error_name
+S 295-295 variable journal_error_name::error
 R 9:1 imports journal -> errno.h
 R 10:1 imports journal -> stdint.h
 R 11:1 imports journal -> stdio.h
@@ -443,7 +553,7 @@ R 143:5 calls journal_append -> buffer_free (name-matched: src/codec.c)
 R 145:16 calls journal_append -> fail
 R 145:21 references journal_append -> JOURNAL_IO
 R 149:16 calls journal_append -> journal_sync
-R 154:28 references apply_op -> table (name-matched: src/main.c)
+R 154:28 references apply_op -> table
 R 154:55 references apply_op -> op
 R 158:16 calls apply_op -> table_put (name-matched: src/table.c)
 R 160:16 calls apply_op -> table_delete (name-matched: src/table.c)
@@ -451,8 +561,8 @@ R 162:16 calls apply_op -> table_pin (name-matched: src/table.c)
 R 164:16 calls apply_op -> table_expire (name-matched: src/table.c)
 R 173:18 calls strip_newline -> strlen
 R 180:27 references journal_replay -> journal
-R 180:46 references journal_replay -> table (name-matched: src/main.c)
-R 180:67 references journal_replay -> arena (name-matched: src/arena.c)
+R 180:46 references journal_replay -> table
+R 180:67 references journal_replay -> arena
 R 182:5 calls journal_replay -> rewind
 R 183:17 calls journal_replay -> check_magic
 R 188:16 calls journal_replay -> fail
@@ -473,7 +583,7 @@ R 208:18 calls journal_replay -> fail
 R 208:23 references journal_replay -> JOURNAL_CORRUPT
 R 213:5 calls journal_replay -> free
 R 218:5 references journal -> FILE
-R 223:43 references write_live_record -> record (name-matched: src/main.c)
+R 223:43 references write_live_record -> record
 R 225:12 references write_live_record -> compact_context
 R 226:5 references write_live_record -> buffer (name-matched: src/codec.c)
 R 227:9 calls write_live_record -> encode_record (name-matched: src/codec.c)
@@ -487,7 +597,7 @@ R 240:17 calls tmp_path_for -> malloc
 R 242:9 calls tmp_path_for -> snprintf
 R 242:42 references tmp_path_for -> JOURNAL_TMP_SUFFIX
 R 247:28 references journal_compact -> journal
-R 247:53 references journal_compact -> table (name-matched: src/main.c)
+R 247:53 references journal_compact -> table
 R 250:16 calls journal_compact -> fail
 R 250:21 references journal_compact -> JOURNAL_READ_ONLY
 R 252:17 calls journal_compact -> tmp_path_for
@@ -552,41 +662,88 @@ S 48-48 field command::run
 S 49-49 field command::help
 S 52-52 function print_usage
 S 54-61 function log_to_stderr
+S 54-54 variable log_to_stderr::message
+S 54-54 variable log_to_stderr::line
 S 63-66 function now_seconds
 S 68-93 function store_open
+S 68-68 variable store_open::store
+S 68-68 variable store_open::path
+S 68-68 variable store_open::read_only
 S 95-103 function store_close
+S 95-95 variable store_close::store
 S 105-113 function record_op
+S 105-105 variable record_op::store
+S 105-105 variable record_op::kind
+S 105-105 variable record_op::key
+S 105-105 variable record_op::value
+S 105-105 variable record_op::at
 S 107-107 variable record_op::op
 S 115-126 function cmd_get
+S 115-115 variable cmd_get::store
+S 115-115 variable cmd_get::args
+S 115-115 variable cmd_get::count
 S 118-118 variable cmd_get::record
 S 128-139 function cmd_set
+S 128-128 variable cmd_set::store
+S 128-128 variable cmd_set::args
+S 128-128 variable cmd_set::count
 S 141-153 function cmd_del
+S 141-141 variable cmd_del::store
+S 141-141 variable cmd_del::args
+S 141-141 variable cmd_del::count
 S 144-144 variable cmd_del::removed
 S 155-163 function cmd_pin
+S 155-155 variable cmd_pin::store
+S 155-155 variable cmd_pin::args
+S 155-155 variable cmd_pin::count
 S 165-178 function cmd_expire
+S 165-165 variable cmd_expire::store
+S 165-165 variable cmd_expire::args
+S 165-165 variable cmd_expire::count
 S 168-168 variable cmd_expire::at
 S 180-195 function cmd_list
+S 180-180 variable cmd_list::store
+S 180-180 variable cmd_list::args
+S 180-180 variable cmd_list::count
 S 182-182 variable cmd_list::prefix
 S 183-183 variable cmd_list::sorted
 S 187-187 variable cmd_list::n
 S 188-188 variable cmd_list::i
 S 197-206 function print_record
+S 197-197 variable print_record::record
+S 197-197 variable print_record::context
 S 199-199 variable print_record::line
 S 208-216 function cmd_dump
+S 208-208 variable cmd_dump::store
+S 208-208 variable cmd_dump::args
+S 208-208 variable cmd_dump::count
 S 212-212 variable cmd_dump::line
 S 213-213 variable cmd_dump::rc
 S 218-227 function cmd_compact
+S 218-218 variable cmd_compact::store
+S 218-218 variable cmd_compact::args
+S 218-218 variable cmd_compact::count
 S 229-243 function cmd_stats
+S 229-229 variable cmd_stats::store
+S 229-229 variable cmd_stats::args
+S 229-229 variable cmd_stats::count
 S 233-233 variable cmd_stats::memory
 S 235-235 variable cmd_stats::stats
 S 245-255 variable commands
 S 257-265 function find_command
+S 257-257 variable find_command::name
 S 259-259 variable find_command::i
 S 267-273 function print_usage
+S 267-267 variable print_usage::out
 S 270-270 variable print_usage::i
 S 275-300 function parse_options
+S 275-275 variable parse_options::argc
+S 275-275 variable parse_options::argv
+S 275-275 variable parse_options::opts
 S 279-279 variable parse_options::i
 S 302-325 function main
+S 302-302 variable main::argc
+S 302-302 variable main::argv
 S 304-304 variable main::opts
 S 309-309 variable main::command
 S 317-317 variable main::store
@@ -791,23 +948,36 @@ S 50-50 field table_stats::misses
 S 46-51 type_alias table_stats
 S 53-53 variable stats
 S 55-64 function hash_bytes
+S 55-55 variable hash_bytes::data
+S 55-55 variable hash_bytes::len
 S 57-57 variable hash_bytes::bytes
 S 58-58 variable hash_bytes::hash
 S 59-59 variable hash_bytes::i
 S 66-69 function hash_string
+S 66-66 variable hash_string::text
 S 71-78 function round_capacity
+S 71-71 variable round_capacity::wanted
 S 73-73 variable round_capacity::capacity
 S 80-83 function slot_is_live
+S 80-80 variable slot_is_live::slot
 S 85-100 function table_create
+S 85-85 variable table_create::arena
+S 85-85 variable table_create::expected
 S 87-87 variable table_create::t
 S 102-109 function table_destroy
+S 102-102 variable table_destroy::t
 S 111-142 function probe_index
+S 111-111 variable probe_index::t
+S 111-111 variable probe_index::key
+S 111-111 variable probe_index::found
 S 113-113 variable probe_index::mask
 S 114-114 variable probe_index::index
 S 115-115 variable probe_index::first_tombstone
 S 116-116 variable probe_index::steps
 S 118-118 variable probe_index::slot
 S 144-166 function table_rehash
+S 144-144 variable table_rehash::t
+S 144-144 variable table_rehash::capacity
 S 146-146 variable table_rehash::old
 S 147-147 variable table_rehash::old_capacity
 S 148-148 variable table_rehash::slots
@@ -815,39 +985,67 @@ S 156-156 variable table_rehash::i
 S 158-158 variable table_rehash::found
 S 159-159 variable table_rehash::index
 S 168-176 function table_reserve
+S 168-168 variable table_reserve::t
 S 170-170 variable table_reserve::used
 S 174-174 variable table_reserve::capacity
 S 178-188 function table_get
+S 178-178 variable table_get::t
+S 178-178 variable table_get::key
 S 180-180 variable table_get::found
 S 181-181 variable table_get::index
 S 190-218 function table_put
+S 190-190 variable table_put::t
+S 190-190 variable table_put::key
+S 190-190 variable table_put::value
+S 190-190 variable table_put::len
 S 195-195 variable table_put::found
 S 196-196 variable table_put::index
 S 197-197 variable table_put::record
 S 220-237 function table_delete
+S 220-220 variable table_delete::t
+S 220-220 variable table_delete::key
 S 222-222 variable table_delete::found
 S 223-223 variable table_delete::index
 S 239-251 function table_pin
+S 239-239 variable table_pin::t
+S 239-239 variable table_pin::key
+S 239-239 variable table_pin::pinned
 S 241-241 variable table_pin::record
 S 253-261 function table_expire
+S 253-253 variable table_expire::t
+S 253-253 variable table_expire::key
+S 253-253 variable table_expire::at
 S 255-255 variable table_expire::record
 S 263-279 function table_sweep
+S 263-263 variable table_sweep::t
+S 263-263 variable table_sweep::now
 S 265-265 variable table_sweep::removed
 S 266-266 variable table_sweep::i
 S 267-267 variable table_sweep::record
 S 281-292 function table_each
+S 281-281 variable table_each::t
+S 281-281 variable table_each::visit
+S 281-281 variable table_each::context
 S 283-283 variable table_each::i
 S 285-285 variable table_each::rc
 S 294-299 function compare_keys
+S 294-294 variable compare_keys::left
+S 294-294 variable compare_keys::right
 S 296-296 variable compare_keys::a
 S 297-297 variable compare_keys::b
 S 301-311 function table_sorted
+S 301-301 variable table_sorted::t
+S 301-301 variable table_sorted::out
+S 301-301 variable table_sorted::cap
 S 303-303 variable table_sorted::n
 S 304-304 variable table_sorted::i
 S 313-316 function table_count
+S 313-313 variable table_count::t
 S 318-325 function table_clear_dirty
+S 318-318 variable table_clear_dirty::t
 S 320-320 variable table_clear_dirty::i
 S 327-330 function table_load
+S 327-327 variable table_load::t
 S 332-335 function table_stats_reset
 S 337-340 function table_stats_get
 R 9:1 imports table -> stdint.h

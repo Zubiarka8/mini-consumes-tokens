@@ -25,43 +25,43 @@ Each name is what your assistant sees. "Tool" is the MCP tool the skill leans on
 
 ### Find and read code
 
-| Skill | Use it to | Tool |
-| --- | --- | --- |
-| `mct-find` | Go to a definition by its exact name. | `find_symbol` |
-| `mct-search` | Find a symbol when the exact name is unknown: words, a partial identifier, another casing. | `search_symbols_like` |
-| `mct-meaning` | Find code by what it does, when you can only describe the behavior. | `hybrid_search_like` |
-| `mct-symbols` | List what a file, directory or crate defines. | `list_symbols` |
-| `mct-skeleton` | See a file's shape with its bodies collapsed. | `get_file_skeleton` |
-| `mct-overview` | Orient yourself in an unfamiliar folder or file. Use it first. | `get_project_overview` |
-| `mct-tree` | See the layout of a path, without symbols. | `get_file_tree` |
+| Skill          | Use it to                                                                                  | Tool                   |
+| -------------- | ------------------------------------------------------------------------------------------ | ---------------------- |
+| `mct-find`     | Go to a definition by its exact name.                                                      | `find_symbol`          |
+| `mct-search`   | Find a symbol when the exact name is unknown: words, a partial identifier, another casing. | `search_symbols_like`  |
+| `mct-meaning`  | Find code by what it does, when you can only describe the behavior.                        | `hybrid_search_like`   |
+| `mct-symbols`  | List what a file, directory or crate defines.                                              | `list_symbols`         |
+| `mct-skeleton` | See a file's shape with its bodies collapsed.                                              | `get_file_skeleton`    |
+| `mct-overview` | Orient yourself in an unfamiliar folder or file. Use it first.                             | `get_project_overview` |
+| `mct-tree`     | See the layout of a path, without symbols.                                                 | `get_file_tree`        |
 
 ### Relations and change impact
 
-| Skill | Use it to | Tool |
-| --- | --- | --- |
-| `mct-callers` | See who directly calls a function, before changing its signature. | `find_callers` |
-| `mct-calls` | See what a function depends on, without reading its body. | `find_calls` |
-| `mct-refs` | See every use of a symbol: calls, imports, `extends`, `implements`, `overrides`. Works for types and constants too. | `find_references` |
-| `mct-impact` | Judge the blast radius of changing a function, method or type: callers, references and covering tests. | `impact_analysis` |
-| `mct-context` | Get everything needed before editing one symbol, in one call. | `build_context_pack` |
-| `mct-deps` | See a module's imports, who imports it, and import cycles. | `get_dependency_graph` |
+| Skill         | Use it to                                                                                                           | Tool                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `mct-callers` | See who directly calls a function, before changing its signature.                                                   | `find_callers`         |
+| `mct-calls`   | See what a function depends on, without reading its body.                                                           | `find_calls`           |
+| `mct-refs`    | See every use of a symbol: calls, imports, `extends`, `implements`, `overrides`. Works for types and constants too. | `find_references`      |
+| `mct-impact`  | Judge the blast radius of changing a function, method or type: callers, references and covering tests.              | `impact_analysis`      |
+| `mct-context` | Get everything needed before editing one symbol, in one call.                                                       | `build_context_pack`   |
+| `mct-deps`    | See a module's imports, who imports it, and import cycles.                                                          | `get_dependency_graph` |
 
 ### Review and maintenance
 
-| Skill | Use it to | Tool |
-| --- | --- | --- |
+| Skill            | Use it to                                                                                    | Tool                  |
+| ---------------- | -------------------------------------------------------------------------------------------- | --------------------- |
 | `mct-duplicates` | Find duplicate code and tell true duplicates from look-alikes, before merging or extracting. | `find_duplicate_code` |
-| `mct-dead-code` | Review candidate dead code. Each candidate is checked; never delete on the first hit. | `find_dead_code` |
-| `mct-status` | Check the index's health when results look wrong or incomplete. | `get_indexing_status` |
-| `mct-reindex` | Refresh the index now, when the status shows it is stale. | `reindex` |
-| `mct-probe` | Check whether one file parses, and find its first syntax error. | `mct-cli probe` |
+| `mct-dead-code`  | Review candidate dead code. Each candidate is checked; never delete on the first hit.        | `find_dead_code`      |
+| `mct-status`     | Check the index's health when results look wrong or incomplete.                              | `get_indexing_status` |
+| `mct-reindex`    | Refresh the index now, when the status shows it is stale.                                    | `reindex`             |
+| `mct-probe`      | Check whether one file parses, and find its first syntax error.                              | `mct-cli probe`       |
 
 ### Setup and tooling
 
-| Skill | Use it to |
-| --- | --- |
-| `mct-guide` | Explain mini-consumes-tokens itself: the CLI, the server, the local index and the database. |
-| `mct-setup` | Set up a new project: index, MCP registration and ignore files. Once per project. |
-| `mct-web` | Open the local dashboard to review findings, duplicates and dead code visually. |
-| `mct-obsidian` | Rebuild the Obsidian vault as notes. |
-| `mct-update` | Update both binaries to the latest release. Only when you ask for it. |
+| Skill          | Use it to                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `mct-guide`    | Explain mini-consumes-tokens itself: the CLI, the server, the local index and the database. |
+| `mct-setup`    | Set up a new project: index, MCP registration and ignore files. Once per project.           |
+| `mct-web`      | Open the local dashboard to review findings, duplicates and dead code visually.             |
+| `mct-obsidian` | Rebuild the Obsidian vault as notes.                                                        |
+| `mct-update`   | Update both binaries to the latest release. Only when you ask for it.                       |

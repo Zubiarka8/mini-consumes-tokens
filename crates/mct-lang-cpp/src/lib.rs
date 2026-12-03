@@ -86,6 +86,7 @@ impl LanguageParser for CppParser {
         walker.visit_children(root, Ctx::file(module_id), 0);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
+        mct_core::add_qualified_aliases(&mut parsed, "");
         Ok(parsed)
     }
 }
@@ -417,6 +418,7 @@ impl<'a> Walker<'a> {
                 self.push_overrides(id, func_declarator, ctx);
                 self.push_type_use(ctx.owner, node);
                 self.push_parameter_type_uses(id, func_declarator);
+                self.push_parameters(func_declarator.child_by_field_name("parameters"), id);
                 if let Some(body) = node.child_by_field_name("body") {
                     self.push_locals(body, id);
                 }
@@ -1012,10 +1014,24 @@ impl<'a> Walker<'a> {
             id,
             self.source,
         ));
+        self.push_parameters(lambda.child_by_field_name("declarator"), id);
         if let Some(body) = lambda.child_by_field_name("body") {
             self.push_locals(body, id);
         }
         self.visit_children(lambda, ctx.in_body_of(id), depth + 1);
+    }
+
+    /// The parameters `list` writes as variables of the function `function`.
+    fn push_parameters(&mut self, list: Option<Node>, function: SymbolId) {
+        let list: Vec<Node> = list.into_iter().collect();
+        mct_tree_sitter::push_parameters(
+            &mut self.symbols,
+            &mut self.next_id,
+            &self.details,
+            &list,
+            self.source,
+            function,
+        );
     }
 
     /// The locals of `body` as variables of the function `function`.

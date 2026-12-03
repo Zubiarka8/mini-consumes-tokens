@@ -867,9 +867,11 @@ const es = {
   "settings.language": "Idioma",
   "settings.languageNote": "El idioma se guarda en este navegador.",
   "power.title": "Uso en segundo plano",
-  "power.note": "Lo que puede consumir el panel mientras está abierto y cuándo se cierra solo. Se guarda en este navegador y vale para tus otros proyectos.",
+  "power.note":
+    "Lo que puede consumir el panel mientras está abierto y cuándo se cierra solo. Se guarda en este navegador y vale para tus otros proyectos.",
   "power.stop": "Cerrar el servidor si no se usa",
-  "power.stopHelp": "Cuenta solo tu uso: teclas, clics, desplazamiento y cambios de página. Las comprobaciones automáticas de la página no lo mantienen vivo. Vuelve a lanzarlo con mct-cli web.",
+  "power.stopHelp":
+    "Cuenta solo tu uso: teclas, clics, desplazamiento y cambios de página. Las comprobaciones automáticas de la página no lo mantienen vivo. Vuelve a lanzarlo con mct-cli web.",
   "power.pause": "Pausar las actualizaciones en vivo sin actividad",
   "power.pauseHelp": "En pausa la página no hace ninguna petición. Vuelve a comprobar en cuanto la toques.",
   "power.stopAfter": "El servidor se cierra tras {time} sin uso.",
@@ -887,7 +889,8 @@ const es = {
   "power.stopFailed": "No se pudo avisar al servidor. ¿Sigue en marcha?",
   "power.pauseSaved": "Guardado.",
   "power.mcp": "Cerrar los servidores MCP si no se usan",
-  "power.mcpHelp": "Cada asistente (Claude, Codex…) lanza su propio servidor mct-mcp-server y lo mantiene abierto. Con esto cada uno sale solo tras ese tiempo sin consultas al índice. El asistente no lo relanza: la siguiente consulta falla hasta que reconectes o reinicies el cliente. Se aplica a los servidores en marcha en menos de un minuto.",
+  "power.mcpHelp":
+    "Cada asistente (Claude, Codex…) lanza su propio servidor mct-mcp-server y lo mantiene abierto. Con esto cada uno sale solo tras ese tiempo sin consultas al índice. El asistente no lo relanza: la siguiente consulta falla hasta que reconectes o reinicies el cliente. Se aplica a los servidores en marcha en menos de un minuto.",
   "power.mcpAfter": "Cada servidor MCP sale tras {time} sin consultas.",
   "power.mcpNever": "Los servidores MCP no se cierran solos.",
   "power.mcpSaved": "Guardado. Los servidores MCP lo aplican en menos de un minuto.",

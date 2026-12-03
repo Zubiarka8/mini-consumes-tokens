@@ -854,9 +854,11 @@ export const en = {
   "settings.language": "Language",
   "settings.languageNote": "The language is saved in this browser.",
   "power.title": "Background use",
-  "power.note": "What the dashboard may consume while it is open, and when it closes by itself. Saved in this browser and shared with your other projects.",
+  "power.note":
+    "What the dashboard may consume while it is open, and when it closes by itself. Saved in this browser and shared with your other projects.",
   "power.stop": "Close the server after no use",
-  "power.stopHelp": "Counts only your own use: keys, clicks, scrolling and moving between pages. The page's automatic checks do not keep it alive. Start it again with mct-cli web.",
+  "power.stopHelp":
+    "Counts only your own use: keys, clicks, scrolling and moving between pages. The page's automatic checks do not keep it alive. Start it again with mct-cli web.",
   "power.pause": "Pause live updates after no input",
   "power.pauseHelp": "While paused the page makes no requests. It checks again as soon as you touch it.",
   "power.stopAfter": "The server closes after {time} without use.",
@@ -874,7 +876,8 @@ export const en = {
   "power.stopFailed": "The server could not be told. Is it still running?",
   "power.pauseSaved": "Saved.",
   "power.mcp": "Close MCP servers after no use",
-  "power.mcpHelp": "Each assistant (Claude, Codex…) starts its own mct-mcp-server and keeps it open. With this, each one exits by itself after that long without an index query. The assistant does not restart it: the next query fails until you reconnect or restart the client. Running servers apply it within a minute.",
+  "power.mcpHelp":
+    "Each assistant (Claude, Codex…) starts its own mct-mcp-server and keeps it open. With this, each one exits by itself after that long without an index query. The assistant does not restart it: the next query fails until you reconnect or restart the client. Running servers apply it within a minute.",
   "power.mcpAfter": "Each MCP server exits after {time} without queries.",
   "power.mcpNever": "MCP servers never close by themselves.",
   "power.mcpSaved": "Saved. MCP servers apply it within a minute.",

@@ -133,7 +133,7 @@ fn list_symbols_reports_every_definition_in_the_invoice_file_as_kotlin() {
 #[test]
 fn status_reports_full_kotlin_coverage() {
     // 17 declarations and 1 function local.
-    mct_corpus::assert_single_language_coverage(&open_indexed(), "kotlin", 3, 18);
+    mct_corpus::assert_single_language_coverage(&open_indexed(), "kotlin", 3, 22);
 }
 
 #[test]

@@ -23,6 +23,7 @@ use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseB
 use tree_sitter::{Language, Node};
 
 mod details;
+mod literals;
 mod locals;
 pub mod tokens;
 
@@ -70,7 +71,9 @@ pub fn parse_with(
         None,
     );
     walker.visit_children(root, Ctx::file(module), 0);
-    Ok(walker.out.finish())
+    let mut parsed = walker.out.finish();
+    parsed.literals = literals::collect(root, &file.contents);
+    Ok(parsed)
 }
 
 /// A hook for the constructs a C superset adds. Returns true when it handled
@@ -222,6 +225,8 @@ impl<'a> Walker<'a> {
     /// `scope` declares known, so reading one is not a use of a global. The
     /// locals become variables of `ctx.owner`.
     pub fn visit_body(&mut self, scope: Node<'a>, body: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+        self.out
+            .push_parameters(&locals::parameter_lists(scope), self.source, ctx.owner);
         self.out.push_locals(
             body,
             self.source,

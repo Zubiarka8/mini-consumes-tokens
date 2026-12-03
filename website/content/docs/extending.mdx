@@ -19,25 +19,25 @@ This guide uses `<name>` for the language id (`zig`) and `<Name>` for the type p
 
 **`symbols`**: one `SymbolRecord` per definition.
 
-| Field | Meaning |
-| --- | --- |
-| `id` | A number unique **inside this file** (0, 1, 2…). Relations point to it. |
-| `name` | The name as written: `load_config`. |
-| `kind` | One of `Function`, `Method`, `Class`, `Struct`, `Interface`, `Enum`, `Trait`, `TypeAlias`, `Module`, `Variable`, `Constant`, `Field` (plus `Element` and `Rule` for HTML/CSS). Map your language's constructs onto these. The shared enum also contains `Asset`, `ModelNode`, `Material`, `Animation` and `Finding`; `Asset` is produced by the indexer. |
-| `location` | 1-based `line` and `column`, `byte_len`, and `end_line` (the last line of the definition, so tools can show its source). |
-| `parent` | Name of the enclosing symbol (the class of a method), or `None`. |
-| `level` | Leave `None`. Only Markdown uses it, for heading levels. |
+| Field      | Meaning                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | A number unique **inside this file** (0, 1, 2…). Relations point to it.                                                                                                                                                                                                                                                                                  |
+| `name`     | The name as written: `load_config`.                                                                                                                                                                                                                                                                                                                      |
+| `kind`     | One of `Function`, `Method`, `Class`, `Struct`, `Interface`, `Enum`, `Trait`, `TypeAlias`, `Module`, `Variable`, `Constant`, `Field` (plus `Element` and `Rule` for HTML/CSS). Map your language's constructs onto these. The shared enum also contains `Asset`, `ModelNode`, `Material`, `Animation` and `Finding`; `Asset` is produced by the indexer. |
+| `location` | 1-based `line` and `column`, `byte_len`, and `end_line` (the last line of the definition, so tools can show its source).                                                                                                                                                                                                                                 |
+| `parent`   | Name of the enclosing symbol (the class of a method), or `None`.                                                                                                                                                                                                                                                                                         |
+| `level`    | Leave `None`. Only Markdown uses it, for heading levels.                                                                                                                                                                                                                                                                                                 |
 
 `ParsedFile` also carries optional `symbol_aliases` declared by the parser.
 
 **`relations`**: one `SymbolRelation` per use of a name.
 
-| Field | Meaning |
-| --- | --- |
-| `from` | `id` of the symbol where the use happens (the function that makes the call). |
-| `kind` | `Calls`, `Imports`, `Extends`, `Implements` or `References`. |
-| `to_name` | The target's name, as written at the call site. It doesn't need to exist in the project: the index matches names across files later. |
-| `location` | Where the use happens. |
+| Field      | Meaning                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `from`     | `id` of the symbol where the use happens (the function that makes the call).                                                         |
+| `kind`     | `Calls`, `Imports`, `Extends`, `Implements` or `References`.                                                                         |
+| `to_name`  | The target's name, as written at the call site. It doesn't need to exist in the project: the index matches names across files later. |
+| `location` | Where the use happens.                                                                                                               |
 
 `literals` (prose strings, for `hybrid_search_like`) and `relation_targets` (extra hints about which definition a relation means) are optional. Leave them empty at first with `..Default::default()`.
 
@@ -346,14 +346,14 @@ fuzz_target!(|data: &[u8]| {
 
 Until this step, no binary knows the parser exists. The CLI, the MCP server and `mct-eval` all index through one registry in `crates/mct-languages`, so they can't ship different language sets. Change these files:
 
-| File | Change |
-| --- | --- |
-| `crates/mct-languages/Cargo.toml` | add `mct-lang-<name>.workspace = true` |
-| `crates/mct-languages/src/lib.rs` → `build_registry` | one line: `registry.register(Arc::new(mct_lang_<name>::<Name>Parser));` |
-| `crates/mct-languages/src/lib.rs` → tests | add an `("<ext>", "<name>")` pair to `a_representative_extension_resolves_for_each_language` |
+| File                                                      | Change                                                                                                                                                                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crates/mct-languages/Cargo.toml`                         | add `mct-lang-<name>.workspace = true`                                                                                                                                                                         |
+| `crates/mct-languages/src/lib.rs` → `build_registry`      | one line: `registry.register(Arc::new(mct_lang_<name>::<Name>Parser));`                                                                                                                                        |
+| `crates/mct-languages/src/lib.rs` → tests                 | add an `("<ext>", "<name>")` pair to `a_representative_extension_resolves_for_each_language`                                                                                                                   |
 | `crates/mct-languages/src/lib.rs` → `build_token_sources` | only if the language should support [`duplicates`](/docs/cli#duplicates): one line, `registry.register(Arc::new(mct_lang_<name>::<Name>TokenSource));`. The crate then implements `mct_core::TokenSource` too. |
-| `.github/workflows/ci-nightly.yml` → `fuzz-smoke` | add `- mct-lang-<name>` to `matrix.crate` |
-| `internal/checklist.md` | add the language to the coverage table |
+| `.github/workflows/ci-nightly.yml` → `fuzz-smoke`         | add `- mct-lang-<name>` to `matrix.crate`                                                                                                                                                                      |
+| `internal/checklist.md`                                   | add the language to the coverage table                                                                                                                                                                         |
 
 `cargo test -p mct-languages` fails if a `mct-lang-*` crate in the workspace is not a dependency of `mct-languages`, or if an extension resolves to no parser. Its tests also check that every language with a token source is a registered parser.
 

@@ -1,0 +1,5 @@
+# Prettier also skips everything in .gitignore.
+# npm writes its own lockfile format.
+package-lock.json
+# Static assets served as-is.
+public/

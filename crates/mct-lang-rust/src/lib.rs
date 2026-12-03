@@ -76,7 +76,15 @@ impl LanguageParser for RustParser {
         walker.scope = collect_scope(root, &file.contents);
         walker.field_types = receivers::field_types(root, &file.contents);
         walker.visit_children(root, module_id, None, 0);
-        Ok(walker.finish())
+        let mut parsed = walker.finish();
+        let root = mct_core::path_module(
+            &file.relative_path,
+            &[".rs"],
+            &["mod", "lib", "main"],
+            Some("src"),
+        );
+        mct_core::add_qualified_aliases(&mut parsed, &root);
+        Ok(parsed)
     }
 }
 

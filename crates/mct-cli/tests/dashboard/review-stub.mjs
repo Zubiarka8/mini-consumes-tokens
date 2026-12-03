@@ -6,8 +6,8 @@ export const mounts = [];
 export function mountReview(host, props) {
   const mount = { host, props, updates: 0, unmounted: false };
   mounts.push(mount);
-  const marker = host.ownerDocument.createElement('div');
-  marker.className = 'review-stub';
+  const marker = host.ownerDocument.createElement("div");
+  marker.className = "review-stub";
   marker.textContent = props.item.title;
   host.append(marker);
   return {

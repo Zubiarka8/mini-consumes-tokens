@@ -138,7 +138,12 @@ fn properties_cases_and_file_scope_bindings() {
         ("limit", SymbolKind::Constant, None),
         ("counter", SymbolKind::Variable, None),
     ] {
-        let s = symbol(&parsed, name);
+        // `greet(name:)` has a parameter of the same name: skip it.
+        let s = parsed
+            .symbols
+            .iter()
+            .find(|s| s.name == name && s.parent.as_deref() != Some("greet"))
+            .unwrap();
         assert_eq!((s.kind, s.parent.as_deref()), (kind, parent), "{name}");
     }
 }

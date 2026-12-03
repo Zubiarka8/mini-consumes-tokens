@@ -91,6 +91,7 @@ const RESOLVED_BUDGET_PER_SOURCE_BYTE: usize = 8;
 
 #[cfg(test)]
 mod libraries;
+mod literals;
 
 pub struct CssParser;
 
@@ -217,7 +218,9 @@ impl LanguageParser for CssParser {
         }
         let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location);
         walker.visit_children(root, module_id, 0, Parents::Root);
-        Ok(walker.finish())
+        let mut parsed = walker.finish();
+        parsed.literals = literals::collect(root, &file.contents);
+        Ok(parsed)
     }
 }
 

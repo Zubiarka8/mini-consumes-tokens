@@ -40,7 +40,11 @@ The desktop app — a separate product from the Claude Code CLI in [Claude Code]
 Reach the file without hand-navigating the filesystem: Claude menu (macOS menu bar, or the app's own menu on Windows — not the in-chat settings) → **Settings** → **Developer** → **Edit Config**. This creates the file if it doesn't exist yet.
 
 <Callout type="warn">
-**Closing the window isn't enough.** Claude Desktop keeps running in the background after its window is closed; editing `claude_desktop_config.json` only takes effect after **fully quitting** the app (Claude menu → Quit, or Task Manager on Windows) and relaunching — not just closing and reopening a window.
+  **Closing the window isn't enough.** Claude Desktop keeps running in the
+  background after its window is closed; editing `claude_desktop_config.json`
+  only takes effect after **fully quitting** the app (Claude menu → Quit, or
+  Task Manager on Windows) and relaunching — not just closing and reopening a
+  window.
 </Callout>
 
 ## Windsurf (Codeium) [#reg-windsurf]
@@ -59,7 +63,12 @@ Reach the file without hand-navigating the filesystem: Claude menu (macOS menu b
 ```
 
 <Callout type="warn">
-Cascade caps tool count at **100 total, across every connected server**. This server's [tools](/docs/tools) (29 listed by default; with `MCT_TOOL_ATTENTION=1` it first lists only `select_tools`) are nowhere near that limit alone, but on a config with many other servers already registered, individual tools can be toggled off per-server (unlike Cursor, which only toggles whole servers) to stay under the cap.
+  Cascade caps tool count at **100 total, across every connected server**. This
+  server's [tools](/docs/tools) (29 listed by default; with
+  `MCT_TOOL_ATTENTION=1` it first lists only `select_tools`) are nowhere near
+  that limit alone, but on a config with many other servers already registered,
+  individual tools can be toggled off per-server (unlike Cursor, which only
+  toggles whole servers) to stay under the cap.
 </Callout>
 
 ## Zed editor [#reg-zed]
@@ -115,7 +124,12 @@ mcpServers:
 ```
 
 <Callout type="warn">
-The older `config.json` format is deprecated in favor of `config.yaml`. Standalone YAML files under `.continue/mcpServers/` require `name`, `version` and `schema` metadata; the fragment above is not a complete standalone file. Continue also accepts a `claude_desktop_config.json`\-shaped (keyed-object) JSON file in that directory without conversion to the list form above. See [Continue's MCP guide](https://docs.continue.dev/customize/deep-dives/mcp).
+  The older `config.json` format is deprecated in favor of `config.yaml`.
+  Standalone YAML files under `.continue/mcpServers/` require `name`, `version`
+  and `schema` metadata; the fragment above is not a complete standalone file.
+  Continue also accepts a `claude_desktop_config.json`\-shaped (keyed-object)
+  JSON file in that directory without conversion to the list form above. See
+  [Continue's MCP guide](https://docs.continue.dev/customize/deep-dives/mcp).
 </Callout>
 
 ## JetBrains AI Assistant / Junie [#reg-jetbrains-junie]
@@ -136,7 +150,11 @@ Two separate MCP surfaces inside JetBrains IDEs (IntelliJ, PyCharm, WebStorm, Ri
 ```
 
 <Callout type="warn">
-**AI Assistant's own MCP servers** (configured under **Settings → Tools → AI Assistant → MCP**) are a separate list Junie does not see by default. Either register the server in Junie's own `mcp.json` above, or enable **Settings → Tools → AI Assistant → Agents → Pass custom MCP servers** to share the AI Assistant list with Junie.
+  **AI Assistant's own MCP servers** (configured under **Settings → Tools → AI
+  Assistant → MCP**) are a separate list Junie does not see by default. Either
+  register the server in Junie's own `mcp.json` above, or enable **Settings →
+  Tools → AI Assistant → Agents → Pass custom MCP servers** to share the AI
+  Assistant list with Junie.
 </Callout>
 
 ## Warp terminal [#reg-warp]

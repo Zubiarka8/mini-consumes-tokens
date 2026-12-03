@@ -1,14 +1,14 @@
 {
   "devDependencies": {
     "linkedom": "0.18.9",
-    "prettier": "3.3.3"
+    "prettier": "3.9.10"
   },
   "name": "mct-dashboard-regressions",
   "private": true,
   "scripts": {
     "test": "node --experimental-vm-modules --test *.test.mjs",
     "benchmark": "node --experimental-vm-modules benchmark.mjs",
-    "format": "prettier --write ../../src/web/app",
-    "format:check": "prettier --check ../../src/web/app"
+    "format": "prettier --write . ../../src/web/app",
+    "format:check": "prettier --check . ../../src/web/app"
   }
 }

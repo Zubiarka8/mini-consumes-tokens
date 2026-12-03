@@ -19,6 +19,8 @@
 //! `mct-lang-css`'s job respectively, for their own file extensions, not this
 //! one reaching into inline blocks.
 
+mod literals;
+
 use mct_core::{
     LanguageParser, Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile,
     SymbolId, SymbolKind, SymbolRecord, SymbolRelation, MAX_TRAVERSAL_DEPTH,
@@ -73,6 +75,7 @@ impl LanguageParser for HtmlParser {
             walker.push_symbol(module_name, SymbolKind::Module, module_location(root), None);
         walker.visit_children(root, module_id, None, 0);
         let mut parsed = walker.finish();
+        parsed.literals = literals::collect(root, &file.contents);
         // An id/class reference names a CSS rule: the one cross-language
         // link spelling alone must not make, so it is stated explicitly.
         let references = parsed

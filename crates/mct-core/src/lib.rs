@@ -9,6 +9,7 @@ mod detail;
 mod error;
 mod join_point;
 mod literal;
+mod qualified;
 mod reference_path;
 mod registry;
 mod symbol;
@@ -25,6 +26,10 @@ pub use join_point::{
 pub use literal::{
     prose_literal, LiteralCollector, StringLiteral, MAX_LITERALS_PER_FILE, MAX_LITERAL_CHARS,
     MIN_LITERAL_CHARS,
+};
+pub use qualified::{
+    add_qualified_aliases, canonical_qualified_query, path_module, qualified_aliases,
+    QUALIFIED_SEPARATOR,
 };
 pub use reference_path::{
     reference_leaves_repository, resolve_reference_path, resolve_url_reference_path,
