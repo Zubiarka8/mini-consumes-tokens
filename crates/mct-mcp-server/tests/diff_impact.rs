@@ -127,3 +127,57 @@ async fn a_base_that_is_no_commit_is_an_invalid_parameter() {
         "{err}"
     );
 }
+
+async fn changed_definitions(before: &str, after: &str) -> String {
+    let dir = tempdir::tempdir("mct-diff-impact-untraced-");
+    let root = dir.as_path();
+    write(root, "src/lib.rs", before);
+    commit(root, "base");
+    write(root, "src/lib.rs", after);
+    let server = build_server(root).await;
+    call(&server, json!({"base": "HEAD", "format": "text"}))
+        .await
+        .unwrap()
+}
+
+fn not_traced(count: usize) -> String {
+    format!(
+        "Not traced: {count} changed definition(s) in a minified file or past the first {}, so \
+         their callers and tests were not looked up: src/lib.rs ({count})\n",
+        mct_index::MAX_TRACED
+    )
+}
+
+/// Only the first `MAX_TRACED` changed definitions are traced; the rest
+/// are counted, per file.
+#[tokio::test]
+async fn definitions_past_the_trace_cap_are_counted_not_traced() {
+    let total = mct_index::MAX_TRACED + 5;
+    let functions = |body: &str| -> String {
+        (0..total)
+            .map(|i| format!("pub fn f{i}() {{{body}}}\n"))
+            .collect()
+    };
+    let out = changed_definitions(&functions(""), &functions(" let _ = 1; ")).await;
+    assert!(
+        out.contains(&format!(
+            "1 file(s) changed, {total} definition(s) changed, 0 removed.\n"
+        )),
+        "{out}"
+    );
+    assert!(out.contains(&not_traced(5)), "{out}");
+}
+
+/// A minified bundle has every definition on one changed line, named `n`
+/// or `t`: none is traced, so the report stays fast.
+#[tokio::test]
+async fn a_minified_file_is_counted_not_traced() {
+    let padding = "x".repeat(mct_index::MINIFIED_LINE);
+    let bundle = |body: &str| format!("pub fn n() {{{body}}} pub fn t() {{}} // {padding}\n");
+    let out = changed_definitions(&bundle(""), &bundle(" let _ = 1; ")).await;
+    assert!(
+        out.contains("1 file(s) changed, 2 definition(s) changed, 0 removed.\n"),
+        "{out}"
+    );
+    assert!(out.contains(&not_traced(2)), "{out}");
+}

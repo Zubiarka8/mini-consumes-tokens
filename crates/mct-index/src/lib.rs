@@ -53,7 +53,8 @@ pub use dead_code::{
 };
 pub use dependency_graph::{DependencyEdge, DependencyGraph};
 pub use diff_impact::{
-    AffectedDefinition, ChangedFile, DiffImpact, GitDiff, RemovedDefinition, TEST_DEPTH,
+    AffectedDefinition, ChangedFile, DiffImpact, GitDiff, RemovedDefinition, MAX_TRACED,
+    MINIFIED_LINE, TEST_DEPTH,
 };
 pub use duplicates::{
     find_duplicate_groups, AlignedDifference, BlockBudgetKind, BlockOccurrence, CallShape,
