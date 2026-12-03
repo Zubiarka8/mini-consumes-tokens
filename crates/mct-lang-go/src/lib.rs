@@ -96,6 +96,7 @@ impl LanguageParser for GoParser {
         walker.visit_children(root, file_module_id, package_name.as_deref(), 0);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
+        mct_core::add_qualified_aliases(&mut parsed, "");
         Ok(parsed)
     }
 }

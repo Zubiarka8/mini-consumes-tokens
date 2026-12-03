@@ -87,6 +87,10 @@ impl LanguageParser for PythonParser {
         walker.visit_children(root, module_id, None, 0);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
+        mct_core::add_qualified_aliases(
+            &mut parsed,
+            &mct_core::path_module(&file.relative_path, &[".pyi", ".py"], &["__init__"], None),
+        );
         Ok(parsed)
     }
 }

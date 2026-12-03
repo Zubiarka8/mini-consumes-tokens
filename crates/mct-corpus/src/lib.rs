@@ -405,6 +405,43 @@ pub fn open_fixture_indexed(root: &Path, parser: Arc<dyn LanguageParser>) -> Ind
     index
 }
 
+/// The best hit of each qualified search (`com.acme.Order`,
+/// `billing::Invoice`) once `files` are indexed with only `parser`, as
+/// `path:line kind name` (empty when nothing matches). For a language
+/// crate's `tests/qualified_aliases.rs`.
+pub fn qualified_search(
+    parser: Arc<dyn LanguageParser>,
+    files: &[(&str, &str)],
+    queries: &[&str],
+) -> Vec<String> {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "mct-qualified-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    for (path, contents) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
+    }
+    let index = open_fixture_indexed(&root, parser);
+    let hits = queries
+        .iter()
+        .map(|query| {
+            index
+                .search_symbols(query, mct_index::QueryScope::default())
+                .unwrap()
+                .first()
+                .map(|h| format!("{}:{} {} {}", h.relative_path, h.line, h.kind, h.name))
+                .unwrap_or_default()
+        })
+        .collect();
+    drop(index);
+    std::fs::remove_dir_all(root).unwrap();
+    hits
+}
+
 /// The `(line, end_line)` of the file-level `Module` symbol in `parsed`, for a
 /// language crate's test that a trailing newline must not push the module one
 /// line past the end of the file. Panics if `parsed` has no `Module` symbol.

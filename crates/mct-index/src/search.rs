@@ -284,6 +284,59 @@ fn php_qualified_name(query: &str) -> Option<&str> {
     (base.split('\\').all(is_identifier) && valid_member).then_some(name)
 }
 
+/// The languages whose parsers declare qualified-name aliases
+/// (`mct_core::add_qualified_aliases`). PHP has its own form.
+const QUALIFIED_ALIAS_LANGUAGES: &str =
+    "('java', 'kotlin', 'csharp', 'cpp', 'go', 'rust', 'python', 'swift')";
+
+/// `hits` with the declarations that answer to `query` as a qualified name
+/// (`a.b.C` or `a::b::C`, whole or a trailing part of it: `models.Order`
+/// finds `shop.models.Order`) moved first. The other hits stay, so a
+/// language without qualified aliases is still found.
+pub(crate) fn qualified_first(
+    conn: &Connection,
+    query: &str,
+    scope: ResolvedScope<'_>,
+    hits: Vec<SymbolHit>,
+) -> Result<Vec<SymbolHit>> {
+    let mut exact = qualified_alias_hits(conn, query, scope)?;
+    if exact.is_empty() {
+        return Ok(hits);
+    }
+    let first: std::collections::HashSet<i64> = exact.iter().map(|h| h.id).collect();
+    exact.extend(hits.into_iter().filter(|h| !first.contains(&h.id)));
+    Ok(exact)
+}
+
+fn qualified_alias_hits(
+    conn: &Connection,
+    query: &str,
+    scope: ResolvedScope<'_>,
+) -> Result<Vec<SymbolHit>> {
+    let Some(query) = mct_core::canonical_qualified_query(query) else {
+        return Ok(Vec::new());
+    };
+    // A segment is an identifier, so the query holds no GLOB metacharacter.
+    let mut sql = format!(
+        "SELECT s.name, s.kind, f.language, f.relative_path, s.line, s.column,
+                s.parent, s.end_line, s.level, s.id
+         FROM symbol_aliases a
+         JOIN symbols s ON s.id = a.symbol_id
+         JOIN files f ON f.id = s.file_id
+         WHERE (a.alias = ?1 OR a.alias GLOB '*.' || ?1)
+           AND f.language IN {QUALIFIED_ALIAS_LANGUAGES} AND s.kind <> 'module'"
+    );
+    let mut bound: BoundValues = vec![Box::new(query)];
+    push_scope(&mut sql, &mut bound, scope);
+    sql.push_str(" ORDER BY a.alias <> ?1, f.relative_path, s.line, s.column");
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
+    let hits = stmt
+        .query_map(params.as_slice(), symbol_hit)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(hits)
+}
+
 /// Exact declaration aliases take precedence over word matches for PHP FQNs.
 pub(crate) fn search_php_qualified(
     conn: &Connection,
@@ -329,7 +382,8 @@ pub fn search_symbols(
     if let Some(exact) = search_php_qualified(conn, query, scope)? {
         return Ok(exact);
     }
-    search_symbols_with(conn, query, scope, LexicalOptions::default())
+    let hits = search_symbols_with(conn, query, scope, LexicalOptions::default())?;
+    qualified_first(conn, query, scope, hits)
 }
 
 /// [`search_symbols`] with the [`LexicalOptions`] `hybrid_search` uses.
