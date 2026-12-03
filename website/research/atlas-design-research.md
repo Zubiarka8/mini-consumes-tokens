@@ -148,14 +148,14 @@ A game-like world would substantially broaden this landing's scope. The owner's 
 
 These are qualitative design judgments for this landing, not experimental scores or promises about the owner's taste.
 
-| Direction | Immediate attraction | Clarity | Fit to MCT's context story | Relative effort | Recommendation |
-| --- | --- | --- | --- | --- | --- |
-| A. Workbench | High with strong composition | Very high | Very high | Medium | Primary frame |
-| B. Layers | High | High with bounded camera | Very high | Medium–high | Prototype competitor |
-| C. Districts | High | High | High | Medium–high | Useful grouping pattern |
-| D. Trace | Medium–high | Very high | Very high | Medium | Add to A |
-| E. Context lens | High during selection | Very high | Very high | Medium–high | Add to A |
-| F. Code city | Very high | Medium–high | Medium | High | Optional visual alternative |
+| Direction       | Immediate attraction         | Clarity                  | Fit to MCT's context story | Relative effort | Recommendation              |
+| --------------- | ---------------------------- | ------------------------ | -------------------------- | --------------- | --------------------------- |
+| A. Workbench    | High with strong composition | Very high                | Very high                  | Medium          | Primary frame               |
+| B. Layers       | High                         | High with bounded camera | Very high                  | Medium–high     | Prototype competitor        |
+| C. Districts    | High                         | High                     | High                       | Medium–high     | Useful grouping pattern     |
+| D. Trace        | Medium–high                  | Very high                | Very high                  | Medium          | Add to A                    |
+| E. Context lens | High during selection        | Very high                | Very high                  | Medium–high     | Add to A                    |
+| F. Code city    | Very high                    | Medium–high              | Medium                     | High            | Optional visual alternative |
 
 The first prototype should combine **A + D + E**. The second should test **B**, because it changes the visual metaphor without abandoning the product story. Test **F** only if the owner wants a more tangible miniature after seeing the first two. Do not implement all six modes in the production widget.
 
@@ -199,24 +199,24 @@ The generated index is now excluded from Git. Node modules, build/export output 
 
 All accessed on 2026-10-10. Some client-rendered demos did not expose readable content through web retrieval; the author's source/catalog was used instead. No claim of operating these external demos is made.
 
-| Reference | Verified contribution | Use in this investigation |
-| --- | --- | --- |
-| [Obsidian graph](https://obsidian.md/help/plugins/graph) | Groups, filters, local depth, selection and navigation | Professional graph interactions |
-| [CodeCharta map](https://codecharta.com/docs/visualization/user-controls/map/) | File buildings, folder districts, metric encodings | City and district alternatives |
-| [Stripe globe](https://stripe.com/blog/globe) | Author-written visual/engineering design account | Product meaning and finite transitions |
-| [GitHub globe](https://github.blog/engineering/how-we-built-the-github-globe/) | Author-written homepage graphics account | Purposeful landing visuals |
-| [3d-force-graph](https://github.com/vasturiano/3d-force-graph) | Catalog of focus, expand, highlight and direction examples | Trace and neighborhood patterns |
-| [Directional particles](https://github.com/vasturiano/3d-force-graph/blob/master/example/directional-links-particles/index.html) | Particle direction/speed example source | Optional finite trace pulse |
-| [Graph bloom example](https://github.com/vasturiano/3d-force-graph/blob/master/example/bloom-effect/index.html) | Postprocessing integration source | Investigated, not recommended as the main direction |
-| [React Flow expand/collapse](https://reactflow.dev/examples/layout/expand-collapse) | Hierarchy disclosure; Pro example/license | Interaction inspiration, not copied code |
-| [Three.js LineMaterial](https://threejs.org/docs/pages/LineMaterial.html) | Adjustable line width | Stronger selected edges |
-| [Three.js fat lines](https://threejs.org/examples/webgl_lines_fat.html) | Official line-rendering example | Implementation reference |
-| [MeshPhysicalMaterial](https://threejs.org/docs/pages/MeshPhysicalMaterial.html) | Physical material features | Optional restrained material polish |
-| [Bloom documentation](https://react-postprocessing.docs.pmnd.rs/effects/bloom) | Selective glow behavior | Investigated alternative, deprioritized |
-| [R3F demand rendering](https://github.com/pmndrs/react-three-fiber/blob/master/docs/advanced/scaling-performance.mdx) | Demand loop, invalidate, reuse and instancing | Preserve existing rendering contract |
-| [R3F examples](https://github.com/pmndrs/react-three-fiber/blob/master/docs/getting-started/examples.mdx) | HTML markers, curves/nodes and other examples | Reusable technical patterns |
-| [Bruno Simon](https://bruno-simon.com/?lang=en) | Navigable world, controls, quality and stack | Scope boundary; not the chosen direction |
-| [Software Galaxies](https://github.com/anvaka/pm) | Package graph visualizations and precomputed layouts | Scale boundary; not the chosen direction |
+| Reference                                                                                                                        | Verified contribution                                      | Use in this investigation                           |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------- |
+| [Obsidian graph](https://obsidian.md/help/plugins/graph)                                                                         | Groups, filters, local depth, selection and navigation     | Professional graph interactions                     |
+| [CodeCharta map](https://codecharta.com/docs/visualization/user-controls/map/)                                                   | File buildings, folder districts, metric encodings         | City and district alternatives                      |
+| [Stripe globe](https://stripe.com/blog/globe)                                                                                    | Author-written visual/engineering design account           | Product meaning and finite transitions              |
+| [GitHub globe](https://github.blog/engineering/how-we-built-the-github-globe/)                                                   | Author-written homepage graphics account                   | Purposeful landing visuals                          |
+| [3d-force-graph](https://github.com/vasturiano/3d-force-graph)                                                                   | Catalog of focus, expand, highlight and direction examples | Trace and neighborhood patterns                     |
+| [Directional particles](https://github.com/vasturiano/3d-force-graph/blob/master/example/directional-links-particles/index.html) | Particle direction/speed example source                    | Optional finite trace pulse                         |
+| [Graph bloom example](https://github.com/vasturiano/3d-force-graph/blob/master/example/bloom-effect/index.html)                  | Postprocessing integration source                          | Investigated, not recommended as the main direction |
+| [React Flow expand/collapse](https://reactflow.dev/examples/layout/expand-collapse)                                              | Hierarchy disclosure; Pro example/license                  | Interaction inspiration, not copied code            |
+| [Three.js LineMaterial](https://threejs.org/docs/pages/LineMaterial.html)                                                        | Adjustable line width                                      | Stronger selected edges                             |
+| [Three.js fat lines](https://threejs.org/examples/webgl_lines_fat.html)                                                          | Official line-rendering example                            | Implementation reference                            |
+| [MeshPhysicalMaterial](https://threejs.org/docs/pages/MeshPhysicalMaterial.html)                                                 | Physical material features                                 | Optional restrained material polish                 |
+| [Bloom documentation](https://react-postprocessing.docs.pmnd.rs/effects/bloom)                                                   | Selective glow behavior                                    | Investigated alternative, deprioritized             |
+| [R3F demand rendering](https://github.com/pmndrs/react-three-fiber/blob/master/docs/advanced/scaling-performance.mdx)            | Demand loop, invalidate, reuse and instancing              | Preserve existing rendering contract                |
+| [R3F examples](https://github.com/pmndrs/react-three-fiber/blob/master/docs/getting-started/examples.mdx)                        | HTML markers, curves/nodes and other examples              | Reusable technical patterns                         |
+| [Bruno Simon](https://bruno-simon.com/?lang=en)                                                                                  | Navigable world, controls, quality and stack               | Scope boundary; not the chosen direction            |
+| [Software Galaxies](https://github.com/anvaka/pm)                                                                                | Package graph visualizations and precomputed layouts       | Scale boundary; not the chosen direction            |
 
 ## Delivery status
 

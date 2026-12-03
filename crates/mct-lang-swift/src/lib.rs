@@ -19,6 +19,7 @@ use mct_core::{
     MAX_TRAVERSAL_DEPTH,
 };
 mod details;
+mod literals;
 mod locals;
 pub mod tokens;
 
@@ -60,7 +61,12 @@ impl LanguageParser for SwiftParser {
             },
             0,
         );
-        Ok(walker.out.finish())
+        let mut parsed = walker.out.finish();
+        parsed.literals = literals::collect(root, &file.contents);
+        // Swift has no namespace in source: a nested type or a member
+        // answers to `Outer.Inner.member`.
+        mct_core::add_qualified_aliases(&mut parsed, "");
+        Ok(parsed)
     }
 }
 
@@ -253,6 +259,12 @@ impl<'a> Walker<'a> {
         );
         self.out
             .push_detail(details::callable_detail(node, id, self.source));
+        let mut cursor = node.walk();
+        let parameters: Vec<Node> = node
+            .named_children(&mut cursor)
+            .filter(|c| c.kind() == "parameter")
+            .collect();
+        self.out.push_parameters(&parameters, self.source, id);
         if let Some(body) = node.child_by_field_name("body") {
             self.out
                 .push_locals(body, self.source, &locals::GRAMMAR, id, &Default::default());

@@ -2,13 +2,13 @@
 title: "Security model"
 ---
 
--   **Static parsing only.** `LanguageParser::parse()` never executes or evaluates file contents — every parser is a pure tree-sitter AST walk. Indexing an untrusted repository runs none of its code.
--   **All SQL is parameterized.** Every query binds symbol names via `?1`\-style placeholders — never string-interpolated (confirmed in `crates/mct-index/src/queries.rs`, called out explicitly in source comments) — no SQL injection surface from name lookups.
--   **Symlink escape prevention.** Every walked entry is canonicalized and rejected if it resolves outside the project root ([How indexing actually works](/docs/indexing)) — a malicious symlink can't make the indexer touch files elsewhere.
--   **Secret-pattern exclusion by default, opt-out not opt-in** ([File exclusion rules](/docs/exclusion)) — a fresh install never indexes `.env`, `*.pem`, `*.key`, cloud credential directories, etc.
--   **Local processing, no telemetry.** Indexing and querying run locally. The optional semantic feature may download its embedding model on first use; source code is not sent to the model provider.
--   **Bounded reads.** A file larger than `MCT_MAX_FILE_BYTES` (16 MiB by default) is not read, and the limit holds even if the file grows after it was measured. A binary file that shares a source extension is skipped before parsing.
--   **The dashboard listens on loopback only.** `mct-cli web` binds `127.0.0.1` and refuses requests with a foreign `Host` or `Origin`, so a web page in another tab can't use it. Review decisions and settings are plain local files in `.mct-index/`.
--   **Read-only tools.** Every MCP tool declares its effect. Only `reindex` and `select_tools` write, and `batch` runs read-only tools only, so an assistant can't change the index through a batch. The Git-based tools read the repository's history and never change it.
--   **Local incident log.** Failed or refused tool calls are written as small files under `.mct-index/errors/`. They carry selected, sanitized fields only, and they stay on your machine.
--   **Clean-up stays inside `.mct-index/`.** `mct-cli clean` never touches anything outside that folder, and it removes symbolic links as links, never by following them.
+- **Static parsing only.** `LanguageParser::parse()` never executes or evaluates file contents — every parser is a pure tree-sitter AST walk. Indexing an untrusted repository runs none of its code.
+- **All SQL is parameterized.** Every query binds symbol names via `?1`\-style placeholders — never string-interpolated (confirmed in `crates/mct-index/src/queries.rs`, called out explicitly in source comments) — no SQL injection surface from name lookups.
+- **Symlink escape prevention.** Every walked entry is canonicalized and rejected if it resolves outside the project root ([How indexing actually works](/docs/indexing)) — a malicious symlink can't make the indexer touch files elsewhere.
+- **Secret-pattern exclusion by default, opt-out not opt-in** ([File exclusion rules](/docs/exclusion)) — a fresh install never indexes `.env`, `*.pem`, `*.key`, cloud credential directories, etc.
+- **Local processing, no telemetry.** Indexing and querying run locally. The optional semantic feature may download its embedding model on first use; source code is not sent to the model provider.
+- **Bounded reads.** A file larger than `MCT_MAX_FILE_BYTES` (16 MiB by default) is not read, and the limit holds even if the file grows after it was measured. A binary file that shares a source extension is skipped before parsing.
+- **The dashboard listens on loopback only.** `mct-cli web` binds `127.0.0.1` and refuses requests with a foreign `Host` or `Origin`, so a web page in another tab can't use it. Review decisions and settings are plain local files in `.mct-index/`.
+- **Read-only tools.** Every MCP tool declares its effect. Only `reindex` and `select_tools` write, and `batch` runs read-only tools only, so an assistant can't change the index through a batch. The Git-based tools read the repository's history and never change it.
+- **Local incident log.** Failed or refused tool calls are written as small files under `.mct-index/errors/`. They carry selected, sanitized fields only, and they stay on your machine.
+- **Clean-up stays inside `.mct-index/`.** `mct-cli clean` never touches anything outside that folder, and it removes symbolic links as links, never by following them.

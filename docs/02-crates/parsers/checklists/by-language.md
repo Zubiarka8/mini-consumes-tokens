@@ -27,23 +27,23 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Rust | 33 | 4 | 0 | 0 | 16 |
 | Python | 28 | 7 | 4 | 0 | 14 |
 | JS/TS | 32 | 6 | 6 | 0 | 9 |
-| Java | 27 | 5 | 6 | 0 | 15 |
-| Kotlin | 30 | 9 | 7 | 0 | 7 |
+| Java | 28 | 5 | 5 | 0 | 15 |
+| Kotlin | 31 | 9 | 6 | 0 | 7 |
 | C# | 28 | 11 | 7 | 0 | 7 |
-| C++ | 25 | 8 | 6 | 0 | 14 |
+| C++ | 26 | 8 | 5 | 0 | 14 |
 | Go | 18 | 6 | 6 | 0 | 23 |
 | PHP | 30 | 5 | 6 | 0 | 12 |
 | Lua | 15 | 7 | 3 | 0 | 28 |
 | GDScript | 33 | 0 | 0 | 0 | 20 |
 | Bash | 11 | 4 | 3 | 0 | 35 |
 | PowerShell | 11 | 4 | 13 | 0 | 25 |
-| C | 13 | 0 | 6 | 7 | 27 |
-| Objective-C | 23 | 0 | 8 | 7 | 15 |
-| Swift | 21 | 5 | 8 | 10 | 9 |
-| HTML | 3 | 1 | 3 | 0 | 0 |
-| CSS | 3 | 1 | 3 | 0 | 0 |
-| XML | 2 | 0 | 5 | 0 | 0 |
-| XAML | 3 | 1 | 3 | 0 | 0 |
+| C | 14 | 1 | 4 | 7 | 27 |
+| Objective-C | 24 | 1 | 6 | 7 | 15 |
+| Swift | 23 | 5 | 6 | 10 | 9 |
+| HTML | 4 | 1 | 2 | 0 | 0 |
+| CSS | 4 | 1 | 2 | 0 | 0 |
+| XML | 3 | 0 | 4 | 0 | 0 |
+| XAML | 4 | 1 | 2 | 0 | 0 |
 | Markdown | 3 | 1 | 3 | 0 | 0 |
 
 Markup languages use the MK features and their own constructs, at the end.
@@ -281,7 +281,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Java (`java`)
 
-Done 27 · Partial 5 · Not done 6 · Not verified 0 · Not applicable 15
+Done 28 · Partial 5 · Not done 5 · Not verified 0 · Not applicable 15
 
 **Functions and methods**
 
@@ -334,7 +334,7 @@ Done 27 · Partial 5 · Not done 6 · Not verified 0 · Not applicable 15
 
 - [x] ST01 Import graph: `get_dependency_graph`
 - [x] ST02 File outline: `get_file_skeleton` returned the top-level interface/class outline
-- [ ] ST03 Declared dependencies: `pom.xml` not counted
+- [x] ST03 Declared dependencies: Status lists Maven POMs, Groovy Gradle scripts and version catalogs.
 
 **Not applicable:**
 
@@ -358,7 +358,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Kotlin (`kotlin`)
 
-Done 30 · Partial 9 · Not done 7 · Not verified 0 · Not applicable 7
+Done 31 · Partial 9 · Not done 6 · Not verified 0 · Not applicable 7
 
 **Functions and methods**
 
@@ -419,7 +419,7 @@ Done 30 · Partial 9 · Not done 7 · Not verified 0 · Not applicable 7
 
 - [~] ST01 Import graph: alias import adds a false external entry
 - [x] ST02 File outline: `get_file_skeleton` returned top-level declarations and nested function
-- [ ] ST03 Declared dependencies: `build.gradle.kts` is not detected in status
+- [x] ST03 Declared dependencies: Status lists Kotlin Gradle scripts. Shared catalogs appear under Java.
 
 **Not applicable:**
 
@@ -512,7 +512,7 @@ Markup features (MK) do not apply to code languages.
 
 ## C++ (`cpp`)
 
-Done 25 · Partial 8 · Not done 6 · Not verified 0 · Not applicable 14
+Done 26 · Partial 8 · Not done 5 · Not verified 0 · Not applicable 14
 
 **Functions and methods**
 
@@ -566,7 +566,7 @@ Done 25 · Partial 8 · Not done 6 · Not verified 0 · Not applicable 14
 
 - [x] ST01 Import graph: edge `main.cpp → lib.h`, no external
 - [x] ST02 File outline: `get_file_skeleton(src/audit.cpp)` returned top-level declarations
-- [ ] ST03 Declared dependencies: `CMakeLists.txt` is not reported by status
+- [x] ST03 Declared dependencies: Status lists vcpkg and Conan dependencies.
 
 **Not applicable:**
 
@@ -1057,7 +1057,7 @@ Markup features (MK) do not apply to code languages.
 
 ### C (`c`)
 
-Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
+Done 14 · Partial 1 · Not done 4 · Not verified 7 · Not applicable 27
 
 **Functions and methods**
 
@@ -1089,7 +1089,7 @@ Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
 - [?] SE02 Callers and callees: not verified
 - [?] SE03 Every use: not verified
 - [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE05 Exact text in strings: Exact-phrase search finds prose strings.
 **Code quality**
 
 - [?] QU01 Dead code: not verified
@@ -1098,7 +1098,7 @@ Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
 
 - [?] ST01 Import graph: not verified
 - [?] ST02 File outline: not verified
-- [ ] ST03 Declared dependencies: C has no manifest the index reads
+- [~] ST03 Declared dependencies: vcpkg and Conan dependencies appear under C++.
 
 **Not applicable:**
 
@@ -1134,7 +1134,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Objective-C (`objc`)
 
-Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
+Done 24 · Partial 1 · Not done 6 · Not verified 7 · Not applicable 15
 
 **Functions and methods**
 
@@ -1178,7 +1178,7 @@ Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
 - [?] SE02 Callers and callees: not verified
 - [?] SE03 Every use: not verified
 - [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE05 Exact text in strings: Exact-phrase search finds C and Objective-C prose strings.
 **Code quality**
 
 - [?] QU01 Dead code: not verified
@@ -1187,7 +1187,7 @@ Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
 
 - [?] ST01 Import graph: not verified
 - [?] ST02 File outline: not verified
-- [ ] ST03 Declared dependencies: no manifest the index reads (CocoaPods, Swift Package Manager)
+- [~] ST03 Declared dependencies: CocoaPods and Carthage dependencies appear under Swift.
 
 **Not applicable:**
 
@@ -1211,7 +1211,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Swift (`swift`)
 
-Done 21 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
+Done 23 · Partial 5 · Not done 6 · Not verified 10 · Not applicable 9
 
 **Functions and methods**
 
@@ -1261,7 +1261,7 @@ Done 21 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
 - [?] SE02 Callers and callees: not verified
 - [?] SE03 Every use: not verified
 - [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE05 Exact text in strings: Exact-phrase search finds prose between interpolations.
 **Code quality**
 
 - [?] QU01 Dead code: not verified
@@ -1270,7 +1270,7 @@ Done 21 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
 
 - [?] ST01 Import graph: not verified
 - [?] ST02 File outline: not verified
-- [ ] ST03 Declared dependencies: no manifest the index reads (`Package.swift`, CocoaPods)
+- [x] ST03 Declared dependencies: Status lists SwiftPM, CocoaPods and Carthage dependencies.
 
 **Not applicable:**
 
@@ -1288,7 +1288,7 @@ Markup features (MK) do not apply to code languages.
 
 ## HTML (`html`)
 
-Done 4 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 4
+Done 5 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 4
 
 - [x] MK01 Find a definition: by `id`
 - [x] MK02 Find references: `#id` and `.class` of an identified element
@@ -1296,7 +1296,7 @@ Done 4 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 4
 - [ ] MK04 Repeated code: markup-only duplicate report returns no candidates
 - [x] MK05 Import graph: `<link>` and `<script src>` edges, no external
 - [x] MK06 File outline: `get_file_skeleton` returned the HTML outline
-- [ ] MK07 Exact text in strings: exact-phrase search found no HTML text
+- [x] MK07 Exact text in strings: Exact-phrase search finds element text and reader-facing attributes.
 
 Constructs:
 
@@ -1322,7 +1322,7 @@ Search, quality and structure features that apply to markup are the MK features 
 
 ### CSS (`css`)
 
-Done 6 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 4
+Done 7 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 4
 
 - [x] MK01 Find a definition: by selector
 - [x] MK02 Find references: HTML class and ID selectors resolve to their CSS elements (HTML integration tests)
@@ -1330,7 +1330,7 @@ Done 6 · Partial 1 · Not done 7 · Not verified 0 · Not applicable 4
 - [ ] MK04 Repeated code: markup-only duplicate report returns no candidates
 - [x] MK05 Import graph: local `@import` edge, no external
 - [x] MK06 File outline: `get_file_skeleton` returned the CSS outline
-- [ ] MK07 Exact text in strings: exact-phrase search found no CSS source text
+- [x] MK07 Exact text in strings: Exact-phrase search finds generated text in `content` strings.
 
 Constructs:
 
@@ -1357,7 +1357,7 @@ Search, quality and structure features that apply to markup are the MK features 
 
 ### XML (`xml`)
 
-Done 3 · Partial 0 · Not done 8 · Not verified 0 · Not applicable 4
+Done 4 · Partial 0 · Not done 7 · Not verified 0 · Not applicable 4
 
 - [x] MK01 Find a definition: by `id`, `name` or `Name`
 - [ ] MK02 Find references: XML emits no relations (confirmed by corpus and parse tests)
@@ -1365,7 +1365,7 @@ Done 3 · Partial 0 · Not done 8 · Not verified 0 · Not applicable 4
 - [ ] MK04 Repeated code: markup-only duplicate report returns no candidates
 - [ ] MK05 Import graph: XML emits no imports or other relations (confirmed by tests)
 - [x] MK06 File outline: `get_file_skeleton` returned the XML outline
-- [ ] MK07 Exact text in strings: exact-phrase search found no XML text
+- [x] MK07 Exact text in strings: Exact-phrase search finds element text and CDATA.
 
 Constructs:
 
@@ -1389,7 +1389,7 @@ Search, quality and structure features that apply to markup are the MK features 
 
 ### XAML (`xaml`)
 
-Done 6 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 4
+Done 7 · Partial 1 · Not done 5 · Not verified 0 · Not applicable 4
 
 - [x] MK01 Find a definition: by `x:Name`
 - [x] MK02 Find references: event handler names
@@ -1397,7 +1397,7 @@ Done 6 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 4
 - [ ] MK04 Repeated code: markup-only duplicate report returns no candidates
 - [~] MK05 Import graph: relative source resolves; absolute `pack:` source emits no import relation
 - [x] MK06 File outline: `get_file_skeleton` returned the XAML outline
-- [ ] MK07 Exact text in strings: exact-phrase search found no XAML text
+- [x] MK07 Exact text in strings: Exact-phrase search finds element text and UI text attributes.
 
 Constructs:
 

@@ -19,6 +19,8 @@
 //! generic "any capitalized attribute" heuristic — deliberately, to avoid
 //! false positives from style/layout properties.
 
+mod literals;
+
 use mct_core::{
     LanguageParser, Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile,
     SymbolId, SymbolKind, SymbolRecord, SymbolRelation, MAX_TRAVERSAL_DEPTH,
@@ -123,6 +125,7 @@ impl LanguageParser for XamlParser {
         walker.visit_children(root, module_id, None, 0);
         let import_targets = std::mem::take(&mut walker.import_targets);
         let mut parsed = walker.finish();
+        parsed.literals = literals::collect(root, &file.contents);
         // Every `References` relation is an event handler, declared in the
         // paired code-behind file (`Foo.xaml` -> `Foo.xaml.cs`): explicit
         // evidence for the one cross-language link this parser makes.

@@ -96,6 +96,7 @@ impl LanguageParser for JavaParser {
         walker.visit_children(root, module_id, None, 0);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
+        mct_core::add_qualified_aliases(&mut parsed, "");
         Ok(parsed)
     }
 }
@@ -599,6 +600,16 @@ impl<'a> Walker<'a> {
                 );
                 self.details
                     .push(details::method_detail(node, id, self.source));
+                let params: Vec<Node> =
+                    node.child_by_field_name("parameters").into_iter().collect();
+                mct_tree_sitter::push_parameters(
+                    &mut self.symbols,
+                    &mut self.next_id,
+                    &self.details,
+                    &params,
+                    self.source,
+                    id,
+                );
                 if let Some(body) = node.child_by_field_name("body") {
                     mct_tree_sitter::push_locals(
                         &mut self.symbols,

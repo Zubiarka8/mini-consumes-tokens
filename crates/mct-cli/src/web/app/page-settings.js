@@ -313,7 +313,12 @@ export function render({ root, meta }) {
   // What a person changes comes first; what only describes the server comes after.
   root.append(
     pageHead(t("settings.title"), t("settings.subtitle")),
-    h("div", { class: "grid two top" }, h("div", { class: "stack" }, appearance, localData), h("div", { class: "stack" }, background, server)),
+    h(
+      "div",
+      { class: "grid two top" },
+      h("div", { class: "stack" }, appearance, localData),
+      h("div", { class: "stack" }, background, server),
+    ),
     h("div", { class: "mt-4" }, ignoreCard()),
     capabilities,
     shortcuts,

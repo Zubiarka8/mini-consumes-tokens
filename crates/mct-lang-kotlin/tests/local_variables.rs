@@ -3,6 +3,9 @@
 //! bind, first binding only. `val f = { … }` is a `function` with its own
 //! locals, as a local `fun` is; any other lambda's locals are the
 //! function's.
+//!
+//! Its parameters (not a receiver) are `variable`s of it too, listed
+//! before its locals.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -48,6 +51,8 @@ fn a_functions_declarations_are_its_locals() {
     assert_eq!(
         mct_corpus::local_variables(&KotlinParser, "src/Loader.kt", "Kotlin", SOURCE),
         [
+            // Parameters of `load`.
+            row("path", "load"),
             row("data", "load"),
             row("first", "load"),
             row("second", "load"),
@@ -58,6 +63,8 @@ fn a_functions_declarations_are_its_locals() {
             row("error", "load"),
             row("code", "load"),
             row("inLambda", "load"),
+            // Parameters of `square`.
+            row("n", "square"),
             row("hidden", "square"),
             row("nested", "inner"),
             row("result", "run"),

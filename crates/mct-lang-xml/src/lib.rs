@@ -13,6 +13,8 @@
 //! dialect-generic to link to. For a dialect with real cross-file semantics,
 //! see `mct-lang-xaml`.
 
+mod literals;
+
 use mct_core::{
     LanguageParser, Location, ParseError, ParsedFile, SourceFile, SymbolId, SymbolKind,
     SymbolRecord, MAX_TRAVERSAL_DEPTH,
@@ -67,7 +69,9 @@ impl LanguageParser for XmlParser {
         let mut walker = Walker::new(&file.contents);
         walker.push_symbol(module_name, SymbolKind::Module, module_location(root), None);
         walker.visit_children(root, None, 0);
-        Ok(walker.finish())
+        let mut parsed = walker.finish();
+        parsed.literals = literals::collect(root, &file.contents);
+        Ok(parsed)
     }
 }
 

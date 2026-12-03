@@ -102,6 +102,7 @@ fn module_and_class_bindings_are_symbols() {
             "18 Variable local run ``",
             "26 Field currency Cart `currency`",
             "27 Field items Cart `items: list[str]`",
+            "29 Variable item add ``",
             "30 Variable count add ``",
             "31 Field total Cart `total`",
             "36 Field sku Item `sku: str`",

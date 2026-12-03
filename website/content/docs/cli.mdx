@@ -9,36 +9,36 @@ description: Every mct-cli command, what it is for, and what it prints.
 mct-cli [--root <PATH>] <COMMAND> [OPTIONS]
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--root <PATH>` | Project to work on. Defaults to the current directory. `init` and `call` also accept several roots: repeat the flag or use `--roots a,b`. |
-| `-v`, `--version` | Print the version. |
-| `-h`, `--help` | Print help. `mct-cli <command> --help` shows a command's own options and examples. |
+| Option            | Meaning                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `--root <PATH>`   | Project to work on. Defaults to the current directory. `init` and `call` also accept several roots: repeat the flag or use `--roots a,b`. |
+| `-v`, `--version` | Print the version.                                                                                                                        |
+| `-h`, `--help`    | Print help. `mct-cli <command> --help` shows a command's own options and examples.                                                        |
 
 The index always lives in `<root>/.mct-index/index.sqlite3`. The path can't be changed. Everything else the tools write (the Obsidian vault, reports, review decisions, the dashboard's settings) also lives in `.mct-index/`. See [Environment and options](/docs/options#what-is-in-mct-index).
 
 ## Commands at a glance
 
-| Command | What it does | Touches the index? |
-| --- | --- | --- |
-| [`init`](#init) | Build the index for the first time | writes |
-| [`reindex`](#reindex) | Update the index after changes | writes |
-| [`status`](#status) | Show what is indexed and what failed | opens; may create or migrate |
-| [`impact`](#impact) | What a Git change touches, with callers and tests | refreshes, then reads |
-| [`compare-index`](#compare-index) | Diff two index databases of the project | reads both, writes neither |
-| [`duplicates`](#duplicates) | Report candidate duplicate functions and methods | reads |
-| [`dead-code`](#dead-code) | Write a CSV of possibly unused symbols | reads |
-| [`files`](#files) | List files by path, name, category or format | reads |
-| [`call`](#call) | Run one MCP tool once and print its result | refreshes, then reads |
-| [`probe`](#probe) | Parse files without indexing them, to debug a parser | no |
-| [`obsidian`](#obsidian) | Regenerate the Obsidian vault from an existing index | opens; may migrate |
-| [`web`](#web) | Serve the local dashboard | refreshes while it runs |
-| [`mcp-register`](#mcp-register) | Write the server entry for your AI clients | no |
-| [`skills-register`](#skills-register) | Install the bundled `mct-*` skills for your AI clients | no |
-| [`init-mctignore`](#init-mctignore) | Create a starter `.mctignore` | no |
-| [`git-exclusions-init`](#git-exclusions-init) | Add `.mct-index/` to `.gitignore` | no |
-| [`clean`](#clean) | Report or reclaim the storage of `.mct-index/` | takes the maintainer lease when applied |
-| [`update`](#update) | Update both binaries to the latest release | no |
+| Command                                       | What it does                                           | Touches the index?                      |
+| --------------------------------------------- | ------------------------------------------------------ | --------------------------------------- |
+| [`init`](#init)                               | Build the index for the first time                     | writes                                  |
+| [`reindex`](#reindex)                         | Update the index after changes                         | writes                                  |
+| [`status`](#status)                           | Show what is indexed and what failed                   | opens; may create or migrate            |
+| [`impact`](#impact)                           | What a Git change touches, with callers and tests      | refreshes, then reads                   |
+| [`compare-index`](#compare-index)             | Diff two index databases of the project                | reads both, writes neither              |
+| [`duplicates`](#duplicates)                   | Report candidate duplicate functions and methods       | reads                                   |
+| [`dead-code`](#dead-code)                     | Write a CSV of possibly unused symbols                 | reads                                   |
+| [`files`](#files)                             | List files by path, name, category or format           | reads                                   |
+| [`call`](#call)                               | Run one MCP tool once and print its result             | refreshes, then reads                   |
+| [`probe`](#probe)                             | Parse files without indexing them, to debug a parser   | no                                      |
+| [`obsidian`](#obsidian)                       | Regenerate the Obsidian vault from an existing index   | opens; may migrate                      |
+| [`web`](#web)                                 | Serve the local dashboard                              | refreshes while it runs                 |
+| [`mcp-register`](#mcp-register)               | Write the server entry for your AI clients             | no                                      |
+| [`skills-register`](#skills-register)         | Install the bundled `mct-*` skills for your AI clients | no                                      |
+| [`init-mctignore`](#init-mctignore)           | Create a starter `.mctignore`                          | no                                      |
+| [`git-exclusions-init`](#git-exclusions-init) | Add `.mct-index/` to `.gitignore`                      | no                                      |
+| [`clean`](#clean)                             | Report or reclaim the storage of `.mct-index/`         | takes the maintainer lease when applied |
+| [`update`](#update)                           | Update both binaries to the latest release             | no                                      |
 
 Commands marked "no" never create `.mct-index/`. Commands marked "reads" need an index, so run `init` first.
 
@@ -56,10 +56,10 @@ mct-cli --root . init --force
 Reindex complete: 155 parsed, 0 unchanged, 0 removed, 1272 symbols written.
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--force` | Parse every supported file again, even if unchanged. A root whose index is already up to date is skipped unless you pass this. |
-| `--no-obsidian` | Don't write the Obsidian vault in `.mct-index/obsidian/`. |
+| Option          | Meaning                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--force`       | Parse every supported file again, even if unchanged. A root whose index is already up to date is skipped unless you pass this. |
+| `--no-obsidian` | Don't write the Obsidian vault in `.mct-index/obsidian/`.                                                                      |
 
 If some files could not be indexed, a list follows. A file that fails to parse doesn't stop the run:
 
@@ -78,11 +78,11 @@ mct-cli --root . reindex           # only changed files
 mct-cli --root . reindex --force   # parse every file again
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--force` | Parse every supported file again. Needed after upgrading, because a newer parser may extract more from the same files. |
-| `--no-obsidian` | Don't regenerate the Obsidian vault. |
-| `--summary` | Print the changed files, their symbols and the tests reached through the graph. |
+| Option          | Meaning                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--force`       | Parse every supported file again. Needed after upgrading, because a newer parser may extract more from the same files. |
+| `--no-obsidian` | Don't regenerate the Obsidian vault.                                                                                   |
+| `--summary`     | Print the changed files, their symbols and the tests reached through the graph.                                        |
 
 See [Reindexing](/docs/managing) for when you need it.
 
@@ -111,14 +111,14 @@ Dependencies detected:
     mct-core
 ```
 
-| Block | Shown when |
-| --- | --- |
-| files and symbols total, last indexed time | always (`Never indexed yet.` before the first run) |
-| `Coverage by language` | at least one file is indexed |
-| `Languages seen but not yet supported` | the project has files in a language with no parser (Swift and Ruby today) |
-| `file(s) failed to parse` | some files have syntax errors |
-| `path(s) could not be read` | some files could not be read; their old data may be stale |
-| `Dependencies detected` | a manifest was found (see [Libraries](/docs/libraries#manifests)). A dependency without a version is a workspace or path dependency. |
+| Block                                      | Shown when                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| files and symbols total, last indexed time | always (`Never indexed yet.` before the first run)                                                                                   |
+| `Coverage by language`                     | at least one file is indexed                                                                                                         |
+| `Languages seen but not yet supported`     | the project has files in a language with no parser (Swift and Ruby today)                                                            |
+| `file(s) failed to parse`                  | some files have syntax errors                                                                                                        |
+| `path(s) could not be read`                | some files could not be read; their old data may be stale                                                                            |
+| `Dependencies detected`                    | a manifest was found (see [Libraries](/docs/libraries#manifests)). A dependency without a version is a workspace or path dependency. |
 
 The same list of files that need attention is in the dashboard, and the `get_indexing_status` tool returns it too.
 
@@ -131,10 +131,10 @@ mct-cli --root . impact --base main                       # this branch against 
 mct-cli --root . impact --base origin/main --head HEAD    # committed changes only
 ```
 
-| Option | Meaning |
-| --- | --- |
+| Option         | Meaning                                                                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--base <REF>` | Base commit, branch or tag. The change runs from the merge base of `--base` and the head, so `--base main` reports only this branch's changes. |
-| `--head <REF>` | Head commit, branch or tag. The working tree when omitted. |
+| `--head <REF>` | Head commit, branch or tag. The working tree when omitted.                                                                                     |
 
 The index is refreshed first. Added lines are mapped through the current index. Removed lines are mapped through the base version of the file, so a deleted definition is still named. A file whose indexed bytes differ from the head is reported as stale, and the report is marked partial.
 
@@ -149,11 +149,11 @@ mct-cli --root . compare-index --before /tmp/old.sqlite3
 mct-cli --root . compare-index --before old.sqlite3 --after new.sqlite3 --examples 20
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--before <FILE>` | The index to compare from. Required. |
-| `--after <FILE>` | The index to compare to. Defaults to this project's `.mct-index/index.sqlite3`. |
-| `--examples <N>` | Examples listed per section. |
+| Option            | Meaning                                                                         |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `--before <FILE>` | The index to compare from. Required.                                            |
+| `--after <FILE>`  | The index to compare to. Defaults to this project's `.mct-index/index.sqlite3`. |
+| `--examples <N>`  | Examples listed per section.                                                    |
 
 Files are matched by path, symbols by path, kind, parent and name, and relations by their source symbol, kind and target name. Row ids are never used, because two indexes built at different times number their rows differently. The report lists what was added and removed, and how many relations were decided differently (for example `ambiguous -> resolved`). An index on an older schema is refused rather than migrated.
 
@@ -169,21 +169,21 @@ mct-cli --root . duplicates --output duplicates.toon
 
 The report is TOON. It runs on demand against the existing index and the current files. It never reindexes, so run `init` or `reindex` first. It reuses an exact-input report cache in `.mct-index`.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--min-lines <N>` | `6` | Minimum token-bearing lines per candidate. |
-| `--min-tokens <N>` | `40` | Minimum source tokens per candidate. |
-| `--normalization <MODE>` | `broad` | `broad`, `consistent` (consistent identifier spelling) or `exact` (token text). |
-| `--ranking <MODE>` | `lines` | `lines` (lines times members) or `tokens` (tokens times additional copies, an estimate). |
-| `--trivial-calls <MODE>` | `demote` | Groups whose bodies are only flat calls: `demote` ranks them last, `keep` keeps the order. Never removes a group. |
-| `--path <PATH>` | whole project | Exact file or directory prefix. |
-| `--language <ID>` | all | Exact indexed language id. |
-| `--limit <N>` / `--offset <N>` | all / `0` | Page the ranked groups. Totals always describe all filtered groups. |
-| `--no-excerpts` | off | Omit source excerpts. |
-| `--partial-blocks` | off | Also report repeated token sequences shared by different functions, below the whole-function level. Bounded by the `--block-*` budgets. |
-| `--reviewed <show\|hide\|only>` | none | Apply the review decisions saved in the dashboard and list each group's review state. |
-| `--no-cache` | off | Skip the report cache. |
-| `--output <FILE>` | stdout | Write the report to a file. |
+| Option                          | Default       | Meaning                                                                                                                                 |
+| ------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `--min-lines <N>`               | `6`           | Minimum token-bearing lines per candidate.                                                                                              |
+| `--min-tokens <N>`              | `40`          | Minimum source tokens per candidate.                                                                                                    |
+| `--normalization <MODE>`        | `broad`       | `broad`, `consistent` (consistent identifier spelling) or `exact` (token text).                                                         |
+| `--ranking <MODE>`              | `lines`       | `lines` (lines times members) or `tokens` (tokens times additional copies, an estimate).                                                |
+| `--trivial-calls <MODE>`        | `demote`      | Groups whose bodies are only flat calls: `demote` ranks them last, `keep` keeps the order. Never removes a group.                       |
+| `--path <PATH>`                 | whole project | Exact file or directory prefix.                                                                                                         |
+| `--language <ID>`               | all           | Exact indexed language id.                                                                                                              |
+| `--limit <N>` / `--offset <N>`  | all / `0`     | Page the ranked groups. Totals always describe all filtered groups.                                                                     |
+| `--no-excerpts`                 | off           | Omit source excerpts.                                                                                                                   |
+| `--partial-blocks`              | off           | Also report repeated token sequences shared by different functions, below the whole-function level. Bounded by the `--block-*` budgets. |
+| `--reviewed <show\|hide\|only>` | none          | Apply the review decisions saved in the dashboard and list each group's review state.                                                   |
+| `--no-cache`                    | off           | Skip the report cache.                                                                                                                  |
+| `--output <FILE>`               | stdout        | Write the report to a file.                                                                                                             |
 
 Only languages with a token source are analyzed: Rust, Python, Lua, GDScript, JavaScript and TypeScript, Go, Java, Kotlin, C#, C++, PHP, Bash and PowerShell. The report names the rest as not analyzed. Candidates that cannot be analyzed are listed as skipped, and the report is marked partial.
 
@@ -199,11 +199,11 @@ mct-cli --root . dead-code --path src/api --language python --output dead.csv
 mct-cli --root . dead-code --reviewed hide
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--path <PATH>` | File or folder to scan. Defaults to the whole project. |
-| `--language <ID>` | Only one language, for example `rust` or `python`. |
-| `--output <FILE>` | Where to write the CSV. Defaults to `.mct-index/dead-code-report.csv`. |
+| Option                          | Meaning                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--path <PATH>`                 | File or folder to scan. Defaults to the whole project.                                                                                                                                            |
+| `--language <ID>`               | Only one language, for example `rust` or `python`.                                                                                                                                                |
+| `--output <FILE>`               | Where to write the CSV. Defaults to `.mct-index/dead-code-report.csv`.                                                                                                                            |
 | `--reviewed <show\|hide\|only>` | Apply the dashboard's review decisions and add a `review_state` column. `hide` leaves out findings that still need no person (false positives, and dismissed findings whose code hasn't changed). |
 
 Columns: `project_root,file,function,kind,language,start_line,end_line`.
@@ -218,14 +218,14 @@ mct-cli --root . files --category image --limit 100
 mct-cli --root . files --format pdf --path docs
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--query <WORDS>` | Words that must all occur in the path, case-insensitive. |
-| `--path <PATH>` | A file or directory, and everything under it. |
-| `--category <NAME>` | `image`, `vector`, `video`, `audio`, `subtitle`, `document`, `spreadsheet`, `presentation`, `ebook`, `font`, `design`, `model3d`, `data`, `database`, `geospatial`, `archive`, `binary`, `email`, `source` or `other`. |
-| `--format <ID>` | A format id or extension alias (`pdf`, `jpg`, `tgz`), or a language id for source files. |
-| `--limit <N>` / `--offset <N>` | Page size, 1 to 200 (default 50). Pass the previous page's `next_offset` as `--offset`. |
-| `--output-format <toon\|text>` | `toon` by default. |
+| Option                         | Meaning                                                                                                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--query <WORDS>`              | Words that must all occur in the path, case-insensitive.                                                                                                                                                               |
+| `--path <PATH>`                | A file or directory, and everything under it.                                                                                                                                                                          |
+| `--category <NAME>`            | `image`, `vector`, `video`, `audio`, `subtitle`, `document`, `spreadsheet`, `presentation`, `ebook`, `font`, `design`, `model3d`, `data`, `database`, `geospatial`, `archive`, `binary`, `email`, `source` or `other`. |
+| `--format <ID>`                | A format id or extension alias (`pdf`, `jpg`, `tgz`), or a language id for source files.                                                                                                                               |
+| `--limit <N>` / `--offset <N>` | Page size, 1 to 200 (default 50). Pass the previous page's `next_offset` as `--offset`.                                                                                                                                |
+| `--output-format <toon\|text>` | `toon` by default.                                                                                                                                                                                                     |
 
 ## `call` [#call]
 
@@ -238,13 +238,13 @@ mct-cli --root . call --tool find_symbol --args-file query.json --json
 echo '{"symbol":"main"}' | mct-cli --roots ../a,../b call --tool build_context_pack --args -
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--tool <NAME>` | The tool to call. See [MCP tools](/docs/tools). Required. |
-| `--args <JSON>` | The arguments as one JSON object. `-` reads stdin. Defaults to `{}`. |
-| `--args-file <FILE>` | Read the arguments from a file. `-` is stdin. |
-| `--json` | Print the raw MCP result as JSON instead of its text. |
-| `--timeout <SECONDS>` | Give up on a root after this many seconds, indexing included. |
+| Option                | Meaning                                                              |
+| --------------------- | -------------------------------------------------------------------- |
+| `--tool <NAME>`       | The tool to call. See [MCP tools](/docs/tools). Required.            |
+| `--args <JSON>`       | The arguments as one JSON object. `-` reads stdin. Defaults to `{}`. |
+| `--args-file <FILE>`  | Read the arguments from a file. `-` is stdin.                        |
+| `--json`              | Print the raw MCP result as JSON instead of its text.                |
+| `--timeout <SECONDS>` | Give up on a root after this many seconds, indexing included.        |
 
 With several roots the call runs on each one and every result is labelled `== <root> ==`. A failure on one root is reported and the others still run; the exit status is then non-zero.
 
@@ -284,10 +284,10 @@ mct-cli --root ../app web --no-obsidian
 mct-cli web --port 9000     # exact port: fails if busy, and is not remembered
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--port <PORT>` | Use exactly this port (`0` = any free port). Omit it to reuse the port remembered for the project. |
-| `--no-obsidian` | Don't regenerate the vault. The dashboard still works. |
+| Option                     | Meaning                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `--port <PORT>`            | Use exactly this port (`0` = any free port). Omit it to reuse the port remembered for the project.                                   |
+| `--no-obsidian`            | Don't regenerate the vault. The dashboard still works.                                                                               |
 | `--idle-timeout <MINUTES>` | Stop after this many minutes without use. `0` means never. Without it, the value saved in the dashboard's Settings applies, then 30. |
 
 `web` needs an existing index. While it runs it keeps that index up to date, like the MCP server does. It prints a stable `http://localhost:<port>/` URL and opens no browser. The port is remembered in `.mct-index/web-port` (first run: `8787`). It always binds `127.0.0.1` and refuses requests with a foreign `Host` or `Origin`.
@@ -303,22 +303,22 @@ mct-cli --root . mcp-register --agent claude,cursor --dry-run
 mct-cli --root . mcp-register --agent codex --global
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--name <NAME>` | The key under `mcpServers`. Defaults to the project folder's name. |
+| Option                    | Meaning                                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--name <NAME>`           | The key under `mcpServers`. Defaults to the project folder's name.                                                                                                             |
 | `--reindex-delay <VALUE>` | Quiet time before the index updates itself: `15s`, `30s`, `45s`, `1m`, `<N>s`, `<N>m`, `<N>ms`, or `off`. Saved in the server's arguments and kept by later runs that omit it. |
-| `--agent <LIST>` | Register only these agents (`claude`, `codex`, `cursor`, `copilot`, `opencode`), comma-separated. Otherwise, the agents detected in the project or your home directory. |
-| `--global` | Also write user-level configuration. Needed for Codex, whose entry lives in `~/.codex/config.toml`. |
-| `--dry-run` | Print what was detected and which files would change. Writes nothing. |
+| `--agent <LIST>`          | Register only these agents (`claude`, `codex`, `cursor`, `copilot`, `opencode`), comma-separated. Otherwise, the agents detected in the project or your home directory.        |
+| `--global`                | Also write user-level configuration. Needed for Codex, whose entry lives in `~/.codex/config.toml`.                                                                            |
+| `--dry-run`               | Print what was detected and which files would change. Writes nothing.                                                                                                          |
 
 What is written, by agent:
 
-| Agent | File |
-| --- | --- |
-| Claude Code | `.mcp.json` at the project root |
-| Cursor | `.cursor/mcp.json` |
-| OpenCode | `opencode.json`, under the `mcp` key |
-| Codex | `~/.codex/config.toml`, only with `--global` |
+| Agent          | File                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| Claude Code    | `.mcp.json` at the project root                                                                          |
+| Cursor         | `.cursor/mcp.json`                                                                                       |
+| OpenCode       | `opencode.json`, under the `mcp` key                                                                     |
+| Codex          | `~/.codex/config.toml`, only with `--global`                                                             |
 | GitHub Copilot | `.mcp.json`. The VS Code and Copilot CLI files are described in [GitHub Copilot](/docs/clients/copilot). |
 
 With no agent detected, the command writes `.mcp.json`, as it always did. The entry it writes:
@@ -346,12 +346,12 @@ mct-cli --root . skills-register --agent claude,codex
 mct-cli skills-register --global
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--agent <LIST>` | Skip detection and write for these agents, comma-separated. |
-| `--global` | Write to user-level skills directories instead of the project: `~/.agents/skills`, `~/.claude/skills` for Claude Code, and `~/.copilot/skills` for Copilot. |
-| `--dry-run` | Print what was detected and what would be written. |
-| `--force` | Overwrite skills you edited. Without it, an edited skill is kept. |
+| Option           | Meaning                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--agent <LIST>` | Skip detection and write for these agents, comma-separated.                                                                                                 |
+| `--global`       | Write to user-level skills directories instead of the project: `~/.agents/skills`, `~/.claude/skills` for Claude Code, and `~/.copilot/skills` for Copilot. |
+| `--dry-run`      | Print what was detected and what would be written.                                                                                                          |
+| `--force`        | Overwrite skills you edited. Without it, an edited skill is kept.                                                                                           |
 
 Project skills are copied to `.agents/skills/`, `.claude/skills/` for Claude Code, and `.github/skills/` for Copilot. A marked pointer block is added to `AGENTS.md` or `CLAUDE.md`.
 
@@ -364,10 +364,10 @@ mct-cli --root . init-mctignore
 mct-cli --root . init-mctignore --generated
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--import-gitignore` | Turns on `@import-gitignore`: everything `.gitignore` excludes is excluded too. The starter file already has this line enabled. |
-| `--generated` | Adds editable exclusions for `venv`, caches, `bin`, `obj`, `build` and `dist` at any depth. Review them: `bin` can contain source. |
+| Option               | Meaning                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--import-gitignore` | Turns on `@import-gitignore`: everything `.gitignore` excludes is excluded too. The starter file already has this line enabled.    |
+| `--generated`        | Adds editable exclusions for `venv`, caches, `bin`, `obj`, `build` and `dist` at any depth. Review them: `bin` can contain source. |
 
 An existing `.mctignore` is left alone; the two options can still add their lines to it. The old name `ignore-init` remains an alias.
 
@@ -390,12 +390,12 @@ mct-cli --root . clean --yes --obsidian      # also delete the Obsidian vault
 mct-cli --root . clean --yes --all           # delete the folder except lock files and review decisions
 ```
 
-| Option | Meaning |
-| --- | --- |
-| `--yes` | Perform the actions. |
-| `--obsidian` | Also delete the Obsidian vault. `init` and `reindex` write it again. |
-| `--all` | Delete `.mct-index/` except lock files and review decisions. The index is rebuilt on next use, but the dashboard's settings are deleted with it. |
-| `--include-reviews` | With `--all`, also delete the review decisions and finding numbers. These cannot be rebuilt. |
+| Option              | Meaning                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--yes`             | Perform the actions.                                                                                                                             |
+| `--obsidian`        | Also delete the Obsidian vault. `init` and `reindex` write it again.                                                                             |
+| `--all`             | Delete `.mct-index/` except lock files and review decisions. The index is rebuilt on next use, but the dashboard's settings are deleted with it. |
+| `--include-reviews` | With `--all`, also delete the review decisions and finding numbers. These cannot be rebuilt.                                                     |
 
 `clean` refuses to run while an MCP server or `mct-cli web` keeps the index up to date, or while another process has the index open. It never touches anything outside `.mct-index/`, and it removes symbolic links as links.
 

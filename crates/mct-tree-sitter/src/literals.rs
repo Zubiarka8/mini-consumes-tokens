@@ -45,6 +45,14 @@ pub struct StringStyle {
     /// Only `\"`, `\\`, `` \` ``, `\$` and a backslash-newline are escapes;
     /// any other backslash stays (a shell's `"…"`).
     pub shell_escapes: bool,
+    /// CSS escapes use up to six hexadecimal digits or quote the next character.
+    pub css_escapes: bool,
+    /// The first and last fragments carry the string's own `#"` and `"#`
+    /// delimiters (a Swift raw string, `#"…"#` or `#"""…"""#`).
+    pub hash_delimited: bool,
+    /// Markup text (HTML, XML): a backslash is text, and a character
+    /// reference (`&amp;`, `&#39;`, `&#x27;`) reads as its character.
+    pub markup: bool,
 }
 
 /// Every literal of the file under `root`, in source order. `style` reads
@@ -110,11 +118,35 @@ fn push_fragments(
     let mut text = String::new();
     let mut line = None;
     let mut dollar = false;
+    let mut previous_end = None;
+    let hash_quotes = if style.hash_delimited {
+        let body = string
+            .utf8_text(source.as_bytes())
+            .unwrap_or_default()
+            .trim_start_matches('#');
+        if body
+            .strip_prefix("\"\"\"")
+            .is_some_and(|body| body.starts_with(['\n', '\r']))
+        {
+            "\"\"\""
+        } else {
+            "\""
+        }
+    } else {
+        ""
+    };
     let mut cursor = string.walk();
     for child in string.children(&mut cursor) {
         let kind = child.kind();
+        // Markup grammars leave the whitespace between a text run and a
+        // character reference out of both nodes.
+        let spaced = style.markup && previous_end.is_some_and(|end| end < child.start_byte());
+        previous_end = Some(child.end_byte());
         let mut raw_text = child.utf8_text(source.as_bytes()).unwrap_or_default();
         let is_fragment = grammar.fragments.contains(&kind);
+        if style.hash_delimited && is_fragment {
+            raw_text = strip_hash_delimiters(child, string, raw_text, hash_quotes);
+        }
         if std::mem::take(&mut dollar) {
             let name_len = if is_fragment {
                 name_prefix_len(raw_text)
@@ -149,6 +181,9 @@ fn push_fragments(
                 raw: style.raw && is_fragment,
                 ..style
             };
+            if spaced {
+                text.push(' ');
+            }
             text.push_str(&unescape(raw_text, style));
         }
     }
@@ -156,6 +191,26 @@ fn push_fragments(
         text.push('$');
     }
     flush(&mut text, &mut line, literals);
+}
+
+/// `text` of `fragment` without the `#"` (or `#"""`) that opens `string`
+/// when the fragment starts it, nor the `"#` that closes it when the
+/// fragment ends it.
+fn strip_hash_delimiters<'t>(
+    fragment: Node,
+    string: Node,
+    mut text: &'t str,
+    quotes: &str,
+) -> &'t str {
+    if fragment.start_byte() == string.start_byte() {
+        let open = text.trim_start_matches('#');
+        text = open.strip_prefix(quotes).unwrap_or(text);
+    }
+    if fragment.end_byte() == string.end_byte() {
+        let close = text.trim_end_matches('#');
+        text = close.strip_suffix(quotes).unwrap_or(text);
+    }
+    text
 }
 
 /// Length in bytes of the name `text` starts with (a letter or `_`, then
@@ -183,6 +238,19 @@ fn flush(text: &mut String, line: &mut Option<u32>, literals: &mut LiteralCollec
 /// continuation as nothing), and doubled braces or quotes as one when the
 /// style says so. A raw string keeps its backslashes.
 fn unescape(fragment: &str, style: StringStyle) -> String {
+    if style.markup {
+        return decode_references(fragment);
+    }
+    if let Some(escape) = fragment.strip_prefix('\\').filter(|_| style.css_escapes) {
+        let hex = escape.trim_end_matches(|c: char| c.is_ascii_whitespace());
+        return match u32::from_str_radix(hex, 16) {
+            Ok(code) => char::from_u32(code)
+                .filter(|&c| c != '\0')
+                .unwrap_or('\u{fffd}')
+                .to_string(),
+            Err(_) => escape.to_owned(),
+        };
+    }
     let mut out = String::with_capacity(fragment.len());
     let mut chars = fragment.chars().peekable();
     while let Some(c) = chars.next() {
@@ -209,4 +277,72 @@ fn unescape(fragment: &str, style: StringStyle) -> String {
         }
     }
     out
+}
+
+/// `text` with each character reference (`&amp;`, `&#39;`, `&#x27;`)
+/// read as its character. An unknown or malformed one stays as written.
+fn decode_references(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp + 1..];
+        let decoded = rest
+            .find(['&', ';'])
+            .filter(|&end| rest.as_bytes()[end] == b';')
+            .and_then(|end| Some((reference_char(&rest[..end])?, end)));
+        match decoded {
+            Some((c, end)) => {
+                out.push(c);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The character the reference `&name;` stands for, from `name`.
+fn reference_char(name: &str) -> Option<char> {
+    let code = match name {
+        "amp" => return Some('&'),
+        "lt" => return Some('<'),
+        "gt" => return Some('>'),
+        "quot" => return Some('"'),
+        "apos" => return Some('\''),
+        "nbsp" => return Some(' '),
+        _ => name.strip_prefix('#')?,
+    };
+    let (digits, radix) = code
+        .strip_prefix(['x', 'X'])
+        .map_or((code, 10), |hex| (hex, 16));
+    if digits.starts_with('+') {
+        return None;
+    }
+    let value = u32::from_str_radix(digits, radix).ok()?;
+    char::from_u32(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn character_references_read_as_their_character() {
+        assert_eq!(
+            decode_references("a &amp; b &lt;c&gt; &#39;d&#x27; &nbsp;e"),
+            "a & b <c> 'd'  e"
+        );
+    }
+
+    #[test]
+    fn unknown_or_unterminated_references_stay_as_written() {
+        assert_eq!(
+            decode_references("&copy; &&#xZZ; &amp; &#x+41; &amp"),
+            "&copy; &&#xZZ; & &#x+41; &amp"
+        );
+    }
 }

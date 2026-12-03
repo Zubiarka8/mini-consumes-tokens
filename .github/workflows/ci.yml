@@ -113,6 +113,10 @@ jobs:
         working-directory: crates/mct-cli/web-ui
         run: npm ci
 
+      - name: web-ui formatting (Prettier)
+        working-directory: crates/mct-cli/web-ui
+        run: npm run format:check
+
       - name: web-ui tests (review workspace and notes renderer)
         working-directory: crates/mct-cli/web-ui
         run: npm test
@@ -135,6 +139,10 @@ jobs:
       - name: Install dashboard test dependencies
         working-directory: crates/mct-cli/tests/dashboard
         run: npm ci
+
+      - name: Dashboard formatting (Prettier, src/web/app and these tests)
+        working-directory: crates/mct-cli/tests/dashboard
+        run: npm run format:check
 
       - name: Dashboard tests (the page against the committed bundles)
         working-directory: crates/mct-cli/tests/dashboard

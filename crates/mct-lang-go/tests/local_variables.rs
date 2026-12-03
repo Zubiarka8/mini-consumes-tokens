@@ -3,6 +3,9 @@
 //! aliases bind, first binding only. A `:=` that reuses a parameter or
 //! named result is not a new local; `_` binds nothing; a function
 //! literal's locals are the func's.
+//!
+//! Its parameters (not a receiver) are `variable`s of it too, listed
+//! before its locals.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -54,6 +57,8 @@ fn a_funcs_declarations_are_its_locals() {
     assert_eq!(
         mct_corpus::local_variables(&GoParser, "loader/loader.go", "Go", SOURCE),
         [
+            // Parameters of `Load`.
+            row("path", "Load"),
             row("data", "Load"),
             row("first", "Load"),
             row("second", "Load"),

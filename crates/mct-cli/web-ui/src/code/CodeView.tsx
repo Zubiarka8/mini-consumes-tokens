@@ -29,8 +29,13 @@ interface CodeViewProps {
 const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A line's tokens, with every occurrence of `words` boxed (a word may span tokens' edges only whole). */
-function highlighted(parts: [string, string][], words: string[] | undefined): ReactNode[] {
-  const pattern = words?.length ? new RegExp(`(${words.filter(Boolean).map(escape).join("|")})`) : null;
+function highlighted(
+  parts: [string, string][],
+  words: string[] | undefined,
+): ReactNode[] {
+  const pattern = words?.length
+    ? new RegExp(`(${words.filter(Boolean).map(escape).join("|")})`)
+    : null;
   return parts.flatMap(([cls, text], at) =>
     (pattern ? text.split(pattern) : [text]).map((piece, index) => {
       if (!piece) return null;
@@ -51,7 +56,9 @@ function highlighted(parts: [string, string][], words: string[] | undefined): Re
  * Only the view scrolls: neither the page nor the row of columns moves.
  */
 export function revealLine(scope: Element | null, line: number) {
-  const row = scope?.querySelector<HTMLElement>(`.rw-code [data-line="${line}"]`);
+  const row = scope?.querySelector<HTMLElement>(
+    `.rw-code [data-line="${line}"]`,
+  );
   const view = row?.closest<HTMLElement>(".rw-code");
   if (!row || !view) return;
   view.scrollTop = row.offsetTop - (view.clientHeight - row.offsetHeight) / 2;
@@ -97,16 +104,29 @@ export const CodeView = memo(function CodeView({
               data-marked={mark ? "true" : undefined}
               data-block={inBlock ? "true" : undefined}
               title={mark?.title}
-              className={cn("flex pr-3", mark && !mark.tone ? "bg-diff" : (inBlock || mark) && "bg-match")}
+              className={cn(
+                "flex pr-3",
+                mark && !mark.tone
+                  ? "bg-diff"
+                  : (inBlock || mark) && "bg-match",
+              )}
             >
-              <span aria-hidden className="w-12 shrink-0 select-none pr-2 text-right text-fg-2">
+              <span
+                aria-hidden
+                className="w-12 shrink-0 select-none pr-2 text-right text-fg-2"
+              >
                 {number}
               </span>
-              <span aria-hidden className="w-4 shrink-0 select-none text-center font-bold text-danger">
+              <span
+                aria-hidden
+                className="w-4 shrink-0 select-none text-center font-bold text-danger"
+              >
                 {mark?.glyph}
               </span>
               {mark && <span className="sr-only">{mark.label}: </span>}
-              <span className="whitespace-pre">{highlighted(tokenize(text, language, state), mark?.words)}</span>
+              <span className="whitespace-pre">
+                {highlighted(tokenize(text, language, state), mark?.words)}
+              </span>
             </div>
           );
         })}

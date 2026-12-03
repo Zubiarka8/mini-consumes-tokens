@@ -25,7 +25,11 @@ export function Section({
           onClick={() => setOpen(!open)}
           className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-transparent px-0 py-2 text-left text-fg hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <ChevronRight aria-hidden size={14} className={cn("transition-transform", open && "rotate-90")} />
+          <ChevronRight
+            aria-hidden
+            size={14}
+            className={cn("transition-transform", open && "rotate-90")}
+          />
           {title}
         </button>
       </h3>
