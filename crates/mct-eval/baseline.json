@@ -96,7 +96,7 @@
     "exact-case name among many partial matches": {
       "score": 1.0,
       "reciprocal_rank": 0.5,
-      "tokens": 315
+      "tokens": 317
     },
     "file tree of a directory": {
       "score": 1.0,
@@ -108,7 +108,7 @@
     },
     "fuzzy definition lookup across languages": {
       "score": 1.0,
-      "tokens": 482
+      "tokens": 516
     },
     "hybrid lexical ranking": {
       "score": 1.0,
@@ -146,7 +146,7 @@
     },
     "unreferenced symbols": {
       "score": 1.0,
-      "tokens": 656
+      "tokens": 762
     }
   }
 }
