@@ -1,0 +1,60 @@
+---
+title: Use cases
+description: Six everyday jobs a local code index does for you and your AI agent, from context for an edit to reviewing a pull request, with the tool that answers each one.
+---
+
+Each use case names the question, the tool your agent calls, and what comes back. The full parameter reference is in [MCP tools](/docs/tools).
+
+## Give the agent context for an edit
+
+**The question:** "I need to change `calculateTotal`. What do I need to know?"
+
+**The tool:** `build_context_pack`
+
+**What comes back:** The definition with its doc comment and capped source, then every caller, callee, dependency and related test, each listed once with its signature. One call replaces a find, several caller and callee lookups and the file reads.
+
+## Change code without breaking callers
+
+**The question:** "What breaks if I rename this?"
+
+**The tools:** `impact_analysis`, and `find_callers` or `find_references` with `depth` for more hops
+
+**What comes back:** Direct callers and references with `file:line`, plus tests that are likely affected. Unresolved and ambiguous targets are labeled, so you know which hits to check by hand.
+
+## Review a pull request
+
+**The question:** "What does this diff touch beyond the lines it changes?"
+
+**The tool:** `diff_impact`
+
+**What comes back:** The definitions the diff changes, their callers and their likely tests. Minified files are counted but not traced, so a bundled file cannot stall the review.
+
+## Find your way around a new codebase
+
+**The question:** "What is in this repository, and where do I start?"
+
+**The tools:** `get_project_overview`, `get_file_tree`, `get_file_skeleton`
+
+**What comes back:** A ranked, capped digest of a project, folder or file. A skeleton shows a file's declarations with their bodies collapsed. For people, the [dashboard](/docs/dashboard) draws the same index as a code atlas and a dependency graph.
+
+## Clean up
+
+**The question:** "What can we delete, and what is copied?"
+
+**The tools:** `find_dead_code`, `find_duplicate_code`
+
+**What comes back:** Top-level symbols with no indexed references, and groups of duplicated code. Both are starting points: check a dead-code hit with `find_references` before you delete it.
+
+## Find files that are not code
+
+**The question:** "Where are the PDFs, fonts or spreadsheets in this repository?"
+
+**The tool:** `find_files`, or `mct-cli files`
+
+**What comes back:** Files by name, folder, category or format, from the index, with no walk of the tree and no file read.
+
+## Ask several questions at once
+
+**The tool:** `batch`
+
+Up to 25 read-only queries in one call, each under its own header. On our fixtures it used 37 to 42% fewer tokens than the same calls made separately.

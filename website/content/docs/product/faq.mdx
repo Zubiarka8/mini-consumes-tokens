@@ -1,0 +1,48 @@
+---
+title: FAQ
+description: Answers to common questions about mini-consumes-tokens, covering cost, privacy, supported agents and languages, accuracy, performance and removal.
+---
+
+## Cost
+
+**Is it really free?** Yes. There is no paid plan, trial, account or usage limit. See [Pricing](/docs/product/pricing).
+
+**Can I use it at work, on commercial code?** Yes. The Apache License 2.0 allows commercial use.
+
+**Why is it free?** It is an open-source project. No hosted service runs behind it, so there is nothing to bill for.
+
+## Privacy and security
+
+**Does my code leave my computer?** No. The index is one local file, `.mct-index/index.sqlite3`, built and read on your machine. There is no telemetry. The optional `semantic` build downloads its embedding model once from Hugging Face, then runs it locally.
+
+**Does it run my code?** No. Parsing is static. Indexed code is never executed, evaluated or type-checked.
+
+**Your agent still reads code, doesn't it?** Yes. What the index returns goes to your AI provider like any other tool result. The index makes that smaller, not private.
+
+## Compatibility
+
+**Which AI agents work with it?** Any agent or editor that supports MCP, including Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI and OpenCode. See [AI clients](/docs/clients).
+
+**Which languages?** 21 language parsers, plus framework support. Mixed-language projects share one index. See [Library and framework support](/docs/libraries) and [Checklists](/docs/checklists).
+
+**Which operating systems?** Windows, macOS and Linux.
+
+**Do I need an AI agent?** No. `mct-cli` and the dashboard work on their own.
+
+## Results
+
+**How many tokens will I save?** It depends on the task and the repository. Our public benchmark and fixture measurements, including the cases where it costs more, are in [BENCHMARKS.md](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/BENCHMARKS.md). We do not promise a percentage.
+
+**Is it as accurate as my IDE?** Not for type-dependent questions. It resolves relations by name and parser evidence and labels ambiguous results. See [Known limitations](/docs/limitations).
+
+**Will it slow down my machine?** The index builds once, then updates only the files that change while the server runs.
+
+## Getting started and stopping
+
+**How long does setup take?** Install two programs, run `init`, register your client. See [Installation](/docs/installation).
+
+**What if I delete the index?** Nothing is lost. `init`, `reindex` or the next server start rebuilds it from your source.
+
+**How do I remove it?** See [Uninstalling](/docs/uninstalling).
+
+**Where do I get help?** [GitHub issues](https://github.com/Zubiarka8/mini-consumes-tokens/issues).

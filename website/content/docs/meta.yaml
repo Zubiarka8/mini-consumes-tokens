@@ -1,5 +1,7 @@
 title: mini-consumes-tokens
 pages:
+  - "---Product---"
+  - ...product
   - "---Get started---"
   - index
   - installation

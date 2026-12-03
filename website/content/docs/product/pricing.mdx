@@ -1,0 +1,47 @@
+---
+title: Pricing
+description: mini-consumes-tokens is free. There is no paid plan, no trial, no account and no usage limit. Open source under the Apache License 2.0.
+---
+
+**mini-consumes-tokens is free.** Every feature is in the free version, because it is the only version.
+
+| Question              | Answer                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Price                 | $0                                                                                        |
+| Paid plans or add-ons | None                                                                                      |
+| Trial period          | None, there is nothing to upgrade to                                                      |
+| Account or sign-up    | Not needed                                                                                |
+| Usage limits          | None: any number of repositories, files, users and queries                                |
+| Telemetry             | None                                                                                      |
+| License               | [Apache License 2.0](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/LICENSE) |
+| Commercial use        | Allowed by the license                                                                    |
+
+## What you get for free
+
+Everything the project ships:
+
+- `mct-mcp-server`, with every MCP tool: symbol search, callers, references, impact analysis, diff impact, context packs, dead code, duplicate code, file search and more. See [MCP tools](/docs/tools).
+- `mct-cli`, for indexing, status, reports and scripting. See [CLI](/docs/cli).
+- The local dashboard. See [Dashboard](/docs/dashboard).
+- Every language parser. See [Library and framework support](/docs/libraries).
+- Prebuilt binaries for Windows, macOS and Linux, plus packages for Debian, Ubuntu, Fedora and openSUSE.
+
+## What it costs you to run
+
+Only your own machine's resources: some CPU while it indexes, and disk space for the `.mct-index/` folder. The optional `semantic` build downloads an embedding model once from Hugging Face, then runs it locally.
+
+It also lowers a cost you may already pay. When your agent asks the index instead of reading whole files, it sends fewer tokens to your AI provider. How much depends on the task and the repository; see [Why mini-consumes-tokens](/docs/product#what-the-numbers-say).
+
+## Will it stay free?
+
+There is no paid version today and none is planned. Whatever happens later, the Apache License 2.0 lets you keep using, copying and changing every version already released, including commercially.
+
+## Support
+
+Support is community support on GitHub:
+
+- Questions and bugs: [GitHub issues](https://github.com/Zubiarka8/mini-consumes-tokens/issues).
+- Security problems: report privately, as described in [SECURITY.md](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/SECURITY.md).
+- Contributions: see [Development](/docs/development).
+
+There is no paid support contract or service-level agreement.

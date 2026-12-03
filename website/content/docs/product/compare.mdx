@@ -1,0 +1,52 @@
+---
+title: Compare the options
+description: How a local code index compares with letting your agent grep and read files, with language servers, and with cloud code search. Including when another option is the better choice.
+---
+
+Your agent needs context about your code. There are four common ways to give it that context. Each one has a place.
+
+|                        | Agent greps and reads files       | Language server               | Cloud code search or embeddings | mini-consumes-tokens                        |
+| ---------------------- | --------------------------------- | ----------------------------- | ------------------------------- | ------------------------------------------- |
+| What a lookup returns  | Text matches, then whole files    | Exact references in an editor | Ranked snippets                 | Symbols, callers, references, context packs |
+| Exposed as agent tools | Built in                          | Usually not                   | Depends on the product          | Yes, over MCP                               |
+| Languages per index    | Any text                          | One per server                | Varies                          | 21 parsers in one index                     |
+| Where your code goes   | Your machine and your AI provider | Your machine                  | The vendor's servers            | Your machine and your AI provider           |
+| Cost                   | Tokens only                       | Free, usually                 | Often a subscription            | Free                                        |
+| Setup                  | None                              | Per language, per editor      | Account, upload or sync         | Install, `init`, register                   |
+| Type-resolved accuracy | No                                | Yes                           | No                              | No: resolved by name and parser evidence    |
+
+The AI provider column matters for all four. Whatever your agent reads is sent to the model you use. A smaller answer sends less.
+
+## Against grep and read
+
+This is the default, and it needs no setup. Its cost grows with the size of the files that match. A common name matches many files, and the agent reads them to tell definitions from calls from comments.
+
+On our [public benchmark](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/BENCHMARKS.md), searching a symbol and reading the matched files took 74,831 to 611,038 tokens. A context pack for the same symbol took 355 to 1,683. The outputs are not the same: a context pack is bounded, so it can leave things out that a full read would show.
+
+**Choose grep when** the question is about text, not structure: a log message, a config value, a TODO.
+
+## Against a language server
+
+A language server knows the types. For "find all references" in one typed language, it is more accurate than this index, which does not infer receiver types or overloads.
+
+Language servers are built for editors, though. Most agents cannot call them, each runs one language, and a polyglot repository needs several.
+
+**Choose a language server when** you need compiler-accurate references in one language and your agent can use it.
+
+## Against cloud code search and embeddings
+
+Hosted services can search large codebases across many repositories. To do that, they keep a copy of your code or its embeddings on their servers, and most need an account and a subscription.
+
+mini-consumes-tokens never sends your code anywhere. The optional `semantic` build adds search by meaning with a model that runs on your machine.
+
+**Choose a hosted service when** you need one index across many repositories for a whole organization, and your security policy allows the upload.
+
+## What we do not do
+
+We publish our limits so you can decide before you install:
+
+- No type inference or overload resolution. Ambiguous relations are marked as ambiguous, not guessed.
+- "Likely affected tests" is a naming heuristic.
+- One index per project root, for one local process.
+
+The full list is in [Known limitations](/docs/limitations).

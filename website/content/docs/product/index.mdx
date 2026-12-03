@@ -1,0 +1,83 @@
+---
+title: Why mini-consumes-tokens
+description: A free, local code index for AI coding agents. Your agent asks for a symbol, its callers or its blast radius and gets a short answer, not whole files.
+---
+
+Your AI coding agent answers most questions about your code the same way: it searches for text, then reads the files that match. That works, but every file it reads goes into its context window and onto your token bill, and a text match is not the same as a definition or a caller.
+
+mini-consumes-tokens gives the agent a map instead. It indexes your repository once, on your machine, and answers structural questions with a few lines.
+
+<Callout title="Free, with no paid plan">
+  mini-consumes-tokens costs nothing and has no paid tier, trial, account or
+  usage limit. It is open source under the Apache License 2.0. See
+  [Pricing](/docs/product/pricing).
+</Callout>
+
+## What changes for your agent
+
+| Your agent asks                       | Without an index                                             | With mini-consumes-tokens                                                                       |
+| ------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Where is `Session` defined?           | Searches the text, reads every file that matches             | `find_symbol` returns `file:line` and the signature                                             |
+| What calls `render`?                  | Searches the name, reads files, guesses which hits are calls | `find_callers` returns the call sites                                                           |
+| What breaks if I change this?         | Reads callers one by one, often misses some                  | `impact_analysis` returns callers, references and likely tests                                  |
+| What do I need to edit this function? | Several searches and reads                                   | `build_context_pack` returns definition, callers, callees, dependencies and tests in one result |
+| What does this pull request touch?    | Reads the diff and the files around it                       | `diff_impact` lists the changed definitions and their callers                                   |
+
+## What the numbers say
+
+In our public benchmark on three open-source repositories, one context pack used **355 to 1,683 tokens**. Searching the same symbol and reading the matched files used **74,831 to 611,038 tokens**. The two outputs are not equivalent, so read these as orders of magnitude, not a promise. The method, the commit of each repository and the script to reproduce it are in [BENCHMARKS.md](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/BENCHMARKS.md).
+
+On our test fixtures, a context pack used about 85% fewer tokens than chaining the lookups by hand, and `batch` used 37 to 42% fewer than separate calls. The cases where it costs more are published too.
+
+## How it works
+
+1. **Install two programs.** `mct-cli` and `mct-mcp-server`, from a one-line script or from source. See [Installation](/docs/installation).
+2. **Index your project.** `mct-cli --root . init` parses your code with tree-sitter and writes one SQLite file to `.mct-index/`.
+3. **Connect your agent.** `mct-cli --root . mcp-register` adds the server to your client's MCP settings. Restart the agent and ask where a function is defined.
+
+While the server runs, saved files are reindexed in the background. Only changed files are parsed again.
+
+## What you get
+
+- **Short answers.** A symbol, its references, callers and callees, or a ready context pack.
+- **Many languages in one index.** 21 language parsers, including C, C++, C#, Go, Java, JavaScript, TypeScript, Kotlin, PHP, Python, Rust, Swift and more, and repositories that mix them. See [Library and framework support](/docs/libraries).
+- **Any MCP client.** Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and others. See [AI clients](/docs/clients).
+- **Your code stays on your machine.** No cloud service, no telemetry. See [Security](/docs/security).
+- **Tools for people too.** The same index feeds `mct-cli` and a local dashboard with a code atlas, dead-code and duplicate-code review and a dependency graph. See [Dashboard](/docs/dashboard).
+
+## Who it is for
+
+- Developers who use an AI coding agent on a codebase larger than a few files.
+- Teams that want to know the blast radius of a change before it merges.
+- Anyone who cannot send source code to a third-party service.
+
+## Who it is not for
+
+- You need compiler-accurate, type-resolved references for one language. Your language server does that better; this index resolves by name and parser evidence. See [Known limitations](/docs/limitations).
+- Your agent does not support MCP. You can still use `mct-cli` by hand, but the agent cannot call the tools.
+- You need a shared server for many concurrent clients. The index is built for one local process.
+
+## Next steps
+
+<Cards>
+  <Card
+    title="Install it"
+    href="/docs/installation"
+    description="One script on macOS, Linux or Windows."
+  />
+  <Card
+    title="Use cases"
+    href="/docs/product/use-cases"
+    description="Context, refactors, reviews, onboarding, cleanup."
+  />
+  <Card
+    title="Compare the options"
+    href="/docs/product/compare"
+    description="Against grep, language servers and cloud code search."
+  />
+  <Card
+    title="Bring it to your team"
+    href="/docs/product/for-teams"
+    description="A one-page pitch, answers for security and a rollout plan."
+  />
+</Cards>

@@ -1,0 +1,62 @@
+---
+title: Bring it to your team
+description: A one-page summary, answers for security review, a 30-minute pilot plan and a message you can send to your tech lead to adopt mini-consumes-tokens.
+---
+
+You tried mini-consumes-tokens and want your team to use it. This page gives you what you need to propose it.
+
+## One-page summary
+
+**The problem.** Our AI agents answer questions about our code by searching text and reading whole files. That fills their context, costs tokens and still misses callers.
+
+**What it is.** A free, open-source code index that runs on each developer's machine. Agents query it over MCP for definitions, callers, references, change impact and ready-made context.
+
+**Why this one.**
+
+1. **Local.** One SQLite file per project. No cloud service, no telemetry, no account.
+2. **Free.** No paid plan, no seat count, Apache License 2.0.
+3. **Works with what we use.** Any MCP client, 21 language parsers in one index, Windows, macOS and Linux.
+
+**Evidence.** A public, reproducible benchmark: 355 to 1,683 tokens for a context pack, against 74,831 to 611,038 tokens to search and read the matched files, on three open-source repositories. See [BENCHMARKS.md](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/BENCHMARKS.md).
+
+**The ask.** A two-week pilot on one repository with two or three developers.
+
+## Answers for the people who decide
+
+| They ask                         | Short answer                                                                                                 | Where to check                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Does our code leave the machine? | No. Indexing and queries run locally. The optional semantic build downloads a model once, then runs locally. | [Security](/docs/security)                                  |
+| Does it run our code?            | No. Parsing is static with tree-sitter. Indexed code is never executed or evaluated.                         | [Security](/docs/security)                                  |
+| What does it cost?               | Nothing. There is no paid version.                                                                           | [Pricing](/docs/product/pricing)                            |
+| Can we read the source?          | Yes. All of it, Apache License 2.0.                                                                          | [GitHub](https://github.com/Zubiarka8/mini-consumes-tokens) |
+| Who maintains it?                | An open-source project. Support is through GitHub issues, with no SLA.                                       | [Pricing](/docs/product/pricing#support)                    |
+| How accurate is it?              | It resolves by name and parser evidence, not full type inference. Ambiguous results are marked.              | [Known limitations](/docs/limitations)                      |
+| What does it touch in the repo?  | A `.mct-index/` folder and an MCP entry in the client config. Delete both to remove it.                      | [Uninstalling](/docs/uninstalling)                          |
+| Does it work in CI?              | `mct-cli` runs in scripts and CI for indexing and reports.                                                   | [CLI](/docs/cli)                                            |
+
+## Pilot plan
+
+**Day 1, about 30 minutes per developer**
+
+1. Install: [Installation](/docs/installation).
+2. In the pilot repository: `mct-cli --root . init`, then `mct-cli --root . status`.
+3. Register the client: `mct-cli --root . mcp-register`, then restart the agent.
+4. Add the [instructions block](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/docs/INSTALL.md#instructions-for-your-agent) to the agent's rules, so it prefers the index over grep.
+
+**During the pilot**
+
+- Use the agent as usual. Note when it reaches for the index and when it still reads whole files.
+- Try one refactor with `impact_analysis` and one pull request with `diff_impact`.
+- Open the dashboard once: `mct-cli --root . web`.
+
+**At the end, decide on three questions**
+
+- Did answers about structure come back faster and shorter?
+- Did impact analysis catch a caller we would have missed?
+- Did anything fail or slow us down? Check [Known limitations](/docs/limitations) and open an issue.
+
+## Message for your tech lead
+
+Copy and edit:
+
+> I've been testing mini-consumes-tokens, a free, open-source MCP server that indexes our code locally so our AI agent can look up definitions, callers and change impact instead of reading whole files. Nothing leaves the machine, there's no account and no paid tier. I'd like to run a two-week pilot on one repository with two or three of us. Setup is about 30 minutes, and removing it means deleting one folder. Overview: https://zubiarka8.github.io/mini-consumes-tokens/docs/product/
