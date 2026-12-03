@@ -31,6 +31,7 @@ members = [
     "crates/mct-lang-dart",
     "crates/mct-lang-solidity",
     "crates/mct-lang-r",
+    "crates/mct-lang-asm",
     "crates/mct-eval",
     "crates/mct-corpus",
     "crates/mct-tree-sitter",
@@ -78,6 +79,7 @@ mct-lang-ruby = { path = "crates/mct-lang-ruby", version = "0.3.2" }
 mct-lang-dart = { path = "crates/mct-lang-dart", version = "0.3.2" }
 mct-lang-solidity = { path = "crates/mct-lang-solidity", version = "0.3.2" }
 mct-lang-r = { path = "crates/mct-lang-r", version = "0.3.2" }
+mct-lang-asm = { path = "crates/mct-lang-asm", version = "0.3.2" }
 # Test-only (publish = false): path-only, so `cargo publish` strips it from
 # the dev-dependencies of every crate that uses it.
 mct-corpus = { path = "crates/mct-corpus" }

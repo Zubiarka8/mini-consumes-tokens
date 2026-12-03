@@ -34,6 +34,7 @@ pub fn build_registry() -> LanguageRegistry {
     registry.register(Arc::new(mct_lang_dart::DartParser));
     registry.register(Arc::new(mct_lang_solidity::SolidityParser));
     registry.register(Arc::new(mct_lang_r::RParser));
+    registry.register(Arc::new(mct_lang_asm::AsmParser));
     registry
 }
 
@@ -111,6 +112,7 @@ mod tests {
             ("dart", "dart"),
             ("sol", "solidity"),
             ("r", "r"),
+            ("asm", "asm"),
             ("hpp", "cpp"),
             ("cs", "csharp"),
             ("css", "css"),

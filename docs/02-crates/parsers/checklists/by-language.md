@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 25 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 26 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -44,6 +44,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Dart | 22 | 2 | 10 | 7 | 12 |
 | Solidity | 23 | 2 | 8 | 7 | 13 |
 | R | 10 | 3 | 12 | 7 | 21 |
+| Assembly | 6 | 1 | 6 | 7 | 33 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1595,6 +1596,83 @@ Done 10 · Partial 3 · Not done 12 · Not verified 7 · Not applicable 21
 - — DA07 Macro / preprocessor define: R has no macros
 - — RE07 Interface extends interface / supertrait: R has no interface inheritance
 - — RE09 Struct / type embedding: R has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Assembly (`asm`)
+
+Done 6 · Partial 1 · Not done 6 · Not verified 7 · Not applicable 33
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: a global label that is not a data label is a `function`
+- [ ] FN02 Nested function: local labels (`.L1`, `1:`) are not symbols
+**Types and object-oriented programming**
+
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA03 Constant (module or global): `NAME equ value` and `.equ NAME` are `constant`s
+- [x] DA04 Global / module-level variable: a label followed by a data definition is a `variable`
+- [~] DA07 Macro / preprocessor define: `.macro` and `equ` are indexed; `%define` and `%macro` do not parse (ERR-035)
+**Relations**
+
+- [x] RE01 Calls: `call`, `bl`, `blx`, `jal` and `bsr` give `calls` from the enclosing label
+- [x] RE04 Imports: `.include "file"` gives `imports` with the path
+- [ ] RE08 Decorator / annotation / attribute: no attributes in assembly
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [?] SE01 Find a definition: not verified
+- [?] SE02 Callers and callees: not verified
+- [?] SE03 Every use: not verified
+- [?] SE04 Blast radius and context: not verified
+- [ ] SE05 Exact text in strings: string literals are not collected
+**Code quality**
+
+- [?] QU01 Dead code: not verified
+- [ ] QU02 Repeated code: no token source for `duplicates`
+**Structure**
+
+- [?] ST01 Import graph: not verified
+- [?] ST02 File outline: not verified
+- [ ] ST03 Declared dependencies: no manifest the index reads
+
+**Not applicable:**
+
+- — FN03 Lambda or closure assigned to a name: Assembly has no lambdas
+- — FN04 Method: Assembly has no methods
+- — FN05 Constructor: Assembly has no constructors
+- — FN06 Destructor / finalizer: Assembly has no destructors
+- — FN07 Operator overload: Assembly has no operator overloading
+- — FN08 Abstract / pure virtual method: Assembly has no abstract methods
+- — FN09 Property accessors (get/set): Assembly has no properties
+- — FN10 Overloads kept apart: Assembly has no overloads
+- — TY01 Class: Assembly has no classes
+- — TY02 Abstract class: Assembly has no classes
+- — TY03 Struct: Assembly has no structs
+- — TY04 Union: Assembly has no unions
+- — TY05 Interface / protocol: Assembly has no interfaces
+- — TY06 Interface members: Assembly has no interfaces
+- — TY07 Trait / mixin: Assembly has no traits
+- — TY08 Enum: Assembly has no enums
+- — TY09 Enum members: Assembly has no enums
+- — TY10 Record / data class: Assembly has no records
+- — TY11 Nested / inner class: Assembly has no nested types
+- — TY12 Anonymous class: Assembly has no classes
+- — TY13 Partial class: Assembly has no classes
+- — TY14 Singleton / companion object: Assembly has no singletons
+- — TY15 Type alias: Assembly has no type aliases
+- — DA01 Field / instance attribute: Assembly has no fields
+- — DA02 Constructor-promoted field: Assembly has no constructors
+- — DA05 Local variable: Assembly has no local variables; registers are not symbols
+- — DA06 Parameter: Assembly has no named parameters
+- — RE02 Constructor call: Assembly has no constructors
+- — RE03 Super / base constructor call: Assembly has no constructors
+- — RE05 Class extends class: Assembly has no classes
+- — RE06 Implements interface / trait: Assembly has no interfaces
+- — RE07 Interface extends interface / supertrait: Assembly has no interfaces
+- — RE09 Struct / type embedding: Assembly has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 

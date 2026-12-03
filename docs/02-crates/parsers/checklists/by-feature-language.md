@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Primary language view. Each feature lists all 25 languages in the same order: a checkbox, or a named
+Primary language view. Each feature lists all 26 languages in the same order: a checkbox, or a named
 not-applicable reason. Definitions are in [features.md](../features.md). Same data as
 [by-language.md](by-language.md). Library features are tracked separately in
 [by-feature-library.md](by-feature-library.md).
@@ -26,7 +26,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 17 | 0 | 0 | 0 | 8 |
+| 18 | 0 | 0 | 0 | 8 |
 
 - [x] Rust: `function`
 - [x] Python: `async def` too
@@ -48,6 +48,7 @@ Marks:
 - [x] Dart: top-level `function`
 - [x] Solidity: free `function` at file scope
 - [x] R: `name <- function(…)` at file scope is a `function`
+- [x] Assembly: a global label that is not a data label is a `function`
 - — HTML: HTML is markup; it has no top-level function
 - — CSS: CSS is markup; it has no top-level function
 - — XML: XML is markup; it has no top-level function
@@ -61,7 +62,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 6 | 5 | 0 | 11 |
+| 3 | 6 | 6 | 0 | 11 |
 
 - [x] Rust: nested function is indexed with the enclosing function as `parent`
 - [~] Python: file skeleton shows `nested` indented, but the parser test confirms `parent` is `None`
@@ -83,6 +84,7 @@ Marks:
 - [ ] Dart: a local function is not a symbol; its calls belong to the function around it
 - [ ] Solidity: Solidity has no nested functions
 - [ ] R: a function defined inside another function is not a symbol
+- [ ] Assembly: local labels (`.L1`, `1:`) are not symbols
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
 - — XML: XML is markup; it has no nested function
@@ -96,7 +98,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 2 | 10 | 0 | 8 |
+| 5 | 2 | 10 | 0 | 9 |
 
 - [x] Rust: `let name = |..| ..` closure is a `function` owned by the enclosing function; closures not bound by a plain `let` are not indexed
 - [ ] Python: `find_symbol("assigned_lambda")` returns no symbol
@@ -118,6 +120,7 @@ Marks:
 - [ ] Dart: a closure assigned to a name is not a symbol
 - — Solidity: Solidity has no closures
 - [ ] R: a closure assigned inside a function is not a symbol
+- — Assembly: Assembly has no lambdas
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
 - — XML: XML is markup; it has no lambda or closure assigned to a name
@@ -131,7 +134,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 17 | 0 | 1 | 0 | 7 |
+| 17 | 0 | 1 | 0 | 8 |
 
 - [x] Rust: parent is the impl type
 - [x] Python: parent is the class
@@ -153,6 +156,7 @@ Marks:
 - [x] Dart: members of a class, mixin, enum or extension are `method`s of it
 - [x] Solidity: functions and modifiers of a contract, interface or library are `method`s
 - [x] R: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
+- — Assembly: Assembly has no methods
 - — HTML: HTML is markup; it has no method
 - — CSS: CSS is markup; it has no method
 - — XML: XML is markup; it has no method
@@ -166,7 +170,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 1 | 2 | 0 | 11 |
+| 11 | 1 | 2 | 0 | 12 |
 
 
 - — Rust: no constructor keyword; `fn new` is a method
@@ -189,6 +193,7 @@ Marks:
 - [x] Dart: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
 - [x] Solidity: `constructor` is a `method` named `constructor`; `receive` and `fallback` likewise
 - [~] R: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
+- — Assembly: Assembly has no constructors
 - — HTML: HTML is markup; it has no constructor
 - — CSS: CSS is markup; it has no constructor
 - — XML: XML is markup; it has no constructor
@@ -202,7 +207,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 0 | 0 | 19 |
+| 6 | 0 | 0 | 0 | 20 |
 
 - [x] Rust: `drop` is a `method` owned by `Widget`
 - [x] Python: `__del__`
@@ -224,6 +229,7 @@ Marks:
 - — Dart: Dart has no destructors
 - — Solidity: Solidity has no destructors
 - — R: R has no destructors; R6 `finalize` is an ordinary method
+- — Assembly: Assembly has no destructors
 - — HTML: HTML is markup; it has no destructor / finalizer
 - — CSS: CSS is markup; it has no destructor / finalizer
 - — XML: XML is markup; it has no destructor / finalizer
@@ -237,7 +243,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 0 | 0 | 1 | 15 |
+| 9 | 0 | 0 | 1 | 16 |
 
 - [x] Rust: `add` is a `method` owned by `Widget`
 - [x] Python: `__add__`
@@ -259,6 +265,7 @@ Marks:
 - [x] Dart: `operator ==` and other operators are `method`s named `operator <op>`
 - — Solidity: Solidity has no operator overloading except `using for` operator bindings
 - [x] R: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
+- — Assembly: Assembly has no operator overloading
 - — HTML: HTML is markup; it has no operator overload
 - — CSS: CSS is markup; it has no operator overload
 - — XML: XML is markup; it has no operator overload
@@ -272,7 +279,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 0 | 12 |
+| 13 | 0 | 0 | 0 | 13 |
 
 - [x] Rust: required trait method is indexed as `method` in `ChildTrait`
 - [x] Python: `@abstractmethod`
@@ -294,6 +301,7 @@ Marks:
 - [x] Dart: an abstract signature (`void f();`, `int get x;`) is a `method`
 - [x] Solidity: an interface function without a body is a `method`
 - — R: R has no abstract methods
+- — Assembly: Assembly has no abstract methods
 - — HTML: HTML is markup; it has no abstract / pure virtual method
 - — CSS: CSS is markup; it has no abstract / pure virtual method
 - — XML: XML is markup; it has no abstract / pure virtual method
@@ -307,7 +315,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 3 | 1 | 1 | 14 |
+| 6 | 3 | 1 | 1 | 15 |
 
 
 - — Rust: Rust has no property accessors (get/set)
@@ -330,6 +338,7 @@ Marks:
 - [x] Dart: a getter and a setter are two `method` rows with the same name and parent
 - — Solidity: Solidity has no accessor pairs; a `public` state variable is a field
 - [~] R: R6 `active` bindings are methods; there are no getter and setter pairs
+- — Assembly: Assembly has no properties
 - — HTML: HTML is markup; it has no property accessors (get/set)
 - — CSS: CSS is markup; it has no property accessors (get/set)
 - — XML: XML is markup; it has no property accessors (get/set)
@@ -343,7 +352,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 1 | 0 | 2 | 17 |
+| 5 | 1 | 0 | 2 | 18 |
 
 
 - — Rust: Rust has no overloads kept apart
@@ -366,6 +375,7 @@ Marks:
 - — Dart: Dart has no overloads
 - [x] Solidity: overloads are separate rows with the same name and parent
 - — R: R has no overloads; `setMethod` signatures give separate rows with different parents
+- — Assembly: Assembly has no overloads
 - — HTML: HTML is markup; it has no overloads kept apart
 - — CSS: CSS is markup; it has no overloads kept apart
 - — XML: XML is markup; it has no overloads kept apart
@@ -381,7 +391,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 14 | 1 | 1 | 0 | 9 |
+| 14 | 1 | 1 | 0 | 10 |
 
 
 - — Rust: Rust has no class
@@ -404,6 +414,7 @@ Marks:
 - [x] Dart: `class`, including `class A = B with C`
 - [x] Solidity: `contract`
 - [x] R: `setClass`, `setRefClass` and `R6Class` are `class`es
+- — Assembly: Assembly has no classes
 - — HTML: HTML is markup; it has no class
 - — CSS: CSS is markup; it has no class
 - — XML: XML is markup; it has no class
@@ -417,7 +428,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 10 | 0 | 0 | 0 | 15 |
+| 10 | 0 | 0 | 0 | 16 |
 
 
 - — Rust: Rust has no abstract class
@@ -440,6 +451,7 @@ Marks:
 - [x] Dart: `abstract class` is a `class`
 - [x] Solidity: `abstract contract` is a `class`
 - — R: R has no abstract class declaration
+- — Assembly: Assembly has no classes
 - — HTML: HTML is markup; it has no abstract class
 - — CSS: CSS is markup; it has no abstract class
 - — XML: XML is markup; it has no abstract class
@@ -453,7 +465,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 0 | 0 | 0 | 17 |
+| 8 | 0 | 0 | 0 | 18 |
 
 - [x] Rust: `struct`
 - — Python: Python has no struct
@@ -475,6 +487,7 @@ Marks:
 - — Dart: Dart has no struct
 - [x] Solidity: `struct`, with its members as `field`s
 - — R: R has no struct
+- — Assembly: Assembly has no structs
 - — HTML: HTML is markup; it has no struct
 - — CSS: CSS is markup; it has no struct
 - — XML: XML is markup; it has no struct
@@ -488,7 +501,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 1 | 0 | 0 | 21 |
+| 3 | 1 | 0 | 0 | 22 |
 
 - [x] Rust: `union RawValue` is indexed as a `struct` with its fields
 - — Python: Python has no union
@@ -510,6 +523,7 @@ Marks:
 - — Dart: Dart has no unions
 - — Solidity: Solidity has no unions
 - — R: R has no unions
+- — Assembly: Assembly has no unions
 - — HTML: HTML is markup; it has no union
 - — CSS: CSS is markup; it has no union
 - — XML: XML is markup; it has no union
@@ -523,7 +537,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 0 | 0 | 0 | 16 |
+| 9 | 0 | 0 | 0 | 17 |
 
 
 - — Rust: traits are TY07
@@ -546,6 +560,7 @@ Marks:
 - — Dart: every Dart class is an interface; `interface class` is a `class` (TY01)
 - [x] Solidity: `interface` as `interface`
 - — R: R has no interface declaration
+- — Assembly: Assembly has no interfaces
 - — HTML: HTML is markup; it has no interface / protocol
 - — CSS: CSS is markup; it has no interface / protocol
 - — XML: XML is markup; it has no interface / protocol
@@ -559,7 +574,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 0 | 1 | 0 | 15 |
+| 9 | 0 | 1 | 0 | 16 |
 
 - [x] Rust: trait method as `method`
 - — Python: Python has no interface members
@@ -581,6 +596,7 @@ Marks:
 - — Dart: Dart has no separate interface declaration
 - [x] Solidity: interface functions are `method`s of the interface
 - — R: R has no interface members
+- — Assembly: Assembly has no interfaces
 - — HTML: HTML is markup; it has no interface members
 - — CSS: CSS is markup; it has no interface members
 - — XML: XML is markup; it has no interface members
@@ -594,7 +610,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 2 | 0 | 0 | 18 |
+| 5 | 2 | 0 | 0 | 19 |
 
 - [x] Rust: `trait`
 - — Python: Python has no trait / mixin
@@ -616,6 +632,7 @@ Marks:
 - [x] Dart: `mixin` as `trait`, with its members
 - [x] Solidity: `library` as `module`, with its functions as members
 - [~] R: S4 class unions (`setClassUnion`) are not recorded
+- — Assembly: Assembly has no traits
 - — HTML: HTML is markup; it has no trait / mixin
 - — CSS: CSS is markup; it has no trait / mixin
 - — XML: XML is markup; it has no trait / mixin
@@ -629,7 +646,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 12 | 2 | 1 | 0 | 10 |
+| 12 | 2 | 1 | 0 | 11 |
 
 - [x] Rust: `enum`
 - [~] Python: `Enum` subclass is a `class`
@@ -651,6 +668,7 @@ Marks:
 - [x] Dart: `enum`
 - [x] Solidity: `enum`
 - — R: R has no enum declaration
+- — Assembly: Assembly has no enums
 - — HTML: HTML is markup; it has no enum
 - — CSS: CSS is markup; it has no enum
 - — XML: XML is markup; it has no enum
@@ -664,7 +682,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 12 | 1 | 2 | 0 | 10 |
+| 12 | 1 | 2 | 0 | 11 |
 
 - [x] Rust: variants `Red` and `Green` are `constant` symbols owned by `Color`
 - [~] Python: assignments in an `Enum` subclass are `field` rows of the class, not `constant`
@@ -686,6 +704,7 @@ Marks:
 - [x] Dart: enum values as `constant` of the enum
 - [x] Solidity: enum values as `constant` of the enum
 - — R: R has no enum declaration
+- — Assembly: Assembly has no enums
 - — HTML: HTML is markup; it has no enum members
 - — CSS: CSS is markup; it has no enum members
 - — XML: XML is markup; it has no enum members
@@ -699,7 +718,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 3 | 0 | 0 | 19 |
+| 3 | 3 | 0 | 0 | 20 |
 
 
 - — Rust: Rust has no record / data class
@@ -722,6 +741,7 @@ Marks:
 - [~] Dart: an `extension type` is a `class` with its representation field; records are anonymous types and give no symbol
 - — Solidity: Solidity has no record or data class
 - — R: R has no record declaration; S4 classes are TY01
+- — Assembly: Assembly has no records
 - — HTML: HTML is markup; it has no record / data class
 - — CSS: CSS is markup; it has no record / data class
 - — XML: XML is markup; it has no record / data class
@@ -735,7 +755,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 10 | 0 | 0 | 0 | 15 |
+| 10 | 0 | 0 | 0 | 16 |
 
 
 - — Rust: Rust has no nested / inner class
@@ -758,6 +778,7 @@ Marks:
 - — Dart: Dart has no nested classes
 - [x] Solidity: a struct or enum declared in a contract has the contract as parent
 - — R: R has no nested class declaration
+- — Assembly: Assembly has no nested types
 - — HTML: HTML is markup; it has no nested / inner class
 - — CSS: CSS is markup; it has no nested / inner class
 - — XML: XML is markup; it has no nested / inner class
@@ -771,7 +792,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 4 | 1 | 0 | 20 |
+| 0 | 4 | 1 | 0 | 21 |
 
 
 - — Rust: Rust has no anonymous class
@@ -794,6 +815,7 @@ Marks:
 - — Dart: Dart has no anonymous classes
 - — Solidity: Solidity has no anonymous contract
 - — R: R has no anonymous class declaration
+- — Assembly: Assembly has no classes
 - — HTML: HTML is markup; it has no anonymous class
 - — CSS: CSS is markup; it has no anonymous class
 - — XML: XML is markup; it has no anonymous class
@@ -807,7 +829,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 1 | 0 | 0 | 21 |
+| 3 | 1 | 0 | 0 | 22 |
 
 
 - — Rust: Rust has no partial class
@@ -830,6 +852,7 @@ Marks:
 - — Dart: Dart has no partial classes
 - — Solidity: Solidity has no partial contract
 - — R: R has no partial classes
+- — Assembly: Assembly has no classes
 - — HTML: HTML is markup; it has no partial class
 - — CSS: CSS is markup; it has no partial class
 - — XML: XML is markup; it has no partial class
@@ -843,7 +866,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 2 | 0 | 0 | 22 |
+| 1 | 2 | 0 | 0 | 23 |
 
 
 - — Rust: Rust has no singleton / companion object
@@ -866,6 +889,7 @@ Marks:
 - — Dart: Dart has no singleton or companion declaration
 - — Solidity: Solidity has no singleton declaration
 - — R: R has no singleton declaration
+- — Assembly: Assembly has no singletons
 - — HTML: HTML is markup; it has no singleton / companion object
 - — CSS: CSS is markup; it has no singleton / companion object
 - — XML: XML is markup; it has no singleton / companion object
@@ -879,7 +903,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 1 | 0 | 0 | 13 |
+| 11 | 1 | 0 | 0 | 14 |
 
 - [x] Rust: `type` alias
 - [x] Python: PEP 695 `type X = …`
@@ -901,6 +925,7 @@ Marks:
 - [x] Dart: `typedef` as `type_alias`
 - [x] Solidity: `type T is uint256` as `type_alias`
 - — R: R has no type aliases
+- — Assembly: Assembly has no type aliases
 - — HTML: HTML is markup; it has no type alias
 - — CSS: CSS is markup; it has no type alias
 - — XML: XML is markup; it has no type alias
@@ -914,7 +939,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 17 | 3 | 0 | 0 | 5 |
+| 18 | 3 | 0 | 0 | 5 |
 
 - [x] Rust: file module plus `mod` blocks
 - [x] Python: file `module`
@@ -936,6 +961,7 @@ Marks:
 - [x] Dart: file `module` row
 - [x] Solidity: file `module` row
 - [x] R: file `module` row
+- [x] Assembly: file `module` row
 - — HTML: HTML is markup; it has no module / namespace / package
 - — CSS: CSS is markup; it has no module / namespace / package
 - — XML: XML is markup; it has no module / namespace / package
@@ -951,7 +977,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 17 | 1 | 1 | 0 | 6 |
+| 17 | 1 | 1 | 0 | 7 |
 
 - [x] Rust: `Widget.inner` and `Widget.value` are `field` symbols; tuple fields are named `0`, `1`
 - [~] Python: class-body assignments, annotations and `self.x = …` in a method are `field`; `__slots__` has no symbol
@@ -973,6 +999,7 @@ Marks:
 - [x] Dart: `Type a, b;` and `static const k = 1;` in a type as `field`
 - [x] Solidity: state variables as `field` of the contract
 - [x] R: S4 slots, reference-class `fields` and R6 non-function members are `field`s
+- — Assembly: Assembly has no fields
 - — HTML: HTML is markup; it has no field / instance attribute
 - — CSS: CSS is markup; it has no field / instance attribute
 - — XML: XML is markup; it has no field / instance attribute
@@ -986,7 +1013,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 1 | 1 | 0 | 20 |
+| 3 | 1 | 1 | 0 | 21 |
 
 
 - — Rust: Rust has no constructor-promoted field
@@ -1009,6 +1036,7 @@ Marks:
 - [~] Dart: the representation field of an `extension type` is a `field`; `this.x` parameters are not (the field is declared separately and indexed)
 - — Solidity: Solidity has no constructor-promoted fields
 - — R: R has no constructor-promoted fields
+- — Assembly: Assembly has no constructors
 - — HTML: HTML is markup; it has no constructor-promoted field
 - — CSS: CSS is markup; it has no constructor-promoted field
 - — XML: XML is markup; it has no constructor-promoted field
@@ -1022,7 +1050,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 4 | 0 | 0 | 8 |
+| 14 | 4 | 0 | 0 | 8 |
 
 - [x] Rust: `const` → `constant`
 - [x] Python: `X: Final = 1` is `constant`; an unannotated `UPPER = 1` is `variable`, since Python has no constant syntax
@@ -1044,6 +1072,7 @@ Marks:
 - [x] Dart: top-level `const` and `final` as `constant`
 - [x] Solidity: `constant` and `immutable` state variables and file-level `constant`s as `constant`
 - — R: R has no constants
+- [x] Assembly: `NAME equ value` and `.equ NAME` are `constant`s
 - — HTML: HTML is markup; it has no constant (module or global)
 - — CSS: CSS is markup; it has no constant (module or global)
 - — XML: XML is markup; it has no constant (module or global)
@@ -1057,7 +1086,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 15 | 0 | 1 | 0 | 9 |
+| 16 | 0 | 1 | 0 | 9 |
 
 - [x] Rust: `static` and `static mut` are `variable`; `const` stays `constant`
 - [x] Python: module assignments are `variable`
@@ -1079,6 +1108,7 @@ Marks:
 - [x] Dart: other top-level variables as `variable`
 - — Solidity: Solidity has no module-level mutable variables
 - [x] R: file-scope bindings that are not functions or classes are `variable`s
+- [x] Assembly: a label followed by a data definition is a `variable`
 - — HTML: HTML is markup; it has no global / module-level variable
 - — CSS: CSS is markup; it has no global / module-level variable
 - — XML: XML is markup; it has no global / module-level variable
@@ -1092,7 +1122,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 0 | 17 | 0 | 5 |
+| 3 | 0 | 17 | 0 | 6 |
 
 - [x] Rust: `local_value` is a `variable` owned by its function, like the bindings of `for`, `if let`, `while let` and `match` arms
 - [ ] Python: `find_symbol("local_value")` returns no symbol
@@ -1114,6 +1144,7 @@ Marks:
 - [ ] Dart: local variables are not symbols
 - [ ] Solidity: local variables are not symbols
 - [ ] R: local variables are not symbols
+- — Assembly: Assembly has no local variables; registers are not symbols
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
 - — XML: XML is markup; it has no local variable
@@ -1127,7 +1158,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0 | 17 | 0 | 6 |
+| 2 | 0 | 17 | 0 | 7 |
 
 - [x] Rust: `input` is a `variable` owned by its function
 - [ ] Python: `find_symbol("argument")` returns no symbol
@@ -1149,6 +1180,7 @@ Marks:
 - [ ] Dart: parameters are not symbols
 - [ ] Solidity: parameters are not symbols
 - [ ] R: parameters are not symbols
+- — Assembly: Assembly has no named parameters
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
 - — XML: XML is markup; it has no parameter
@@ -1162,7 +1194,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0 | 0 | 0 | 21 |
+| 4 | 1 | 0 | 0 | 21 |
 
 - [x] Rust: `macro_rules! audit_macro` is a `function`; there is no macro kind
 - — Python: Python has no macro / preprocessor define
@@ -1184,6 +1216,7 @@ Marks:
 - — Dart: Dart has no macros or preprocessor
 - — Solidity: Solidity has no macros
 - — R: R has no macros
+- [~] Assembly: `.macro` and `equ` are indexed; `%define` and `%macro` do not parse (ERR-035)
 - — HTML: HTML is markup; it has no macro / preprocessor define
 - — CSS: CSS is markup; it has no macro / preprocessor define
 - — XML: XML is markup; it has no macro / preprocessor define
@@ -1199,7 +1232,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 20 | 0 | 0 | 0 | 5 |
+| 21 | 0 | 0 | 0 | 5 |
 
 - [x] Rust: `find_calls(top_level)` returns the call to `nested`
 - [x] Python: `caller` → `p_top`
@@ -1221,6 +1254,7 @@ Marks:
 - [x] Dart: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
 - [x] Solidity: `f(x)`, `a.f(x)` and header modifiers call their name
 - [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
+- [x] Assembly: `call`, `bl`, `blx`, `jal` and `bsr` give `calls` from the enclosing label
 - — HTML: HTML is markup; it has no calls
 - — CSS: CSS is markup; it has no calls
 - — XML: XML is markup; it has no calls
@@ -1234,7 +1268,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 2 | 1 | 0 | 11 |
+| 11 | 2 | 1 | 0 | 12 |
 
 
 - — Rust: `Foo::new()` is a plain call (RE01)
@@ -1257,6 +1291,7 @@ Marks:
 - [x] Dart: `new T()`, `const T()` and `T()` call `T`
 - [x] Solidity: `new T(…)` calls `T`
 - [ ] R: `ClassName$new()` and `new("A")` record a call to `new`, not to the class
+- — Assembly: Assembly has no constructors
 - — HTML: HTML is markup; it has no constructor call
 - — CSS: CSS is markup; it has no constructor call
 - — XML: XML is markup; it has no constructor call
@@ -1270,7 +1305,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 4 | 3 | 0 | 12 |
+| 6 | 4 | 3 | 0 | 13 |
 
 
 - — Rust: Rust has no super / base constructor call
@@ -1293,6 +1328,7 @@ Marks:
 - [ ] Dart: `super(...)` initializers are not recorded
 - [~] Solidity: a base constructor invoked in the constructor header (`Base(o)`) is a call; `super.f()` calls `f`
 - [ ] R: `callSuper()` and `super$f()` are calls to those names
+- — Assembly: Assembly has no constructors
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -1306,7 +1342,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 19 | 1 | 0 | 0 | 5 |
+| 20 | 1 | 0 | 0 | 5 |
 
 - [x] Rust: `use lib::p_helper` → `imports`
 - [x] Python: `from sibling import imported` → `imports`
@@ -1328,6 +1364,7 @@ Marks:
 - [x] Dart: `import`, `export` and `part` give `imports` with the URI as written
 - [x] Solidity: `import` gives `imports` with the path, quotes removed
 - [x] R: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
+- [x] Assembly: `.include "file"` gives `imports` with the path
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
 - — XML: XML is markup; it has no imports
@@ -1341,7 +1378,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 2 | 1 | 0 | 9 |
+| 13 | 2 | 1 | 0 | 10 |
 
 
 - — Rust: Rust has no class extends class
@@ -1364,6 +1401,7 @@ Marks:
 - [x] Dart: `extends` gives `extends`
 - [x] Solidity: `contract A is B` gives `extends B`
 - [x] R: `contains` and R6 `inherit` give `extends`
+- — Assembly: Assembly has no classes
 - — HTML: HTML is markup; it has no class extends class
 - — CSS: CSS is markup; it has no class extends class
 - — XML: XML is markup; it has no class extends class
@@ -1377,7 +1415,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 4 | 2 | 0 | 12 |
+| 7 | 4 | 2 | 0 | 13 |
 
 - [~] Rust: `impl Trait for T` → `implements`, but owned by the file module, not by `T`
 - — Python: no `implements`; abstract bases use `extends`
@@ -1399,6 +1437,7 @@ Marks:
 - [x] Dart: `with` and `implements` give `implements`
 - [~] Solidity: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
 - [ ] R: R has no interface declaration; `setClassUnion` is not recorded
+- — Assembly: Assembly has no interfaces
 - — HTML: HTML is markup; it has no implements interface / trait
 - — CSS: CSS is markup; it has no implements interface / trait
 - — XML: XML is markup; it has no implements interface / trait
@@ -1412,7 +1451,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 0 | 0 | 0 | 14 |
+| 11 | 0 | 0 | 0 | 15 |
 
 - [x] Rust: `ChildTrait: ParentTrait` produces an `extends` relation
 - — Python: Python has no interface extends interface / supertrait
@@ -1434,6 +1473,7 @@ Marks:
 - [x] Dart: a mixin's `on` clause gives `extends`
 - [x] Solidity: `interface I is J` gives `extends J`
 - — R: R has no interface inheritance
+- — Assembly: Assembly has no interfaces
 - — HTML: HTML is markup; it has no interface extends interface / supertrait
 - — CSS: CSS is markup; it has no interface extends interface / supertrait
 - — XML: XML is markup; it has no interface extends interface / supertrait
@@ -1447,7 +1487,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 0 | 5 | 0 | 12 |
+| 8 | 0 | 6 | 0 | 12 |
 
 - [x] Rust: `#[derive(Clone)]` produces a `references` relation to `Clone`; compiler attributes such as `#[cfg]` are ignored
 - [x] Python: `@abc.abstractmethod` and `@login_required` → `references`
@@ -1469,6 +1509,7 @@ Marks:
 - [ ] Dart: annotations such as `@override` are not recorded
 - [ ] Solidity: `override`, `virtual` and `using for` are not recorded
 - [ ] R: R has no decorators; roxygen tags in comments are not read
+- [ ] Assembly: no attributes in assembly
 - — HTML: HTML is markup; it has no decorator / annotation / attribute
 - — CSS: CSS is markup; it has no decorator / annotation / attribute
 - — XML: XML is markup; it has no decorator / annotation / attribute
@@ -1482,7 +1523,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0 | 0 | 0 | 24 |
+| 1 | 0 | 0 | 0 | 25 |
 
 
 - — Rust: Rust has no struct / type embedding
@@ -1505,6 +1546,7 @@ Marks:
 - — Dart: Dart has no struct embedding
 - — Solidity: Solidity has no struct embedding
 - — R: R has no struct embedding
+- — Assembly: Assembly has no struct embedding
 - — HTML: HTML is markup; it has no struct / type embedding
 - — CSS: CSS is markup; it has no struct / type embedding
 - — XML: XML is markup; it has no struct / type embedding
@@ -1518,7 +1560,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13 | 7 | 0 | 4 |
+| 1 | 13 | 8 | 0 | 4 |
 
 - [~] Rust: axum and Actix Web routes are declarations; `reqwest`/`ureq` calls with an absolute URL to this machine are uses
 - [~] Python: Flask/Quart/FastAPI/Starlette route decorators; `requests`/`httpx`/`client`/`self.client` calls with a literal path; `urlopen` with an absolute URL to this machine
@@ -1540,6 +1582,7 @@ Marks:
 - [ ] Dart: no HTTP route detection
 - [ ] Solidity: no HTTP route detection
 - [ ] R: no HTTP route detection
+- [ ] Assembly: no HTTP route detection
 - [~] HTML: `<form action method>` is a use; `<a href>` and `<script>` calls are not read
 - — CSS: CSS is markup; it has no cross-language HTTP link
 - — XML: XML is markup; it has no cross-language HTTP link
@@ -1554,7 +1597,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 7 | 5 |
+| 13 | 0 | 0 | 8 | 5 |
 
 - [x] Rust: `find_symbol("top_level")` returns a `function`
 - [x] Python: `find_symbol`
@@ -1576,6 +1619,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
 - — XML: XML is markup; it has no find a definition
@@ -1589,7 +1633,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 7 | 5 |
+| 13 | 0 | 0 | 8 | 5 |
 
 - [x] Rust: `audit_macro!` and an imported function called inside a macro (`println!("{}", helper(x))`) are `calls`
 - [x] Python: `find_calls`, `find_callers`
@@ -1611,6 +1655,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
 - — XML: XML is markup; it has no callers and callees
@@ -1624,7 +1669,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 7 | 5 |
+| 8 | 5 | 0 | 8 | 5 |
 
 - [~] Rust: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
 - [x] Python: references to `abstractmethod`
@@ -1646,6 +1691,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
@@ -1659,7 +1705,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 7 | 5 |
+| 8 | 5 | 0 | 8 | 5 |
 
 - [~] Rust: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] Python: `build_context_pack` lists the base class
@@ -1681,6 +1727,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
 - — XML: XML is markup; it has no blast radius and context
@@ -1694,7 +1741,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0 | 18 | 0 | 5 |
+| 2 | 0 | 19 | 0 | 5 |
 
 - [x] Rust: exact phrase query finds the `SEARCH_TEXT` literal
 - [ ] Python: exact phrase query does not list the `page.html` literal
@@ -1716,6 +1763,7 @@ Marks:
 - [ ] Dart: string literals are not collected
 - [ ] Solidity: string literals are not collected
 - [ ] R: string literals are not collected
+- [ ] Assembly: string literals are not collected
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1731,7 +1779,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 7 | 5 |
+| 8 | 5 | 0 | 8 | 5 |
 
 - [x] Rust: unused functions and types are reported; `Inner`, macros and associated types of trait impls are not false positives
 - [x] Python: unused function and class reported
@@ -1753,6 +1801,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
 - — XML: XML is markup; it has no dead code
@@ -1766,7 +1815,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0 | 16 | 0 | 5 |
+| 4 | 0 | 17 | 0 | 5 |
 
 - [x] Rust: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
 - [x] Python: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
@@ -1788,6 +1837,7 @@ Marks:
 - [ ] Dart: no token source for `duplicates`
 - [ ] Solidity: no token source for `duplicates`
 - [ ] R: no token source for `duplicates`
+- [ ] Assembly: no token source for `duplicates`
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
 - — XML: XML is markup; it has no repeated code
@@ -1803,7 +1853,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 2 | 0 | 7 | 5 |
+| 11 | 2 | 0 | 8 | 5 |
 
 - [x] Rust: `src/lib.rs → src/dependency.rs`; external `Add` is listed separately
 - [x] Python: `src/audit.py → src/sibling.py`; standard and framework imports are listed as external
@@ -1825,6 +1875,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
 - — XML: XML is markup; it has no import graph
@@ -1838,7 +1889,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 4 | 0 | 7 | 5 |
+| 9 | 4 | 0 | 8 | 5 |
 
 - [x] Rust: declarations shown with bodies collapsed; nested function retained
 - [~] Python: `get_file_skeleton`: declaration-line fallback, as for Lua/Bash/PowerShell; a one-line body remains visible
@@ -1860,6 +1911,7 @@ Marks:
 - [?] Dart: not verified
 - [?] Solidity: not verified
 - [?] R: not verified
+- [?] Assembly: not verified
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
 - — XML: XML is markup; it has no file outline
@@ -1873,7 +1925,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 0 | 11 | 0 | 6 |
+| 8 | 0 | 12 | 0 | 6 |
 
 - [x] Rust: `get_indexing_status` reports `serde 1.0.0` from `Cargo.toml`
 - [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
@@ -1895,6 +1947,7 @@ Marks:
 - [ ] Dart: `pubspec.yaml` is not read
 - [ ] Solidity: no manifest the index reads (`foundry.toml`, `hardhat.config`)
 - [ ] R: `DESCRIPTION` and `renv.lock` are not read
+- [ ] Assembly: no manifest the index reads
 - — HTML: HTML is markup; it has no declared dependencies
 - — CSS: CSS is markup; it has no declared dependencies
 - — XML: XML is markup; it has no declared dependencies
@@ -1906,13 +1959,13 @@ Marks:
 
 ## Markup and style features
 
-Each markup feature lists all 25 languages. Code languages have no markup features: they are marked not applicable.
+Each markup feature lists all 26 languages. Code languages have no markup features: they are marked not applicable.
 
 ### MK01 Find a definition
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 0 | 0 | 20 |
+| 5 | 0 | 0 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1935,6 +1988,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [x] HTML: by `id`
 - [x] CSS: by selector
 - [x] XML: by `id`, `name` or `Name`
@@ -1948,7 +2002,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0 | 1 | 0 | 20 |
+| 4 | 0 | 1 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -1971,6 +2025,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [x] HTML: `#id` and `.class` of an identified element
 - [x] CSS: HTML class and ID selectors resolve to their CSS elements (integration tests)
 - [ ] XML: XML parser emits no references or other relations (corpus and parse tests)
@@ -1984,7 +2039,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 5 | 0 | 20 |
+| 0 | 0 | 5 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -2007,6 +2062,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [ ] HTML: `find_dead_code` reports no candidates for a markup-only project
 - [ ] CSS: `find_dead_code` reports no candidates for a markup-only project
 - [ ] XML: `find_dead_code` reports no candidates for a markup-only project
@@ -2020,7 +2076,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 5 | 0 | 20 |
+| 0 | 0 | 5 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -2043,6 +2099,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [ ] HTML: markup-only `duplicates` run produced zero candidates
 - [ ] CSS: markup-only `duplicates` run produced zero candidates
 - [ ] XML: markup-only `duplicates` run produced zero candidates
@@ -2056,7 +2113,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 4 | 1 | 0 | 20 |
+| 0 | 4 | 1 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -2079,6 +2136,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [~] HTML: `<link>` edge to CSS; script source not resolved
 - [~] CSS: local `@import` edge, also listed as external
 - [ ] XML: parser emits no imports (confirmed by parse tests)
@@ -2092,7 +2150,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 0 | 0 | 20 |
+| 5 | 0 | 0 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -2115,6 +2173,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [x] HTML: `get_file_skeleton` returns its element outline
 - [x] CSS: `get_file_skeleton` returns its selector outline
 - [x] XML: `get_file_skeleton` returns its element outline
@@ -2128,7 +2187,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 5 | 0 | 20 |
+| 0 | 0 | 5 | 0 | 21 |
 
 
 - — Rust: code language; markup feature does not apply
@@ -2151,6 +2210,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
+- — Assembly: code language; markup feature does not apply
 - [ ] HTML: exact-phrase query does not find HTML text content
 - [ ] CSS: exact-phrase query does not find CSS source text
 - [ ] XML: exact-phrase query does not find XML text content

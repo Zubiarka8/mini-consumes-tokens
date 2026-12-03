@@ -1,5 +1,9 @@
 # Error history
 
+2026-12-03, ERR-035 (KNOWN_LIMITATION, `feat/lang-asm`): while adding the assembly parser, `tree-sitter-asm` 0.24.0 reported `syntax error` for `msg: .asciz "hi"` (label and directive on one line), `.equ A, 1`, `.macro m a`, `call foo@PLT`, `call *%rax`, `.p2align 4`, a multi-line leading comment and NASM `%include`, and for any file whose first line is blank or a comment. Probed with a scratch binary that prints the tree (`has_error=true`). The leading-line case is worked around in `AsmParser` (that line becomes `nop`); the rest stays a documented limitation. No server change.
+
+2026-12-03 MCP connection failure (cause not established, same class as the 2026-11-30 and 2026-12-02 observations; no new ID): at the start of the language-crate session (`feat/lang-ruby` … `feat/lang-asm`) the client reported that `mini-consumes-tokens` failed to connect, so no project MCP tool was available. The work used `cargo test`, `cargo clippy` and the branch-built tests instead. Next: reconnect with `/mcp`; record the client's error text if it recurs.
+
 2026-12-02 (`feat/symbol-kinds-gaps`, base `7f5720be`): the `mini-consumes-tokens` MCP server disconnected mid-session and failed to reconnect; no project MCP tool was available. Cause not established.
 
 2026-12-02, ERR-034 (RESOLVED, `test/indexing-coverage`): the indexing coverage fixture for Objective-C needed `NS_ENUM`. The parser now rewrites a one-line `typedef NS_ENUM(T, Name)` or `NS_OPTIONS` header to `enum Name : T` of the same byte length before parsing, so positions stay exact. The pinning test now checks the enum and its constants are indexed.

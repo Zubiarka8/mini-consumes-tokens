@@ -1483,6 +1483,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mct-lang-asm"
+version = "0.3.2"
+dependencies = [
+ "mct-core",
+ "mct-tree-sitter",
+ "tree-sitter",
+ "tree-sitter-asm",
+]
+
+[[package]]
 name = "mct-lang-bash"
 version = "0.3.2"
 dependencies = [
@@ -1785,6 +1795,7 @@ name = "mct-languages"
 version = "0.3.2"
 dependencies = [
  "mct-core",
+ "mct-lang-asm",
  "mct-lang-bash",
  "mct-lang-c",
  "mct-lang-cpp",
@@ -3222,6 +3233,16 @@ dependencies = [
  "regex-syntax",
  "serde_json",
  "streaming-iterator",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-asm"
+version = "0.24.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "743a0377253cd5505841e61ba1093a04b3a949b2b751752ff956040dda14f1bc"
+dependencies = [
+ "cc",
  "tree-sitter-language",
 ]
 
