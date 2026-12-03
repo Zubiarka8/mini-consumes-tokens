@@ -2184,7 +2184,6 @@ dialog .dlg footer {
   .compare {
     grid-template-columns: 1fr;
   }
-
 }
 @media (min-width: 1025px) {
   .menu-btn {
