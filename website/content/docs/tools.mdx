@@ -11,44 +11,44 @@ The server also offers [prompts](#prompts): ready-made workflows that name the r
 
 ## Which tool for which question
 
-| You want to know… | Tool |
-| --- | --- |
-| What is in this file, folder or project? | [`get_project_overview`](#get_project_overview), [`list_symbols`](#list_symbols), [`get_file_tree`](#get_file_tree) |
-| What does this file look like, without the bodies? | [`get_file_skeleton`](#get_file_skeleton) |
-| Which files are there (a PDF, a logo, a font)? | [`find_files`](#find_files) |
-| Where is `X` defined? | [`find_symbol`](#find_symbol) |
-| I know part of a function or type name | [`search_symbols_like`](#search_symbols_like) |
-| I know what I want the code to do, but not its name | [`hybrid_search_like`](#hybrid_search_like) |
-| I want only embedding similarity, without name matching | [`semantic_search`](#semantic_search) |
-| Who calls this function? | [`find_callers`](#find_callers) |
-| What does this function call? | [`find_calls`](#find_calls) |
-| Where is `X` used at all (calls, imports, inheritance)? | [`find_references`](#find_references) |
-| What breaks if I change `X`? | [`impact_analysis`](#impact_analysis) |
-| What does this branch or uncommitted change touch? | [`diff_impact`](#diff_impact) |
-| Is there a call chain from `A` to `B`? | [`find_path`](#find_path) |
-| Which tests cover `X`, or this folder? | [`find_tests`](#find_tests) |
-| What does this class inherit from, or what inherits from it? | [`type_hierarchy`](#type_hierarchy) |
-| Everything I need to work on `X`, in one call | [`build_context_pack`](#build_context_pack) |
-| What code may be unused? | [`find_dead_code`](#find_dead_code) |
-| What functions may be duplicates? | [`find_duplicate_code`](#find_duplicate_code) |
-| What does a module import, and are there cycles? | [`get_dependency_graph`](#get_dependency_graph) |
-| Is the index up to date? | [`get_indexing_status`](#get_indexing_status), [`reindex`](#reindex) |
-| Several of the above at once | [`batch`](#batch) |
-| Which tools does this request need? (opt-in) | [`select_tools`](#select_tools) |
+| You want to know…                                            | Tool                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| What is in this file, folder or project?                     | [`get_project_overview`](#get_project_overview), [`list_symbols`](#list_symbols), [`get_file_tree`](#get_file_tree) |
+| What does this file look like, without the bodies?           | [`get_file_skeleton`](#get_file_skeleton)                                                                           |
+| Which files are there (a PDF, a logo, a font)?               | [`find_files`](#find_files)                                                                                         |
+| Where is `X` defined?                                        | [`find_symbol`](#find_symbol)                                                                                       |
+| I know part of a function or type name                       | [`search_symbols_like`](#search_symbols_like)                                                                       |
+| I know what I want the code to do, but not its name          | [`hybrid_search_like`](#hybrid_search_like)                                                                         |
+| I want only embedding similarity, without name matching      | [`semantic_search`](#semantic_search)                                                                               |
+| Who calls this function?                                     | [`find_callers`](#find_callers)                                                                                     |
+| What does this function call?                                | [`find_calls`](#find_calls)                                                                                         |
+| Where is `X` used at all (calls, imports, inheritance)?      | [`find_references`](#find_references)                                                                               |
+| What breaks if I change `X`?                                 | [`impact_analysis`](#impact_analysis)                                                                               |
+| What does this branch or uncommitted change touch?           | [`diff_impact`](#diff_impact)                                                                                       |
+| Is there a call chain from `A` to `B`?                       | [`find_path`](#find_path)                                                                                           |
+| Which tests cover `X`, or this folder?                       | [`find_tests`](#find_tests)                                                                                         |
+| What does this class inherit from, or what inherits from it? | [`type_hierarchy`](#type_hierarchy)                                                                                 |
+| Everything I need to work on `X`, in one call                | [`build_context_pack`](#build_context_pack)                                                                         |
+| What code may be unused?                                     | [`find_dead_code`](#find_dead_code)                                                                                 |
+| What functions may be duplicates?                            | [`find_duplicate_code`](#find_duplicate_code)                                                                       |
+| What does a module import, and are there cycles?             | [`get_dependency_graph`](#get_dependency_graph)                                                                     |
+| Is the index up to date?                                     | [`get_indexing_status`](#get_indexing_status), [`reindex`](#reindex)                                                |
+| Several of the above at once                                 | [`batch`](#batch)                                                                                                   |
+| Which tools does this request need? (opt-in)                 | [`select_tools`](#select_tools)                                                                                     |
 
 ## Parameters most tools share
 
 These parameters are available on some tools, not every tool. Required fields, defaults and limits vary; use `get_tool_schema` for the exact contract.
 
-| Parameter | Meaning | Default |
-| --- | --- | --- |
-| `path` | Limit to one file (exact path) or a folder (a path with no extension, used as a prefix). Paths are relative to the project root, with `/` on every OS. | varies by tool |
-| `language` | Limit to one language id: `rust`, `python`, `go`, `javascript_typescript`… | every language |
-| `limit` | Maximum results. Search tools may use `top_k` instead. | varies by tool |
-| `offset` | Skip this many results first, to page. | 0 |
-| `depth` | How many hops to follow in the call or reference graph. `1` is direct only. Max 32. | varies by tool |
-| `format` | `toon` for a compact table that costs fewer tokens on big results, or `text` for plain labelled text. Omitting it gives `toon`; unrecognized values are rejected. | `toon` |
-| `max_tokens` | An estimated response budget. When it is tight, the answer lowers its detail or omits rows, and says what it cut. | varies by tool |
+| Parameter    | Meaning                                                                                                                                                           | Default        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `path`       | Limit to one file (exact path) or a folder (a path with no extension, used as a prefix). Paths are relative to the project root, with `/` on every OS.            | varies by tool |
+| `language`   | Limit to one language id: `rust`, `python`, `go`, `javascript_typescript`…                                                                                        | every language |
+| `limit`      | Maximum results. Search tools may use `top_k` instead.                                                                                                            | varies by tool |
+| `offset`     | Skip this many results first, to page.                                                                                                                            | 0              |
+| `depth`      | How many hops to follow in the call or reference graph. `1` is direct only. Max 32.                                                                               | varies by tool |
+| `format`     | `toon` for a compact table that costs fewer tokens on big results, or `text` for plain labelled text. Omitting it gives `toon`; unrecognized values are rejected. | `toon`         |
+| `max_tokens` | An estimated response budget. When it is tight, the answer lowers its detail or omits rows, and says what it cut.                                                 | varies by tool |
 
 Names are matched **exactly** (case-sensitive) unless the tool says otherwise. An empty name is rejected.
 
@@ -275,15 +275,15 @@ Opt-in Tool Attention, available only when the server runs with `MCT_TOOL_ATTENT
 
 The server also offers MCP prompts, for clients that list prompts. Each one names the tool calls of the matching [skill](/docs/skills). Asking for a prompt runs nothing and reads no index.
 
-| Prompt | Workflow |
-| --- | --- |
-| `overview` | Orient yourself in a project. |
-| `tree`, `skeleton`, `symbols` | Look at the layout, a file's shape or a folder's definitions. |
-| `find`, `search`, `meaning` | Find a definition by exact name, by words or by meaning. |
-| `callers`, `calls`, `refs`, `impact` | Follow the relations of one symbol. |
-| `context`, `deps` | Build a context pack, or read a module's imports. |
-| `dead-code`, `duplicates` | Review cleanup candidates. |
-| `status`, `reindex` | Check the index and refresh it. |
+| Prompt                               | Workflow                                                      |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `overview`                           | Orient yourself in a project.                                 |
+| `tree`, `skeleton`, `symbols`        | Look at the layout, a file's shape or a folder's definitions. |
+| `find`, `search`, `meaning`          | Find a definition by exact name, by words or by meaning.      |
+| `callers`, `calls`, `refs`, `impact` | Follow the relations of one symbol.                           |
+| `context`, `deps`                    | Build a context pack, or read a module's imports.             |
+| `dead-code`, `duplicates`            | Review cleanup candidates.                                    |
+| `status`, `reindex`                  | Check the index and refresh it.                               |
 
 ## Query cache
 

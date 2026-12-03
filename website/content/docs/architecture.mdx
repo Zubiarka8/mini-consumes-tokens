@@ -38,15 +38,15 @@ Each `mct-lang-*` crate lives in `crates/mct-lang-<name>/` and has its own tree-
 
 ## Core crates
 
-| Crate | Responsibility | Does **not** know about |
-| --- | --- | --- |
-| `mct-core` | `LanguageParser` and `TokenSource` traits, the `SymbolRecord` / `SymbolRelation` / join-point model, `LanguageRegistry` | tree-sitter, SQLite, MCP |
-| `mct-tree-sitter` | tree-sitter helpers shared by the language crates (error search, node locations) | SQLite, MCP |
-| `mct-index` | SQLite schema and 36 migrations, the reindex algorithm, every query, manifests, file exclusion, the path catalog, duplicate detection, review decisions, the incident log, the clean-up and index comparison | any language grammar |
-| `mct-languages` | `build_registry` and `build_token_sources`: the one list of language parsers, used by the CLI, the server and `mct-eval` | SQLite, MCP |
-| `mct-mcp-server` | MCP server over stdio (`rmcp`): the 29 tools, their descriptions, prompts, the query cache, optional embeddings, the file watcher | — |
-| `mct-obsidian` | Generates the project vault from the index | — |
-| `mct-cli` | The commands ([CLI](/docs/cli)), the dashboard (`web`), agent configuration and the bundled skills | — |
+| Crate             | Responsibility                                                                                                                                                                                               | Does **not** know about  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| `mct-core`        | `LanguageParser` and `TokenSource` traits, the `SymbolRecord` / `SymbolRelation` / join-point model, `LanguageRegistry`                                                                                      | tree-sitter, SQLite, MCP |
+| `mct-tree-sitter` | tree-sitter helpers shared by the language crates (error search, node locations)                                                                                                                             | SQLite, MCP              |
+| `mct-index`       | SQLite schema and 36 migrations, the reindex algorithm, every query, manifests, file exclusion, the path catalog, duplicate detection, review decisions, the incident log, the clean-up and index comparison | any language grammar     |
+| `mct-languages`   | `build_registry` and `build_token_sources`: the one list of language parsers, used by the CLI, the server and `mct-eval`                                                                                     | SQLite, MCP              |
+| `mct-mcp-server`  | MCP server over stdio (`rmcp`): the 29 tools, their descriptions, prompts, the query cache, optional embeddings, the file watcher                                                                            | —                        |
+| `mct-obsidian`    | Generates the project vault from the index                                                                                                                                                                   | —                        |
+| `mct-cli`         | The commands ([CLI](/docs/cli)), the dashboard (`web`), agent configuration and the bundled skills                                                                                                           | —                        |
 
 Two more crates are internal and never published: `mct-corpus` (test harness shared by every language crate's corpus tests) and `mct-eval` (accuracy, latency and token-cost evaluation of the MCP tools against a checked-in baseline).
 
@@ -54,26 +54,26 @@ Two more crates are internal and never published: `mct-corpus` (test harness sha
 
 Every `mct-lang-*` crate implements `LanguageParser` on top of a tree-sitter grammar. There are 18 languages.
 
-| Language (id) | Crate | Extensions | Status |
-| --- | --- | --- | --- |
-| Rust (`rust`) | `mct-lang-rust` | `rs` | Full symbols and relations; HTTP routes; external std calls; renamed crates from `Cargo.toml`. |
-| Python (`python`) | `mct-lang-python` | `py`, `pyi` | Full symbols and relations; framework patterns (Django, Flask). |
-| JavaScript and TypeScript (`javascript_typescript`) | `mct-lang-js-ts` | `js`, `jsx`, `mjs`, `cjs`, `ts`, `mts`, `cts`, `tsx`, `astro`, `vue` | JS, TS, TSX, plus the code inside `.astro` and `.vue` files. Path aliases from `tsconfig.json`. |
-| Java (`java`) | `mct-lang-java` | `java` | Full symbols and relations. |
-| Kotlin (`kotlin`) | `mct-lang-kotlin` | `kt`, `kts` | Full symbols and relations. |
-| C# (`csharp`) | `mct-lang-csharp` | `cs` | Full symbols and relations. XAML code-behind links. |
-| C++ (`cpp`) | `mct-lang-cpp` | `cpp`, `cc`, `cxx`, `hpp`, `hh`, `h` | Full symbols and relations; include directories. |
-| Go (`go`) | `mct-lang-go` | `go` | Full symbols and relations. |
-| PHP (`php`) | `mct-lang-php` | `php` | Classes, interfaces, traits, enums, methods; inheritance, trait use, `require` and `use` imports. Laravel listeners. |
-| Lua (`lua`) | `mct-lang-lua` | `lua` | Full symbols and relations. OpenResty module tables. |
-| GDScript (`gdscript`) | `mct-lang-gdscript` | `gd`, `godot`, `tscn`, `tres` | Godot scripts, scenes and resources; autoloads and editor plugins from `project.godot`. |
-| Bash (`bash`) | `mct-lang-bash` | `sh`, `bash` | Functions, top-level variables, calls, `source` imports. |
-| PowerShell (`powershell`) | `mct-lang-powershell` | `ps1`, `psm1` | Functions, top-level variables, calls, dot-source and `Import-Module`. No classes. |
-| HTML (`html`) | `mct-lang-html` | `html`, `htm` | Elements with an `id`; `id` and `class` references toward CSS; `link` and `script` imports. |
-| CSS (`css`) | `mct-lang-css` | `css` | Selector rules, `@import`. Bootstrap and Tailwind class handling. |
-| XML (`xml`) | `mct-lang-xml` | `xml` | Structure only: elements with `id`, `name` or `Name`. No relations. |
-| XAML (`xaml`) | `mct-lang-xaml` | `xaml` | `x:Name` elements; event handlers linked to the C# code-behind. |
-| Markdown (`markdown`) | `mct-lang-md` | `md` | Notes and headings as symbols; frontmatter; wikilinks, embeds and tags as relations; prose literals for exact-phrase search. |
+| Language (id)                                       | Crate                 | Extensions                                                           | Status                                                                                                                       |
+| --------------------------------------------------- | --------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Rust (`rust`)                                       | `mct-lang-rust`       | `rs`                                                                 | Full symbols and relations; HTTP routes; external std calls; renamed crates from `Cargo.toml`.                               |
+| Python (`python`)                                   | `mct-lang-python`     | `py`, `pyi`                                                          | Full symbols and relations; framework patterns (Django, Flask).                                                              |
+| JavaScript and TypeScript (`javascript_typescript`) | `mct-lang-js-ts`      | `js`, `jsx`, `mjs`, `cjs`, `ts`, `mts`, `cts`, `tsx`, `astro`, `vue` | JS, TS, TSX, plus the code inside `.astro` and `.vue` files. Path aliases from `tsconfig.json`.                              |
+| Java (`java`)                                       | `mct-lang-java`       | `java`                                                               | Full symbols and relations.                                                                                                  |
+| Kotlin (`kotlin`)                                   | `mct-lang-kotlin`     | `kt`, `kts`                                                          | Full symbols and relations.                                                                                                  |
+| C# (`csharp`)                                       | `mct-lang-csharp`     | `cs`                                                                 | Full symbols and relations. XAML code-behind links.                                                                          |
+| C++ (`cpp`)                                         | `mct-lang-cpp`        | `cpp`, `cc`, `cxx`, `hpp`, `hh`, `h`                                 | Full symbols and relations; include directories.                                                                             |
+| Go (`go`)                                           | `mct-lang-go`         | `go`                                                                 | Full symbols and relations.                                                                                                  |
+| PHP (`php`)                                         | `mct-lang-php`        | `php`                                                                | Classes, interfaces, traits, enums, methods; inheritance, trait use, `require` and `use` imports. Laravel listeners.         |
+| Lua (`lua`)                                         | `mct-lang-lua`        | `lua`                                                                | Full symbols and relations. OpenResty module tables.                                                                         |
+| GDScript (`gdscript`)                               | `mct-lang-gdscript`   | `gd`, `godot`, `tscn`, `tres`                                        | Godot scripts, scenes and resources; autoloads and editor plugins from `project.godot`.                                      |
+| Bash (`bash`)                                       | `mct-lang-bash`       | `sh`, `bash`                                                         | Functions, top-level variables, calls, `source` imports.                                                                     |
+| PowerShell (`powershell`)                           | `mct-lang-powershell` | `ps1`, `psm1`                                                        | Functions, top-level variables, calls, dot-source and `Import-Module`. No classes.                                           |
+| HTML (`html`)                                       | `mct-lang-html`       | `html`, `htm`                                                        | Elements with an `id`; `id` and `class` references toward CSS; `link` and `script` imports.                                  |
+| CSS (`css`)                                         | `mct-lang-css`        | `css`                                                                | Selector rules, `@import`. Bootstrap and Tailwind class handling.                                                            |
+| XML (`xml`)                                         | `mct-lang-xml`        | `xml`                                                                | Structure only: elements with `id`, `name` or `Name`. No relations.                                                          |
+| XAML (`xaml`)                                       | `mct-lang-xaml`       | `xaml`                                                               | `x:Name` elements; event handlers linked to the C# code-behind.                                                              |
+| Markdown (`markdown`)                               | `mct-lang-md`         | `md`                                                                 | Notes and headings as symbols; frontmatter; wikilinks, embeds and tags as relations; prose literals for exact-phrase search. |
 
 Per-language status, feature by feature, is in the [parser checklists](/docs/checklists). Known gaps are listed in [Known limitations](/docs/limitations).
 
@@ -115,14 +115,14 @@ Dependencies are declared in two places:
 - **Root `Cargo.toml`, `[workspace.dependencies]`:** every internal `mct-*` crate, plus the libraries shared by several crates (`tree-sitter`, `thiserror`). A crate uses them with `name.workspace = true`, so their version is set once.
 - **Each crate's own `Cargo.toml`:** the libraries only that crate needs, with version requirements; `Cargo.lock` pins the resolved versions.
 
-| Crate | Main libraries | What for |
-| --- | --- | --- |
-| `mct-core` | `thiserror` | error types |
-| `mct-tree-sitter` | `tree-sitter` | shared syntax-tree helpers |
-| `mct-lang-*` | `tree-sitter` + its own grammar (`tree-sitter-rust`, `tree-sitter-python`…) | parsing one language |
-| `mct-index` | `rusqlite` (bundled SQLite), `rusqlite_migration`, `git2`, `globset`, `walkdir`, `serde_json`, `toml` | database, migrations, file hashes, exclusions, walking the project, reading manifests, Git diffs |
-| `mct-mcp-server` | `rmcp`, `tokio`, `clap`, `notify` + `notify-debouncer-full`, `schemars`, `serde`, `tracing`; `fastembed` (optional, `semantic` feature) | MCP protocol, async runtime, flags, file watcher, tool schemas, logs; embeddings for the semantic search |
-| `mct-cli` | `clap`, `serde_json`, `anyhow`, `tokio`, `git2`, `form_urlencoded`, `getrandom` and `mct-obsidian` | commands, dashboard, configuration and vault |
+| Crate             | Main libraries                                                                                                                          | What for                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `mct-core`        | `thiserror`                                                                                                                             | error types                                                                                              |
+| `mct-tree-sitter` | `tree-sitter`                                                                                                                           | shared syntax-tree helpers                                                                               |
+| `mct-lang-*`      | `tree-sitter` + its own grammar (`tree-sitter-rust`, `tree-sitter-python`…)                                                             | parsing one language                                                                                     |
+| `mct-index`       | `rusqlite` (bundled SQLite), `rusqlite_migration`, `git2`, `globset`, `walkdir`, `serde_json`, `toml`                                   | database, migrations, file hashes, exclusions, walking the project, reading manifests, Git diffs         |
+| `mct-mcp-server`  | `rmcp`, `tokio`, `clap`, `notify` + `notify-debouncer-full`, `schemars`, `serde`, `tracing`; `fastembed` (optional, `semantic` feature) | MCP protocol, async runtime, flags, file watcher, tool schemas, logs; embeddings for the semantic search |
+| `mct-cli`         | `clap`, `serde_json`, `anyhow`, `tokio`, `git2`, `form_urlencoded`, `getrandom` and `mct-obsidian`                                      | commands, dashboard, configuration and vault                                                             |
 
 `fastembed` is only built with the `semantic` feature (`cargo install --path crates/mct-mcp-server --features semantic`). Without it, `hybrid_search_like` searches by words only, and quoted exact-phrase searches still work. See [Semantic search](/docs/options#semantic-search).
 
@@ -130,12 +130,12 @@ Dependencies are declared in two places:
 
 ### Code that understands your project's libraries
 
-| What | Where |
-| --- | --- |
+| What                                                                                                                     | Where                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | Reading manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, `go.mod`, `composer.json`, `*.csproj`, `*.rockspec`…) | `crates/mct-index/src/manifests.rs` (dispatch) and `manifests/<ecosystem>.rs` (one parser per format), called from `indexer.rs` |
-| Where detected dependencies are stored | the [`dependencies`](/docs/schema#dependencies) table |
-| Marking a call as going into a library (`RelationTarget`) | defined in `crates/mct-core/src/symbol.rs`, set by each `mct-lang-*` parser |
-| Framework patterns (React, Django, Laravel…) | inside the parser of that framework's language; focused tests in `crates/mct-lang-<language>/src/libraries/<name>/` |
+| Where detected dependencies are stored                                                                                   | the [`dependencies`](/docs/schema#dependencies) table                                                                           |
+| Marking a call as going into a library (`RelationTarget`)                                                                | defined in `crates/mct-core/src/symbol.rs`, set by each `mct-lang-*` parser                                                     |
+| Framework patterns (React, Django, Laravel…)                                                                             | inside the parser of that framework's language; focused tests in `crates/mct-lang-<language>/src/libraries/<name>/`             |
 
 How to extend each one: [Adding library support](/docs/libraries#adding).
 
