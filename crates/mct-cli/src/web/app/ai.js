@@ -275,7 +275,11 @@ export function symbolBrief(s, data, kind, only) {
       "A local code index (mct) found no reference to this symbol by name anywhere in the indexed project.",
       "That misses dynamic, reflective and outside uses, so it must be checked before anything is deleted.",
     ],
-    information: [...symbolLines, data.dead && `- Dead-code candidate: key ${data.dead.key}`, data.dead?.state && reviewLine(data.dead)],
+    information: [
+      ...symbolLines,
+      data.dead && `- Dead-code candidate: key ${data.dead.key}`,
+      data.dead?.state && reviewLine(data.dead),
+    ],
     files: [`- ${where} — the candidate`],
     code,
     validations: DEAD_VALIDATIONS,

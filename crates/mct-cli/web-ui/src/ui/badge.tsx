@@ -40,4 +40,5 @@ const STATE_TONES: Record<string, Tone> = {
   "needs-reevaluation": "warning",
   "resolved-but-detected": "info",
 };
-export const stateTone = (state: string): Tone => STATE_TONES[state] ?? "neutral";
+export const stateTone = (state: string): Tone =>
+  STATE_TONES[state] ?? "neutral";

@@ -10,16 +10,23 @@ export function useMedia(query: string): boolean {
     },
     [query],
   );
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+  );
 }
 
 /** The dashboard's theme attribute, which the shell changes in place. */
 export function useTheme(): "light" | "dark" {
-  const read = (): "light" | "dark" => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  const read = (): "light" | "dark" =>
+    document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   const [theme, setTheme] = useState(read);
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(read()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
     return () => observer.disconnect();
   }, []);
   return theme;
@@ -50,7 +57,11 @@ export function useSource(
       (data) => live && setState({ status: "ready", data }),
       (error: Error) => {
         if (!live || error?.name === "AbortError") return;
-        setState({ status: "failed", message: error.message, retry: () => setAttempt((n) => n + 1) });
+        setState({
+          status: "failed",
+          message: error.message,
+          retry: () => setAttempt((n) => n + 1),
+        });
       },
     );
     return () => {

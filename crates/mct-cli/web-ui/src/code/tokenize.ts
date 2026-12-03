@@ -7,14 +7,26 @@ function var class extends implements interface new import export from default d
 package namespace using void int bool true false null None True False nil undefined this typeof instanceof switch case break continue do where type readonly abstract override
 echo fi then done esac local select begin end module require`.split(/\s+/),
 );
-const HASH_LANGS = new Set(["python", "bash", "powershell", "ruby", "yaml", "toml", "markdown"]);
+const HASH_LANGS = new Set([
+  "python",
+  "bash",
+  "powershell",
+  "ruby",
+  "yaml",
+  "toml",
+  "markdown",
+]);
 const DASH_LANGS = new Set(["lua", "sql"]);
 
 /** A run of text and its token class ("" for plain text). */
 export type Token = [className: string, text: string];
 
 /** Tokenizes one line; `state.block` carries a block comment across lines. */
-export function tokenize(line: string, language: string, state: { block: boolean }): Token[] {
+export function tokenize(
+  line: string,
+  language: string,
+  state: { block: boolean },
+): Token[] {
   const out: Token[] = [];
   const hash = HASH_LANGS.has(language);
   const dash = DASH_LANGS.has(language);
@@ -46,7 +58,11 @@ export function tokenize(line: string, language: string, state: { block: boolean
       state.block = true;
       continue;
     }
-    if ((hash && line[i] === "#") || (dash && rest.startsWith("--")) || (!hash && !dash && rest.startsWith("//"))) {
+    if (
+      (hash && line[i] === "#") ||
+      (dash && rest.startsWith("--")) ||
+      (!hash && !dash && rest.startsWith("//"))
+    ) {
       span("tk-c", rest);
       break;
     }
@@ -68,7 +84,8 @@ export function tokenize(line: string, language: string, state: { block: boolean
     if (word) {
       const text = word[0];
       if (KEYWORDS.has(text)) span("tk-k", text);
-      else if (rest[text.length] === "(" || rest[text.length] === "!") span("tk-f", text);
+      else if (rest[text.length] === "(" || rest[text.length] === "!")
+        span("tk-f", text);
       else if (/^[A-Z]/.test(text) && /[a-z]/.test(text)) span("tk-t", text);
       else plain += text;
       i += text.length;
