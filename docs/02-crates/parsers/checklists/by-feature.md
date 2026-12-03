@@ -1508,19 +1508,19 @@ Done 9 · Partial 4 · Not done 0 · Not verified 3 · Not applicable 5
 - [x] Rust: `get_indexing_status` reports `serde 1.0.0` from `Cargo.toml`
 - [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and `Pipfile` counted; `setup.py`/`setup.cfg` are not read
 - [x] JS/TS: `package.json` counted
-- [ ] Java: `pom.xml` not counted
-- [ ] Kotlin: `build.gradle.kts` is not reported as a dependency manifest
+- [x] Java: Status lists Maven POMs, Groovy Gradle scripts and version catalogs.
+- [x] Kotlin: Status lists Kotlin Gradle scripts. Shared catalogs appear under Java.
 - [x] C#: `.csproj` `PackageReference` counted (attribute or `<Version>` element); `Directory.Packages.props` and `packages.config` are not read
-- [ ] C++: `CMakeLists.txt` is not reported as a dependency manifest
+- [x] C++: Status lists vcpkg and Conan dependencies.
 - [x] Go: `go.mod` counted
 - [x] PHP: `composer.json` `require` and `require-dev` counted
 - [x] Lua: `.rockspec` `dependencies` counted; the `lua` interpreter entry is skipped
 - [x] GDScript: `get_indexing_status` lists the editor plugins `project.godot` enables. Godot declares no package versions.
 - — Bash: Bash scripts have no package manifest
 - [ ] PowerShell: `.psd1` module manifest is not reported by status
-- [ ] C: C has no manifest the index reads
-- [ ] Objective-C: no manifest the index reads (CocoaPods, Swift Package Manager)
-- [ ] Swift: no manifest the index reads (`Package.swift`, CocoaPods)
+- [~] C: vcpkg and Conan dependencies appear under C++.
+- [~] Objective-C: CocoaPods and Carthage dependencies appear under Swift.
+- [x] Swift: Status lists SwiftPM, CocoaPods and Carthage dependencies.
 - — HTML: HTML is markup; it has no declared dependencies
 - — CSS: CSS is markup; it has no declared dependencies
 - — XML: XML is markup; it has no declared dependencies
@@ -1529,7 +1529,7 @@ Done 9 · Partial 4 · Not done 0 · Not verified 3 · Not applicable 5
 
 *Done when:* `get_indexing_status` reads the language's manifest.
 
-Done 8 · Partial 0 · Not done 7 · Not verified 0 · Not applicable 6
+Done 12 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 6
 
 ## Markup and style features
 

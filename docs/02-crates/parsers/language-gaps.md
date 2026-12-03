@@ -14,10 +14,10 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | Rust | Registered; symbols and relations | `Cargo.toml` declarations | Some import forms are not covered; target-specific Cargo dependency tables are skipped. |
 | Python | Registered; symbols and relations | `requirements.txt`, `pyproject.toml`, `Pipfile`; Django and Flask source fixtures | `setup.py` and `setup.cfg` are not read; framework fixtures test the generic parser. |
 | JavaScript / TypeScript | Registered; symbols, imports, exports and JSX references | `package.json` four dependency sections; React source fixtures | Generic JSX references are not framework-specific render resolution; some imports are unresolved. |
-| Java | Registered; symbols and relations | No Maven or Gradle manifest reader | Some constructor calls and method references are not emitted. |
-| Kotlin | Registered; symbols and relations | No Gradle manifest reader | Companion objects are no symbol of their own, and some call forms are not emitted. |
+| Java | Registered; symbols and relations | Maven `pom.xml` (`groupId:artifactId`, versions from `<properties>`); Gradle `build.gradle` and `*.versions.toml` catalogs | Some constructor calls and method references are not emitted. |
+| Kotlin | Registered; symbols and relations | Gradle `build.gradle.kts` literal coordinates (recorded under Kotlin) and `*.versions.toml` catalogs (recorded under Java) | Companion objects are no symbol of their own, and some call forms are not emitted. |
 | C# | Registered; symbols and relations | `.csproj` `PackageReference` items (version from the attribute or a `<Version>` element); `Directory.Packages.props`, `packages.config` and other project files such as `.fsproj` are not read | Base-type classification is heuristic. |
-| C++ | Registered; symbols and relations | No CMake, vcpkg or Conan manifest reader | Include-path resolution is limited; some valid syntax can be rejected. |
+| C++ | Registered; symbols and relations | `vcpkg.json` ports and `conanfile.txt` references; CMake and `conanfile.py` are not read | Include-path resolution is limited; some valid syntax can be rejected. |
 | Go | Registered; symbols and imports | `go.mod` require entries | Implicit interface implementations are not indexed. |
 | PHP | Registered; symbols and relations | `composer.json` `require` and `require-dev` packages (`vendor/name`); platform entries (`php`, `ext-*`, `lib-*`, `composer-plugin-api`) are skipped and `composer.lock` is not read | Some imports and computed includes are not resolved. |
 | Lua | Registered; symbols, relations and duplicate analysis | `*.rockspec` declarations (scope, constraints, platform tables, module maps) with installed and pinned state read from project-local trees and `luarocks.lock`, through `get_indexing_status` and `get_dependency_graph` | Module files whose name differs from their module (custom `package.path` templates) are not linked; `dofile`/`loadfile` stay unresolved; the version LuaRocks would select at run time is not predicted. See section 5. |
@@ -31,7 +31,7 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | Markdown | Registered; notes, headings, references, aliases and prose literals | No package manifest applicable | Table and escape fixes are local changes; unchanged files require forced reindexing to pick them up. |
 
 Manifest dispatch is implemented in `crates/mct-index/src/manifests.rs` and its
-private format modules, including Lua on this unreleased branch. `cargo test -p mct-index --test manifests --quiet`
+private format modules, including LuaRocks, Maven, Gradle, vcpkg, Conan, SwiftPM, CocoaPods and Carthage. `cargo test -p mct-index --test manifests --quiet`
 passed all five integration tests on 2026-10-30. The LuaRocks analysis also reads
 project-local installed and pinned metadata, subject to the limits in section 5;
 it does not install packages or index installed third-party source. Framework directories under `src/libraries/` contain tests, not
@@ -236,15 +236,15 @@ Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 | Rust | ⚠️ | ✅ | ✅ module path (`crate::billing::Invoice`) | ✅ | ✅ `Cargo.toml` | ❌ |
 | Python | ⚠️ | ✅ | ✅ dotted module path (`shop.models.Order`) | ✅ | ✅ `requirements.txt`, `pyproject.toml`, `Pipfile` | ⚠️ Django, Flask and other libraries (tests only) |
 | JavaScript / TypeScript | ⚠️ | ✅ | — (a module is its file; imports bind names) | ✅ | ✅ `package.json` | ⚠️ React, Vue, Angular, jQuery (tests only) |
-| Java | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
-| Kotlin | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
+| Java | ⚠️ | ✅ | ✅ package-qualified | ✅ | ✅ `pom.xml`, `build.gradle`, `*.versions.toml` | ❌ |
+| Kotlin | ⚠️ | ✅ | ✅ package-qualified | ✅ | ⚠️ `build.gradle.kts` (literal coordinates only) | ❌ |
 | C# | ⚠️ | ✅ | ✅ namespace-qualified | ✅ | ✅ `*.csproj` | ❌ |
-| C | ⚠️ | ✅ | — (no namespaces) | ✅ | ❌ | ❌ |
-| C++ | ⚠️ | ✅ | ✅ namespace-qualified (`a::b::C`) | ✅ | ❌ | ❌ |
+| C | ⚠️ | ✅ | — (no namespaces) | ✅ | ✅ `vcpkg.json`, `conanfile.txt` (recorded under C++) | ❌ |
+| C++ | ⚠️ | ✅ | ✅ namespace-qualified (`a::b::C`) | ✅ | ✅ `vcpkg.json`, `conanfile.txt` | ❌ |
 | Go | ⚠️ | ✅ | ✅ package-qualified (`billing.Invoice`) | ✅ | ✅ `go.mod` | ❌ |
 | PHP | ⚠️ | ✅ | ✅ | ✅ | ✅ `composer.json` | ⚠️ Laravel (tests only) |
-| Objective-C | ⚠️ | ✅ (`@"…"` too) | — (no namespaces) | ✅ | ❌ | ❌ |
-| Swift | ⚠️ | ✅ | ✅ type-qualified (`Invoice.Line`) | ✅ | ❌ | ❌ |
+| Objective-C | ⚠️ | ✅ (`@"…"` too) | — (no namespaces) | ✅ | ⚠️ `Podfile`, `Cartfile` (recorded under Swift) | ❌ |
+| Swift | ⚠️ | ✅ | ✅ type-qualified (`Invoice.Line`) | ✅ | ⚠️ `Package.swift` (literal `.package` calls), `Podfile`, `Cartfile` | ❌ |
 | Lua | ⚠️ | ✅ | — (no namespaces; a module is a returned table) | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
 | GDScript | ⚠️ | ✅ | ✅ | ✅ | ✅ `project.godot` (editor plugins) | — |
 | Bash | ⚠️ | ✅ | — (no namespaces) | ✅ | — | ❌ |
@@ -295,13 +295,13 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - `this(...)`, `super(...)` and method references such as `Money::plus` produce no `Calls` relation. No issue filed yet.
 - `static final` fields are `Constant`s. A method's locals (declarations, enhanced `for`, `catch`, try-with-resources) are `Variable`s parented to it; Java has no top-level variable.
 - Package wildcard imports (`import a.b.*`) record nothing.
-- No manifest detection (`pom.xml`, Gradle) and no framework module. A token source exists.
+- Manifest detection reads Maven `pom.xml` (project and profile dependencies, including managed dependencies, named `groupId:artifactId`; a `${name}` version resolves only from the same POM. Plugin dependencies, the parent and exclusions are skipped), Gradle `build.gradle` and `*.versions.toml` version catalogs (`crates/mct-index/src/manifests/maven.rs`, `gradle.rs`). A build script is read for the coordinates it writes as strings or named arguments inside `dependencies` blocks. Interpolated version text is preserved. Catalog aliases, project references and file dependencies are skipped. No framework module. A token source exists.
 
 ### Kotlin
 - `typealias` is a `TypeAlias`, `enum class` an `Enum` (entries are `Field`s), top-level `const val` a `Constant` and other top-level `val`/`var` `Variable`s. A companion object's members are members of the enclosing class; the companion itself is no symbol.
 - Infix and operator expressions do not produce `Calls` relations (see `tests/corpus.rs::documented_limits_of_the_parser`).
 - Imports: top-level function imports and wildcard imports record nothing. Resolution assumes the file is named after the type (`Type.kt`).
-- No manifest detection (`build.gradle.kts`) and no framework module. A token source exists.
+- Manifest detection reads `build.gradle.kts` the same way as a Groovy build script, literal coordinates only (see Java). A version catalog is recorded under Java, because it serves both. No framework module. A token source exists.
 
 ### C#
 - The `Implements` heuristic treats the first base type as `Extends` and the rest as `Implements`. C# syntax does not distinguish them. This is an accepted limitation.
@@ -313,7 +313,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - Some valid C++ is rejected by tree-sitter-cpp. See issue #82 (open).
 - Angle-bracket `#include` never resolves to a repository file. Includes that rely on `-I` paths do not resolve either.
 - A header declaration (`.h`) and its definition (`.cpp`) stay two symbols, matched by name and parent. This is by design.
-- No manifest detection (CMake, vcpkg, Conan) and no framework module. A token source exists.
+- Manifest detection reads `vcpkg.json` (top-level `dependencies`; an `overrides` pin takes precedence over a `version>=` minimum) and `conanfile.txt` (`[requires]`, `[tool_requires]`, `[build_requires]`, `[test_requires]`), both recorded under C++ and serving C too (`crates/mct-index/src/manifests/cpp.rs`). CMake (`find_package`, `FetchContent`) and `conanfile.py` are code and are not read. No framework module. A token source exists.
 
 ### Go
 - No `Implements` relation. Go interfaces are implicit, and `find_implementations` is deferred (`internal/checklist.md`, open decision #3).
@@ -378,7 +378,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 ## 6. Cross-cutting gaps
 
 - **Duplicate analysis** works only for Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift, PHP, Bash, PowerShell and GDScript (`crates/mct-languages/src/lib.rs`, `build_token_sources`).
-- **Dependency manifests** cover 8 ecosystems (`manifest_language` in `crates/mct-index/src/manifests.rs`): Cargo, npm (`package.json`), pip (`requirements.txt`, `pyproject.toml`, `Pipfile`), Go modules, LuaRocks (`*.rockspec`), Composer (`composer.json`), NuGet `PackageReference` items in `*.csproj`, and Godot editor plugins (`project.godot`). The persisted `dependencies` table holds name and version for every ecosystem and is what the CLI and web read; LuaRocks detail lives in `rockspec_items` and is exposed only through the MCP tools `get_indexing_status` and `get_dependency_graph` (the CLI and web were deliberately not changed). There is no detection for Maven/Gradle, CMake/vcpkg/Conan, NuGet files other than `.csproj` (`Directory.Packages.props`, `packages.config`), or `composer.lock`.
+- **Dependency manifests** cover 15 ecosystems (`manifest_language` in `crates/mct-index/src/manifests.rs`): Cargo, npm (`package.json`), pip (`requirements.txt`, `pyproject.toml`, `Pipfile`), Go modules, LuaRocks (`*.rockspec`), Composer (`composer.json`), NuGet `PackageReference` items in `*.csproj`, Godot editor plugins (`project.godot`), Maven (`pom.xml`), Gradle (`build.gradle`, `build.gradle.kts`, `*.versions.toml`), vcpkg (`vcpkg.json`), Conan (`conanfile.txt`), Swift Package Manager (`Package.swift`), CocoaPods (`Podfile`) and Carthage (`Cartfile`, `Cartfile.private`). The persisted `dependencies` table holds name and version for every ecosystem and is what the CLI and web read; LuaRocks detail lives in `rockspec_items` and is exposed only through the MCP tools `get_indexing_status` and `get_dependency_graph` (the CLI and web were deliberately not changed). There is no detection for CMake, `conanfile.py`, NuGet files other than `.csproj` (`Directory.Packages.props`, `packages.config`), or `composer.lock`.
 - **Framework modules** under `src/libraries/` (Django, Flask, React, Bootstrap, Tailwind) are test modules only. Production extraction goes through the shared parser. The JS/TS parser reads Vue single-file components (`.vue`, partial; see the [CONTRIBUTING framework table](../../../CONTRIBUTING.md#frameworklibrary-coverage-beyond-the-language-table)). Svelte is not supported (issue #51).
 - **`CallableSpan` (`callables` in `TokenizedFile`)** is defined in `mct-core` and filled by the shared `mct_tree_sitter::tokenize_source` (`crates/mct-tree-sitter/src/tokens.rs`), which the Rust and Python token sources use; the Lua token source calls `tokenize_tree` directly so it can add the callables that `tokenize_source` cannot name (`M.f = function() end`). The other 14 crates have no token source.
 - **Symbol kinds `Asset`, `ModelNode`, `Material`, `Animation` and `Finding`** exist in `mct-core`. No code-language crate emits them. `Asset` is emitted by `crates/mct-index/src/indexer.rs`, and the names also appear in `mct-corpus` and `crates/mct-index/tests/assets.rs`.

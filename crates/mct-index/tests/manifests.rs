@@ -225,6 +225,97 @@ fn editing_a_manifest_updates_dependencies_on_reindex() {
     );
 }
 
+#[test]
+fn jvm_native_and_apple_manifests_appear_in_status_under_their_language() {
+    let dir = tempdir();
+    let files = [
+        (
+            "pom.xml",
+            "<m:project xmlns:m=\"http://maven.apache.org/POM/4.0.0\"><m:dependencies><m:dependency ><m:groupId>org.slf4j</m:groupId><m:artifactId>slf4j-api</m:artifactId><m:version>2.0.13</m:version></m:dependency></m:dependencies></m:project>",
+        ),
+        (
+            "build.gradle",
+            "dependencies { implementation 'com.google.guava:guava:33.2.1-jre' }\n",
+        ),
+        (
+            "app/build.gradle.kts",
+            "dependencies {\n    implementation(\n        name = \"ktor-server-core\",\n        version = \"2.3.12\",\n        group = \"io.ktor\",\n    )\n}\n",
+        ),
+        (
+            "gradle/libs.versions.toml",
+            "[libraries]\nokio = \"com.squareup.okio:okio:3.9.0\"\n",
+        ),
+        ("vcpkg.json", r#"{"dependencies": [{"name": "fmt", "version>=": "11.1.0"}], "overrides": [{"name": "fmt", "version": "11.0.2"}]}"#),
+        ("conanfile.txt", "[requires]\nzlib/1.3.1\n"),
+        (
+            "Package.swift",
+            "// .package(url: \"https://example.com/ignored.git\", from: \"1.0.0\")\nlet package = Package(dependencies: [.package (url: \"https://github.com/apple/swift-nio.git\", from: \"2.65.0\")])\n",
+        ),
+        ("Podfile", "pod 'Alamofire', '>= 5.9, < 6.0'\n"),
+        ("Cartfile", "github \"ReactiveX/RxSwift\" \"release#6.7\" # pinned\n"),
+    ];
+    for (path, contents) in files {
+        let path = dir.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+
+    let mut index = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+    index.reindex(&empty_registry(), false).unwrap();
+
+    let found: Vec<(String, String, String, Option<String>)> = index
+        .status()
+        .unwrap()
+        .dependencies
+        .into_iter()
+        .flat_map(|m| {
+            m.dependencies.into_iter().map(move |d| {
+                (
+                    m.manifest_path.clone(),
+                    m.language.clone(),
+                    d.name,
+                    d.version,
+                )
+            })
+        })
+        .collect();
+    let expected = [
+        ("Cartfile", "swift", "ReactiveX/RxSwift", "release#6.7"),
+        ("Package.swift", "swift", "swift-nio", "from 2.65.0"),
+        ("Podfile", "swift", "Alamofire", ">= 5.9, < 6.0"),
+        (
+            "app/build.gradle.kts",
+            "kotlin",
+            "io.ktor:ktor-server-core",
+            "2.3.12",
+        ),
+        (
+            "build.gradle",
+            "java",
+            "com.google.guava:guava",
+            "33.2.1-jre",
+        ),
+        ("conanfile.txt", "cpp", "zlib", "1.3.1"),
+        (
+            "gradle/libs.versions.toml",
+            "java",
+            "com.squareup.okio:okio",
+            "3.9.0",
+        ),
+        ("pom.xml", "java", "org.slf4j:slf4j-api", "2.0.13"),
+        ("vcpkg.json", "cpp", "fmt", "11.0.2"),
+    ]
+    .map(|(path, language, name, version)| {
+        (
+            path.to_string(),
+            language.to_string(),
+            name.to_string(),
+            Some(version.to_string()),
+        )
+    });
+    assert_eq!(found, expected);
+}
+
 /// A fresh temp directory, canonicalized so it matches what `Index::open_in_memory`
 /// stores as `root` after its own canonicalization.
 fn tempdir() -> std::path::PathBuf {

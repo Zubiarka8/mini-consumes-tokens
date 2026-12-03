@@ -18,17 +18,20 @@ Marks:
 
 *Done when:* The manifest is read and the package is stored in `dependencies` with its version as written.
 
-Done 7 · Partial 0 · Not done 3 · Not verified 0 · Not applicable 7
+Done 11 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 7
 
 - [x] JS/TS: `package.json`: all four dependency sections (test: `package_json_reads_all_four_dependency_sections`)
 - [x] Python: `requirements.txt`, `pyproject.toml` (PEP 621 dependencies and extras, PEP 735 groups, Poetry) and Pipenv `Pipfile` (tests: `pyproject_toml_reads_pep_621_dependencies_extras_and_groups`, `pyproject_toml_reads_poetry_tables_and_skips_python`, `pipfile_reads_packages_and_dev_packages`); `setup.py`/`setup.cfg` are not read
 - [x] Rust: `Cargo.toml`, one name kept once across sections (test covers it)
 - [x] Go: `go.mod`, block and single-line `require` (test: `go_mod_reads_block_and_single_line_require`)
 - [x] Lua: LuaRocks rockspec, `luarocks.lock` and tree manifest, analysed without running the rockspec
-- [ ] Java: no manifest reader (`pom.xml`, Gradle files are not read)
-- [ ] Kotlin: no manifest reader (Gradle files are not read)
+- [x] Java: Status lists Maven POMs, Groovy Gradle scripts and version catalogs.
+- [x] Kotlin: Status lists Kotlin Gradle scripts. Shared catalogs appear under Java.
 - [x] C#: `.csproj` `PackageReference`, version from the attribute or a `<Version>` element (tests: `csproj_reads_package_references_with_attribute_or_element_versions`, `csproj_package_references_appear_in_status_under_csharp`); `Directory.Packages.props` and `packages.config` are not read
-- [ ] C++: no manifest reader (CMake, Conan and vcpkg files are not read)
+- [x] C++: Status lists vcpkg and Conan dependencies.
+- [~] C: vcpkg and Conan dependencies appear under C++.
+- [x] Swift: Status lists SwiftPM, CocoaPods and Carthage dependencies.
+- [~] Objective-C: CocoaPods and Carthage dependencies appear under Swift.
 - [x] PHP: `composer.json` `require` and `require-dev` (test: `composer_json_reads_packages_and_skips_platform_requirements`)
 - — Bash: Bash scripts have no package manifest.
 - — PowerShell: PowerShell scripts have no package manifest.
