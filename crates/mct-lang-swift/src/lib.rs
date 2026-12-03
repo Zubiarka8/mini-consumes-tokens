@@ -19,6 +19,7 @@ use mct_core::{
     MAX_TRAVERSAL_DEPTH,
 };
 mod details;
+mod literals;
 mod locals;
 pub mod tokens;
 
@@ -61,6 +62,7 @@ impl LanguageParser for SwiftParser {
             0,
         );
         let mut parsed = walker.out.finish();
+        parsed.literals = literals::collect(root, &file.contents);
         // Swift has no namespace in source: a nested type or a member
         // answers to `Outer.Inner.member`.
         mct_core::add_qualified_aliases(&mut parsed, "");

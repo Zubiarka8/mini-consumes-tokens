@@ -26,9 +26,7 @@ pub(crate) fn collect(root: Node, source: &str) -> Vec<StringLiteral> {
     mct_tree_sitter::collect_literals(root, source, &GRAMMAR, |string| {
         (!is_field_tag(string)).then_some(StringStyle {
             raw: string.kind() == "raw_string_literal",
-            doubled_braces: false,
-            doubled_quotes: false,
-            shell_escapes: false,
+            ..StringStyle::default()
         })
     })
 }

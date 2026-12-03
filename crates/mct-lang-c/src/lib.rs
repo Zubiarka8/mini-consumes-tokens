@@ -23,6 +23,7 @@ use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseB
 use tree_sitter::{Language, Node};
 
 mod details;
+mod literals;
 mod locals;
 pub mod tokens;
 
@@ -70,7 +71,9 @@ pub fn parse_with(
         None,
     );
     walker.visit_children(root, Ctx::file(module), 0);
-    Ok(walker.out.finish())
+    let mut parsed = walker.out.finish();
+    parsed.literals = literals::collect(root, &file.contents);
+    Ok(parsed)
 }
 
 /// A hook for the constructs a C superset adds. Returns true when it handled

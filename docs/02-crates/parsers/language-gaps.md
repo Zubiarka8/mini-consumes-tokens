@@ -239,21 +239,23 @@ Rust, Java, Kotlin, C# and C++ also emit `overrides`, and JS/TS `renders`.
 | Java | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
 | Kotlin | ⚠️ | ✅ | ✅ package-qualified | ✅ | ❌ | ❌ |
 | C# | ⚠️ | ✅ | ✅ namespace-qualified | ✅ | ✅ `*.csproj` | ❌ |
-| C | ⚠️ | ❌ | — (no namespaces) | ✅ | ❌ | ❌ |
+| C | ⚠️ | ✅ | — (no namespaces) | ✅ | ❌ | ❌ |
 | C++ | ⚠️ | ✅ | ✅ namespace-qualified (`a::b::C`) | ✅ | ❌ | ❌ |
 | Go | ⚠️ | ✅ | ✅ package-qualified (`billing.Invoice`) | ✅ | ✅ `go.mod` | ❌ |
 | PHP | ⚠️ | ✅ | ✅ | ✅ | ✅ `composer.json` | ⚠️ Laravel (tests only) |
-| Objective-C | ⚠️ | ❌ | — (no namespaces) | ✅ | ❌ | ❌ |
-| Swift | ⚠️ | ❌ | ✅ type-qualified (`Invoice.Line`) | ✅ | ❌ | ❌ |
+| Objective-C | ⚠️ | ✅ (`@"…"` too) | — (no namespaces) | ✅ | ❌ | ❌ |
+| Swift | ⚠️ | ✅ | ✅ type-qualified (`Invoice.Line`) | ✅ | ❌ | ❌ |
 | Lua | ⚠️ | ✅ | — (no namespaces; a module is a returned table) | ✅ | ⚠️ `*.rockspec` (declared, installed, pinned; import origins via MCP) | ⚠️ OpenResty (tests only) |
 | GDScript | ⚠️ | ✅ | ✅ | ✅ | ✅ `project.godot` (editor plugins) | — |
 | Bash | ⚠️ | ✅ | — (no namespaces) | ✅ | — | ❌ |
 | PowerShell | ⚠️ | ✅ | — (a module scope is not written in source) | ✅ | — | ❌ |
-| HTML | ✅ | ❌ | ❌ | ❌ | — | — |
-| CSS | ⚠️ | ❌ | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
-| XML | — | ❌ | ❌ | ❌ | — | — |
-| XAML | ⚠️ | ❌ | ❌ | ❌ | — | — |
+| HTML | ✅ | ✅ element text, `title`/`alt`/`placeholder`/`aria-label` | ❌ | ❌ | — | — |
+| CSS | ⚠️ | ✅ `content` strings | ❌ | ❌ | — | ⚠️ Bootstrap, Tailwind (tests only) |
+| XML | — | ✅ element text, CDATA | ❌ | ❌ | — | — |
+| XAML | ⚠️ | ✅ element text, UI text attributes | ❌ | ❌ | — | — |
 | Markdown | ✅ | ✅ | ✅ | ❌ | — | — |
+
+A prose literal is human-readable text an agent can paste into an exact-phrase search (`search_literals`), kept by the shared filter in `mct-core/src/literal.rs`. In code it is a string literal: each fixed run between two interpolations. A Swift raw string (`#"…"#`) keeps its backslashes, and its delimiters are no text. In markup it is what a reader sees: each run of an element's own text (a child element ends it), with character references decoded. HTML adds quoted `title`, `alt`, `placeholder`, `aria-label`, `aria-description` and `label` values. Markup decoding handles numeric references and the named references `amp`, `lt`, `gt`, `quot`, `apos` and `nbsp`. XAML adds UI text attributes (`Text`, `Content`, `ToolTip`, `AutomationProperties.Name`, …) but not bindings (`{Binding …}`). XML adds CDATA sections, preserving their text verbatim before whitespace normalization. CSS has only `content: "…"` strings. Script and style bodies, ids, classes, URLs and other attributes are not text.
 
 A symbol alias is another name a declaration answers to. PHP records the namespace-qualified name (`\App\Models\User`), GDScript the file name of a `class_name` class, Markdown the `aliases:` of a note. Rust, Python, Java, Kotlin, C#, C++, Go and Swift record the qualified name ([ADR-055](../../01-architecture/adrs/055-qualified-name-aliases.md)): the enclosing namespaces (a package, a namespace, a Rust or Python module path from the file's place), then the enclosing types, joined by `.`. A method declared outside its type's body (a Go receiver, a Rust `impl`, a Swift extension) is qualified through its type. A declaration inside a function has none. `search_symbols` and `hybrid_search` rank the declarations that answer to a qualified query (`com.acme.Order`, `crate::billing::Invoice`, or a trailing part such as `models.Order`) first. The languages marked — have no namespace written in source.
 
