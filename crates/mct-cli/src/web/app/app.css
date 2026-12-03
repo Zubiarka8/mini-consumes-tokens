@@ -3626,6 +3626,15 @@ pre.md-code {
 .grid.top {
   align-items: start;
 }
+/* Settings is a form read top to bottom: one column at a readable width. */
+.settings-col {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 880px;
+}
+.settings-col select {
+  max-width: 320px;
+}
 
 /* ---------- Duplicados: repeated blocks inside functions (partial-blocks.js) ---------- */
 .pblocks {
