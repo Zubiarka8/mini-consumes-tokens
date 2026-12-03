@@ -2681,14 +2681,25 @@ fn write_symbol_details(
     Ok(())
 }
 
+/// The innermost symbol holding `line`. A local variable is never it while
+/// a function or method also holds the line: a literal in `x = "…"` belongs
+/// to the function, as one on any other line of its body does.
 fn enclosing_symbol(symbols: &[mct_core::SymbolRecord], line: u32) -> Option<u32> {
-    symbols
+    use mct_core::SymbolKind;
+    let holding: Vec<(usize, &mct_core::SymbolRecord)> = symbols
         .iter()
         .enumerate()
         .filter(|(_, s)| {
             let start = s.location.line;
             start <= line && line <= s.location.end_line.unwrap_or(start)
         })
+        .collect();
+    let in_callable = holding
+        .iter()
+        .any(|(_, s)| matches!(s.kind, SymbolKind::Function | SymbolKind::Method));
+    holding
+        .into_iter()
+        .filter(|(_, s)| !(in_callable && s.kind == SymbolKind::Variable))
         .min_by_key(|(i, s)| {
             (
                 std::cmp::Reverse(s.location.line),

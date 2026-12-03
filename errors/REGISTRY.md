@@ -1,5 +1,9 @@
 # Error registry
 
+## Observation on 2026-12-02 (`feat/symbol-kinds-gaps`)
+
+On branch `feat/symbol-kinds-gaps` (base `7f5720be`), the `mini-consumes-tokens` MCP server disconnected during the session and then failed to reconnect: Claude Code reported it as configured but not connected, and none of its tools were available. Work continued with Cargo tests and direct tree-sitter dumps. Cause not established. Next: reconnect the server and run `get_indexing_status`.
+
 ## Observation on 2026-11-30
 
 During a working session the project MCP server `mini-consumes-tokens` dropped: the client reported that it failed to connect, then disconnected it, and its tools left the session. The client gave no diagnostic text, so the cause is not established. This is the same class as the 2026-11-06 `Transport closed` observation; no new ID.

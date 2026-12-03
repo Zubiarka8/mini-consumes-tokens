@@ -111,13 +111,17 @@ fn members_hang_off_their_class_including_nested_and_template_ones() {
 }
 
 #[test]
-fn locals_are_not_symbols_even_when_they_look_like_prototypes() {
+fn locals_are_variables_even_when_they_look_like_prototypes() {
     let c = corpus();
-    // `std::shared_lock lock(mutex_);` parses like a function prototype.
-    assert!(c.symbols_named("lock").is_empty());
-    // `auto level = level_at(...)`, `Transaction tx(...)`, …
-    for local in ["level", "tx", "listener", "shipped", "movements"] {
-        assert!(c.symbols_named(local).is_empty(), "{local} is a local");
+    // `std::shared_lock lock(mutex_);` parses like a function prototype,
+    // `auto level = level_at(...)`, `Transaction tx(...)`, …: all are
+    // variables of their function, never functions.
+    assert!(c
+        .symbols_named("lock")
+        .iter()
+        .all(|(_, s)| s.kind == SymbolKind::Variable));
+    for local in ["lock", "level", "tx", "listener", "shipped", "movements"] {
+        c.assert_local(local);
     }
     // …but the calls in their initializers are kept.
     c.relation("service.cpp", "receive", RelationKind::Calls, "level_at");

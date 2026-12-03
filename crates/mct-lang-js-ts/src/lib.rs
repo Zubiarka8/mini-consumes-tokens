@@ -49,6 +49,7 @@ mod astro;
 mod convention_exports;
 mod libraries;
 mod literals;
+mod locals;
 mod nextjs;
 mod template;
 mod tokens;

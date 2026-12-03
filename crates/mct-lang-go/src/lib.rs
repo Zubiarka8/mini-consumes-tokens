@@ -23,6 +23,7 @@ use values::{declared_functions, is_shadowed, unwrap_element};
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod receivers;
 mod stdlib;
 mod tokens;
@@ -799,6 +800,15 @@ impl<'a> Walker<'a> {
             self.visit_children(params, id, package_name, depth + 1);
         }
         if let Some(body) = node.child_by_field_name("body") {
+            mct_tree_sitter::push_locals(
+                &mut self.symbols,
+                &mut self.next_id,
+                body,
+                self.source,
+                &locals::GRAMMAR,
+                id,
+                &locals::parameters(node, self.source),
+            );
             self.visit_children(body, id, package_name, depth + 1);
         }
         self.locals = outer_locals;

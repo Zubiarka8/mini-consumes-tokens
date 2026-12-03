@@ -1,0 +1,8 @@
+dead[2]{file,name}:
+  lib.sh,unused_helper
+  lib.sh,also_unused
+alive[4]{file,name}:
+  lib.sh,log
+  lib.sh,cleanup
+  lib.sh,current_version
+  lib.sh,on_signal

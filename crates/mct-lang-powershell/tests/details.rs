@@ -3,7 +3,8 @@
 //! inline list or the `param()` block (the `[type]` literal is the type,
 //! other attributes are not), defaults, and a file-level variable's
 //! assignment target. Without either parameter form a function's parameters
-//! are unknown: it can still read `$args`.
+//! are unknown: it can still read `$args`. `[OutputType(…)]` on the
+//! `param()` block is the return type.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -82,6 +83,36 @@ fn a_param_block_gives_the_parameters_and_their_type_literals() {
         ]
     );
     assert_eq!(thing.visibility, None);
+}
+
+#[test]
+fn output_type_is_the_return_type() {
+    let source = r#"
+function Get-Name {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([int]$Id)
+}
+function Get-Either {
+    [OutputType([int], [System.IO.FileInfo])]
+    param()
+}
+function Get-Quoted {
+    [OutputType("System.String")]
+    param()
+}
+"#;
+    let names =
+        mct_corpus::parse_source(&PowerShellParser, "tools/names.ps1", "PowerShell", source);
+    let returns = |name: &str| detail(&names, name).return_type.map(|t| t.text);
+    assert_eq!(returns("Get-Name").as_deref(), Some("string"));
+    assert_eq!(
+        returns("Get-Either").as_deref(),
+        Some("int | System.IO.FileInfo")
+    );
+    assert_eq!(returns("Get-Quoted").as_deref(), Some("System.String"));
+    // No attribute, no return type.
+    assert_eq!(detail(&parsed(), "Get-Thing").return_type, None);
 }
 
 #[test]

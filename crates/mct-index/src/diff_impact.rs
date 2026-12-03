@@ -263,7 +263,8 @@ pub(crate) fn diff_impact(
 }
 
 /// The definitions `range` falls in, innermost only: a change inside a
-/// method is the method's, not its class's too.
+/// method is the method's, not its class's too. A local variable is part
+/// of its function: a change to `x = …` in a body is the function's.
 fn innermost(
     symbols: &[SymbolHit],
     (start, end): (u32, u32),
@@ -277,6 +278,18 @@ fn innermost(
             let (first, last) = span(s);
             let holds = must_hold.is_none_or(|(a, b)| first <= a && b <= last);
             first <= end && last >= start && holds
+        })
+        .collect();
+    let is_callable = |s: &SymbolHit| matches!(s.kind.as_str(), "function" | "method");
+    let overlapping: Vec<&SymbolHit> = overlapping
+        .iter()
+        .copied()
+        .filter(|local| {
+            local.kind != "variable"
+                || !overlapping.iter().any(|outer| {
+                    let ((a, b), (first, last)) = (span(local), span(outer));
+                    is_callable(outer) && first <= a && b <= last
+                })
         })
         .collect();
     overlapping
@@ -397,4 +410,38 @@ fn removed_definitions(
         });
     }
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hit(id: i64, kind: &str, line: u32, end_line: u32) -> SymbolHit {
+        SymbolHit {
+            id,
+            name: format!("s{id}"),
+            kind: kind.to_string(),
+            line,
+            end_line: Some(end_line),
+            ..Default::default()
+        }
+    }
+
+    fn ids(found: Vec<&SymbolHit>) -> Vec<i64> {
+        found.into_iter().map(|s| s.id).collect()
+    }
+
+    #[test]
+    fn a_change_to_a_local_is_its_functions() {
+        let symbols = [
+            hit(1, "class", 1, 20),
+            hit(2, "method", 2, 10),
+            hit(3, "variable", 4, 4),
+            hit(4, "variable", 12, 12),
+        ];
+        // `x = …` on line 4 of the method: the method, not the local.
+        assert_eq!(ids(innermost(&symbols, (4, 4), None)), [2]);
+        // A variable outside every callable is still a definition.
+        assert_eq!(ids(innermost(&symbols, (12, 12), None)), [4]);
+    }
 }

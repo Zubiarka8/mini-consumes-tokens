@@ -20,7 +20,8 @@ use mct_core::{
 use mct_index::{ExcludeSet, Index, QueryScope};
 
 /// Toy format: `fn NAME` opens a function that runs until the next `fn`;
-/// `say TEXT` is a string literal holding TEXT.
+/// `say TEXT` is a string literal holding TEXT; `let NAME TEXT` is a local
+/// variable of the current function, initialized with the literal TEXT.
 struct FakeParser;
 
 impl mct_core::LanguageParser for FakeParser {
@@ -39,7 +40,11 @@ impl mct_core::LanguageParser for FakeParser {
         for (i, line) in file.contents.lines().enumerate() {
             let line_no = i as u32 + 1;
             if let Some(name) = line.trim().strip_prefix("fn ") {
-                if let Some(prev) = symbols.last_mut() {
+                let prev = symbols
+                    .iter_mut()
+                    .rev()
+                    .find(|s| s.kind == SymbolKind::Function);
+                if let Some(prev) = prev {
                     prev.location.end_line = Some(line_no - 1);
                 }
                 symbols.push(SymbolRecord {
@@ -56,6 +61,27 @@ impl mct_core::LanguageParser for FakeParser {
                     level: None,
                 });
             } else if let Some(text) = line.trim().strip_prefix("say ") {
+                literals.push(text, line_no);
+            } else if let Some(rest) = line.trim().strip_prefix("let ") {
+                let (name, text) = rest.split_once(' ').unwrap();
+                let parent = symbols
+                    .iter()
+                    .rev()
+                    .find(|s| s.kind == SymbolKind::Function);
+                let parent = parent.map(|s| s.name.clone());
+                symbols.push(SymbolRecord {
+                    id: symbols.len() as u32,
+                    name: name.to_string(),
+                    kind: SymbolKind::Variable,
+                    location: Location {
+                        line: line_no,
+                        column: 1,
+                        byte_len: line.len() as u32,
+                        end_line: Some(line_no),
+                    },
+                    parent,
+                    level: None,
+                });
                 literals.push(text, line_no);
             }
         }
@@ -126,6 +152,27 @@ fn a_phrase_finds_its_literal_with_line_and_enclosing_symbol() {
     assert!(found(&index, "BD la con").is_empty());
     // Nothing alphanumeric: no match, no error.
     assert!(found(&index, "::").is_empty());
+}
+
+#[test]
+fn a_literal_initializing_a_local_belongs_to_the_function() {
+    let root = tempdir("local");
+    fs::write(
+        root.join("db.fake"),
+        "fn connect\nlet message Connection refused by host\nfn other\n",
+    )
+    .unwrap();
+    let mut index = Index::open_in_memory(&root, ExcludeSet::default()).unwrap();
+    index.reindex(&registry(), false).unwrap();
+    assert_eq!(
+        found(&index, "Connection refused"),
+        [(
+            "db.fake".to_string(),
+            2,
+            Some("connect".to_string()),
+            "Connection refused by host".to_string(),
+        )]
+    );
 }
 
 #[test]

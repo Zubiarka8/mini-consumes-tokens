@@ -19,6 +19,7 @@ use mct_core::{
     MAX_TRAVERSAL_DEPTH,
 };
 mod details;
+mod locals;
 pub mod tokens;
 
 pub use tokens::SwiftTokenSource;
@@ -256,6 +257,10 @@ impl<'a> Walker<'a> {
         );
         self.out
             .push_detail(details::callable_detail(node, id, self.source));
+        if let Some(body) = node.child_by_field_name("body") {
+            self.out
+                .push_locals(body, self.source, &locals::GRAMMAR, id, &Default::default());
+        }
         let inside = Ctx {
             owner: id,
             parent: ctx.parent,

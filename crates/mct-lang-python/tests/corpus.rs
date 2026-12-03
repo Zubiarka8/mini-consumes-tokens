@@ -43,8 +43,8 @@ fn classes_functions_and_modules_are_extracted_with_kinds() {
         ("models.py", "classify", SymbolKind::Function),
         ("models.py", "café_hours", SymbolKind::Function),
         ("repository.py", "Repository", SymbolKind::Class),
-        ("repository.py", "HasKey", SymbolKind::Class),
-        ("services.py", "Clock", SymbolKind::Class),
+        ("repository.py", "HasKey", SymbolKind::Interface),
+        ("services.py", "Clock", SymbolKind::Interface),
         ("services.py", "first_available", SymbolKind::Function),
         ("services.py", "Pair", SymbolKind::TypeAlias),
         ("reports.py", "Row", SymbolKind::Class),
@@ -101,10 +101,12 @@ fn nested_functions_and_closures_are_functions_not_methods() {
     // Inside a method body a `def` is a plain function of that method.
     let late = c.symbol("services.py", "late", Function);
     assert_eq!(late.parent.as_deref(), Some("overdue"));
+    // (`increment, _ = make_counter()` also binds a local `increment`.)
     for name in ["increment", "reset", "on_open", "on_close", "register"] {
         assert!(
             c.symbols_named(name)
                 .iter()
+                .filter(|(_, s)| s.kind != SymbolKind::Variable)
                 .all(|(_, s)| s.kind == Function),
             "{name} should be a function"
         );

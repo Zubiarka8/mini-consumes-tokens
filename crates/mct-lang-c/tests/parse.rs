@@ -72,9 +72,11 @@ fn records_prototypes_variables_and_function_pointers() {
 }
 
 #[test]
-fn locals_are_not_symbols() {
+fn locals_are_variables_of_their_function() {
     let parsed = parse("void f(void) { int local = g(); struct { int x; } s; }\n");
-    assert!(parsed.symbols.iter().all(|s| s.name != "local"));
+    let local = symbol(&parsed, "local");
+    assert_eq!(local.kind, SymbolKind::Variable);
+    assert_eq!(local.parent.as_deref(), Some("f"));
     assert_eq!(calls_from(&parsed, "f"), ["g"]);
 }
 

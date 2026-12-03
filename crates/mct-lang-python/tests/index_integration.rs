@@ -64,7 +64,9 @@ fn list_symbols_reports_every_definition_in_the_class_file_as_python() {
             "__init__",
             "total",
             "add_item",
-            "add_item_with_tax"
+            "add_item_with_tax",
+            // A local of `add_item_with_tax`.
+            "taxed"
         ]
     );
     assert!(
@@ -77,7 +79,7 @@ fn list_symbols_reports_every_definition_in_the_class_file_as_python() {
             .list_symbols("invoice.py", None, Some("python"))
             .unwrap()
             .len(),
-        6
+        7
     );
     assert!(index
         .list_symbols("invoice.py", None, Some("ruby"))
@@ -87,7 +89,7 @@ fn list_symbols_reports_every_definition_in_the_class_file_as_python() {
 
 #[test]
 fn status_reports_full_python_coverage() {
-    mct_corpus::assert_single_language_coverage(&open_indexed(), "python", 3, 10);
+    mct_corpus::assert_single_language_coverage(&open_indexed(), "python", 3, 12);
 }
 
 #[test]

@@ -119,10 +119,10 @@ table emits none yet:
 |---|---|---|---|---|
 | Rust | `fn` (free, method, trait, `extern` block), `struct`, `union`, `enum`, `trait`, `type`, associated `type`, `const`, `static` | `pub` → public, `pub(crate)` → crate, `pub(super)`/`pub(in …)` → restricted, `pub(self)` or no keyword → private; none recorded in a trait or `impl Trait for T`, where the trait decides | `async`, `const`, `unsafe`, `extern` (functions); `unsafe` (traits) | closures bound by `let`, enum variants, fields, macro-generated items; parameter defaults (Rust has none) |
 | JS/TS | `function` (and generator), methods, functions or arrows assigned to `const`/`let`/`var` or to a class field, classes, interfaces, type aliases, enums, class fields | class members: `private`/`protected`/`public` keyword, `#name` → private, otherwise public (the language default); none outside a class | `async`, generator (`*`), `static`, `readonly`, `abstract`, `override`, `const` (enums) | CommonJS/`export default` function values, abstract method signatures, object-literal properties. Types come from TS annotations (`syntax`) or, without one, from a JSDoc `@param {T} name` / `@returns {T}` right above (`doc`); a destructured parameter has no name for JSDoc to match |
-| Python | `def` (functions and methods), `class` (an `enum` when it subclasses a standard `enum` base), PEP 695 `type`, module-level and class-body assignments, a lambda bound to one name | none: Python has no visibility syntax (`_name` is a convention) | `async`; `@staticmethod` → static, `@abstractmethod` → abstract, `@override`, `@final` (last name of the decorator) | docstring types, lambdas not bound to one name. A method's first parameter is the receiver (`self`/`cls`, any name) unless `@staticmethod`; after `*` or `*args`, parameters are keyword-only |
+| Python | `def` (functions and methods), `class` (an `enum` when it subclasses a standard `enum` base, an `interface` when it subclasses `typing.Protocol`), PEP 695 `type`, module-level and class-body assignments, a lambda bound to one name | none: Python has no visibility syntax (`_name` is a convention) | `async`; `@staticmethod` → static, `@abstractmethod` → abstract, `@override`, `@final` (last name of the decorator) | docstring types, lambdas not bound to one name. A method's first parameter is the receiver (`self`/`cls`, any name) unless `@staticmethod`; after `*` or `*args`, parameters are keyword-only |
 | Java | methods, constructors, classes, records, interfaces, annotation types, enums, each declarator of a field declaration | `public`/`protected`/`private`; none → package, but public in an interface or annotation type (the language default) | `abstract`, `static`, `final`, `sealed`, `@Override` → override | record accessors (synthesized, not written), enum constants, `throws` (kept in the signature only). The explicit `Type this` parameter is the receiver; `T...` is variadic |
 | Kotlin | `fun` (top-level, member, extension), classes, interfaces, objects, enum classes (`enum`), member properties, `val`/`var` constructor parameters | `public`/`protected`/`private`/`internal`; none → public at top level or in a class (the language default), none recorded for a local declaration | `abstract`, `open`, `final`, `sealed`, `override`, `const`, `inline`, `external` | enum entries, inferred return and property types (an expression body without a written type has none). An extension's receiver type is the `this` receiver; `vararg` is variadic |
-| C# | methods, constructors, destructors, operators, conversion operators, local functions, lambdas and anonymous methods bound to a local, delegates, classes, structs, interfaces, records, enums, properties, indexers, events, each declarator of a field declaration, a record's positional parameters (type and name: `int X`, public) | `public`/`private`/`protected`/`internal`, `file` → file_private, `protected internal`/`private protected` → restricted; none → public in an interface, private in a class/struct/record, internal in a namespace or at top level (the language defaults); none recorded for an explicit interface implementation, a destructor, a static constructor or a local function | `abstract`, `async`, `const`, `extern`, `sealed`, `static`, `override`, `virtual`, `readonly`, `unsafe` | enum members, accessor bodies, `var` types. An extension method's `this` parameter is the receiver; `params` is variadic; `ref`/`out`/`in` stay in the signature only |
+| C# | methods, constructors, destructors, operators, conversion operators, local functions, lambdas and anonymous methods bound to a local, delegates, classes, structs, interfaces, records, enums, properties, indexers, events, each declarator of a field declaration, each declarator of a top-level statement's local declaration (a `variable`, or a `constant` with `const`), a record's positional parameters (type and name: `int X`, public) | `public`/`private`/`protected`/`internal`, `file` → file_private, `protected internal`/`private protected` → restricted; none → public in an interface, private in a class/struct/record, internal in a namespace or at top level (the language defaults); none recorded for an explicit interface implementation, a destructor, a static constructor or a local function | `abstract`, `async`, `const`, `extern`, `sealed`, `static`, `override`, `virtual`, `readonly`, `unsafe` | enum members, accessor bodies, `var` types. An extension method's `this` parameter is the receiver; `params` is variadic; `ref`/`out`/`in` stay in the signature only |
 | PHP | functions, methods (Laravel's anonymous migration `up`/`down` included), classes, interfaces, traits, enums, each element of a property declaration, promoted constructor parameters | `public`/`protected`/`private` (`private(set)` reads as its first word); none → public for a method or property (the language default); functions and types have none | `abstract`, `final`, `static`, `readonly` | closures assigned to a variable, enum cases, class constants, `@template` generics. A type the syntax leaves out comes from the PHPDoc block right above (`@param T $name`, `@return T`) as `doc`; a written type always wins. `...$x` is variadic; `&$x` stays in the signature only |
 | C++ | function and method definitions and prototypes (out-of-line `Class::method` included), classes, structs, unions, enums, `using` aliases, `typedef`s, each declarator of a variable or field declaration; a templated one keeps its `template <…>` | the access label in force in the class body; none → private in a `class`, public in a `struct`/`union` (the language defaults); none recorded outside a class (C++ has linkage there) or for an out-of-line definition (its access is the declaration's) | `virtual`, `static`, `extern`, `inline`, `constexpr` → const, `override`, `final`, `= 0` → abstract | enumerators, unnamed lambdas (one bound to a name has the binding up to its body and its parameters), `auto` deduction (an `auto` return without `-> T` stays `auto`). A type is everything the declaration writes but the name (`const char*`, `int&`); C `...` is a variadic parameter with no name or type |
 | Lua | `function` declarations (`local`, dotted, `T:m`), functions assigned to a name or field, functions in a module table's fields | none: Lua has no visibility syntax (`local` is scope, not access) | — (Lua has none) | classes, fields and variables (no declaration header), `@generic`, `@class`/`@field`. Lua writes no types: every type comes from the LuaLS `---` lines right above (`@param name type`, `@return type`, several `@return`s joined as one multiple return) as `doc`. `function T:m()` has the implicit `self` receiver; `...` is variadic |
@@ -132,6 +132,7 @@ table emits none yet:
 | C | function definitions, prototypes, function-like macros | none: C has no access control (`static` is linkage) | `static`, `extern`, `inline` | types, variables and object-like macros (no header recorded). A type is everything the declaration writes but the name (`const char *`); `f(void)` declares no parameters; `...` is variadic; a macro parameter has no type |
 | Objective-C | the C functions above, plus methods (declared and defined) | none: Objective-C has no access keyword on a method | `+` → static | the implicit `id` return of a method without a written `(Type)`. One parameter per selector keyword, named after its argument and typed by its `(Type)`; a trailing `, ...` is variadic |
 | Swift | `func` (free, member, protocol requirement), `init`, `deinit`, `subscript` | the written keyword: `public`, `internal`, `fileprivate`, `private`; `open` → public plus the `open` modifier; no keyword records none | `async`, `static`/`class` → static, `override`, `final`, `open` | types, properties, enum cases, the default `internal`. A parameter is named by its internal name (`to limit` → `limit`, `_` → none); `T...` is variadic; a default is kept; the return type is the type after `->`, as written |
+| GDScript | `func` (methods and `static func`), `_init`, lambdas bound to a name, `signal` declarations, the script class (its header: `class_name X extends Y`) | none: GDScript has no access keyword (`_name` is a convention) | `static`; a `func` without a body → abstract | inferred types (`:=`). A parameter's type is the written `: T`; `...args` is variadic; a default is kept; the return type is the type after `->`. Parameters are also `Variable` symbols of their function |
 
 A Rust receiver is stored with the type it stands for: `&mut self` is `&mut Self`; a Go receiver keeps its declared type (`*Stack[T]`). `a, b int` is two `int` parameters.
 A destructuring or `_` parameter keeps its type but has no name.
@@ -517,7 +518,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 |---|---|---|
 | Base list split by naming | By design | C# syntax does not separate base class from interfaces; the [documented heuristic](../../../crates/mct-lang-csharp/src/lib.rs#L420) uses the `IFoo` convention |
 | A struct used as a qualifier (`Sku.Parse()`) gets an unresolved reference | Model limit | a target has one kind, and a capitalized qualifier is far more often a static class; a method named like the type (its constructor) must never be the target |
-| Unnamed lambdas, plain locals | Not implemented | a lambda passed as an argument and a local with any other value declare no symbol; their calls belong to the enclosing member |
+| Unnamed lambdas | Not implemented | a lambda passed as an argument declares no symbol; its calls and locals belong to the enclosing member. Plain locals are `variable`s of their member |
 | `.csproj`/NuGet dependencies | By design | explicitly excluded in [Dependency detection](../../../internal/checklist.md#dependency-manifest-detection) |
 
 ### C++
@@ -721,7 +722,7 @@ they index instead:
 
 | Language | Symbols | Relations | Not indexed |
 |---|---|---|---|
-| HTML | file `module`; `element` for each element with an `id`, nested under the nearest identified ancestor | `imports` for `<link rel="stylesheet">` and `<script src>` (path and stem); `references` to `#id` and each `.class` of an identified element | elements with only a `class`; inline `<script>`/`<style>` content; event attributes (`onclick`); template syntax such as `{% %}`, which gives wrong names (see `internal/checklist.md`, open decision 4) |
+| HTML | file `module`; `element` for each element with an `id`, nested under the nearest identified ancestor | `imports` for `<link rel="stylesheet">` and `<script src>` (path and stem); `references` to `#id` and each `.class` of an identified element; `calls` to each JavaScript function an inline event handler (`onclick`) calls | elements with only a `class`; inline `<script>`/`<style>` content; template syntax such as `{% %}`, which gives wrong names (see `internal/checklist.md`, open decision 4) |
 | CSS | file `module`; `rule` for each full selector and for each atom in it (`#header > .main` → `#header > .main`, `#header`, `.main`); nested rules resolved against their parent (`.parent .child`); rules inside `@media` | `imports` for `@import` (path and stem) | declarations and values; custom properties (`--brand`); `@keyframes`; pseudo-classes as atoms (`div.card:hover` → `div`, `.card`) |
 | XML | file `module`; `element` for each element with `id`, `name` or `Name` (in that order, exact case) | none, [by design](../../../crates/mct-lang-xml/src/lib.rs#L6) | unnamed elements, attributes, text |
 | XAML | file `module`; `element` for `x:Name` or `Name` | `references` from an event attribute (`Click="SaveBtn_Click"`) to the C# code-behind handler; `imports` for a relative `ResourceDictionary Source="Styles/Colors.xaml"`, pinned to the [target file](../../../crates/mct-lang-xaml/src/lib.rs#L330) | `{Binding …}` values; absolute, `pack:` and `;component` dictionary URIs; other attributes |
@@ -790,7 +791,7 @@ table:
 - **XML, `find_references`:** no relations.
 - **XAML, `find_references`:** event handler names.
 - **Markdown, `find_references`:** wiki links and anchors.
-- **HTML, dead code:** elements are not candidates.
+- **HTML, dead code:** elements are not candidates. A script function called only from an inline handler (`onclick="save()"`) is used, when HTML and JS/TS are indexed together (`crates/mct-lang-html/tests/unused/`).
 - **CSS, dead code:** an unused rule (`.orphan`) is never reported.
 - **Markdown, dead code:** an unlinked note or heading is never reported.
 - **HTML, import graph:** `<link>`/`<script src>` edges; the resolved path is also listed as external.
@@ -1244,7 +1245,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: a class declared in a header and used only in another file's declaration (`Widget w;`) is reported (#440)
+- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: a class declared in a header and used only in another file's declaration (`Widget w;`) is reported (#440). A function stored in a function pointer (`int (*handler)(int) = on_event;`) is used, and the pointer is a variable, not a function (`crates/mct-lang-cpp/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: C++ token source, listed under `supported_languages`; every function and method the parser indexes has a callable span matching its symbol (`crates/mct-lang-cpp/tests/duplicates.rs`)
 
 **Features: Structure**
@@ -1405,7 +1406,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: free global/local functions are candidates; table/module methods (`function M.f`) are skipped
+- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: free global/local functions are candidates; table/module methods (`function M.f`) are skipped. A class table used only as a value (`setmetatable(o, Account)`, `M.Account = Account`) is used (`crates/mct-lang-lua/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: Lua token source, listed under `supported_languages` (`crates/mct-lang-lua/tests/duplicates.rs`)
 
 **Features: Structure**
@@ -1446,7 +1447,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions
+- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions; a function run by `trap` is used (`crates/mct-lang-bash/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: Bash token source, listed under `supported_languages`; every function and method the parser indexes has a callable span matching its symbol (`crates/mct-lang-bash/tests/duplicates.rs`)
 
 **Features: Structure**
@@ -1497,7 +1498,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions
+- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions and classes; a function run with the call operator (`& Invoke-Thing`) or exported with `Export-ModuleMember -Function` is used (`crates/mct-lang-powershell/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: PowerShell token source, listed under `supported_languages`; every function and method the parser indexes has a callable span matching its symbol (`crates/mct-lang-powershell/tests/duplicates.rs`)
 
 **Features: Structure**

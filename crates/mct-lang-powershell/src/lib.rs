@@ -49,6 +49,7 @@ use tree_sitter::{Node, Parser};
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod tokens;
 
 pub use tokens::PowerShellTokenSource;
@@ -527,6 +528,7 @@ impl<'a> Walker<'a> {
                 // The whole block: a plain statement list or a
                 // `begin`/`process`/`end` named block list, plus `param()`.
                 if let Some(block) = find_child(node, "script_block") {
+                    self.push_locals(node, block, &name);
                     self.visit_children(block, id, &name, module_id, depth + 1);
                 }
             }
@@ -595,6 +597,18 @@ impl<'a> Walker<'a> {
                                 );
                             }
                         } else {
+                            if cmd_text.eq_ignore_ascii_case("Export-ModuleMember") {
+                                // An exported function is the module's public
+                                // API: a use, though no caller is in the repo.
+                                for (name, at) in exported_functions(node, self.source) {
+                                    self.push_relation(
+                                        owner,
+                                        RelationKind::References,
+                                        name,
+                                        location(at),
+                                    );
+                                }
+                            }
                             if cmd_text.eq_ignore_ascii_case("New-Object") {
                                 if let Some(class) = new_object_class(node, self.source) {
                                     self.push_construction(owner, class);
@@ -930,12 +944,54 @@ fn command_literal_name<'a>(name_field: Node<'a>, source: &str) -> Option<(Strin
     match name_field.kind() {
         "command_name" => Some((text(name_field, source).to_string(), name_field)),
         "command_name_expr" => {
-            let inner = find_child(name_field, "command_name")?;
-            let trimmed = text(inner, source).trim_matches(|c| c == '"' || c == '\'');
-            Some((trimmed.to_string(), inner))
+            if let Some(inner) = find_child(name_field, "command_name") {
+                let trimmed = text(inner, source).trim_matches(|c| c == '"' || c == '\'');
+                return Some((trimmed.to_string(), inner));
+            }
+            // `& Invoke-Thing`: the call operator runs a command by name. A
+            // path (`& ./build.ps1`) names a script, not a function.
+            let inner = find_child(name_field, "path_command_name")?;
+            let name = text(inner, source);
+            command_name_like(name).then(|| (name.to_string(), inner))
         }
         _ => None,
     }
+}
+
+/// A bare command or function name: `Verb-Noun`, letters, digits, `_`.
+fn command_name_like(value: &str) -> bool {
+    value.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// The function names after `-Function` in `Export-ModuleMember`, one per
+/// comma-separated name; a wildcard or a variable is no name.
+fn exported_functions<'a>(command: Node<'a>, source: &str) -> Vec<(String, Node<'a>)> {
+    let Some(elements) = command.child_by_field_name("command_elements") else {
+        return Vec::new();
+    };
+    let mut cursor = elements.walk();
+    let mut in_functions = false;
+    let mut out = Vec::new();
+    for element in elements.named_children(&mut cursor) {
+        match element.kind() {
+            "command_parameter" => {
+                in_functions = text(element, source).eq_ignore_ascii_case("-Function");
+            }
+            "command_argument_sep" => {}
+            _ if in_functions => {
+                for name in text(element, source).split(',').map(str::trim) {
+                    if command_name_like(name) {
+                        out.push((name.to_string(), element));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// The literal text of a `command`'s first real argument (skipping

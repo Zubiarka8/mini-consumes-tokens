@@ -76,6 +76,15 @@ fn a_module_level_binding_is_a_constant_or_variable() {
             row("total", SymbolKind::Variable, 3, "let total"),
             row("legacy", SymbolKind::Variable, 4, "var legacy"),
             row("mode", SymbolKind::Variable, 5, "let mode"),
+            // A function's local is a variable of the function, without
+            // declaration details.
+            (
+                "local".to_string(),
+                SymbolKind::Variable,
+                10,
+                Some("run".to_string()),
+                None,
+            ),
         ]
     );
 }

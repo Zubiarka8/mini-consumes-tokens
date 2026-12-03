@@ -5,7 +5,11 @@
 //! A parameter's `[type]` literal is its type; other attributes
 //! (`[Parameter(Mandatory)]`, validators) are not. A function with neither
 //! parameter form has unknown parameters: it can still read `$args`.
-//! PowerShell functions have no visibility or return type syntax. A class
+//! PowerShell functions have no visibility or return type syntax, but a
+//! `param()` block's `[OutputType([string])]` attribute declares what the
+//! function returns: that is its return type (several types join with
+//! ` | `; a string argument, `[OutputType("System.String")]`, is a type
+//! name too). A class
 //! or enum's signature is its header (`class Animal : Base`), a property's
 //! its declaration without the value (`hidden static [int] $Count`), a
 //! method's its header (`[string] Speak([int] $n)`), whose `[type]` is the
@@ -27,7 +31,48 @@ pub(crate) fn function_detail(node: Node, symbol: SymbolId, source: &str) -> Sym
         signature: header.filter(|h| !h.is_empty()).map(str::to_string),
         parameters: list.map(|l| parameters(l, source)).unwrap_or_default(),
         parameters_known: declaration.is_some(),
+        return_type: output_type(node, source),
         ..Default::default()
+    }
+}
+
+/// The types `[OutputType(…)]` on the function's `param()` block names.
+fn output_type(function: Node, source: &str) -> Option<TypeText> {
+    let attributes = find_child(function, "script_block")
+        .and_then(|b| find_child(b, "param_block"))
+        .and_then(|p| find_child(p, "attribute_list"))?;
+    let mut cursor = attributes.walk();
+    let arguments = attributes
+        .children(&mut cursor)
+        .filter(|a| {
+            find_child(*a, "attribute_name")
+                .is_some_and(|n| slice(n, source).eq_ignore_ascii_case("OutputType"))
+        })
+        .find_map(|a| find_child(a, "attribute_arguments"))?;
+    let mut types = Vec::new();
+    type_names(arguments, source, &mut types, 0);
+    (!types.is_empty()).then(|| TypeText::syntax(types.join(" | ")))
+}
+
+/// Each `[type]` literal and quoted type name under `node`.
+fn type_names<'a>(node: Node, source: &'a str, out: &mut Vec<&'a str>, depth: u32) {
+    if depth >= mct_core::MAX_TRAVERSAL_DEPTH {
+        return;
+    }
+    match node.kind() {
+        "type_spec" => out.push(slice(node, source)),
+        "expandable_string_literal" | "verbatim_string_literal" => {
+            let name = slice(node, source).trim_matches(|c| c == '"' || c == '\'');
+            if !name.is_empty() {
+                out.push(name);
+            }
+        }
+        _ => {
+            let mut cursor = node.walk();
+            for child in node.named_children(&mut cursor) {
+                type_names(child, source, out, depth + 1);
+            }
+        }
     }
 }
 

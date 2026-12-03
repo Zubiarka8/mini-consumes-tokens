@@ -589,6 +589,7 @@ fn is_promoted_property(class_parameter: Node) -> bool {
 mod details;
 mod http_routes;
 mod literals;
+mod locals;
 mod receivers;
 mod tokens;
 
@@ -1009,6 +1010,17 @@ impl<'a> Walker<'a> {
                 let id = self.push_symbol(name, kind, location(node), parent);
                 self.details
                     .push(details::function_detail(node, id, self.source));
+                if let Some(body) = locals::body(node) {
+                    mct_tree_sitter::push_locals(
+                        &mut self.symbols,
+                        &mut self.next_id,
+                        body,
+                        self.source,
+                        &locals::GRAMMAR,
+                        id,
+                        &Default::default(),
+                    );
+                }
                 self.push_annotations(node, id);
                 if self.spring {
                     self.join_points
@@ -1275,6 +1287,15 @@ impl<'a> Walker<'a> {
         );
         self.details
             .push(details::lambda_detail(node, lambda, id, self.source));
+        mct_tree_sitter::push_locals(
+            &mut self.symbols,
+            &mut self.next_id,
+            lambda,
+            self.source,
+            &locals::GRAMMAR,
+            id,
+            &Default::default(),
+        );
         self.push_annotations(node, id);
         let parts: Vec<Node> = node.children(&mut node.walk()).collect();
         for part in parts {

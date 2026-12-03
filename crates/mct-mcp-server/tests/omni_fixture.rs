@@ -61,25 +61,25 @@ fn extension_of(path: &Path) -> String {
 /// — every language `build_registry()` wires in, each contributing real
 /// symbols. Counts are exact on purpose: a parser regression that silently
 /// stops emitting symbols for one language would otherwise hide behind a
-/// `> 0` assertion.
+/// `> 0` assertion. A function's local variables count as symbols.
 const EXPECTED_COVERAGE: &[(&str, usize, usize)] = &[
     ("bash", 2, 6),
-    ("c", 1, 6),
+    ("c", 1, 8),
     ("cpp", 2, 7),
     ("csharp", 2, 9),
     ("css", 1, 6),
     ("gdscript", 1, 4),
-    ("go", 2, 11),
+    ("go", 2, 13),
     ("html", 1, 3),
-    ("java", 2, 10),
-    ("javascript_typescript", 2, 10),
-    ("kotlin", 2, 9),
+    ("java", 2, 11),
+    ("javascript_typescript", 2, 11),
+    ("kotlin", 2, 10),
     ("lua", 1, 3),
     ("markdown", 2, 6),
     ("objc", 1, 7),
     ("php", 2, 12),
     ("powershell", 2, 5),
-    ("python", 2, 7),
+    ("python", 2, 8),
     ("rust", 4, 21),
     ("swift", 1, 7),
     ("xaml", 1, 4),

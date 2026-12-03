@@ -76,7 +76,7 @@ use mct_core::{
     TokenSourceRegistry,
 };
 
-use crate::{kind_str, open_fixture_indexed, relation_str};
+use crate::{kind_str, open_fixture_indexed, open_fixture_indexed_with, relation_str};
 
 /// One tabular array of the manifest: its column names and rows.
 #[derive(Debug, Default)]
@@ -189,11 +189,17 @@ pub fn check(parser: &dyn LanguageParser, crate_dir: &str) {
 /// dead-code candidates with its `expected.toon`, and panics listing each
 /// row that disagrees.
 pub fn check_dead_code(parser: Arc<dyn LanguageParser>, crate_dir: &str) {
+    check_dead_code_with(vec![parser], crate_dir);
+}
+
+/// [`check_dead_code`] with several parsers, for a fixture whose uses cross
+/// languages.
+pub fn check_dead_code_with(parsers: Vec<Arc<dyn LanguageParser>>, crate_dir: &str) {
     let dir = Path::new(crate_dir).join("tests/unused");
     let manifest = std::fs::read_to_string(dir.join("expected.toon"))
         .unwrap_or_else(|e| panic!("{}: {e}", dir.join("expected.toon").display()));
     let tables = parse_toon(&manifest);
-    let index = open_fixture_indexed(&dir, parser);
+    let index = open_fixture_indexed_with(&dir, parsers);
     let candidates: Vec<(String, String)> =
         mct_index::find_dead_code_candidates(&index, None, None)
             .unwrap()
