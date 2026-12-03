@@ -1,0 +1,2 @@
+# npm writes its own lockfile format.
+package-lock.json
