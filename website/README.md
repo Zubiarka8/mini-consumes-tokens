@@ -33,6 +33,8 @@ NEXT_PUBLIC_BASE_PATH=/mini-consumes-tokens npm run test:export
 npm run test:browser
 ```
 
+Prettier formats every file in `website/` except what `.gitignore` and `.prettierignore` exclude. `npm run format` rewrites the files; `npm run format:check` fails on any unformatted file and runs in CI.
+
 Browser checks use Playwright WebKit exclusively. Install that engine with `npx playwright install webkit` when needed. No Chrome/Chromium runner is configured.
 
 See [VALIDATION.md](VALIDATION.md) for check results, screenshot evidence and known upstream warnings.
