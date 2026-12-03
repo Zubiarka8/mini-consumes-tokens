@@ -27,19 +27,19 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Rust | 33 | 4 | 0 | 0 | 16 |
 | Python | 28 | 7 | 4 | 0 | 14 |
 | JS/TS | 32 | 6 | 6 | 0 | 9 |
-| Java | 27 | 5 | 6 | 0 | 15 |
-| Kotlin | 30 | 9 | 7 | 0 | 7 |
+| Java | 28 | 5 | 5 | 0 | 15 |
+| Kotlin | 31 | 9 | 6 | 0 | 7 |
 | C# | 28 | 11 | 7 | 0 | 7 |
-| C++ | 25 | 8 | 6 | 0 | 14 |
+| C++ | 26 | 8 | 5 | 0 | 14 |
 | Go | 18 | 6 | 6 | 0 | 23 |
 | PHP | 30 | 5 | 6 | 0 | 12 |
 | Lua | 15 | 7 | 3 | 0 | 28 |
 | GDScript | 33 | 0 | 0 | 0 | 20 |
 | Bash | 11 | 4 | 3 | 0 | 35 |
 | PowerShell | 11 | 4 | 13 | 0 | 25 |
-| C | 13 | 0 | 6 | 7 | 27 |
-| Objective-C | 23 | 0 | 8 | 7 | 15 |
-| Swift | 21 | 5 | 8 | 10 | 9 |
+| C | 13 | 1 | 5 | 7 | 27 |
+| Objective-C | 23 | 1 | 7 | 7 | 15 |
+| Swift | 22 | 5 | 7 | 10 | 9 |
 | HTML | 3 | 1 | 3 | 0 | 0 |
 | CSS | 3 | 1 | 3 | 0 | 0 |
 | XML | 2 | 0 | 5 | 0 | 0 |
@@ -281,7 +281,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Java (`java`)
 
-Done 27 · Partial 5 · Not done 6 · Not verified 0 · Not applicable 15
+Done 28 · Partial 5 · Not done 5 · Not verified 0 · Not applicable 15
 
 **Functions and methods**
 
@@ -334,7 +334,7 @@ Done 27 · Partial 5 · Not done 6 · Not verified 0 · Not applicable 15
 
 - [x] ST01 Import graph: `get_dependency_graph`
 - [x] ST02 File outline: `get_file_skeleton` returned the top-level interface/class outline
-- [ ] ST03 Declared dependencies: `pom.xml` not counted
+- [x] ST03 Declared dependencies: Status lists Maven POMs, Groovy Gradle scripts and version catalogs.
 
 **Not applicable:**
 
@@ -358,7 +358,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Kotlin (`kotlin`)
 
-Done 30 · Partial 9 · Not done 7 · Not verified 0 · Not applicable 7
+Done 31 · Partial 9 · Not done 6 · Not verified 0 · Not applicable 7
 
 **Functions and methods**
 
@@ -419,7 +419,7 @@ Done 30 · Partial 9 · Not done 7 · Not verified 0 · Not applicable 7
 
 - [~] ST01 Import graph: alias import adds a false external entry
 - [x] ST02 File outline: `get_file_skeleton` returned top-level declarations and nested function
-- [ ] ST03 Declared dependencies: `build.gradle.kts` is not detected in status
+- [x] ST03 Declared dependencies: Status lists Kotlin Gradle scripts. Shared catalogs appear under Java.
 
 **Not applicable:**
 
@@ -512,7 +512,7 @@ Markup features (MK) do not apply to code languages.
 
 ## C++ (`cpp`)
 
-Done 25 · Partial 8 · Not done 6 · Not verified 0 · Not applicable 14
+Done 26 · Partial 8 · Not done 5 · Not verified 0 · Not applicable 14
 
 **Functions and methods**
 
@@ -566,7 +566,7 @@ Done 25 · Partial 8 · Not done 6 · Not verified 0 · Not applicable 14
 
 - [x] ST01 Import graph: edge `main.cpp → lib.h`, no external
 - [x] ST02 File outline: `get_file_skeleton(src/audit.cpp)` returned top-level declarations
-- [ ] ST03 Declared dependencies: `CMakeLists.txt` is not reported by status
+- [x] ST03 Declared dependencies: Status lists vcpkg and Conan dependencies.
 
 **Not applicable:**
 
@@ -1057,7 +1057,7 @@ Markup features (MK) do not apply to code languages.
 
 ### C (`c`)
 
-Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
+Done 13 · Partial 1 · Not done 5 · Not verified 7 · Not applicable 27
 
 **Functions and methods**
 
@@ -1098,7 +1098,7 @@ Done 13 · Partial 0 · Not done 6 · Not verified 7 · Not applicable 27
 
 - [?] ST01 Import graph: not verified
 - [?] ST02 File outline: not verified
-- [ ] ST03 Declared dependencies: C has no manifest the index reads
+- [~] ST03 Declared dependencies: vcpkg and Conan dependencies appear under C++.
 
 **Not applicable:**
 
@@ -1134,7 +1134,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Objective-C (`objc`)
 
-Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
+Done 23 · Partial 1 · Not done 7 · Not verified 7 · Not applicable 15
 
 **Functions and methods**
 
@@ -1187,7 +1187,7 @@ Done 23 · Partial 0 · Not done 8 · Not verified 7 · Not applicable 15
 
 - [?] ST01 Import graph: not verified
 - [?] ST02 File outline: not verified
-- [ ] ST03 Declared dependencies: no manifest the index reads (CocoaPods, Swift Package Manager)
+- [~] ST03 Declared dependencies: CocoaPods and Carthage dependencies appear under Swift.
 
 **Not applicable:**
 
@@ -1211,7 +1211,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Swift (`swift`)
 
-Done 21 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
+Done 22 · Partial 5 · Not done 7 · Not verified 10 · Not applicable 9
 
 **Functions and methods**
 
@@ -1270,7 +1270,7 @@ Done 21 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
 
 - [?] ST01 Import graph: not verified
 - [?] ST02 File outline: not verified
-- [ ] ST03 Declared dependencies: no manifest the index reads (`Package.swift`, CocoaPods)
+- [x] ST03 Declared dependencies: Status lists SwiftPM, CocoaPods and Carthage dependencies.
 
 **Not applicable:**
 

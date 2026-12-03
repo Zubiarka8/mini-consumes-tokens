@@ -6,30 +6,40 @@
 //!
 //! Deliberately narrow scope: the manifest formats of the languages this
 //! workspace already has a `LanguageParser` for (Python has three,
-//! `requirements.txt`, `pyproject.toml` and `Pipfile`), and only the ones with a
-//! single, stable, machine-readable format (Java's Maven vs. Gradle split,
-//! and Gradle's own Groovy/Kotlin DSL in particular, is not one — left out).
+//! `requirements.txt`, `pyproject.toml` and `Pipfile`). A manifest that is
+//! code (a Gradle build script, `Package.swift`, a `Podfile`) is read for
+//! the declarations it writes literally, never run; one that only code can
+//! describe (`conanfile.py`, CMake's `FetchContent`) is left out.
 //! A version can legitimately be absent (path/git dependencies, or a
 //! `{ workspace = true }` entry whose real version lives in the workspace
 //! root's own manifest, itself scanned as its own file) — recorded as
 //! `None`, not skipped.
 
+mod apple;
 mod composer;
+mod cpp;
 mod csproj;
 mod go;
 mod godot;
+mod gradle;
 mod javascript;
 pub(crate) mod lua;
+mod maven;
 mod python;
 mod rust;
+mod script;
 
 pub(crate) use rust::{cargo_library_name, cargo_path_renames};
 
+use apple::{parse_cartfile, parse_package_swift, parse_podfile};
 use composer::parse_composer_json;
+use cpp::{parse_conanfile_txt, parse_vcpkg_json};
 use csproj::parse_csproj;
 use go::parse_go_mod;
+use gradle::{parse_build_script, parse_version_catalog};
 use javascript::parse_package_json;
 use lua::parse_rockspec;
+use maven::parse_pom_xml;
 use python::{parse_pipfile, parse_pyproject_toml, parse_requirements_txt};
 use rust::parse_cargo_toml;
 
@@ -51,6 +61,12 @@ pub fn manifest_language(file_name: &str) -> Option<&'static str> {
         name if is_rockspec(name) => Some("lua"),
         "composer.json" => Some("php"),
         name if is_csproj(name) => Some("csharp"),
+        "pom.xml" | "build.gradle" => Some("java"),
+        name if is_version_catalog(name) => Some("java"),
+        "build.gradle.kts" => Some("kotlin"),
+        "vcpkg.json" | "conanfile.txt" => Some("cpp"),
+        // CocoaPods and Carthage serve Objective-C too.
+        "Package.swift" | "Podfile" | "Cartfile" | "Cartfile.private" => Some("swift"),
         _ => None,
     }
 }
@@ -59,6 +75,12 @@ pub fn manifest_language(file_name: &str) -> Option<&'static str> {
 /// it is recognized by its extension rather than by an exact file name.
 pub(crate) fn is_rockspec(file_name: &str) -> bool {
     file_name.ends_with(".rockspec") && file_name.len() > ".rockspec".len()
+}
+
+/// A Gradle version catalog is `<name>.versions.toml` (`libs.versions.toml`
+/// by default).
+fn is_version_catalog(file_name: &str) -> bool {
+    file_name.ends_with(".versions.toml") && file_name.len() > ".versions.toml".len()
 }
 
 /// A .NET project file is named `<project>.csproj`, so it is recognized by its
@@ -86,6 +108,14 @@ pub fn parse_manifest(file_name: &str, contents: &str) -> Vec<ManifestDependency
         name if is_rockspec(name) => parse_rockspec(contents),
         "composer.json" => parse_composer_json(contents),
         name if is_csproj(name) => parse_csproj(contents),
+        "pom.xml" => parse_pom_xml(contents),
+        "build.gradle" | "build.gradle.kts" => parse_build_script(contents),
+        name if is_version_catalog(name) => parse_version_catalog(contents),
+        "vcpkg.json" => parse_vcpkg_json(contents),
+        "conanfile.txt" => parse_conanfile_txt(contents),
+        "Package.swift" => parse_package_swift(contents),
+        "Podfile" => parse_podfile(contents),
+        "Cartfile" | "Cartfile.private" => parse_cartfile(contents),
         _ => Vec::new(),
     };
     dedupe_by_name(deps)
