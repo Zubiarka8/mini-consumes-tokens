@@ -17,7 +17,12 @@ export function App(props: WorkspaceProps) {
         ) : (
           <DeadWorkspace {...props} item={item} />
         )}
-        <Toaster theme={theme} position="bottom-right" closeButton containerAriaLabel={props.bridge.t("rw.notifications")} />
+        <Toaster
+          theme={theme}
+          position="bottom-right"
+          closeButton
+          containerAriaLabel={props.bridge.t("rw.notifications")}
+        />
       </LazyMotion>
     </MotionConfig>
   );

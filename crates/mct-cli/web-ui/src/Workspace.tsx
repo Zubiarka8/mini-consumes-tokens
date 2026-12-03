@@ -1,7 +1,12 @@
 import { Fragment, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { m } from "motion/react";
-import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
+import {
+  Group,
+  Panel,
+  Separator,
+  useDefaultLayout,
+} from "react-resizable-panels";
 import { Button } from "./ui/button";
 import { layoutStorage, useMedia } from "./hooks";
 import { cn } from "./lib/cn";
@@ -49,7 +54,11 @@ export function Workspace({
 }) {
   const { t } = bridge;
   const wide = useMedia(WIDE);
-  const layout = useDefaultLayout({ id: layoutId, storage: layoutStorage, onlySaveAfterUserInteractions: true });
+  const layout = useDefaultLayout({
+    id: layoutId,
+    storage: layoutStorage,
+    onlySaveAfterUserInteractions: true,
+  });
   return (
     <m.div
       initial={{ opacity: 0 }}
@@ -73,7 +82,12 @@ export function Workspace({
                   title={t("rw.resizeHint")}
                 />
               )}
-              <Panel id={pane.id} minSize={pane.minSize} defaultSize={pane.defaultSize} className="min-w-0">
+              <Panel
+                id={pane.id}
+                minSize={pane.minSize}
+                defaultSize={pane.defaultSize}
+                className="min-w-0"
+              >
                 {pane.content}
               </Panel>
             </Fragment>
@@ -102,20 +116,35 @@ export function Workspace({
           </span>
         </div>
         <span aria-hidden className="h-4 w-px bg-line max-sm:hidden" />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-2">{summary}</div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">{legend}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-2">
+          {summary}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
+          {legend}
+        </div>
       </footer>
     </m.div>
   );
 }
 
 /** A colour of the code and what it means; the swatch repeats the glyph, so colour is never alone. */
-export function Swatch({ className, glyph, children }: { className: string; glyph?: string; children: ReactNode }) {
+export function Swatch({
+  className,
+  glyph,
+  children,
+}: {
+  className: string;
+  glyph?: string;
+  children: ReactNode;
+}) {
   return (
     <span className="flex items-center gap-1.5">
       <span
         aria-hidden
-        className={cn("grid h-3.5 w-3.5 place-items-center rounded-sm text-[10px] font-bold text-danger", className)}
+        className={cn(
+          "grid h-3.5 w-3.5 place-items-center rounded-sm text-[10px] font-bold text-danger",
+          className,
+        )}
       >
         {glyph}
       </span>
@@ -125,7 +154,13 @@ export function Swatch({ className, glyph, children }: { className: string; glyp
 }
 
 /** The way back to the list, at the foot of the files pane. */
-export function BackButton({ bridge, onBack }: { bridge: Bridge; onBack(): void }) {
+export function BackButton({
+  bridge,
+  onBack,
+}: {
+  bridge: Bridge;
+  onBack(): void;
+}) {
   return (
     <Button className="w-full" onClick={onBack}>
       <ArrowLeft aria-hidden size={14} />
@@ -152,10 +187,17 @@ export function PaneBody({
   children: ReactNode;
 }) {
   return (
-    <Tag aria-label={label} className={cn("flex h-full min-h-0 flex-col bg-surface", className)}>
-      <h3 className="m-0 shrink-0 px-3 pb-1 pt-2.5 text-[13px] font-semibold">{label}</h3>
+    <Tag
+      aria-label={label}
+      className={cn("flex h-full min-h-0 flex-col bg-surface", className)}
+    >
+      <h3 className="m-0 shrink-0 px-3 pb-1 pt-2.5 text-[13px] font-semibold">
+        {label}
+      </h3>
       <div className="min-h-0 flex-1 overflow-auto">{children}</div>
-      {footer && <div className="shrink-0 border-t border-line p-2.5">{footer}</div>}
+      {footer && (
+        <div className="shrink-0 border-t border-line p-2.5">{footer}</div>
+      )}
     </Tag>
   );
 }

@@ -7,7 +7,13 @@ import * as notify from "./notify";
 import type { ApiFailure, Bridge, Finding, Review } from "./types";
 
 // Any decision can replace any other; the server keeps every change in the history.
-const DECISIONS = ["in-review", "confirmed", "false-positive", "dismissed", "resolved"];
+const DECISIONS = [
+  "in-review",
+  "confirmed",
+  "false-positive",
+  "dismissed",
+  "resolved",
+];
 const DECIDED = ["confirmed", "false-positive", "resolved", "dismissed"];
 const actionsFor = (state: string) => [
   ...DECISIONS.filter((decision) => decision !== state),
@@ -40,14 +46,24 @@ export function ReviewPanel(props: ReviewPanelProps) {
 
 function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
   const { t } = bridge;
-  const [draft, setDraftState] = useState<Draft>(() => drafts.get(item.key) ?? { target: "", note: item.note, revision: item.revision });
+  const [draft, setDraftState] = useState<Draft>(
+    () =>
+      drafts.get(item.key) ?? {
+        target: "",
+        note: item.note,
+        revision: item.revision,
+      },
+  );
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const busy = useRef(false);
   const ids = { state: useId(), note: useId() };
 
   const setDraft = (next: Draft) => {
-    next = { ...next, revision: drafts.get(item.key)?.revision ?? item.revision };
+    next = {
+      ...next,
+      revision: drafts.get(item.key)?.revision ?? item.revision,
+    };
     setDraftState(next);
     // Only a draft that differs from what is saved needs keeping.
     if (next.target || next.note !== item.note) drafts.set(item.key, next);
@@ -59,23 +75,40 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
     busy.current = true;
     setSaving(true);
     try {
-      const saved = await bridge.save(item.key, payload.state, payload.note, draft.revision);
+      const saved = await bridge.save(
+        item.key,
+        payload.state,
+        payload.note,
+        draft.revision,
+      );
       drafts.delete(item.key);
-      setDraftState({ target: "", note: saved.note ?? payload.note, revision: saved.revision });
+      setDraftState({
+        target: "",
+        note: saved.note ?? payload.note,
+        revision: saved.revision,
+      });
       setProblem(null);
-      notify.ok(t("review.saved", { state: bridge.stateLabel(saved.state, item.type) }));
+      notify.ok(
+        t("review.saved", { state: bridge.stateLabel(saved.state, item.type) }),
+      );
       onSaved(saved);
     } catch (error) {
       const failure = error as ApiFailure;
       if (failure.status === 409 && failure.body?.key) {
         // Someone else decided meanwhile: show theirs, keep what was typed here.
-        const next = { ...draft, revision: failure.body.revision ?? draft.revision };
+        const next = {
+          ...draft,
+          revision: failure.body.revision ?? draft.revision,
+        };
         drafts.set(item.key, next);
         setDraftState(next);
         setProblem({ message: t("review.conflict") });
         onSaved(failure.body as Review);
       } else {
-        setProblem({ message: t("review.failed", { message: failure.message }), retry: payload });
+        setProblem({
+          message: t("review.failed", { message: failure.message }),
+          retry: payload,
+        });
       }
     } finally {
       busy.current = false;
@@ -93,7 +126,11 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
       });
       if (!ok) return;
     }
-    if (DECIDED.includes(item.state) && target !== "dismissed" && target !== "false-positive") {
+    if (
+      DECIDED.includes(item.state) &&
+      target !== "dismissed" &&
+      target !== "false-positive"
+    ) {
       const ok = await bridge.confirm({
         title: t("review.changeTitle"),
         body: t("review.changeBody", {
@@ -104,7 +141,10 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
       });
       if (!ok) return;
     }
-    await send({ state: target === "reopen" ? null : target, note: draft.note.trim() });
+    await send({
+      state: target === "reopen" ? null : target,
+      note: draft.note.trim(),
+    });
   }
 
   const targets = actionsFor(item.state);
@@ -115,7 +155,9 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
     <section aria-label={t("review.title")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-fg-2">{t("review.current")}</span>
-        <Badge tone={stateTone(item.state)}>{bridge.stateLabel(item.state, item.type)}</Badge>
+        <Badge tone={stateTone(item.state)}>
+          {bridge.stateLabel(item.state, item.type)}
+        </Badge>
         {item.updated ? (
           <span className="text-xs text-fg-2">
             {t("review.updated")} {bridge.ago(item.updated)}
@@ -124,12 +166,16 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
       </div>
       {item.state === "needs-reevaluation" && (
         <p className="m-0 text-xs text-fg-2">
-          {t("review.previous", { state: bridge.stateLabel(item.previousState, item.type) })}
+          {t("review.previous", {
+            state: bridge.stateLabel(item.previousState, item.type),
+          })}
         </p>
       )}
       {children}
       {item.readOnly ? (
-        <p className="m-0 rounded-ui border border-line bg-warning-soft p-2 text-xs">{t("review.readOnly")}</p>
+        <p className="m-0 rounded-ui border border-line bg-warning-soft p-2 text-xs">
+          {t("review.readOnly")}
+        </p>
       ) : (
         <form
           className="flex flex-col gap-2"
@@ -145,13 +191,17 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
             id={ids.state}
             value={chosen}
             disabled={saving}
-            onChange={(event) => setDraft({ ...draft, target: event.target.value })}
+            onChange={(event) =>
+              setDraft({ ...draft, target: event.target.value })
+            }
             className="h-8 w-full rounded-ui border border-control bg-surface px-2 text-[13px] text-fg focus-visible:outline-2 focus-visible:outline-focus"
           >
             <option value="">{t("review.choose")}</option>
             {targets.map((target) => (
               <option key={target} value={target}>
-                {target === "reopen" ? t("review.reopenOption") : bridge.stateLabel(target, item.type)}
+                {target === "reopen"
+                  ? t("review.reopenOption")
+                  : bridge.stateLabel(target, item.type)}
               </option>
             ))}
           </select>
@@ -165,31 +215,58 @@ function Decision({ item, bridge, onSaved, children }: ReviewPanelProps) {
             value={draft.note}
             readOnly={saving}
             placeholder={t(`review.notePlaceholder.${item.type}`)}
-            onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+            onChange={(event) =>
+              setDraft({ ...draft, note: event.target.value })
+            }
             className="min-h-16 w-full resize-y rounded-ui border border-control bg-surface p-2 font-sans text-[13px] text-fg focus-visible:outline-2 focus-visible:outline-focus"
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" variant="primary" disabled={!chosen || saving} aria-busy={saving}>
-              {saving && <Loader2 aria-hidden size={14} className="animate-spin motion-reduce:animate-none" />}
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!chosen || saving}
+              aria-busy={saving}
+            >
+              {saving && (
+                <Loader2
+                  aria-hidden
+                  size={14}
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )}
               {saving ? t("review.saving") : t("review.save")}
             </Button>
             {item.state !== "dismissed" && (
               <Button
                 size="sm"
                 disabled={saving}
-                onClick={() => void send({ state: "dismissed", note: draft.note.trim() })}
+                onClick={() =>
+                  void send({ state: "dismissed", note: draft.note.trim() })
+                }
               >
                 <X aria-hidden size={14} />
                 {t("review.ignoreNow")}
               </Button>
             )}
-            {dirty && !saving && <span className="text-xs text-warning">{t("review.unsaved")}</span>}
+            {dirty && !saving && (
+              <span className="text-xs text-warning">
+                {t("review.unsaved")}
+              </span>
+            )}
           </div>
           {problem && (
-            <div role="alert" className="flex flex-col gap-2 rounded-ui border border-danger bg-danger-soft p-2 text-xs text-fg">
+            <div
+              role="alert"
+              className="flex flex-col gap-2 rounded-ui border border-danger bg-danger-soft p-2 text-xs text-fg"
+            >
               <span>{problem.message}</span>
               {problem.retry && (
-                <Button size="sm" className="self-start" disabled={saving} onClick={() => void send(problem.retry!)}>
+                <Button
+                  size="sm"
+                  className="self-start"
+                  disabled={saving}
+                  onClick={() => void send(problem.retry!)}
+                >
                   <RotateCcw aria-hidden size={14} />
                   {t("common.retry")}
                 </Button>

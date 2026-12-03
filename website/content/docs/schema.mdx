@@ -41,31 +41,31 @@ index_meta            key/value settings
 
 One row per indexed source file.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| `id` | integer | Primary key. |
-| `relative_path` | text, unique | Path from the project root, with `/` on every OS. |
-| `language` | text | Language id: `rust`, `python`, `javascript_typescript`… |
-| `content_hash` | text | Git blob SHA-1 of the file. If it hasn't changed, the file is skipped on reindex. An empty value forces a re-parse. |
-| `last_indexed_at` | integer | Unix time of the last parse. |
-| `role` | text | `production`, `test`, `fixture` or `generated`. Decided from the path and the file's first lines. A relation from production code that names a target by name alone never resolves into a fixture. |
+| Column            | Type         | Meaning                                                                                                                                                                                            |
+| ----------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | integer      | Primary key.                                                                                                                                                                                       |
+| `relative_path`   | text, unique | Path from the project root, with `/` on every OS.                                                                                                                                                  |
+| `language`        | text         | Language id: `rust`, `python`, `javascript_typescript`…                                                                                                                                            |
+| `content_hash`    | text         | Git blob SHA-1 of the file. If it hasn't changed, the file is skipped on reindex. An empty value forces a re-parse.                                                                                |
+| `last_indexed_at` | integer      | Unix time of the last parse.                                                                                                                                                                       |
+| `role`            | text         | `production`, `test`, `fixture` or `generated`. Decided from the path and the file's first lines. A relation from production code that names a target by name alone never resolves into a fixture. |
 
 ### `symbols`
 
 One row per definition: a function, class, method, field…
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| `id` | integer | Primary key. |
-| `file_id` | integer | The file it is in → `files.id`. |
-| `name` | text | Name as written: `load_config`. |
-| `kind` | text | `function`, `method`, `class`, `struct`, `interface`, `enum`, `trait`, `type_alias`, `module`, `variable`, `constant`, `field`, `element` (an HTML element with an `id`, or a XAML element with `x:Name`), `rule` (a CSS selector), `asset`, `model_node`, `material`, `animation` or `finding`. |
-| `parent` | text | Name of the enclosing symbol (the class of a method). `NULL` at top level. |
-| `line`, `column` | integer | Where the definition starts, 1-based. |
-| `byte_len` | integer | Length of the name token. |
-| `end_line` | integer | Last line of the definition. `NULL` if the parser doesn't set it. |
-| `level` | integer | Heading level (1 to 6) for Markdown. `NULL` for every other language. |
-| `file_scoped` | integer | `1` for a symbol that is visible only inside its file. |
+| Column           | Type    | Meaning                                                                                                                                                                                                                                                                                          |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`             | integer | Primary key.                                                                                                                                                                                                                                                                                     |
+| `file_id`        | integer | The file it is in → `files.id`.                                                                                                                                                                                                                                                                  |
+| `name`           | text    | Name as written: `load_config`.                                                                                                                                                                                                                                                                  |
+| `kind`           | text    | `function`, `method`, `class`, `struct`, `interface`, `enum`, `trait`, `type_alias`, `module`, `variable`, `constant`, `field`, `element` (an HTML element with an `id`, or a XAML element with `x:Name`), `rule` (a CSS selector), `asset`, `model_node`, `material`, `animation` or `finding`. |
+| `parent`         | text    | Name of the enclosing symbol (the class of a method). `NULL` at top level.                                                                                                                                                                                                                       |
+| `line`, `column` | integer | Where the definition starts, 1-based.                                                                                                                                                                                                                                                            |
+| `byte_len`       | integer | Length of the name token.                                                                                                                                                                                                                                                                        |
+| `end_line`       | integer | Last line of the definition. `NULL` if the parser doesn't set it.                                                                                                                                                                                                                                |
+| `level`          | integer | Heading level (1 to 6) for Markdown. `NULL` for every other language.                                                                                                                                                                                                                            |
+| `file_scoped`    | integer | `1` for a symbol that is visible only inside its file.                                                                                                                                                                                                                                           |
 
 A symbol's language is its file's language: join `files` to get it.
 
@@ -73,10 +73,10 @@ A symbol's language is its file's language: join `files` to get it.
 
 What a signature says, for the symbols that have one.
 
-| Table | Holds |
-| --- | --- |
-| `symbol_details` | One row per symbol: the signature, return type and where it came from, visibility, modifiers, generics, and whether the parameters were known. |
-| `symbol_parameters` | One row per parameter, in order: its name, type and default, each with the source of the type, and its kind. |
+| Table               | Holds                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `symbol_details`    | One row per symbol: the signature, return type and where it came from, visibility, modifiers, generics, and whether the parameters were known. |
+| `symbol_parameters` | One row per parameter, in order: its name, type and default, each with the source of the type, and its kind.                                   |
 
 These feed the signatures shown by search and by `build_context_pack`.
 
@@ -84,52 +84,52 @@ These feed the signatures shown by search and by `build_context_pack`.
 
 Other names that a parser declares for one of its own symbols. Markdown uses it: each frontmatter `aliases` entry is an alias of the note's `module` symbol. A `title` is never an alias. Rows are deleted with their symbol.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| `symbol_id` | integer | The symbol → `symbols.id`. |
-| `alias` | text | The alias exactly as written. It is compared case-sensitively. |
+| Column      | Type    | Meaning                                                        |
+| ----------- | ------- | -------------------------------------------------------------- |
+| `symbol_id` | integer | The symbol → `symbols.id`.                                     |
+| `alias`     | text    | The alias exactly as written. It is compared case-sensitively. |
 
 ### `relations`
 
 One row per use of a name: a call, an import, an `extends`, a render.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| `id` | integer | Primary key. |
-| `from_symbol_id` | integer | The symbol where the use happens → `symbols.id`. |
-| `kind` | text | `calls`, `imports`, `extends`, `implements`, `overrides`, `references` or `renders`. |
-| `to_name` | text | The target's name as written. It may match no symbol at all (a standard library call, for example). |
-| `line`, `column`, `byte_len` | integer | Where the use happens. |
-| `join_kind` | text | Set when the relation was made by matching a join point (see below). |
-| `top_level` | integer | `1` when the use is at the top level of a file, not inside a function. |
+| Column                       | Type    | Meaning                                                                                             |
+| ---------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `id`                         | integer | Primary key.                                                                                        |
+| `from_symbol_id`             | integer | The symbol where the use happens → `symbols.id`.                                                    |
+| `kind`                       | text    | `calls`, `imports`, `extends`, `implements`, `overrides`, `references` or `renders`.                |
+| `to_name`                    | text    | The target's name as written. It may match no symbol at all (a standard library call, for example). |
+| `line`, `column`, `byte_len` | integer | Where the use happens.                                                                              |
+| `join_kind`                  | text    | Set when the relation was made by matching a join point (see below).                                |
+| `top_level`                  | integer | `1` when the use is at the top level of a file, not inside a function.                              |
 
 The parser can also record evidence about **which** symbol the name means. All these columns are optional; see [`RelationTarget`](/docs/extending#what-a-parser-produces):
 
-| Column | Meaning |
-| --- | --- |
-| `qualifier` | The target must be declared inside this symbol: `A` in `A::run()`. |
-| `target_path` | The target must be in this file. |
-| `module` | The target must be under a module or folder with this name: `rand` in `rand::random()`. |
-| `package` | The target must come from this declared package. |
-| `member` | `1` for a call through an object of unknown type (`x.f()`): only methods qualify. |
-| `not_field` | `1` when the parser has ruled out a field as the target. |
-| `target_language` | The target is in another language (an HTML `class` pointing at a CSS rule). |
-| `target_kind` | The target must have this kind. |
-| `target_module` | The target's file must declare a module with this name. |
-| `external` | `1` when the parser proved the target is outside the repository (a library, `std::`…). |
-| `include_spec` | The include path a C or C++ `#include` names, matched against `include_dirs`. |
-| `web_app` | The web application (a `web_roots` entry) the relation belongs to. |
-| `targets_parsed` | `1` once this evidence was recorded. Rows from older versions have `0` until reparsed. |
+| Column            | Meaning                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `qualifier`       | The target must be declared inside this symbol: `A` in `A::run()`.                      |
+| `target_path`     | The target must be in this file.                                                        |
+| `module`          | The target must be under a module or folder with this name: `rand` in `rand::random()`. |
+| `package`         | The target must come from this declared package.                                        |
+| `member`          | `1` for a call through an object of unknown type (`x.f()`): only methods qualify.       |
+| `not_field`       | `1` when the parser has ruled out a field as the target.                                |
+| `target_language` | The target is in another language (an HTML `class` pointing at a CSS rule).             |
+| `target_kind`     | The target must have this kind.                                                         |
+| `target_module`   | The target's file must declare a module with this name.                                 |
+| `external`        | `1` when the parser proved the target is outside the repository (a library, `std::`…).  |
+| `include_spec`    | The include path a C or C++ `#include` names, matched against `include_dirs`.           |
+| `web_app`         | The web application (a `web_roots` entry) the relation belongs to.                      |
+| `targets_parsed`  | `1` once this evidence was recorded. Rows from older versions have `0` until reparsed.  |
 
 ### `relation_candidates` (view)
 
 Matches each relation to the symbols it may point to. It is computed on every read, never stored, so it can't go stale. A candidate must have the same name, be in the same language (or `target_language`), and satisfy every constraint above. Calls never point at a whole-file module. A relation to a `module` without a `target_path` (a bare Markdown `[[Name]]`) also matches a symbol that declares `Name` in `symbol_aliases`. Path links never use aliases ([ADR-005](https://github.com/Zubiarka8/mini-consumes-tokens/blob/main/docs/01-architecture/adrs/005-markdown-alias-storage.md)).
 
-| Result | Meaning |
-| --- | --- |
+| Result        | Meaning                                                                    |
+| ------------- | -------------------------------------------------------------------------- |
 | one candidate | **resolved**, unless it is an untyped member call, which remains ambiguous |
-| several | **ambiguous**: all are kept, none is picked |
-| none | **unresolved**, or **external** when `external = 1` |
+| several       | **ambiguous**: all are kept, none is picked                                |
+| none          | **unresolved**, or **external** when `external = 1`                        |
 
 ## Framework and join tables
 
@@ -141,10 +141,10 @@ A symbol that a framework calls by convention, so nothing in the code calls it d
 
 A literal that one side declares and another side uses, matched across files (ADR-038). Two kinds exist today:
 
-| Kind | What it records |
-| --- | --- |
+| Kind          | What it records                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP endpoint | A route the code declares with a literal method and path, normalized, for example `GET /api/orders/{}`. Some languages record routes this way. |
-| Test | A test declared by its attribute or annotation, such as `#[test]` or `@Test`. Declared only; nothing uses it. |
+| Test          | A test declared by its attribute or annotation, such as `#[test]` or `@Test`. Declared only; nothing uses it.                                  |
 
 A `join_points` row keeps the line and column where it is written. A relation made by matching a join point carries `join_kind`, so the next run can replace it.
 
@@ -152,10 +152,10 @@ A `join_points` row keeps the line and column where it is written. A relation ma
 
 Strings that belong to prose: Rust string literals, Markdown paragraphs and table rows. Used by [`hybrid_search_like`](/docs/tools#hybrid_search_like) for quoted searches.
 
-| Column | Meaning |
-| --- | --- |
-| `file_id`, `symbol_id` | The file, and the enclosing symbol when there is one. |
-| `line`, `text` | Where it is, and the text (at most 256 characters, at most 500 per file). |
+| Column                 | Meaning                                                                   |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `file_id`, `symbol_id` | The file, and the enclosing symbol when there is one.                     |
+| `line`, `text`         | Where it is, and the text (at most 256 characters, at most 500 per file). |
 
 `literals_fts` is the accent-insensitive full-text index over `text`: `café` matches `cafe`.
 
@@ -163,17 +163,17 @@ Strings that belong to prose: Rust string literals, Markdown paragraphs and tabl
 
 These record what the manifests and configuration files say about imports and aliases, so that a name in the code can be traced to the package or the folder it comes from.
 
-| Table | Written from | Holds |
-| --- | --- | --- |
-| `package_manifests` | `package.json` and other manifests | The manifest's folder and, for Node, its package name. |
-| `package_imports` | `package.json` `imports` | Subpath imports: a pattern and its target. |
-| `cargo_packages` | `Cargo.toml` | Each crate's directory and name. |
-| `cargo_renames` | `Cargo.toml` | Renamed path dependencies, `alias → directory`. |
-| `ts_configs`, `ts_paths`, `ts_config_parents` | `tsconfig.json` | Each config, its `paths` aliases and the configs it extends. |
-| `vite_aliases` | Vite configuration, per file | Bundler aliases. |
-| `include_dirs` | C and C++ build files | Include directories, in order. |
-| `web_roots` | Web project files | Which folder is the root of each web application. |
-| `rockspec_items` | LuaRocks rockspecs | Full rockspec detail, re-read on every reindex. |
+| Table                                         | Written from                       | Holds                                                        |
+| --------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ |
+| `package_manifests`                           | `package.json` and other manifests | The manifest's folder and, for Node, its package name.       |
+| `package_imports`                             | `package.json` `imports`           | Subpath imports: a pattern and its target.                   |
+| `cargo_packages`                              | `Cargo.toml`                       | Each crate's directory and name.                             |
+| `cargo_renames`                               | `Cargo.toml`                       | Renamed path dependencies, `alias → directory`.              |
+| `ts_configs`, `ts_paths`, `ts_config_parents` | `tsconfig.json`                    | Each config, its `paths` aliases and the configs it extends. |
+| `vite_aliases`                                | Vite configuration, per file       | Bundler aliases.                                             |
+| `include_dirs`                                | C and C++ build files              | Include directories, in order.                               |
+| `web_roots`                                   | Web project files                  | Which folder is the root of each web application.            |
+| `rockspec_items`                              | LuaRocks rockspecs                 | Full rockspec detail, re-read on every reindex.              |
 
 `ts_alias_candidates` is a view over `ts_paths`, used to resolve TypeScript path aliases.
 
@@ -183,37 +183,37 @@ These record what the manifests and configuration files say about imports and al
 
 Libraries declared in manifest files. See [Adding library support](/docs/libraries#manifests) for the formats read.
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| `id` | integer | Primary key. |
-| `manifest_path` | text | Path of the manifest, for example `crates/foo/Cargo.toml`. |
-| `language` | text | Ecosystem: `rust`, `javascript_typescript`, `python`, `go`, `php`, `csharp`, `gdscript` or `lua`. |
-| `name` | text | Library name. Unique per manifest. |
-| `version` | text | Version as written (`^18.3.1`, `>=2.0,<3.0`). `NULL` for path, git or workspace dependencies. |
+| Column          | Type    | Meaning                                                                                           |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `id`            | integer | Primary key.                                                                                      |
+| `manifest_path` | text    | Path of the manifest, for example `crates/foo/Cargo.toml`.                                        |
+| `language`      | text    | Ecosystem: `rust`, `javascript_typescript`, `python`, `go`, `php`, `csharp`, `gdscript` or `lua`. |
+| `name`          | text    | Library name. Unique per manifest.                                                                |
+| `version`       | text    | Version as written (`^18.3.1`, `>=2.0,<3.0`). `NULL` for path, git or workspace dependencies.     |
 
 ### `path_catalog`
 
 Every walked, non-excluded file, with its category, its canonical format and the evidence for both. It lets an assistant find a logo, a PDF or a font by path, name, category or format without reading it. Only metadata is stored, never contents. It is what [`find_files`](/docs/tools#find_files) and [`mct-cli files`](/docs/cli#files) read.
 
-| Column | Meaning |
-| --- | --- |
-| `relative_path` | The file, primary key. |
-| `category`, `format` | For example `image` and `png`. |
-| `evidence` | Why: the extension, a signature read from the first bytes, and so on. |
-| `note` | Set when the classification is doubtful. |
-| `size_bytes`, `modified_ns` | Size and modification time, to detect changes. |
-| `rules` | The version of the classification rules that made the row. |
+| Column                      | Meaning                                                               |
+| --------------------------- | --------------------------------------------------------------------- |
+| `relative_path`             | The file, primary key.                                                |
+| `category`, `format`        | For example `image` and `png`.                                        |
+| `evidence`                  | Why: the extension, a signature read from the first bytes, and so on. |
+| `note`                      | Set when the classification is doubtful.                              |
+| `size_bytes`, `modified_ns` | Size and modification time, to detect changes.                        |
+| `rules`                     | The version of the classification rules that made the row.            |
 
 ### `index_issues`
 
 Files that were seen but not indexed. Shown by `status` and the dashboard.
 
-| Column | Meaning |
-| --- | --- |
-| `relative_path` | The file. |
-| `issue_kind` | `syntax_error`, `unsupported_language` (a known language with no parser yet) or `read_failure` (the file couldn't be read; its old data is kept). |
-| `detail` | The error message, or the language name. |
-| `detected_at` | Unix time. |
+| Column          | Meaning                                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `relative_path` | The file.                                                                                                                                         |
+| `issue_kind`    | `syntax_error`, `unsupported_language` (a known language with no parser yet) or `read_failure` (the file couldn't be read; its old data is kept). |
+| `detail`        | The error message, or the language name.                                                                                                          |
+| `detected_at`   | Unix time.                                                                                                                                        |
 
 ### `index_meta`
 
@@ -223,33 +223,33 @@ Key/value pairs, for example `last_indexed_at`.
 
 These are filled by triggers when `symbols` or `literals` change. You never write them directly.
 
-| Table | Used by | Contents |
-| --- | --- | --- |
-| `symbols_fts` | `find_symbol` with `match: prefix` | Symbol names, FTS5. |
-| `symbol_words_fts` | `search_symbols_like` | Each name split into lowercase words: `HTTPServer` → `http server httpserver`. |
+| Table               | Used by                                 | Contents                                                                                                                                                               |
+| ------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `symbols_fts`       | `find_symbol` with `match: prefix`      | Symbol names, FTS5.                                                                                                                                                    |
+| `symbol_words_fts`  | `search_symbols_like`                   | Each name split into lowercase words: `HTTPServer` → `http server httpserver`.                                                                                         |
 | `symbol_embeddings` | `hybrid_search_like`, `semantic_search` | One vector per symbol (`symbol_id`, `model`, `vector` as little-endian f32). Filled lazily. Deleted when a symbol is renamed. Each row records the model that made it. |
 
 ## Migrations
 
 `Index::open` upgrades an older index automatically with [`rusqlite_migration`](https://crates.io/crates/rusqlite_migration). Migrations are only ever **added**, never edited, so an index from any older version can be opened. There are 36 of them today. Some of the larger steps:
 
-| # | Adds |
-| --- | --- |
-| 1 | `files`, `symbols`, `relations`, `symbols_fts`, `index_issues`, `index_meta` |
-| 2 | `dependencies` |
-| 6 | `symbol_words_fts` |
-| 7 | `symbol_embeddings` |
-| 8 | `literals`, `literals_fts` |
-| 9 to 10 | Relation evidence columns (`qualifier`, `target_path`, `target_kind`, `target_module`…) and `relation_candidates` |
-| 11 | `symbol_aliases` |
-| 12 | `rockspec_items` |
-| 14 to 16 | `symbol_entry_points`, `symbol_details` |
-| 20 to 21 | `join_points` and their positions |
-| 24 to 25 | `relations.top_level`, `symbols.file_scoped` |
+| #        | Adds                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1        | `files`, `symbols`, `relations`, `symbols_fts`, `index_issues`, `index_meta`                                                         |
+| 2        | `dependencies`                                                                                                                       |
+| 6        | `symbol_words_fts`                                                                                                                   |
+| 7        | `symbol_embeddings`                                                                                                                  |
+| 8        | `literals`, `literals_fts`                                                                                                           |
+| 9 to 10  | Relation evidence columns (`qualifier`, `target_path`, `target_kind`, `target_module`…) and `relation_candidates`                    |
+| 11       | `symbol_aliases`                                                                                                                     |
+| 12       | `rockspec_items`                                                                                                                     |
+| 14 to 16 | `symbol_entry_points`, `symbol_details`                                                                                              |
+| 20 to 21 | `join_points` and their positions                                                                                                    |
+| 24 to 25 | `relations.top_level`, `symbols.file_scoped`                                                                                         |
 | 26 to 31 | Project layout tables: `cargo_packages`, `web_roots`, `package_manifests`, `cargo_renames`, `include_dirs`, and the `package` column |
-| 32 | `vite_aliases` |
-| 35 | `files.role` |
-| 36 | `path_catalog` |
+| 32       | `vite_aliases`                                                                                                                       |
+| 35       | `files.role`                                                                                                                         |
+| 36       | `path_catalog`                                                                                                                       |
 
 A migration that changes what gets extracted sets every `content_hash` to `''`, so the next reindex parses every file again. You don't need `--force` after an upgrade.
 

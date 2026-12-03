@@ -124,11 +124,23 @@ export interface Bridge {
   stateLabel(state: string, type?: FindingType): string;
   ago(unixSeconds: number | null): string;
   dateTime(unixSeconds: number | null): string;
-  source(params: { path: string; start: number; end: number }, key: string): Promise<Source>;
+  source(
+    params: { path: string; start: number; end: number },
+    key: string,
+  ): Promise<Source>;
   cancel(key: string): void;
-  save(key: string, state: string | null, note: string, revision: string): Promise<Review>;
+  save(
+    key: string,
+    state: string | null,
+    note: string,
+    revision: string,
+  ): Promise<Review>;
   openSource(target: { path: string; line: number; language: string }): void;
-  confirm(dialog: { title: string; body: string; confirm: string }): Promise<boolean>;
+  confirm(dialog: {
+    title: string;
+    body: string;
+    confirm: string;
+  }): Promise<boolean>;
   /** Context, information, paths, code, the validations to run and the report to write. */
   aiBrief(item: Finding): string;
   noteHref(path: string): string;

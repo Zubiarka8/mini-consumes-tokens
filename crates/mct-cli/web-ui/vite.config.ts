@@ -11,7 +11,8 @@ const sonnerWithoutInjectedStyle = (): Plugin => ({
   transform(code, id) {
     if (!/[\\/]sonner[\\/]dist[\\/]index\.mjs$/.test(id)) return null;
     const stripped = code.replace(/^__insertCSS\(".*"\);$/m, "");
-    if (stripped === code) this.error("sonner's style injection was not found; update this plugin");
+    if (stripped === code)
+      this.error("sonner's style injection was not found; update this plugin");
     return { code: stripped, map: null };
   },
 });

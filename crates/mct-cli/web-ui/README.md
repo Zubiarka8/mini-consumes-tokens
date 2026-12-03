@@ -3,11 +3,11 @@
 Source of the three bundles the local dashboard (`mct-cli web`) loads on demand.
 The rest of the dashboard is plain ES modules in `crates/mct-cli/src/web/app/`.
 
-| Bundle | Source | Output | Loaded when |
-| --- | --- | --- | --- |
-| Review workspace (React "island") for the duplicate-code and dead-code review pages | `src/` (not `src/notes/`) | `review.js`, `review.css` in `src/web/review-dist/` | a finding is opened |
-| Notes renderer: Obsidian-flavoured Markdown to DOM (`marked`, `lowlight`, Floating UI) | `src/notes/` | `notes.js` in `src/web/notes-dist/` | the first note is opened |
-| Large-vault graph in WebGL (`sigma`, `graphology`, ForceAtlas2, Louvain communities) with display and force sliders | `src/graph/` | `graph.js` in `src/web/graph-dist/` (served as `graph-gl.js`) | the notes graph has more than 250 notes |
+| Bundle                                                                                                              | Source                    | Output                                                        | Loaded when                             |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------- | --------------------------------------- |
+| Review workspace (React "island") for the duplicate-code and dead-code review pages                                 | `src/` (not `src/notes/`) | `review.js`, `review.css` in `src/web/review-dist/`           | a finding is opened                     |
+| Notes renderer: Obsidian-flavoured Markdown to DOM (`marked`, `lowlight`, Floating UI)                              | `src/notes/`              | `notes.js` in `src/web/notes-dist/`                           | the first note is opened                |
+| Large-vault graph in WebGL (`sigma`, `graphology`, ForceAtlas2, Louvain communities) with display and force sliders | `src/graph/`              | `graph.js` in `src/web/graph-dist/` (served as `graph-gl.js`) | the notes graph has more than 250 notes |
 
 ## Build output is committed
 
@@ -20,13 +20,15 @@ dependencies change; CI rebuilds them and fails if the committed files differ.
 
 Run from this directory after `npm ci`:
 
-| Command | What it does |
-| --- | --- |
-| `npm run build` | Type-check (`tsc --noEmit`), then build every bundle. |
-| `npm run build:review` | Type-check, then the review bundle only (`vite.config.ts`). |
-| `npm run build:notes` | Type-check, then the notes bundle only (`vite.notes.config.ts`). |
-| `npm run build:graph` | Type-check, then the graph bundle only (`vite.graph.config.ts`). |
-| `npm test` | Run the Vitest suite (`*.test.ts`/`*.test.tsx`, jsdom). |
+| Command                | What it does                                                     |
+| ---------------------- | ---------------------------------------------------------------- |
+| `npm run build`        | Type-check (`tsc --noEmit`), then build every bundle.            |
+| `npm run build:review` | Type-check, then the review bundle only (`vite.config.ts`).      |
+| `npm run build:notes`  | Type-check, then the notes bundle only (`vite.notes.config.ts`). |
+| `npm run build:graph`  | Type-check, then the graph bundle only (`vite.graph.config.ts`). |
+| `npm test`             | Run the Vitest suite (`*.test.ts`/`*.test.tsx`, jsdom).          |
+| `npm run format`       | Format the sources with Prettier.                                |
+| `npm run format:check` | Fail on any unformatted file (runs in CI).                       |
 
 The page's side of the contract with each bundle is tested in
 `../tests/dashboard` (`npm test` there): `review.js` runs against a stub, and
@@ -36,7 +38,7 @@ The page's side of the contract with each bundle is tested in
 
 - The dashboard serves the bundles same-origin with a strict CSP
   (`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'
-  data:; font-src 'self'`): no remote scripts, fonts or styles, no injected
+data:; font-src 'self'`): no remote scripts, fonts or styles, no injected
   `<style>` elements and no `style` attributes. `vite.config.ts` strips the
   stylesheet injection that `sonner` adds for this reason. Libraries that
   write inline styles (KaTeX, Mermaid) cannot be used.

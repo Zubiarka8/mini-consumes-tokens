@@ -108,7 +108,8 @@ function signature(
 ): string {
   let h = 5381;
   for (const part of [...ids, "|", ...edges.flatMap((e) => [e.from, e.to])])
-    for (let i = 0; i < part.length; i++) h = ((h * 33) ^ part.charCodeAt(i)) >>> 0;
+    for (let i = 0; i < part.length; i++)
+      h = ((h * 33) ^ part.charCodeAt(i)) >>> 0;
   return `${ids.length}:${edges.length}:${h}`;
 }
 

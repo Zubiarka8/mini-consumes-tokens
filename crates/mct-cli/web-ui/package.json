@@ -7,7 +7,9 @@
     "build:graph": "tsc --noEmit && vite build --config vite.graph.config.ts",
     "build:review": "tsc --noEmit && vite build",
     "build:notes": "tsc --noEmit && vite build --config vite.notes.config.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
@@ -38,6 +40,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
     "jsdom": "29.1.1",
+    "prettier": "3.9.10",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
     "vite": "8.3.5",

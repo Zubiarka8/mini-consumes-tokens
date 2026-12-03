@@ -405,8 +405,7 @@ export async function render({ root, page, params: initial }) {
   const q = () => parseHash().params;
   // Filters shown as chips; on Duplicados the scope is the bar's "Archivos" instead.
   const panelKeys = ["language", "kind", "verdict", "scope", "confidence", "area"].filter(
-    (key) =>
-      !(cfg.stacked && key === "scope") && !(key === "area" && cfg.type !== "dead-code"),
+    (key) => !(cfg.stacked && key === "scope") && !(key === "area" && cfg.type !== "dead-code"),
   );
 
   // The folders the candidates are in, from the server, most candidates first.
@@ -857,7 +856,8 @@ export async function render({ root, page, params: initial }) {
           key: "area",
           label: t("col.area"),
           sortable: true,
-          render: (r) => h("span", { class: "nowrap", title: r.area === "." ? "" : r.area }, areaLabel(r.area)),
+          render: (r) =>
+            h("span", { class: "nowrap", title: r.area === "." ? "" : r.area }, areaLabel(r.area)),
           cls: "hide-sm",
         },
         {
