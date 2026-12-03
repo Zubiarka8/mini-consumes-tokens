@@ -1370,9 +1370,9 @@ Done 8 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 - [x] GDScript: Prose string literals are available for exact text search.
 - [ ] Bash: literal not collected
 - [ ] PowerShell: literal not collected
-- [ ] C: string literals are not collected
-- [ ] Objective-C: string literals are not collected
-- [ ] Swift: string literals are not collected
+- [x] C: Exact-phrase search finds prose strings.
+- [x] Objective-C: Exact-phrase search finds C and Objective-C prose strings.
+- [x] Swift: Exact-phrase search finds prose between interpolations.
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1381,7 +1381,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 2 · Partial 0 · Not done 14 · Not verified 0 · Not applicable 5
+Done 5 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
 
 ## Code quality
 
@@ -1721,12 +1721,12 @@ Done 5 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 16
 - — C: code language; markup feature does not apply
 - — Objective-C: code language; markup feature does not apply
 - — Swift: code language; markup feature does not apply
-- [ ] HTML: exact-phrase query does not find HTML text content
-- [ ] CSS: exact-phrase query does not find CSS source text
-- [ ] XML: exact-phrase query does not find XML text content
-- [ ] XAML: exact-phrase query does not find XAML source text
+- [x] HTML: Exact-phrase search finds element text and reader-facing attributes.
+- [x] CSS: Exact-phrase search finds generated text in `content` strings.
+- [x] XML: Exact-phrase search finds element text and CDATA.
+- [x] XAML: Exact-phrase search finds element text and UI text attributes.
 - [ ] Markdown: exact-phrase query does not find Markdown paragraph text
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 0 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 16
+Done 4 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 16

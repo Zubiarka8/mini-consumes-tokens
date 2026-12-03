@@ -26,6 +26,11 @@ pub(crate) fn collect(root: Node, source: &str) -> Vec<StringLiteral> {
             .filter(|p| p.kind() == "property_name")?
             .utf8_text(source.as_bytes())
             .ok()?;
-        (declaration.kind() == "declaration" && property == "content").then(StringStyle::default)
+        (declaration.kind() == "declaration" && property.eq_ignore_ascii_case("content")).then_some(
+            StringStyle {
+                css_escapes: true,
+                ..StringStyle::default()
+            },
+        )
     })
 }

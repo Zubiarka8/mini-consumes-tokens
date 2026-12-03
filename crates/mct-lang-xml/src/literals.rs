@@ -1,8 +1,8 @@
 //! Element text for exact-text search, through the shared prose filter:
 //! each run of an element's own text (a child element, comment or
 //! processing instruction ends it) and each CDATA section. Character
-//! references read as their character. Attribute values are data, not
-//! text.
+//! references in element text read as their character. Attribute values
+//! are data, not text.
 
 use mct_core::StringLiteral;
 use mct_tree_sitter::{LiteralGrammar, StringStyle};
@@ -21,9 +21,11 @@ const GRAMMAR: LiteralGrammar = LiteralGrammar {
 
 /// Every literal of the file under `root`, in source order.
 pub(crate) fn collect(root: Node, source: &str) -> Vec<StringLiteral> {
-    mct_tree_sitter::collect_literals(root, source, &GRAMMAR, |_| {
+    mct_tree_sitter::collect_literals(root, source, &GRAMMAR, |string| {
+        let cdata = string.kind() == "CDSect";
         Some(StringStyle {
-            markup: true,
+            raw: cdata,
+            markup: !cdata,
             ..StringStyle::default()
         })
     })

@@ -45,6 +45,8 @@ pub struct StringStyle {
     /// Only `\"`, `\\`, `` \` ``, `\$` and a backslash-newline are escapes;
     /// any other backslash stays (a shell's `"…"`).
     pub shell_escapes: bool,
+    /// CSS escapes use up to six hexadecimal digits or quote the next character.
+    pub css_escapes: bool,
     /// The first and last fragments carry the string's own `#"` and `"#`
     /// delimiters (a Swift raw string, `#"…"#` or `#"""…"""#`).
     pub hash_delimited: bool,
@@ -117,6 +119,22 @@ fn push_fragments(
     let mut line = None;
     let mut dollar = false;
     let mut previous_end = None;
+    let hash_quotes = if style.hash_delimited {
+        let body = string
+            .utf8_text(source.as_bytes())
+            .unwrap_or_default()
+            .trim_start_matches('#');
+        if body
+            .strip_prefix("\"\"\"")
+            .is_some_and(|body| body.starts_with(['\n', '\r']))
+        {
+            "\"\"\""
+        } else {
+            "\""
+        }
+    } else {
+        ""
+    };
     let mut cursor = string.walk();
     for child in string.children(&mut cursor) {
         let kind = child.kind();
@@ -127,7 +145,7 @@ fn push_fragments(
         let mut raw_text = child.utf8_text(source.as_bytes()).unwrap_or_default();
         let is_fragment = grammar.fragments.contains(&kind);
         if style.hash_delimited && is_fragment {
-            raw_text = strip_hash_delimiters(child, string, raw_text);
+            raw_text = strip_hash_delimiters(child, string, raw_text, hash_quotes);
         }
         if std::mem::take(&mut dollar) {
             let name_len = if is_fragment {
@@ -178,20 +196,19 @@ fn push_fragments(
 /// `text` of `fragment` without the `#"` (or `#"""`) that opens `string`
 /// when the fragment starts it, nor the `"#` that closes it when the
 /// fragment ends it.
-fn strip_hash_delimiters<'t>(fragment: Node, string: Node, mut text: &'t str) -> &'t str {
+fn strip_hash_delimiters<'t>(
+    fragment: Node,
+    string: Node,
+    mut text: &'t str,
+    quotes: &str,
+) -> &'t str {
     if fragment.start_byte() == string.start_byte() {
         let open = text.trim_start_matches('#');
-        text = open
-            .strip_prefix("\"\"\"")
-            .or_else(|| open.strip_prefix('"'))
-            .unwrap_or(text);
+        text = open.strip_prefix(quotes).unwrap_or(text);
     }
     if fragment.end_byte() == string.end_byte() {
         let close = text.trim_end_matches('#');
-        text = close
-            .strip_suffix("\"\"\"")
-            .or_else(|| close.strip_suffix('"'))
-            .unwrap_or(text);
+        text = close.strip_suffix(quotes).unwrap_or(text);
     }
     text
 }
@@ -223,6 +240,16 @@ fn flush(text: &mut String, line: &mut Option<u32>, literals: &mut LiteralCollec
 fn unescape(fragment: &str, style: StringStyle) -> String {
     if style.markup {
         return decode_references(fragment);
+    }
+    if let Some(escape) = fragment.strip_prefix('\\').filter(|_| style.css_escapes) {
+        let hex = escape.trim_end_matches(|c: char| c.is_ascii_whitespace());
+        return match u32::from_str_radix(hex, 16) {
+            Ok(code) => char::from_u32(code)
+                .filter(|&c| c != '\0')
+                .unwrap_or('\u{fffd}')
+                .to_string(),
+            Err(_) => escape.to_owned(),
+        };
     }
     let mut out = String::with_capacity(fragment.len());
     let mut chars = fragment.chars().peekable();
@@ -259,10 +286,11 @@ fn decode_references(text: &str) -> String {
     let mut rest = text;
     while let Some(amp) = rest.find('&') {
         out.push_str(&rest[..amp]);
-        rest = &rest[amp..];
+        rest = &rest[amp + 1..];
         let decoded = rest
-            .find(';')
-            .and_then(|end| Some((reference_char(&rest[1..end])?, end)));
+            .find(['&', ';'])
+            .filter(|&end| rest.as_bytes()[end] == b';')
+            .and_then(|end| Some((reference_char(&rest[..end])?, end)));
         match decoded {
             Some((c, end)) => {
                 out.push(c);
@@ -270,7 +298,6 @@ fn decode_references(text: &str) -> String {
             }
             None => {
                 out.push('&');
-                rest = &rest[1..];
             }
         }
     }
@@ -289,10 +316,13 @@ fn reference_char(name: &str) -> Option<char> {
         "nbsp" => return Some(' '),
         _ => name.strip_prefix('#')?,
     };
-    let value = match code.strip_prefix(['x', 'X']) {
-        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
-        None => code.parse().ok()?,
-    };
+    let (digits, radix) = code
+        .strip_prefix(['x', 'X'])
+        .map_or((code, 10), |hex| (hex, 16));
+    if digits.starts_with('+') {
+        return None;
+    }
+    let value = u32::from_str_radix(digits, radix).ok()?;
     char::from_u32(value)
 }
 
@@ -311,8 +341,8 @@ mod tests {
     #[test]
     fn unknown_or_unterminated_references_stay_as_written() {
         assert_eq!(
-            decode_references("&copy; & x &#xZZ; &amp"),
-            "&copy; & x &#xZZ; &amp"
+            decode_references("&copy; &&#xZZ; &amp; &#x+41; &amp"),
+            "&copy; &&#xZZ; & &#x+41; &amp"
         );
     }
 }

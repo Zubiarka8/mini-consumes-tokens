@@ -23,6 +23,7 @@ func connect(url: String) {
         """
     let pattern = #"Matches C:\path\to\file exactly"#
     let tagged = #"Raw tagged value \#(url) and its \d suffix"#
+    let quotes = #"Keep the last two quotes """#
 }
 "##;
 
@@ -43,6 +44,7 @@ fn prose_strings_are_literals() {
             ("Matches C:\\path\\to\\file exactly", 9),
             ("Raw tagged value", 10),
             ("and its \\d suffix", 10),
+            (r#"Keep the last two quotes """#, 11),
         ]
     );
 }

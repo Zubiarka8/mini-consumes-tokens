@@ -1,5 +1,5 @@
 //! Literals worth an exact-text search: each run of an element's
-//! own text and each CDATA section, with character references decoded.
+//! own text (with character references decoded) and each CDATA section.
 //! Attribute values are data, not text.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
@@ -16,7 +16,7 @@ const SOURCE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <messages>
   <message key="db.unreachable" level="error">Unable to reach the database &lt;primary&gt;</message>
   <!-- a comment is not text -->
-  <message key="help"><![CDATA[Run the tool with --help for usage]]></message>
+  <message key="help"><![CDATA[Show &amp; and C:\docs literally]]></message>
   <version>1.2.3</version>
 </messages>
 "#;
@@ -33,7 +33,7 @@ fn visible_text_is_literals() {
         literals,
         [
             ("Unable to reach the database <primary>", 3),
-            ("Run the tool with --help for usage", 5),
+            (r"Show &amp; and C:\docs literally", 5),
         ]
     );
 }

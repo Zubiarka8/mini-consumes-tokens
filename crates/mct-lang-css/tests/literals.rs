@@ -20,7 +20,8 @@ const SOURCE: &str = r#"@import "theme/base.css";
 }
 
 a[title="Open the menu"]::after {
-  content: "Opens in a \"new\" tab";
+  CONTENT: "Opens in a \"new\" tab";
+  content: "Press \41  to continue";
 }
 "#;
 
@@ -37,6 +38,7 @@ fn visible_text_is_literals() {
         [
             ("Nothing to show here yet", 4),
             ("Opens in a \"new\" tab", 9),
+            ("Press A to continue", 10),
         ]
     );
 }
