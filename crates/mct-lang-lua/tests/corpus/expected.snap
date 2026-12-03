@@ -1,4 +1,4 @@
-# language=lua files=5 symbols=433 relations=383 name_matched_across_files=57
+# language=lua files=5 symbols=433 relations=394 name_matched_across_files=57
 
 == gateway/ratelimit.lua (302 lines)
 S 1-302 module ratelimit
@@ -95,6 +95,7 @@ R 53:24 calls decode_bucket -> decode
 R 61:24 calls refill -> max
 R 62:24 calls refill -> min
 R 78:10 calls _M::new -> setmetatable (name-matched: warehouse/money.lua)
+R 84:6 references _M::new -> Limiter
 R 90:17 calls Limiter::take -> classify
 R 91:18 calls Limiter::take -> limits_for
 R 92:15 calls Limiter::take -> bucket_key
@@ -134,6 +135,7 @@ R 181:12 calls _M::access -> reject
 R 188:16 calls _M::describe -> pairs
 R 189:20 calls _M::describe -> limits_for
 R 210:10 calls _M::new_concurrency -> setmetatable (name-matched: warehouse/money.lua)
+R 210:67 references _M::new_concurrency -> Concurrency
 R 218:15 calls Concurrency::enter -> inflight_key
 R 219:32 calls Concurrency::enter -> incr
 R 221:9 calls Concurrency::enter -> log (name-matched: gateway/router.lua)
@@ -151,6 +153,7 @@ R 254:41 calls _M::access_all -> client_id_of
 R 256:9 calls _M::access_all -> log (name-matched: gateway/router.lua)
 R 257:12 calls _M::access_all -> reject
 R 259:13 calls _M::access_all -> access
+R 262:18 references ratelimit -> Concurrency
 R 288:17 calls _M::fake_clock -> setmetatable (name-matched: warehouse/money.lua)
 R 299:15 references ratelimit -> classify
 R 300:17 references ratelimit -> limits_for
@@ -254,6 +257,7 @@ R 59:9 calls proxy -> log
 R 60:12 calls proxy -> problem
 R 62:10 calls proxy -> respond
 R 70:10 calls M::new -> setmetatable (name-matched: warehouse/money.lua)
+R 70:40 references M::new -> Router
 R 76:38 calls Router::add -> gsub
 R 85:19 calls Router::match -> ipairs
 R 87:31 calls Router::match -> match
@@ -333,6 +337,7 @@ R 292:30 calls M::quote_preview -> to_json (name-matched: warehouse/money.lua)
 R 292:17 calls M::quote_preview -> vat (name-matched: warehouse/money.lua)
 R 293:34 calls M::quote_preview -> to_json (name-matched: warehouse/money.lua)
 R 293:19 calls M::quote_preview -> gross (name-matched: warehouse/money.lua)
+R 297:12 references router -> Router
 
 == warehouse/inventory.lua (302 lines)
 S 1-302 module inventory
@@ -441,6 +446,7 @@ R 56:19 calls M::picking_route -> unpack
 R 57:9 calls M::picking_route -> sort
 R 57:21 references M::picking_route -> compare_locations
 R 67:10 calls M::new_cache -> setmetatable (name-matched: warehouse/money.lua)
+R 67:105 references M::new_cache -> Cache
 R 75:25 calls Cache::get -> get
 R 75:34 calls Cache::get -> key
 R 78:18 calls Cache::get -> decode
@@ -488,6 +494,7 @@ R 278:35 calls M::validate_transfer -> format_location
 R 281:20 calls M::validate_transfer -> tonumber
 R 285:29 calls M::validate_transfer -> get
 R 289:19 calls M::validate_transfer -> ipairs
+R 300:11 references inventory -> Cache
 
 == warehouse/money.lua (321 lines)
 S 1-321 module money
@@ -594,6 +601,7 @@ R 79:15 calls M::of_minor -> floor
 R 80:5 calls M::of_minor -> raise
 R 80:64 calls M::of_minor -> tostring
 R 82:10 calls M::of_minor -> setmetatable
+R 82:63 references M::of_minor -> Money
 R 87:3 calls M::of -> require_currency
 R 88:17 calls M::of -> tonumber
 R 90:5 calls M::of -> raise
@@ -652,6 +660,7 @@ R 300:22 calls M::convert -> amount
 R 307:24 calls M::protect -> pcall
 R 311:8 calls M::protect -> type
 R 314:5 calls M::protect -> error
+R 318:11 references money -> Money
 R 319:14 references money -> is_money
 
 == warehouse/order.lua (300 lines)
@@ -754,6 +763,7 @@ R 7:15 imports order -> money (name-matched: warehouse/money.lua)
 R 7:15 imports order -> warehouse.money
 R 8:15 imports order -> safe
 R 8:15 imports order -> cjson.safe
+R 13:21 references order -> Order
 R 47:10 calls M::is_terminal -> next
 R 56:6 calls new_line -> type
 R 56:47 calls new_line -> match (name-matched: gateway/router.lua)
@@ -763,6 +773,7 @@ R 63:42 calls new_line -> from_json (name-matched: warehouse/money.lua)
 R 63:77 calls new_line -> zero (name-matched: warehouse/money.lua)
 R 68:26 calls subtotal -> times (name-matched: warehouse/money.lua)
 R 80:16 calls M::new -> setmetatable (name-matched: warehouse/money.lua)
+R 88:6 references M::new -> Order
 R 89:17 calls M::new -> ipairs
 R 90:23 calls M::new -> new_line
 R 99:8 calls M::new -> record

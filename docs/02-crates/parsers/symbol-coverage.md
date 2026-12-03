@@ -721,7 +721,7 @@ they index instead:
 
 | Language | Symbols | Relations | Not indexed |
 |---|---|---|---|
-| HTML | file `module`; `element` for each element with an `id`, nested under the nearest identified ancestor | `imports` for `<link rel="stylesheet">` and `<script src>` (path and stem); `references` to `#id` and each `.class` of an identified element | elements with only a `class`; inline `<script>`/`<style>` content; event attributes (`onclick`); template syntax such as `{% %}`, which gives wrong names (see `internal/checklist.md`, open decision 4) |
+| HTML | file `module`; `element` for each element with an `id`, nested under the nearest identified ancestor | `imports` for `<link rel="stylesheet">` and `<script src>` (path and stem); `references` to `#id` and each `.class` of an identified element; `calls` to each JavaScript function an inline event handler (`onclick`) calls | elements with only a `class`; inline `<script>`/`<style>` content; template syntax such as `{% %}`, which gives wrong names (see `internal/checklist.md`, open decision 4) |
 | CSS | file `module`; `rule` for each full selector and for each atom in it (`#header > .main` → `#header > .main`, `#header`, `.main`); nested rules resolved against their parent (`.parent .child`); rules inside `@media` | `imports` for `@import` (path and stem) | declarations and values; custom properties (`--brand`); `@keyframes`; pseudo-classes as atoms (`div.card:hover` → `div`, `.card`) |
 | XML | file `module`; `element` for each element with `id`, `name` or `Name` (in that order, exact case) | none, [by design](../../../crates/mct-lang-xml/src/lib.rs#L6) | unnamed elements, attributes, text |
 | XAML | file `module`; `element` for `x:Name` or `Name` | `references` from an event attribute (`Click="SaveBtn_Click"`) to the C# code-behind handler; `imports` for a relative `ResourceDictionary Source="Styles/Colors.xaml"`, pinned to the [target file](../../../crates/mct-lang-xaml/src/lib.rs#L330) | `{Binding …}` values; absolute, `pack:` and `;component` dictionary URIs; other attributes |
@@ -790,7 +790,7 @@ table:
 - **XML, `find_references`:** no relations.
 - **XAML, `find_references`:** event handler names.
 - **Markdown, `find_references`:** wiki links and anchors.
-- **HTML, dead code:** elements are not candidates.
+- **HTML, dead code:** elements are not candidates. A script function called only from an inline handler (`onclick="save()"`) is used, when HTML and JS/TS are indexed together (`crates/mct-lang-html/tests/unused/`).
 - **CSS, dead code:** an unused rule (`.orphan`) is never reported.
 - **Markdown, dead code:** an unlinked note or heading is never reported.
 - **HTML, import graph:** `<link>`/`<script src>` edges; the resolved path is also listed as external.
@@ -1244,7 +1244,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: a class declared in a header and used only in another file's declaration (`Widget w;`) is reported (#440)
+- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: a class declared in a header and used only in another file's declaration (`Widget w;`) is reported (#440). A function stored in a function pointer (`int (*handler)(int) = on_event;`) is used, and the pointer is a variable, not a function (`crates/mct-lang-cpp/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: C++ token source, listed under `supported_languages`; every function and method the parser indexes has a callable span matching its symbol (`crates/mct-lang-cpp/tests/duplicates.rs`)
 
 **Features: Structure**
@@ -1405,7 +1405,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: free global/local functions are candidates; table/module methods (`function M.f`) are skipped
+- [~] Dead code: `find_dead_code`, `mct-cli dead-code`: free global/local functions are candidates; table/module methods (`function M.f`) are skipped. A class table used only as a value (`setmetatable(o, Account)`, `M.Account = Account`) is used (`crates/mct-lang-lua/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: Lua token source, listed under `supported_languages` (`crates/mct-lang-lua/tests/duplicates.rs`)
 
 **Features: Structure**
@@ -1446,7 +1446,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions
+- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions; a function run by `trap` is used (`crates/mct-lang-bash/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: Bash token source, listed under `supported_languages`; every function and method the parser indexes has a callable span matching its symbol (`crates/mct-lang-bash/tests/duplicates.rs`)
 
 **Features: Structure**
@@ -1497,7 +1497,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 **Features: Code quality**
 
-- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions
+- [x] Dead code: `find_dead_code`, `mct-cli dead-code`: functions and classes; a function run with the call operator (`& Invoke-Thing`) or exported with `Export-ModuleMember -Function` is used (`crates/mct-lang-powershell/tests/unused/`)
 - [x] Repeated code: `mct-cli duplicates`: PowerShell token source, listed under `supported_languages`; every function and method the parser indexes has a callable span matching its symbol (`crates/mct-lang-powershell/tests/duplicates.rs`)
 
 **Features: Structure**

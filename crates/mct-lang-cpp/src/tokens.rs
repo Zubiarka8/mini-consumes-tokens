@@ -152,6 +152,7 @@ fn callable(node: Node<'_>, source: &str) -> Option<CallableSpan> {
                 .iter()
                 .filter(|d| !named_lambda(d))
                 .find_map(|d| crate::find_function_declarator(*d))
+                .filter(|f| !crate::declares_function_pointer(*f))
                 .map(|declarator| function_name(declarator, source))?
         }
         "init_declarator" if node.parent().is_some_and(|p| p.kind() == "declaration") => {

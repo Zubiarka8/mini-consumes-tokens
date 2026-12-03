@@ -206,7 +206,9 @@ unused functions and types, including library patterns a framework calls by
 convention (route handlers, rendered components, `@main`, a function stored
 as a callback). Its `expected.toon` has a `dead{file,name}` table (must be
 reported unused) and an `alive{file,name}` table (must not be), and
-`tests/unused.rs` calls `mct_corpus::coverage::check_dead_code`.
+`tests/unused.rs` calls `mct_corpus::coverage::check_dead_code`. When a use
+crosses languages (an HTML `onclick` calling a script function), it calls
+`check_dead_code_with` with every parser involved.
 
 `tests/duplicates/` does the same for duplicate code: renamed copies of the
 same functions, methods and library patterns, and look-alikes that differ in
