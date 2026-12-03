@@ -4,6 +4,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use mct_index::Index;
@@ -34,8 +35,15 @@ const FILES: &[(&str, &str)] = &[
     ),
 ];
 
+/// Each call gets its own directory: the tests run in parallel, and one
+/// test's `remove_dir_all` must not delete the files another is writing.
 fn indexed() -> Index {
-    let root = std::env::temp_dir().join(format!("mct-renders-{}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "mct-renders-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     let _ = std::fs::remove_dir_all(&root);
     for (path, contents) in FILES {
         let file = root.join(path);
