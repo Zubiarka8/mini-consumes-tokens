@@ -81,7 +81,7 @@ const EXPECTED_COVERAGE: &[(&str, usize, usize)] = &[
     ("php", 2, 12),
     ("powershell", 2, 6),
     ("python", 2, 15),
-    ("ruby", 1, 7),
+    ("ruby", 1, 9),
     ("rust", 4, 21),
     ("swift", 1, 10),
     ("xaml", 1, 4),

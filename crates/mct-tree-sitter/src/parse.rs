@@ -80,6 +80,13 @@ impl ParseBuilder {
         push_relation(&mut self.relations, from, kind, to_name, location);
     }
 
+    /// How many relations have been kept so far: the index in
+    /// [`ParsedFile::relations`] the next kept relation gets, for a
+    /// [`mct_core::RelationTarget`] that qualifies it.
+    pub fn relation_count(&self) -> usize {
+        self.relations.len()
+    }
+
     /// Adds the locals of `body` as variables of the function `function`:
     /// see [`crate::push_locals`].
     pub fn push_locals(

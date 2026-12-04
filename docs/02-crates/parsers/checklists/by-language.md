@@ -40,7 +40,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | C | 14 | 1 | 4 | 7 | 27 |
 | Objective-C | 24 | 1 | 6 | 7 | 15 |
 | Swift | 23 | 5 | 6 | 10 | 9 |
-| Ruby | 18 | 2 | 9 | 8 | 16 |
+| Ruby | 31 | 3 | 2 | 0 | 17 |
 | Dart | 22 | 2 | 10 | 7 | 12 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
@@ -1290,18 +1290,17 @@ Markup features (MK) do not apply to code languages.
 
 ## Ruby (`ruby`)
 
-Done 18 · Partial 2 · Not done 9 · Not verified 8 · Not applicable 16
+Done 31 · Partial 3 · Not done 2 · Not verified 0 · Not applicable 17
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: file-scope `def`
-- [ ] FN02 Nested function: a `def` inside a method is not a symbol
-- [ ] FN03 Lambda or closure assigned to a name: a lambda or proc assigned to a name is not a symbol
+- [x] FN02 Nested function: a `def` inside a method is a `function` with that method as parent; its calls are its own (Ruby defines it on the class when the method runs)
+- [x] FN03 Lambda or closure assigned to a name: `name = ->(x) {}`, `lambda {}`, `proc {}` and `Proc.new {}` are `function`s of the type, file or method they are bound in, with their parameters; a constant bound to one stays a `constant`
 - [x] FN04 Method: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
 - [x] FN05 Constructor: `initialize` is a method named `initialize`
 - [x] FN07 Operator overload: `def ==(o)` and other operator definitions are methods named by the operator
 - [x] FN09 Property accessors (get/set): `attr_accessor :a` gives one `field` row per name, not a getter and a setter
-- [?] FN10 Overloads kept apart: not verified
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -1316,38 +1315,39 @@ Done 18 · Partial 2 · Not done 9 · Not verified 8 · Not applicable 16
 - [x] DA01 Field / instance attribute: `attr_*`, `@x` assigned in a method and `@@x` as `field` of the type
 - [x] DA03 Constant (module or global): `NAME = value` as `constant`
 - [x] DA04 Global / module-level variable: `$name = value` as `variable`
-- [ ] DA05 Local variable: local variables are not symbols
-- [ ] DA06 Parameter: parameters are not symbols
+- [x] DA05 Local variable: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
+- [x] DA06 Parameter: `a`, `b = 1`, `*rest`, `k:`, `k: 1`, `**opts` and `&blk` are `variable`s of their method; their kinds and defaults are in the method's details
 **Relations**
 
 - [x] RE01 Calls: `f(x)` and `a.f(x)` call `f`
 - [x] RE02 Constructor call: `Foo.new` calls `Foo`
-- [ ] RE03 Super / base constructor call: `super` is not recorded
-- [x] RE04 Imports: `require`, `require_relative` and `load` give `imports` with the path as written
+- [x] RE03 Super / base constructor call: `super` and `super(…)` give `calls super`
+- [x] RE04 Imports: `require`, `require_relative` and `load` give `imports` of the required file's module (`'lib/cart'` imports `cart`)
 - [x] RE05 Class extends class: `class A < B` gives `extends B`
 - [x] RE06 Implements interface / trait: `include`, `extend` and `prepend` give `implements`
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
-- [?] SE01 Find a definition: not verified
-- [?] SE02 Callers and callees: not verified
-- [?] SE03 Every use: not verified
-- [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(audit)` reaches its caller `post` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: `"…"`, `'…'` and heredoc text is collected, cut at each `#{…}`
 **Code quality**
 
-- [?] QU01 Dead code: not verified
-- [ ] QU02 Repeated code: no token source for `duplicates`
+- [x] QU01 Dead code: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
+- [x] QU02 Repeated code: `RubyTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 **Structure**
 
-- [?] ST01 Import graph: not verified
-- [?] ST02 File outline: not verified
+- [x] ST01 Import graph: `require_relative` resolves to the file next to the requiring one; `require 'a/b'` only to a `b.rb` under `a`; a gem stays unresolved
+- [~] ST02 File outline: `get_file_skeleton`: declaration-line fallback, as for Python and Lua (bodies end with `end`, not braces)
 - [ ] ST03 Declared dependencies: no manifest the index reads (`Gemfile`, `*.gemspec`)
 
 **Not applicable:**
 
 - — FN06 Destructor / finalizer: Ruby has no destructors
 - — FN08 Abstract / pure virtual method: Ruby has no abstract or bodiless methods
+- — FN10 Overloads kept apart: Ruby has no overloading; a second `def` of a name replaces the first
 - — TY02 Abstract class: Ruby has no abstract classes
 - — TY03 Struct: Ruby has no struct keyword; `Struct.new` is TY10
 - — TY04 Union: Ruby has no unions

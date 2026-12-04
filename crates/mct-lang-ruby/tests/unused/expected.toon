@@ -1,0 +1,8 @@
+dead[2]{file,name}:
+  util.rb,global_unused
+  util.rb,LegacyExporter
+alive[4]{file,name}:
+  util.rb,used_helper
+  util.rb,same_file_helper
+  util.rb,Account
+  util.rb,Util
