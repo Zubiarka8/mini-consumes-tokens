@@ -31,6 +31,7 @@ pub fn build_registry() -> LanguageRegistry {
     registry.register(Arc::new(mct_lang_objc::ObjcParser));
     registry.register(Arc::new(mct_lang_swift::SwiftParser));
     registry.register(Arc::new(mct_lang_ruby::RubyParser));
+    registry.register(Arc::new(mct_lang_dart::DartParser));
     registry
 }
 
@@ -55,6 +56,7 @@ pub fn build_token_sources() -> TokenSourceRegistry {
     registry.register(Arc::new(mct_lang_objc::ObjcTokenSource));
     registry.register(Arc::new(mct_lang_swift::SwiftTokenSource));
     registry.register(Arc::new(mct_lang_ruby::RubyTokenSource));
+    registry.register(Arc::new(mct_lang_dart::DartTokenSource));
     registry
 }
 
@@ -106,6 +108,7 @@ mod tests {
             ("m", "objc"),
             ("swift", "swift"),
             ("rb", "ruby"),
+            ("dart", "dart"),
             ("hpp", "cpp"),
             ("cs", "csharp"),
             ("css", "css"),
@@ -144,6 +147,7 @@ mod tests {
                 "c",
                 "cpp",
                 "csharp",
+                "dart",
                 "gdscript",
                 "go",
                 "java",

@@ -1543,6 +1543,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mct-lang-dart"
+version = "0.3.2"
+dependencies = [
+ "mct-core",
+ "mct-corpus",
+ "mct-index",
+ "mct-tree-sitter",
+ "tree-sitter",
+ "tree-sitter-dart",
+]
+
+[[package]]
 name = "mct-lang-gdscript"
 version = "0.3.2"
 dependencies = [
@@ -1762,6 +1774,7 @@ dependencies = [
  "mct-lang-cpp",
  "mct-lang-csharp",
  "mct-lang-css",
+ "mct-lang-dart",
  "mct-lang-gdscript",
  "mct-lang-go",
  "mct-lang-html",
@@ -3239,6 +3252,16 @@ name = "tree-sitter-css"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a5cbc5e18f29a2c6d6435891f42569525cf95435a3e01c2f1947abcde178686f"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-dart"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "973ff905142c61200ef0bf5e226f03a5f20a9a7d3a0ae2c4c86cdb42f98b63eb"
 dependencies = [
  "cc",
  "tree-sitter-language",

@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 22 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 23 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -41,6 +41,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Objective-C | 24 | 1 | 6 | 7 | 15 |
 | Swift | 23 | 5 | 6 | 10 | 9 |
 | Ruby | 31 | 3 | 2 | 0 | 17 |
+| Dart | 36 | 2 | 3 | 0 | 12 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1361,6 +1362,83 @@ Done 31 · Partial 3 · Not done 2 · Not verified 0 · Not applicable 17
 - — RE07 Interface extends interface / supertrait: Ruby has no interfaces; a module including a module is RE06
 - — RE08 Decorator / annotation / attribute: Ruby has no decorators or attributes; macros such as `has_many` are calls (RE01)
 - — RE09 Struct / type embedding: Ruby has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Dart (`dart`)
+
+Done 36 · Partial 2 · Not done 3 · Not verified 0 · Not applicable 12
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: top-level `function`
+- [x] FN02 Nested function: a local function is a `function` with the function or method around it as parent; its calls are its own (`tests/nested_functions.rs`)
+- [x] FN03 Lambda or closure assigned to a name: `final f = (x) => …` and `var f = (x) {…}` are `function`s of the type, file or function they are bound in, with their parameters in details (`tests/nested_functions.rs`, `tests/details.rs`)
+- [x] FN04 Method: members of a class, mixin, enum or extension are `method`s of it
+- [x] FN05 Constructor: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
+- [x] FN07 Operator overload: `operator ==` and other operators are `method`s named `operator <op>`
+- [x] FN08 Abstract / pure virtual method: an abstract signature (`void f();`, `int get x;`) is a `method`
+- [x] FN09 Property accessors (get/set): a getter and a setter are two `method` rows with the same name and parent
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `class`, including `class A = B with C`
+- [x] TY02 Abstract class: `abstract class` is a `class`
+- [x] TY07 Trait / mixin: `mixin` as `trait`, with its members
+- [x] TY08 Enum: `enum`
+- [x] TY09 Enum members: enum values as `constant` of the enum
+- [~] TY10 Record / data class: an `extension type` is a `class` with its representation field; records are anonymous types and give no symbol
+- [x] TY15 Type alias: `typedef` as `type_alias`
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: `Type a, b;` and `static const k = 1;` in a type as `field`
+- [~] DA02 Constructor-promoted field: the representation field of an `extension type` is a `field`; `this.x` parameters are not (the field is declared separately and indexed)
+- [x] DA03 Constant (module or global): top-level `const` and `final` as `constant`
+- [x] DA04 Global / module-level variable: other top-level variables as `variable`
+- [x] DA05 Local variable: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] DA06 Parameter: positional, optional `[…]`, named `{…}` and `this.x` parameters are `variable`s of their callable; type, kind and default are in its details (`tests/details.rs`)
+**Relations**
+
+- [x] RE01 Calls: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
+- [x] RE02 Constructor call: `new T()`, `const T()` and `T()` call `T`
+- [x] RE03 Super / base constructor call: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
+- [x] RE04 Imports: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
+- [x] RE05 Class extends class: `extends` gives `extends`
+- [x] RE06 Implements interface / trait: `with` and `implements` give `implements`
+- [x] RE07 Interface extends interface / supertrait: a mixin's `on` clause gives `extends`
+- [ ] RE08 Decorator / annotation / attribute: annotations such as `@override` are not recorded
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(Cart)` reaches its caller `emptyCart` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: single, double and triple-quoted string text is collected, cut at each `$x` or `${…}`; raw strings are skipped (`tests/literals.rs`)
+**Code quality**
+
+- [x] QU01 Dead code: unused top-level functions and classes are reported, used ones are not (`tests/unused.rs`)
+- [x] QU02 Repeated code: `DartTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
+**Structure**
+
+- [x] ST01 Import graph: relative imports resolve to the imported file across directories (`tests/depgraph.rs`)
+- [x] ST02 File outline: Dart bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
+- [ ] ST03 Declared dependencies: `pubspec.yaml` is not read
+
+**Not applicable:**
+
+- — FN06 Destructor / finalizer: Dart has no destructors
+- — FN10 Overloads kept apart: Dart has no overloads
+- — TY03 Struct: Dart has no struct
+- — TY04 Union: Dart has no unions
+- — TY05 Interface / protocol: every Dart class is an interface; `interface class` is a `class` (TY01)
+- — TY06 Interface members: Dart has no separate interface declaration
+- — TY11 Nested / inner class: Dart has no nested classes
+- — TY12 Anonymous class: Dart has no anonymous classes
+- — TY13 Partial class: Dart has no partial classes
+- — TY14 Singleton / companion object: Dart has no singleton or companion declaration
+- — DA07 Macro / preprocessor define: Dart has no macros or preprocessor
+- — RE09 Struct / type embedding: Dart has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 
