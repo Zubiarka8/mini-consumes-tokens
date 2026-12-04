@@ -303,6 +303,8 @@ export const en = {
     "Decisions recorded per day. MCT does not keep earlier analyses, so there is no historical series of findings.",
   "dash.noHistoryTitle": "No review decisions yet",
   "dash.noHistory": "When you confirm, dismiss or resolve findings they will appear here.",
+  "dash.startDuplicates": "Review duplicate code",
+  "dash.startDead": "Review unused code",
   "dash.noRecentTitle": "No activity in this range",
   "dash.noRecent": "There are no decisions in the last {n} days.",
   "dash.reviewState": "Review state",
