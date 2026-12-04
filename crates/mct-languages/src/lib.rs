@@ -58,6 +58,7 @@ pub fn build_token_sources() -> TokenSourceRegistry {
     registry.register(Arc::new(mct_lang_swift::SwiftTokenSource));
     registry.register(Arc::new(mct_lang_ruby::RubyTokenSource));
     registry.register(Arc::new(mct_lang_dart::DartTokenSource));
+    registry.register(Arc::new(mct_lang_solidity::SolidityTokenSource));
     registry
 }
 
@@ -162,6 +163,7 @@ mod tests {
                 "python",
                 "ruby",
                 "rust",
+                "solidity",
                 "swift"
             ]
         );

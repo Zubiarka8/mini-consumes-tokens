@@ -42,7 +42,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Swift | 23 | 5 | 6 | 10 | 9 |
 | Ruby | 31 | 3 | 2 | 0 | 17 |
 | Dart | 36 | 2 | 3 | 0 | 12 |
-| Solidity | 23 | 2 | 8 | 7 | 13 |
+| Solidity | 35 | 1 | 3 | 0 | 14 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1445,12 +1445,11 @@ Markup features (MK) do not apply to code languages.
 
 ## Solidity (`solidity`)
 
-Done 23 · Partial 2 · Not done 8 · Not verified 7 · Not applicable 13
+Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 14
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: free `function` at file scope
-- [ ] FN02 Nested function: Solidity has no nested functions
 - [x] FN04 Method: functions and modifiers of a contract, interface or library are `method`s
 - [x] FN05 Constructor: `constructor` is a `method` named `constructor`; `receive` and `fallback` likewise
 - [x] FN08 Abstract / pure virtual method: an interface function without a body is a `method`
@@ -1472,13 +1471,13 @@ Done 23 · Partial 2 · Not done 8 · Not verified 7 · Not applicable 13
 
 - [x] DA01 Field / instance attribute: state variables as `field` of the contract
 - [x] DA03 Constant (module or global): `constant` and `immutable` state variables and file-level `constant`s as `constant`
-- [ ] DA05 Local variable: local variables are not symbols
-- [ ] DA06 Parameter: parameters are not symbols
+- [x] DA05 Local variable: declarations, each named slot of a tuple declaration, `for` variables and the variables of `try … returns (…)` and `catch (…)` are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] DA06 Parameter: parameters of functions, modifiers, constructors and `fallback`/`receive` are `variable`s of them; type and data location are in the details, with the `returns (…)` type (`tests/details.rs`)
 **Relations**
 
 - [x] RE01 Calls: `f(x)`, `a.f(x)` and header modifiers call their name
 - [x] RE02 Constructor call: `new T(…)` calls `T`
-- [~] RE03 Super / base constructor call: a base constructor invoked in the constructor header (`Base(o)`) is a call; `super.f()` calls `f`
+- [x] RE03 Super / base constructor call: a base constructor run from a constructor header (`Base(o)`) or an `is Base(x)` list calls `Base`; `super.f()` calls `f` (`tests/inheritance.rs`)
 - [x] RE04 Imports: `import` gives `imports` with the path, quotes removed
 - [x] RE05 Class extends class: `contract A is B` gives `extends B`
 - [~] RE06 Implements interface / trait: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
@@ -1487,23 +1486,24 @@ Done 23 · Partial 2 · Not done 8 · Not verified 7 · Not applicable 13
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
-- [?] SE01 Find a definition: not verified
-- [?] SE02 Callers and callees: not verified
-- [?] SE03 Every use: not verified
-- [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE01 Find a definition: `find_symbol` finds contracts and functions across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, base constructors included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(_pay)` reaches its caller `release` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: `"…"`, `'…'` and `unicode"…"` text is collected; import paths are skipped (`tests/literals.rs`)
 **Code quality**
 
-- [?] QU01 Dead code: not verified
-- [ ] QU02 Repeated code: no token source for `duplicates`
+- [x] QU01 Dead code: unused free functions and contracts are reported, used ones are not; a deployed contract with no caller in the repository is reported too (`tests/unused.rs`)
+- [x] QU02 Repeated code: `SolidityTokenSource`: the same function body in two files is one group, different bodies none (`tests/duplicates.rs`)
 **Structure**
 
-- [?] ST01 Import graph: not verified
-- [?] ST02 File outline: not verified
+- [x] ST01 Import graph: relative imports resolve to the imported file across directories; a package path keeps its directory (`tests/depgraph.rs`)
+- [x] ST02 File outline: Solidity bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
 - [ ] ST03 Declared dependencies: no manifest the index reads (`foundry.toml`, `hardhat.config`)
 
 **Not applicable:**
 
+- — FN02 Nested function: Solidity has no nested functions
 - — FN03 Lambda or closure assigned to a name: Solidity has no closures
 - — FN06 Destructor / finalizer: Solidity has no destructors
 - — FN07 Operator overload: Solidity has no operator overloading except `using for` operator bindings

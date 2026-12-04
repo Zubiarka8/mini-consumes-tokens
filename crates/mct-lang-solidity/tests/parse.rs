@@ -124,11 +124,11 @@ fn inherited_contracts_are_extends() {
 }
 
 #[test]
-fn imports_are_recorded_without_quotes() {
+fn imports_name_the_imported_module() {
     let parsed = parse(VAULT);
     assert_eq!(
         relations(&parsed, symbol(&parsed, "Vault"), RelationKind::Imports),
-        ["./Base.sol", "./Lib.sol"]
+        ["Base", "Lib"]
     );
 }
 

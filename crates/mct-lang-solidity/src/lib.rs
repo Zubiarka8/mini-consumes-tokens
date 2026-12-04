@@ -7,18 +7,36 @@
 //!   errors are `Method`s of their contract (or `Function`s at file scope).
 //!   State variables are `Field`s, or `Constant`s when `constant`; struct
 //!   members are `Field`s of the struct; file-level `constant`s are
-//!   `Constant`s. Locals and parameters are not symbols.
-//! - `contract A is B, C` gives `Extends` for each name. `import` is an
-//!   `Imports` of the path, without quotes.
+//!   `Constant`s. Every callable, event and error has details (ADR-034):
+//!   its header, parameters with their type and data location, the
+//!   `returns (…)` type and the visibility. A callable's parameters and
+//!   locals (declarations, tuple declarations, `try … returns (…)` and
+//!   `catch (…)` variables) are `Variable`s of it.
+//! - `contract A is B, C` gives `Extends` for each name, and `is B(x)` a
+//!   call of `B`'s constructor. `import "./a/B.sol"` is an `Imports` of the
+//!   module `B`: a relative path pinned to its file, a package path
+//!   (`@oz/contracts/access/Ownable.sol`) scoped to its directory.
 //! - A call records a `Calls` relation to the function name (`a.f()` calls
 //!   `f`); `new T()` calls `T`; `emit E(…)` and `revert E(…)` call `E`; a
 //!   modifier or base constructor invoked in a function header is a call.
+//! - String text is collected for exact-text search, and
+//!   [`SolidityTokenSource`] feeds `duplicates`.
+
+mod details;
+mod literals;
+mod tokens;
+
+pub use tokens::SolidityTokenSource;
+
+use std::collections::HashSet;
 
 use mct_core::{
-    LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
-    MAX_TRAVERSAL_DEPTH,
+    LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolId,
+    SymbolKind, MAX_TRAVERSAL_DEPTH,
 };
-use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
+use mct_tree_sitter::{
+    location, module_location, module_name, parse_tree, LocalGrammar, ParseBuilder,
+};
 use tree_sitter::Node;
 
 pub struct SolidityParser;
@@ -38,6 +56,8 @@ impl LanguageParser for SolidityParser {
         let mut walker = Walker {
             source: &file.contents,
             out: ParseBuilder::new(),
+            path: &file.relative_path,
+            targets: Vec::new(),
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".sol"]),
@@ -50,7 +70,10 @@ impl LanguageParser for SolidityParser {
             parent: None,
         };
         walker.visit_children(root, ctx, 0);
-        Ok(walker.out.finish())
+        let mut parsed = walker.out.finish();
+        parsed.literals = literals::collect(root, &file.contents);
+        parsed.relation_targets = walker.targets;
+        Ok(parsed)
     }
 }
 
@@ -65,6 +88,10 @@ struct Ctx<'s> {
 struct Walker<'a> {
     source: &'a str,
     out: ParseBuilder,
+    /// The file's path, which relative imports resolve against.
+    path: &'a str,
+    /// Evidence for the `Imports` relations, by relation index.
+    targets: Vec<RelationTarget>,
 }
 
 impl<'a> Walker<'a> {
@@ -101,15 +128,13 @@ impl<'a> Walker<'a> {
             "function_definition" | "modifier_definition" => self.function(node, ctx, depth),
             "constructor_definition" => self.function_named(node, "constructor", ctx, depth),
             "fallback_receive_definition" => {
-                let keyword = if node.child(0).is_some_and(|c| self.text(c) == "receive") {
-                    "receive"
-                } else {
-                    "fallback"
-                };
-                self.function_named(node, keyword, ctx, depth);
+                self.function_named(node, fallback_or_receive(node, self.source), ctx, depth);
             }
             "event_definition" | "error_declaration" => {
-                self.named(node, callable_kind(ctx), ctx);
+                if let Some(id) = self.named(node, callable_kind(ctx), ctx) {
+                    self.out
+                        .push_detail(details::callable_detail(node, id, self.source));
+                }
             }
             "call_expression" => self.call(node, ctx, depth),
             "modifier_invocation" => self.modifier(node, ctx, depth),
@@ -121,11 +146,18 @@ impl<'a> Walker<'a> {
     }
 
     fn import(&mut self, node: Node<'a>, ctx: Ctx<'a>) {
-        if let Some(source) = node.child_by_field_name("source") {
-            let path = self.text(source).trim_matches(['"', '\'']).to_string();
-            self.out
-                .push_relation(ctx.owner, RelationKind::Imports, path, location(node));
+        let Some(source) = node.child_by_field_name("source") else {
+            return;
+        };
+        let path = self.text(source).trim_matches(['"', '\'']);
+        let (name, target) = import_target(self.path, path);
+        if name.is_empty() {
+            return;
         }
+        let relation = self.out.relation_count();
+        self.out
+            .push_relation(ctx.owner, RelationKind::Imports, name, location(node));
+        self.targets.push(RelationTarget { relation, ..target });
     }
 
     /// Declares the node's `name` field as a symbol of `kind`.
@@ -157,12 +189,18 @@ impl<'a> Walker<'a> {
         for parent in parents {
             if let Some(ancestor) = parent.child_by_field_name("ancestor") {
                 let target = self.text(ancestor).rsplit('.').next().unwrap_or_default();
-                self.out.push_relation(
-                    id,
-                    RelationKind::Extends,
-                    target.trim().to_string(),
-                    location(parent),
-                );
+                let target = target.trim().to_string();
+                // `is Base(1)` runs `Base`'s constructor.
+                if parent.child_by_field_name("ancestor_arguments").is_some() {
+                    self.out.push_relation(
+                        id,
+                        RelationKind::Calls,
+                        target.clone(),
+                        location(parent),
+                    );
+                }
+                self.out
+                    .push_relation(id, RelationKind::Extends, target, location(parent));
             }
         }
         let inside = Ctx {
@@ -248,9 +286,17 @@ impl<'a> Walker<'a> {
 
     fn function_named(&mut self, node: Node<'a>, name: &str, ctx: Ctx<'a>, depth: u32) {
         let id = self.declare(name, callable_kind(ctx), node, ctx);
+        self.out
+            .push_detail(details::callable_detail(node, id, self.source));
+        let parameters = details::parameter_nodes(node);
+        self.out.push_parameters(&parameters, self.source, id);
         let inside = Ctx { owner: id, ..ctx };
         // Modifiers and base constructors in the header, then the body.
         self.visit_children(node, inside, depth);
+        if let Some(body) = node.child_by_field_name("body") {
+            self.out
+                .push_locals(body, self.source, &LOCALS, id, &HashSet::new());
+        }
     }
 
     fn call(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
@@ -344,6 +390,68 @@ impl<'a> Walker<'a> {
         }
         self.visit_children(node, ctx, depth);
     }
+}
+
+/// `fallback` or `receive`, as the definition's first keyword says.
+pub(crate) fn fallback_or_receive<'s>(node: Node, source: &'s str) -> &'s str {
+    let first = node
+        .child(0)
+        .and_then(|c| c.utf8_text(source.as_bytes()).ok());
+    if first == Some("receive") {
+        "receive"
+    } else {
+        "fallback"
+    }
+}
+
+/// Local bindings of a Solidity body. Solidity has no nested functions, so
+/// nothing in a body opens a scope of its own.
+const LOCALS: LocalGrammar = LocalGrammar {
+    opens_scope: |_| false,
+    names: local_names,
+};
+
+fn local_names<'t>(node: Node<'t>, _: &str, out: &mut Vec<Node<'t>>) {
+    match node.kind() {
+        // `uint256 x = 1;` and each named slot of `(uint256 a, , bool b) = f();`.
+        "variable_declaration" => out.extend(node.child_by_field_name("name")),
+        // `try f() returns (uint256 v)` and `catch Error(string memory reason)`.
+        "try_statement" | "catch_clause" => {
+            let mut cursor = node.walk();
+            for child in node.named_children(&mut cursor) {
+                if child.kind() == "parameter" {
+                    out.extend(child.child_by_field_name("name"));
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The module an import path names, and the evidence that pins it: a
+/// relative path resolves against the importing file; any other path is a
+/// package's (`@openzeppelin/contracts/access/Ownable.sol`), scoped to the
+/// directory that holds the file.
+fn import_target(from: &str, path: &str) -> (String, RelationTarget) {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    let name = file.strip_suffix(".sol").unwrap_or(file).to_string();
+    let module = Some(SymbolKind::Module);
+    if path.starts_with("./") || path.starts_with("../") {
+        let target = RelationTarget {
+            path: mct_core::resolve_reference_path(from, path),
+            kind: module,
+            ..Default::default()
+        };
+        return (name, target);
+    }
+    let segments: Vec<&str> = path.split('/').collect();
+    let directory = (segments.len() >= 2).then(|| segments[segments.len() - 2]);
+    let target = RelationTarget {
+        module: directory.map(str::to_string),
+        kind: module,
+        ..Default::default()
+    };
+    (name, target)
 }
 
 /// A function-like member in a container is a `Method`, one at file scope a

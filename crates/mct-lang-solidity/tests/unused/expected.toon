@@ -1,0 +1,10 @@
+dead[3]{file,name}:
+  Util.sol,globalUnused
+  Util.sol,LegacyExporter
+  Main.sol,Main
+alive[5]{file,name}:
+  Util.sol,usedHelper
+  Util.sol,sameFileHelper
+  Util.sol,Account
+  Main.sol,run
+  Util.sol,export
