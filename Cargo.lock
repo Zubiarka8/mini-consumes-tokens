@@ -1732,6 +1732,8 @@ name = "mct-lang-solidity"
 version = "0.3.2"
 dependencies = [
  "mct-core",
+ "mct-corpus",
+ "mct-index",
  "mct-tree-sitter",
  "tree-sitter",
  "tree-sitter-solidity",
