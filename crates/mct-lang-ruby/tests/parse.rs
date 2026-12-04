@@ -152,10 +152,20 @@ fn fields_come_from_attributes_and_assignments_once_each() {
             "{name}"
         );
     }
-    // `attr_reader :name` and `@name = name` are one field.
+    // `attr_reader :name` and `@name = name` are one field; the `name`
+    // parameter of `initialize` is a variable of that method.
+    let named: Vec<_> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.name == "name")
+        .map(|s| (s.kind, s.parent.as_deref()))
+        .collect();
     assert_eq!(
-        parsed.symbols.iter().filter(|s| s.name == "name").count(),
-        1
+        named,
+        [
+            (SymbolKind::Field, Some("Animal")),
+            (SymbolKind::Variable, Some("initialize")),
+        ]
     );
 }
 
@@ -200,9 +210,13 @@ fn calls_attach_to_the_enclosing_method() {
 }
 
 #[test]
-fn a_def_inside_a_method_is_not_a_symbol() {
+fn a_def_inside_a_method_is_its_nested_function() {
     let parsed = parse("class A\n  def outer\n    def inner; end\n    inner\n  end\nend\n");
-    assert!(parsed.symbols.iter().all(|s| s.name != "inner"));
+    let inner = symbol(&parsed, "inner");
+    assert_eq!(
+        (inner.kind, inner.parent.as_deref()),
+        (SymbolKind::Function, Some("outer"))
+    );
 }
 
 #[test]

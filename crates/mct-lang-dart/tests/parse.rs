@@ -126,15 +126,12 @@ fn supertypes_are_extends_and_implements() {
 
 #[test]
 fn imports_exports_and_parts_are_recorded_on_the_module() {
+    // Each names the module of the file it reaches: `dart:io` is `io`,
+    // `package:foo/bar.dart` is `bar`, `src/x.dart` is `x`.
     let parsed = parse(ZOO);
     assert_eq!(
         relations(&parsed, "zoo", RelationKind::Imports),
-        [
-            "dart:io",
-            "package:foo/bar.dart",
-            "src/x.dart",
-            "zoo.g.dart"
-        ]
+        ["io", "bar", "x", "zoo.g"]
     );
 }
 
@@ -174,10 +171,17 @@ fn a_getter_and_a_setter_are_both_members() {
 }
 
 #[test]
-fn locals_and_parameters_are_not_symbols() {
+fn locals_and_parameters_are_variables_of_their_callable() {
     let parsed = parse(ZOO);
     for name in ["local", "who", "s", "a"] {
-        assert!(parsed.symbols.iter().all(|s| s.name != name), "{name}");
+        assert!(
+            parsed
+                .symbols
+                .iter()
+                .filter(|s| s.name == name)
+                .all(|s| s.kind == SymbolKind::Variable && s.parent.is_some()),
+            "{name}"
+        );
     }
 }
 
@@ -216,13 +220,15 @@ fn constructions_cascades_and_null_aware_calls_are_calls() {
 }
 
 #[test]
-fn a_local_function_is_not_a_symbol_and_its_calls_belong_to_the_function() {
+fn a_local_function_is_a_nested_function_owning_its_calls() {
     let parsed = parse("void outer() {\n  void inner() { deep(); }\n  inner();\n}\n");
-    assert!(parsed.symbols.iter().all(|s| s.name != "inner"));
+    let inner = symbol(&parsed, "inner");
     assert_eq!(
-        relations(&parsed, "outer", RelationKind::Calls),
-        ["deep", "inner"]
+        (inner.kind, inner.parent.as_deref()),
+        (SymbolKind::Function, Some("outer"))
     );
+    assert_eq!(relations(&parsed, "inner", RelationKind::Calls), ["deep"]);
+    assert_eq!(relations(&parsed, "outer", RelationKind::Calls), ["inner"]);
 }
 
 #[test]

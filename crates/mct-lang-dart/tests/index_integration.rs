@@ -91,11 +91,11 @@ fn find_calls_lists_what_a_function_calls() {
 }
 
 #[test]
-fn import_is_a_reference_to_the_uri() {
+fn import_is_a_reference_to_the_module() {
     let index = open_indexed();
 
     let imports: Vec<_> = index
-        .find_references("lib/cart.dart")
+        .find_references("cart")
         .unwrap()
         .into_iter()
         .filter(|r| r.kind == "imports")
