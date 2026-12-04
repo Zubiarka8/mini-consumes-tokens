@@ -526,6 +526,38 @@ async fn get_file_skeleton_falls_back_to_declaration_lines_for_a_non_brace_langu
     );
 }
 
+#[tokio::test]
+async fn ruby_skeleton_impact_and_references() {
+    // ST02: Ruby bodies end with `end`, not braces: declaration lines only.
+    let server = build_server().await;
+    let text = skeleton::skeleton_of(&server, "rails/ledger.rb").await;
+    assert!(
+        text.contains("Skeleton of `rails/ledger.rb`"),
+        "got: {text}"
+    );
+    assert!(text.contains("class Ledger"), "got: {text}");
+    assert!(
+        !text.contains("puts amount"),
+        "the body must not be printed: {text}"
+    );
+    // SE04: `post` calls `audit`, so changing `audit` reaches `post`.
+    let impact = content_of(
+        &server
+            .impact_analysis(Parameters(ImpactAnalysisArgs {
+                format: Some("text".to_string()),
+                path: None,
+                language: Some("ruby".to_string()),
+                symbol: "audit".to_string(),
+                limit: None,
+                depth: None,
+                offset: None,
+            }))
+            .await
+            .unwrap(),
+    );
+    assert!(impact.contains("post"), "got: {impact}");
+}
+
 /// Languages whose parsers give every top-level declaration a `parent` (the
 /// package, namespace or synthetic file-module symbol) rather than `None`.
 const PARENTED_TOP_LEVEL_LANGUAGES: &[(&str, &str)] = &[
@@ -715,7 +747,7 @@ async fn get_indexing_status_reports_every_language_and_the_detected_manifests()
     );
 
     assert!(
-        text.contains("36 files indexed, 210 symbols total."),
+        text.contains("36 files indexed, 212 symbols total."),
         "got: {text}"
     );
     assert!(text.contains("Coverage by language:"), "got: {text}");
@@ -802,7 +834,7 @@ async fn reindex_tool_reports_an_incremental_no_op_then_a_full_reparse_when_forc
     );
     assert!(
         forced.starts_with(
-            "Reindex complete: 36 parsed, 0 unchanged, 0 removed, 210 symbols written."
+            "Reindex complete: 36 parsed, 0 unchanged, 0 removed, 212 symbols written."
         ),
         "force must bypass the hash check for every file: {forced}"
     );
@@ -815,7 +847,7 @@ async fn reindex_tool_reports_an_incremental_no_op_then_a_full_reparse_when_forc
             .unwrap(),
     );
     assert!(
-        status.contains("36 files indexed, 210 symbols total."),
+        status.contains("36 files indexed, 212 symbols total."),
         "got: {status}"
     );
 }
