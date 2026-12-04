@@ -163,17 +163,27 @@ const fragmentLines = (r) => {
   ];
 };
 const fragmentsTitle = (r) => fragmentLines(r).join("\n");
+const NAMES_SHOWN = 3;
 /** Repeated names share a label; counts and the locations panel still describe every member. */
 const groupNames = (r) => {
   const names = [...new Set(r.members.map((member) => member.name))];
   const omitted = r.membersOmitted ?? Math.max(0, r.memberCount - r.members.length);
+  // Three names identify a group; the rest stay one hover away so long groups keep one row height.
+  const shown = names.slice(0, NAMES_SHOWN);
+  const rest = names.slice(NAMES_SHOWN);
   return h(
     "span",
     { class: "stack-title group-names" },
-    names.flatMap((name, index) => [
+    shown.flatMap((name, index) => [
       index > 0 && h("span", { class: "group-separator", "aria-hidden": "true" }, " · "),
       h("span", { class: "group-name", title: name }, symbolLabel(name)),
     ]),
+    rest.length > 0 &&
+      h(
+        "span",
+        { class: "group-more", title: rest.join("\n") },
+        ` ${t("dup.moreNames", { n: rest.length })}`,
+      ),
     omitted > 0 && h("span", { class: "group-more" }, ` (+${omitted})`),
   );
 };

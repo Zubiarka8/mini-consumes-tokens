@@ -1,5 +1,5 @@
 // 10 · Settings: theme, local server facts, backend capability matrix, local data
-import { h, store, applyTheme, toast, confirmDialog, dateTime, saveSettings } from "./core.js";
+import { h, store, applyTheme, toast, confirmDialog, dateTime, saveSettings, hrefTo } from "./core.js";
 import { power, MINUTES, MAX_MINUTES } from "./power.js";
 import { persist } from "./server-settings.js";
 import { icon, pageHead, badge, note } from "./components.js";
@@ -235,6 +235,7 @@ export function render({ root, meta }) {
       h("dd", {}, t("settings.vaultNotes", { n: meta.vault.notes })),
     ),
     note(t("settings.readOnly"), "", "lock"),
+    h("p", { class: "mt-3" }, h("a", { href: hrefTo("estadisticas", "") }, t("settings.statsLink"))),
   );
   const localData = h(
     "section",

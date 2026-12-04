@@ -1146,19 +1146,18 @@ test("the dashboard shows the server's pending count, which includes findings th
       indexing: { state: "ready", lastIndexedAt: null },
     },
   });
-  const counts = [...env.root.querySelectorAll(".count-box")].map((el) =>
+  // The lead adds the server's per-type pending counts and links each type to its list.
+  assert.equal(env.root.querySelector(".lead-n").textContent.trim(), "6");
+  const split = [...env.root.querySelectorAll(".lead-split a")].map((el) =>
     el.textContent.trim(),
   );
-  assert.deepEqual(counts.slice(0, 2), ["4", "2"]);
-  const health = [...env.root.querySelectorAll("dt")].find(
-    (el) => el.textContent === "Pending reviews",
-  );
-  const pending = health ? health.nextElementSibling : null;
-  assert.ok(pending, "the health row is shown");
-  assert.equal(pending.textContent.trim(), "6");
-  assert.match(
-    pending.querySelector("a").getAttribute("href"),
-    /needs-reevaluation/,
+  assert.deepEqual(split, ["4 duplicate groups", "2 unused candidates"]);
+  // Each link opens its list with the default filter, which keeps re-evaluation findings.
+  assert.deepEqual(
+    [...env.root.querySelectorAll(".lead-split a")].map((el) =>
+      el.getAttribute("href"),
+    ),
+    ["#/duplicados", "#/codigo-muerto"],
   );
 });
 

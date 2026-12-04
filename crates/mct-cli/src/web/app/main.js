@@ -14,7 +14,7 @@ import {
   toast,
   fmt,
 } from "./core.js";
-import { icon, loading, errorBox, vaultSkippedText } from "./components.js";
+import { icon, loading, errorBox, vaultSkippedText, setSheetBlock } from "./components.js";
 import { createGlobalSearch, pageCommands } from "./palette.js";
 import { openIssues } from "./issues.js";
 import { t, getLang, setLang, LANGUAGES } from "./i18n.js";
@@ -118,6 +118,25 @@ function applyStatus() {
     );
 }
 
+/** The drawing-set title block under each page title: sheet number, project, index state and time. */
+function sheetBlock() {
+  const { page } = parseHash();
+  const sheet = PAGES.findIndex((entry) => entry.id === page) + 1;
+  const [tone, label] = indexingState(ctx.meta);
+  const at = ctx.meta.indexing.lastIndexedAt;
+  const cell = (key, value, cls = "") =>
+    h("div", { class: `sheet-cell ${cls}` }, h("dt", {}, t(key)), h("dd", {}, value));
+  return h(
+    "dl",
+    { class: "sheet-block", "aria-label": t("sheet.label") },
+    cell("sheet.sheet", `${String(sheet).padStart(2, "0")} / ${String(PAGES.length).padStart(2, "0")}`),
+    cell("sheet.project", ctx.meta.project, "grow"),
+    cell("sheet.index", [h("span", { class: `dot ${tone}` }), t(label)]),
+    cell("sheet.indexed", at ? dateTime(at) : t("sheet.never")),
+  );
+}
+setSheetBlock(sheetBlock);
+
 /** The project logo, from index.html's favicon so the image is embedded once; the old bolt mark when absent. */
 function brandLogo() {
   const src = document.querySelector("link[rel='icon']")?.getAttribute("href");
@@ -155,9 +174,9 @@ function renderNav() {
       counts[entry.id] !== undefined && h("span", { class: "count" }, fmt(counts[entry.id])),
     );
   clear(nav).append(
-    PAGES.filter((entry) => !entry.group).map(link),
-    h("div", { class: "nav-group", role: "presentation" }, h("span", {}, t("nav.more"))),
-    PAGES.filter((entry) => entry.group === "more").map(link),
+    PAGES.filter((entry) => !entry.group && entry.nav !== false).map(link),
+    h("div", { class: "nav-group", role: "presentation" }),
+    PAGES.filter((entry) => entry.group === "more" && entry.nav !== false).map(link),
   );
 }
 

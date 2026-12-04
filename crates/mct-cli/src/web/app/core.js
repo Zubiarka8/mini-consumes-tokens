@@ -178,18 +178,20 @@ export async function saveSettings(patch) {
 }
 
 // ---------- routing: #/page?query ----------
-// The first group is the main navigation; `more` pages follow it under a divider.
+// The first group is the main navigation; `more` pages follow it under a divider. Pages with
+// `nav: false` keep their route but leave the sidebar: Search opens from the header search and Ctrl K,
+// Indexed code, Reviews and Statistics from links where their data appears and from Ctrl K.
 export const PAGES = [
   { id: "panel", icon: "dashboard", label: "nav.panel" },
   { id: "espacio", icon: "file", label: "nav.espacio" },
   { id: "duplicados", icon: "copy", label: "nav.duplicados" },
   { id: "codigo-muerto", icon: "unused", label: "nav.muerto" },
-  { id: "busqueda", icon: "search", label: "nav.busqueda" },
+  { id: "busqueda", icon: "search", label: "nav.busqueda", nav: false },
   { id: "dependencias", icon: "graph", label: "nav.dependencias" },
   { id: "obsidian", icon: "note", label: "nav.obsidian" },
-  { id: "codigo", icon: "code", label: "nav.codigo", group: "more" },
-  { id: "revisiones", icon: "check", label: "nav.revisiones", group: "more" },
-  { id: "estadisticas", icon: "chart", label: "nav.estadisticas", group: "more" },
+  { id: "codigo", icon: "code", label: "nav.codigo", group: "more", nav: false },
+  { id: "revisiones", icon: "check", label: "nav.revisiones", group: "more", nav: false },
+  { id: "estadisticas", icon: "chart", label: "nav.estadisticas", group: "more", nav: false },
   { id: "configuracion", icon: "gear", label: "nav.configuracion", group: "more" },
 ];
 export const isPage = (id) => PAGES.some((page) => page.id === id);

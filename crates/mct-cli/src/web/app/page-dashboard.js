@@ -3,14 +3,12 @@ import { h, fmt, ago, shortDate, hrefTo, store } from "./core.js";
 import {
   icon,
   pageHead,
-  metricCard,
   selectBox,
   stateBadge,
   STATES,
   STATE_ORDER,
   stateLabel,
   emptyState,
-  badge,
   kindGroup,
 } from "./components.js";
 import { lineChart, donut, hbars } from "./charts.js";
@@ -49,7 +47,6 @@ function activityChart(summary, range) {
       iconName: "chart",
       title: t("dash.noHistoryTitle"),
       text: t("dash.noHistory"),
-      actions: firstReviewActions(summary),
     });
   const end = Math.floor(Date.now() / 1000 / DAY) * DAY;
   const days = Array.from({ length: range }, (_, i) => end - (range - 1 - i) * DAY);
@@ -77,7 +74,6 @@ function eventText(event) {
 }
 
 const CHECK_ICON = { ok: "check", info: "info" };
-const INDEX_TONE = { ready: "success", failed: "danger" };
 
 // Findings that still need a decision: counted once by the server (`findings.pending`), only shown here.
 const pendingOf = (summary, type) => summary.findings.pending?.[type] || 0;
@@ -99,6 +95,16 @@ function analysisState(summary, meta) {
     [t("dash.step.deps"), "ok", "dash.available"],
     [t("dash.step.notes"), ...(summary.notes > 0 ? ["ok", "dash.done"] : ["info", "dash.noNotes"])],
   ];
+  // Files the index could not read or parse: listed here, opened in a dialog.
+  const issue = (n, tone, label, kind, list) =>
+    n > 0 &&
+    h(
+      "li",
+      {},
+      h("span", { class: `check-ico ${tone}`, "aria-hidden": "true" }, icon("alert", 12)),
+      h("span", { class: "ellipsis" }, label),
+      h("button", { class: "btn sm", onclick: () => openIssues(kind, list) }, fmt(n)),
+    );
   return h(
     "ul",
     { class: "check-list" },
@@ -115,28 +121,59 @@ function analysisState(summary, meta) {
         h("span", { class: "state" }, t(state, { n: summary.duplicates.skipped })),
       ),
     ),
+    issue(
+      summary.health?.readFailures || 0,
+      "bad",
+      t("dash.healthFailed"),
+      "read",
+      meta.indexing.readIssues || [],
+    ),
+    issue(
+      summary.health?.syntaxErrors || 0,
+      "info",
+      t("dash.healthSyntax"),
+      "syntax",
+      meta.indexing.syntaxIssues || [],
+    ),
   );
 }
 
-function pendingList(summary, meta) {
-  const syntax = summary.health?.syntaxErrors || 0;
-  // A link to the list, or a button when the details open in a dialog.
-  const row = (count, tone, label, target) => {
-    const body = [h("span", { class: `count-box ${tone}` }, fmt(count)), h("span", {}, label)];
-    return h(
-      "li",
-      {},
-      typeof target === "string" ? h("a", { href: target }, body) : h("button", { onclick: target }, body),
-    );
-  };
+/** The sheet's dominant figure: how many findings still wait for a decision, and where to start. */
+function pendingLead(summary) {
+  const total = pendingOf(summary, "duplicate") + pendingOf(summary, "dead-code");
   return h(
-    "ul",
-    { class: "count-list" },
-    row(pendingOf(summary, "duplicate"), "danger", t("dash.pendingDuplicates"), hrefTo("duplicados", "")),
-    row(pendingOf(summary, "dead-code"), "warning", t("dash.pendingDead"), hrefTo("codigo-muerto", "")),
-    row(syntax, "info", t("dash.pendingSyntax"), () =>
-      openIssues("syntax", meta.indexing.syntaxIssues || []),
+    "section",
+    { class: "sheet-lead", "aria-labelledby": "lead-count" },
+    h(
+      "div",
+      { class: "lead-main" },
+      h(
+        "p",
+        { class: "lead-figure", id: "lead-count" },
+        h("span", { class: "lead-n" }, fmt(total)),
+        h(
+          "span",
+          { class: "lead-l" },
+          total === 0 ? t("dash.leadClear") : total === 1 ? t("dash.leadPendingOne") : t("dash.leadPending"),
+        ),
+      ),
+      total > 0 &&
+        h(
+          "p",
+          { class: "lead-split" },
+          h(
+            "a",
+            { class: "ink-warning", href: hrefTo("duplicados", "") },
+            t("dash.leadDup", { n: fmt(pendingOf(summary, "duplicate")) }),
+          ),
+          h(
+            "a",
+            { class: "ink-danger", href: hrefTo("codigo-muerto", "") },
+            t("dash.leadDead", { n: fmt(pendingOf(summary, "dead-code")) }),
+          ),
+        ),
     ),
+    total > 0 && h("div", { class: "lead-actions" }, firstReviewActions(summary)),
   );
 }
 
@@ -148,27 +185,6 @@ export function render({ root, summary, meta }) {
     const functions = (summary.kinds || [])
       .filter((k) => kindGroup(k.kind) === "function")
       .reduce((n, k) => n + k.count, 0);
-    const cards = [
-      { tone: "neutral", label: t("dash.files"), value: fmt(summary.files), href: hrefTo("espacio", "") },
-      {
-        tone: "neutral",
-        label: t("dash.functions"),
-        value: fmt(functions),
-        href: hrefTo("codigo", { tab: "function" }),
-      },
-      {
-        tone: "warning",
-        label: t("dash.duplicates"),
-        value: fmt(summary.duplicates.groups),
-        href: hrefTo("duplicados", ""),
-      },
-      {
-        tone: "danger",
-        label: t("dash.dead"),
-        value: fmt(summary.deadCode.candidates),
-        href: hrefTo("codigo-muerto", ""),
-      },
-    ];
     const segments = STATE_ORDER.map((state) => ({
       name: stateLabel(state),
       value: states[state] || 0,
@@ -176,15 +192,40 @@ export function render({ root, summary, meta }) {
     }));
     const lastIndexed = meta.indexing.lastIndexedAt;
     const recent = summary.recent;
+    const decided = summary.findings.total - (states.unreviewed || 0);
+    // Each figure appears once: what waits for a decision leads, then how the analysis went and what
+    // was measured, then the decisions themselves.
     body.replaceChildren(
-      h("div", { class: "grid metrics fit" }, cards.map(metricCard)),
+      pendingLead(summary),
       h(
         "div",
         { class: "grid two" },
         h("section", { class: "card" }, h("h2", {}, t("dash.analysisState")), analysisState(summary, meta)),
-        h("section", { class: "card" }, h("h2", {}, t("dash.toReview")), pendingList(summary, meta)),
+        h(
+          "section",
+          { class: "card" },
+          h("h2", {}, t("dash.measured")),
+          h(
+            "dl",
+            { class: "kv" },
+            h("dt", {}, t("dash.files")),
+            h("dd", {}, h("a", { href: hrefTo("espacio", "") }, fmt(summary.files))),
+            h("dt", {}, t("dash.functions")),
+            h("dd", {}, h("a", { href: hrefTo("codigo", { tab: "function" }) }, fmt(functions))),
+            h("dt", {}, t("dash.notes")),
+            h("dd", {}, h("a", { href: hrefTo("obsidian", "") }, fmt(summary.notes))),
+          ),
+          summary.languages.length > 0 &&
+            h(
+              "div",
+              { class: "mt-3" },
+              hbars({
+                rows: summary.languages.slice(0, 6).map((l) => ({ name: l.language, value: l.symbols })),
+                label: t("dash.languages"),
+              }),
+            ),
+        ),
       ),
-      h("h2", { class: "mt-2" }, t("dash.more")),
       h(
         "div",
         { class: "grid two" },
@@ -198,30 +239,8 @@ export function render({ root, summary, meta }) {
         h(
           "section",
           { class: "card" },
-          h("h2", {}, t("dash.reviewState")),
-          summary.findings.total
-            ? donut({ segments, centerLabel: t("dash.findings"), label: t("dash.reviewState") })
-            : emptyState({ title: t("dash.noFindings"), iconName: "check" }),
-        ),
-      ),
-      h(
-        "div",
-        { class: "grid three" },
-        h(
-          "section",
-          { class: "card" },
-          h("h2", {}, t("dash.languages")),
-          summary.languages.length
-            ? hbars({
-                rows: summary.languages.slice(0, 8).map((l) => ({ name: l.language, value: l.symbols })),
-                label: t("dash.languages"),
-              })
-            : emptyState({ title: t("common.noData") }),
-        ),
-        h(
-          "section",
-          { class: "card" },
           h("h2", {}, t("dash.recent")),
+          decided > 0 && donut({ segments, centerLabel: t("dash.findings"), label: t("dash.reviewState") }),
           h(
             "ul",
             { class: "timeline" },
@@ -263,67 +282,8 @@ export function render({ root, summary, meta }) {
             ),
             !lastIndexed && !recent.length && h("li", { class: "muted" }, t("dash.noActivity")),
           ),
-        ),
-        h(
-          "section",
-          { class: "card" },
-          h("h2", {}, t("dash.health")),
-          h(
-            "dl",
-            { class: "kv" },
-            h("dt", {}, t("dash.healthIndex")),
-            h(
-              "dd",
-              {},
-              badge(t(`status.${meta.indexing.state}`), INDEX_TONE[meta.indexing.state] || "warning"),
-            ),
-            h("dt", {}, t("dash.healthCoverage")),
-            h(
-              "dd",
-              {},
-              summary.duplicates.complete
-                ? t("dash.coverageFull")
-                : t("dash.coveragePartial", { n: summary.duplicates.skipped }),
-            ),
-            h("dt", {}, t("dash.healthPending")),
-            h(
-              "dd",
-              {},
-              h(
-                "a",
-                { href: hrefTo("revisiones", { state: "unreviewed,in-review,needs-reevaluation" }) },
-                fmt(summary.health.pendingReviews || 0),
-              ),
-            ),
-            h("dt", {}, t("dash.healthFailed")),
-            h(
-              "dd",
-              {},
-              summary.health.readFailures > 0
-                ? h(
-                    "button",
-                    { class: "btn sm", onclick: () => openIssues("read", meta.indexing.readIssues || []) },
-                    fmt(summary.health.readFailures),
-                  )
-                : fmt(summary.health.readFailures),
-            ),
-            h("dt", {}, t("dash.healthSyntax")),
-            h(
-              "dd",
-              {},
-              summary.health.syntaxErrors > 0
-                ? h(
-                    "button",
-                    {
-                      class: "btn sm",
-                      onclick: () => openIssues("syntax", meta.indexing.syntaxIssues || []),
-                    },
-                    fmt(summary.health.syntaxErrors),
-                  )
-                : fmt(summary.health.syntaxErrors),
-            ),
-          ),
-          h("p", { class: "muted small mt-3" }, t("dash.noScore")),
+          recent.length > 0 &&
+            h("p", { class: "mt-3" }, h("a", { href: hrefTo("revisiones", "") }, t("dash.allReviews"))),
         ),
       ),
     );

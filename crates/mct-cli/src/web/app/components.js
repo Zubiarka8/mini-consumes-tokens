@@ -155,12 +155,19 @@ export function kindIcon(kind) {
 }
 
 // ---------- structure ----------
+// The shell registers the title block (sheet number, project, index state) every page head carries.
+let sheetBlock = null;
+export const setSheetBlock = (render) => {
+  sheetBlock = render;
+};
+
 export function pageHead(title, subtitle, tools) {
   return h(
     "div",
     { class: "page-head" },
     h("div", {}, h("h1", { id: "page-title", tabindex: -1 }, title), subtitle && h("p", {}, subtitle)),
     tools && h("div", { class: "page-tools" }, tools),
+    sheetBlock?.(),
   );
 }
 
