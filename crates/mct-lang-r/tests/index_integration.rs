@@ -75,8 +75,9 @@ fn find_calls_lists_what_a_function_calls() {
         .into_iter()
         .map(|r| r.to_name)
         .collect();
-    // `Cart$new(…)` calls `new`; `cart$add(item)` calls `add`.
-    assert!(calls.contains(&"new".to_string()), "got: {calls:?}");
+    // `Cart$new(…)` calls `Cart`; `cart$add(item)` calls `add`.
+    assert!(calls.contains(&"Cart".to_string()), "got: {calls:?}");
+    assert!(calls.contains(&"Logger".to_string()), "got: {calls:?}");
     assert!(calls.contains(&"add".to_string()), "got: {calls:?}");
 }
 
@@ -85,7 +86,7 @@ fn source_is_an_import_reference() {
     let index = open_indexed();
 
     let imports: Vec<_> = index
-        .find_references("R/cart.R")
+        .find_references("cart")
         .unwrap()
         .into_iter()
         .filter(|r| r.kind == "imports")

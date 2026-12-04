@@ -60,6 +60,7 @@ pub fn build_token_sources() -> TokenSourceRegistry {
     registry.register(Arc::new(mct_lang_ruby::RubyTokenSource));
     registry.register(Arc::new(mct_lang_dart::DartTokenSource));
     registry.register(Arc::new(mct_lang_solidity::SolidityTokenSource));
+    registry.register(Arc::new(mct_lang_r::RTokenSource));
     registry
 }
 
@@ -163,6 +164,7 @@ mod tests {
                 "php",
                 "powershell",
                 "python",
+                "r",
                 "ruby",
                 "rust",
                 "solidity",

@@ -61,7 +61,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 6 | 2 | 0 | 12 |
+| 6 | 6 | 1 | 0 | 12 |
 
 - [x] Rust: nested function is indexed with the enclosing function as `parent`
 - [~] Python: file skeleton shows `nested` indented, but the parser test confirms `parent` is `None`
@@ -82,7 +82,7 @@ Marks:
 - [x] Ruby: a `def` inside a method is a `function` with that method as parent; its calls are its own (Ruby defines it on the class when the method runs)
 - [x] Dart: a local function is a `function` with the function or method around it as parent; its calls are its own (`tests/nested_functions.rs`)
 - — Solidity: Solidity has no nested functions
-- [ ] R: a function defined inside another function is not a symbol
+- [x] R: a function bound inside a function is a `function` with that function as parent; its calls are its own (`tests/nested_functions.rs`)
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
 - — XML: XML is markup; it has no nested function
@@ -96,7 +96,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 2 | 8 | 0 | 8 |
+| 8 | 2 | 7 | 0 | 8 |
 
 - [x] Rust: `let name = |..| ..` closure is a `function` owned by the enclosing function; closures not bound by a plain `let` are not indexed
 - [ ] Python: `find_symbol("assigned_lambda")` returns no symbol
@@ -117,7 +117,7 @@ Marks:
 - [x] Ruby: `name = ->(x) {}`, `lambda {}`, `proc {}` and `Proc.new {}` are `function`s of the type, file or method they are bound in, with their parameters; a constant bound to one stays a `constant`
 - [x] Dart: `final f = (x) => …` and `var f = (x) {…}` are `function`s of the type, file or function they are bound in, with their parameters in details (`tests/nested_functions.rs`, `tests/details.rs`)
 - — Solidity: Solidity has no closures
-- [ ] R: a closure assigned inside a function is not a symbol
+- [x] R: `name <- function(…)` and `name <- \(x) …` are `function`s wherever bound, of the function around them inside one; an anonymous function passed as an argument keeps its calls with that function (`tests/nested_functions.rs`)
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
 - — XML: XML is markup; it has no lambda or closure assigned to a name
@@ -1092,7 +1092,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 0 | 14 | 0 | 5 |
+| 7 | 0 | 13 | 0 | 5 |
 
 - [x] Rust: `local_value` is a `variable` owned by its function, like the bindings of `for`, `if let`, `while let` and `match` arms
 - [ ] Python: `find_symbol("local_value")` returns no symbol
@@ -1113,7 +1113,7 @@ Marks:
 - [x] Ruby: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
 - [x] Dart: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
 - [x] Solidity: declarations, each named slot of a tuple declaration, `for` variables and the variables of `try … returns (…)` and `catch (…)` are `variable`s of their callable (`tests/local_variables.rs`)
-- [ ] R: local variables are not symbols
+- [x] R: `<-`, `=` and `->` bindings and `for` variables are `variable`s of their function; `<<-` binds in an enclosing scope and is not a local (`tests/local_variables.rs`)
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
 - — XML: XML is markup; it has no local variable
@@ -1127,7 +1127,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 14 | 0 | 6 |
+| 6 | 0 | 13 | 0 | 6 |
 
 - [x] Rust: `input` is a `variable` owned by its function
 - [ ] Python: `find_symbol("argument")` returns no symbol
@@ -1148,7 +1148,7 @@ Marks:
 - [x] Ruby: `a`, `b = 1`, `*rest`, `k:`, `k: 1`, `**opts` and `&blk` are `variable`s of their method; their kinds and defaults are in the method's details
 - [x] Dart: positional, optional `[…]`, named `{…}` and `this.x` parameters are `variable`s of their callable; type, kind and default are in its details (`tests/details.rs`)
 - [x] Solidity: parameters of functions, modifiers, constructors and `fallback`/`receive` are `variable`s of them; type and data location are in the details, with the `returns (…)` type (`tests/details.rs`)
-- [ ] R: parameters are not symbols
+- [x] R: parameters of functions and methods are `variable`s of them; defaults and `...` (variadic) are in the details (`tests/details.rs`)
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
 - — XML: XML is markup; it has no parameter
@@ -1234,7 +1234,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 2 | 1 | 0 | 11 |
+| 12 | 2 | 0 | 0 | 11 |
 
 
 - — Rust: `Foo::new()` is a plain call (RE01)
@@ -1256,7 +1256,7 @@ Marks:
 - [x] Ruby: `Foo.new` calls `Foo`
 - [x] Dart: `new T()`, `const T()` and `T()` call `T`
 - [x] Solidity: `new T(…)` calls `T`
-- [ ] R: `ClassName$new()` and `new("A")` record a call to `new`, not to the class
+- [x] R: `Cls$new(…)`, `pkg::Cls$new(…)` and `new("Cls", …)` call `Cls` (`tests/nested_functions.rs`, `tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no constructor call
 - — CSS: CSS is markup; it has no constructor call
 - — XML: XML is markup; it has no constructor call
@@ -1270,7 +1270,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 3 | 1 | 0 | 12 |
+| 10 | 3 | 0 | 0 | 12 |
 
 
 - — Rust: Rust has no super / base constructor call
@@ -1292,7 +1292,7 @@ Marks:
 - [x] Ruby: `super` and `super(…)` give `calls super`
 - [x] Dart: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
 - [x] Solidity: a base constructor run from a constructor header (`Base(o)`) or an `is Base(x)` list calls `Base`; `super.f()` calls `f` (`tests/inheritance.rs`)
-- [ ] R: `callSuper()` and `super$f()` are calls to those names
+- [x] R: `callSuper(…)` calls `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -1554,7 +1554,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 16 | 0 | 0 | 4 | 5 |
+| 17 | 0 | 0 | 3 | 5 |
 
 - [x] Rust: `find_symbol("top_level")` returns a `function`
 - [x] Python: `find_symbol`
@@ -1575,7 +1575,7 @@ Marks:
 - [x] Ruby: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - [x] Dart: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - [x] Solidity: `find_symbol` finds contracts and functions across files, with their parent (`tests/index_integration.rs`)
-- [?] R: not verified
+- [x] R: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
 - — XML: XML is markup; it has no find a definition
@@ -1589,7 +1589,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 16 | 0 | 0 | 4 | 5 |
+| 17 | 0 | 0 | 3 | 5 |
 
 - [x] Rust: `audit_macro!` and an imported function called inside a macro (`println!("{}", helper(x))`) are `calls`
 - [x] Python: `find_calls`, `find_callers`
@@ -1610,7 +1610,7 @@ Marks:
 - [x] Ruby: `find_calls` and `find_callers` across files (`tests/index_integration.rs`, `tests/inheritance.rs`)
 - [x] Dart: `find_calls` and `find_callers` across files, `super` calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
 - [x] Solidity: `find_calls` and `find_callers` across files, base constructors included (`tests/index_integration.rs`, `tests/inheritance.rs`)
-- [?] R: not verified
+- [x] R: `find_calls` and `find_callers` across files, `super` and constructor calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
 - — XML: XML is markup; it has no callers and callees
@@ -1624,7 +1624,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 5 | 0 | 4 | 5 |
+| 12 | 5 | 0 | 3 | 5 |
 
 - [~] Rust: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
 - [x] Python: references to `abstractmethod`
@@ -1645,7 +1645,7 @@ Marks:
 - [x] Ruby: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
 - [x] Dart: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] Solidity: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
-- [?] R: not verified
+- [x] R: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
@@ -1659,7 +1659,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 5 | 0 | 4 | 5 |
+| 12 | 5 | 0 | 3 | 5 |
 
 - [~] Rust: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] Python: `build_context_pack` lists the base class
@@ -1680,7 +1680,7 @@ Marks:
 - [x] Ruby: `impact_analysis(audit)` reaches its caller `post` (`omni_tools.rs`)
 - [x] Dart: `impact_analysis(Cart)` reaches its caller `emptyCart` (`omni_tools.rs`)
 - [x] Solidity: `impact_analysis(_pay)` reaches its caller `release` (`omni_tools.rs`)
-- [?] R: not verified
+- [x] R: `impact_analysis(fit_trend)` reaches its caller `report_trend` (`omni_tools.rs`)
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
 - — XML: XML is markup; it has no blast radius and context
@@ -1694,7 +1694,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 0 | 15 | 0 | 5 |
+| 6 | 0 | 14 | 0 | 5 |
 
 - [x] Rust: exact phrase query finds the `SEARCH_TEXT` literal
 - [ ] Python: exact phrase query does not list the `page.html` literal
@@ -1715,7 +1715,7 @@ Marks:
 - [x] Ruby: `"…"`, `'…'` and heredoc text is collected, cut at each `#{…}`
 - [x] Dart: single, double and triple-quoted string text is collected, cut at each `$x` or `${…}`; raw strings are skipped (`tests/literals.rs`)
 - [x] Solidity: `"…"`, `'…'` and `unicode"…"` text is collected; import paths are skipped (`tests/literals.rs`)
-- [ ] R: string literals are not collected
+- [x] R: `"…"`, `'…'` and raw `r"(…)"` text is collected; names given to `library` or `source` are skipped (`tests/literals.rs`)
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1731,7 +1731,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 5 | 0 | 4 | 5 |
+| 12 | 5 | 0 | 3 | 5 |
 
 - [x] Rust: unused functions and types are reported; `Inner`, macros and associated types of trait impls are not false positives
 - [x] Python: unused function and class reported
@@ -1752,7 +1752,7 @@ Marks:
 - [x] Ruby: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
 - [x] Dart: unused top-level functions and classes are reported, used ones are not (`tests/unused.rs`)
 - [x] Solidity: unused free functions and contracts are reported, used ones are not; a deployed contract with no caller in the repository is reported too (`tests/unused.rs`)
-- [?] R: not verified
+- [x] R: unused functions and classes are reported, used ones are not (`tests/unused.rs`)
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
 - — XML: XML is markup; it has no dead code
@@ -1766,7 +1766,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 0 | 13 | 0 | 5 |
+| 8 | 0 | 12 | 0 | 5 |
 
 - [x] Rust: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
 - [x] Python: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
@@ -1787,7 +1787,7 @@ Marks:
 - [x] Ruby: `RubyTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 - [x] Dart: `DartTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 - [x] Solidity: `SolidityTokenSource`: the same function body in two files is one group, different bodies none (`tests/duplicates.rs`)
-- [ ] R: no token source for `duplicates`
+- [x] R: `RTokenSource`: the same function body in two files is one group, different bodies none (`tests/duplicates.rs`)
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
 - — XML: XML is markup; it has no repeated code
@@ -1803,7 +1803,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 10 | 6 | 0 | 4 | 5 |
+| 11 | 6 | 0 | 3 | 5 |
 
 - [x] Rust: `src/lib.rs → src/dependency.rs`; external `Add` is listed separately
 - [x] Python: `src/audit.py → src/sibling.py`; standard and framework imports are listed as external
@@ -1824,7 +1824,7 @@ Marks:
 - [x] Ruby: `require_relative` resolves to the file next to the requiring one; `require 'a/b'` only to a `b.rb` under `a`; a gem stays unresolved
 - [x] Dart: relative imports resolve to the imported file across directories (`tests/depgraph.rs`)
 - [x] Solidity: relative imports resolve to the imported file across directories; a package path keeps its directory (`tests/depgraph.rs`)
-- [?] R: not verified
+- [x] R: `source("R/f.R")` resolves to that file from the project root; `library(x)` is an external package (`tests/depgraph.rs`)
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
 - — XML: XML is markup; it has no import graph
@@ -1838,7 +1838,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 5 | 0 | 4 | 5 |
+| 12 | 5 | 0 | 3 | 5 |
 
 - [x] Rust: declarations shown with bodies collapsed; nested function retained
 - [~] Python: `get_file_skeleton`: declaration-line fallback, as for Lua/Bash/PowerShell; a one-line body remains visible
@@ -1859,7 +1859,7 @@ Marks:
 - [~] Ruby: `get_file_skeleton`: declaration-line fallback, as for Python and Lua (bodies end with `end`, not braces)
 - [x] Dart: Dart bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
 - [x] Solidity: Solidity bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
-- [?] R: not verified
+- [x] R: R function bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
 - — XML: XML is markup; it has no file outline

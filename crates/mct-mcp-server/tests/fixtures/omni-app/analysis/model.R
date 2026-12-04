@@ -10,3 +10,7 @@ Series <- setRefClass("Series",
   fields = list(points = "numeric"),
   methods = list(mean_value = function() { mean(points) })
 )
+
+report_trend <- function(x) {
+  fit_trend(x)
+}

@@ -564,6 +564,7 @@ const BRACE_LANGUAGES: &[&str] = &[
     "kotlin",
     "dart",
     "solidity",
+    "r",
 ];
 
 /// Placeholder comment for the non-brace fallback, in each language's own

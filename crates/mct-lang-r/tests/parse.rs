@@ -83,16 +83,17 @@ fn bindings_get_their_kind() {
 }
 
 #[test]
-fn locals_nested_functions_and_parameters_are_not_symbols() {
+fn locals_nested_functions_and_parameters_belong_to_their_function() {
     let parsed = parse(MODEL);
-    for name in ["local", "g", "a", "b", "x", "y"] {
-        assert!(
-            parsed
-                .symbols
-                .iter()
-                .all(|s| s.name != name || s.parent.is_some()),
-            "{name}"
-        );
+    for (name, kind, parent) in [
+        ("a", SymbolKind::Variable, "add"),
+        ("b", SymbolKind::Variable, "add"),
+        ("local", SymbolKind::Variable, "add"),
+        ("g", SymbolKind::Function, "f"),
+        ("y", SymbolKind::Variable, "g"),
+    ] {
+        let found = member(&parsed, parent, name);
+        assert_eq!(found.kind, kind, "{name}");
     }
 }
 
@@ -101,7 +102,7 @@ fn library_require_and_source_are_imports() {
     let parsed = parse(MODEL);
     assert_eq!(
         relations(&parsed, symbol(&parsed, "model"), RelationKind::Imports),
-        ["dplyr", "stats", "helpers.R"]
+        ["dplyr", "stats", "helpers"]
     );
 }
 

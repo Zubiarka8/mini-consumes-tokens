@@ -43,7 +43,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Ruby | 31 | 3 | 2 | 0 | 17 |
 | Dart | 36 | 2 | 3 | 0 | 12 |
 | Solidity | 35 | 1 | 3 | 0 | 14 |
-| R | 10 | 3 | 12 | 7 | 21 |
+| R | 25 | 3 | 4 | 0 | 21 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1523,13 +1523,13 @@ Markup features (MK) do not apply to code languages.
 
 ## R (`r`)
 
-Done 10 · Partial 3 · Not done 12 · Not verified 7 · Not applicable 21
+Done 25 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 21
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: `name <- function(…)` at file scope is a `function`
-- [ ] FN02 Nested function: a function defined inside another function is not a symbol
-- [ ] FN03 Lambda or closure assigned to a name: a closure assigned inside a function is not a symbol
+- [x] FN02 Nested function: a function bound inside a function is a `function` with that function as parent; its calls are its own (`tests/nested_functions.rs`)
+- [x] FN03 Lambda or closure assigned to a name: `name <- function(…)` and `name <- \(x) …` are `function`s wherever bound, of the function around them inside one; an anonymous function passed as an argument keeps its calls with that function (`tests/nested_functions.rs`)
 - [x] FN04 Method: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
 - [~] FN05 Constructor: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
 - [x] FN07 Operator overload: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
@@ -1543,13 +1543,13 @@ Done 10 · Partial 3 · Not done 12 · Not verified 7 · Not applicable 21
 
 - [x] DA01 Field / instance attribute: S4 slots, reference-class `fields` and R6 non-function members are `field`s
 - [x] DA04 Global / module-level variable: file-scope bindings that are not functions or classes are `variable`s
-- [ ] DA05 Local variable: local variables are not symbols
-- [ ] DA06 Parameter: parameters are not symbols
+- [x] DA05 Local variable: `<-`, `=` and `->` bindings and `for` variables are `variable`s of their function; `<<-` binds in an enclosing scope and is not a local (`tests/local_variables.rs`)
+- [x] DA06 Parameter: parameters of functions and methods are `variable`s of them; defaults and `...` (variadic) are in the details (`tests/details.rs`)
 **Relations**
 
 - [x] RE01 Calls: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
-- [ ] RE02 Constructor call: `ClassName$new()` and `new("A")` record a call to `new`, not to the class
-- [ ] RE03 Super / base constructor call: `callSuper()` and `super$f()` are calls to those names
+- [x] RE02 Constructor call: `Cls$new(…)`, `pkg::Cls$new(…)` and `new("Cls", …)` call `Cls` (`tests/nested_functions.rs`, `tests/inheritance.rs`)
+- [x] RE03 Super / base constructor call: `callSuper(…)` calls `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
 - [x] RE04 Imports: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
 - [x] RE05 Class extends class: `contains` and R6 `inherit` give `extends`
 - [ ] RE06 Implements interface / trait: R has no interface declaration; `setClassUnion` is not recorded
@@ -1557,19 +1557,19 @@ Done 10 · Partial 3 · Not done 12 · Not verified 7 · Not applicable 21
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
-- [?] SE01 Find a definition: not verified
-- [?] SE02 Callers and callees: not verified
-- [?] SE03 Every use: not verified
-- [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` and constructor calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(fit_trend)` reaches its caller `report_trend` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: `"…"`, `'…'` and raw `r"(…)"` text is collected; names given to `library` or `source` are skipped (`tests/literals.rs`)
 **Code quality**
 
-- [?] QU01 Dead code: not verified
-- [ ] QU02 Repeated code: no token source for `duplicates`
+- [x] QU01 Dead code: unused functions and classes are reported, used ones are not (`tests/unused.rs`)
+- [x] QU02 Repeated code: `RTokenSource`: the same function body in two files is one group, different bodies none (`tests/duplicates.rs`)
 **Structure**
 
-- [?] ST01 Import graph: not verified
-- [?] ST02 File outline: not verified
+- [x] ST01 Import graph: `source("R/f.R")` resolves to that file from the project root; `library(x)` is an external package (`tests/depgraph.rs`)
+- [x] ST02 File outline: R function bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
 - [ ] ST03 Declared dependencies: `DESCRIPTION` and `renv.lock` are not read
 
 **Not applicable:**
