@@ -3721,3 +3721,51 @@ pre.md-code {
 .pblock-open .mono {
   overflow-wrap: anywhere;
 }
+
+/* ---------- touch: coarse pointers get 44px targets ----------
+   The dashboard is dense for a mouse. On a touch screen (tablet, touch laptop) the same
+   controls grow to a 44px hit area; fine pointers keep the dense layout. Kept last so it
+   wins over the component rules above. */
+@media (pointer: coarse) {
+  .btn,
+  .btn.sm,
+  .input,
+  select,
+  .select,
+  .lang-select,
+  .pager button,
+  .seg button,
+  .tab,
+  .doc-tab-main,
+  .nav a,
+  .brand,
+  .gsearch input,
+  .count-list a,
+  .count-list button,
+  .state-btn {
+    min-height: 44px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 22px;
+    height: 22px;
+  }
+  .icon-btn,
+  .icon-btn.sm,
+  .doc-tab-close,
+  .pager button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .chip button {
+    width: 32px;
+    height: 32px;
+  }
+  /* 16px stops mobile Safari from zooming into a focused field. */
+  .input,
+  select,
+  textarea,
+  .gsearch input {
+    font-size: 16px;
+  }
+}
