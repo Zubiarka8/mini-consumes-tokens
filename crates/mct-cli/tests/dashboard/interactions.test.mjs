@@ -508,22 +508,25 @@ test("reduced-motion graph layout yields work to animation frames instead of blo
   assert.equal(env.frames.size, 0);
 });
 
-test("Obsidian navigation reflects Tags after Backlinks even with cached facets", async () => {
-  const env = harness({ hash: "#/obsidian?view=backlinks", fetch: defaultApi });
-  const { render } = await env.load("page-notes.js");
-  const cleanup = await render({
-    root: env.root,
-    params: new URLSearchParams("view=backlinks"),
-  });
-  const core = await env.load("core.js");
-  core.patchQuery({ view: "etiquetas" });
-  await settle();
-  assert.equal(
-    env.root.querySelector('nav[aria-label="Navigation"] [aria-current="page"]')
-      ?.textContent,
-    "Tags",
-  );
-  cleanup();
+test("an older Backlinks or Related code view of the notes becomes a filter and sort", async () => {
+  for (const [old, moved] of [
+    [
+      "view=backlinks&folder=docs",
+      "#/obsidian?folder=docs&rel=with-backlinks&sort=backlinks&order=desc",
+    ],
+    ["view=codigo", "#/obsidian?rel=with-code"],
+    ["view=etiquetas", "#/obsidian"],
+  ]) {
+    const env = harness({ hash: `#/obsidian?${old}`, fetch: defaultApi });
+    const { render } = await env.load("page-notes.js");
+    const cleanup = await render({
+      root: env.root,
+      page: "obsidian",
+      params: new URLSearchParams(old),
+    });
+    assert.equal(cleanup, null);
+    assert.equal(env.location.hash, moved);
+  }
 });
 
 test("obsolete Obsidian note requests cannot replace the newly selected detail", async () => {

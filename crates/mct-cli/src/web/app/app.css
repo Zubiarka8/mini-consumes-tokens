@@ -1966,31 +1966,60 @@ table.t {
   cursor: pointer;
   border: 0;
 }
+/* Obsidian notes: a ruled list, one line per note, like the finding lists. */
+.note-list {
+  border-top: 1px solid var(--rule);
+  margin-bottom: var(--space-3);
+}
 .note-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  border: 1px solid transparent;
-  text-align: left;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
+  padding: 9px var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .note-card:hover {
   background: var(--hover);
 }
 .note-card[aria-selected="true"] {
-  background: var(--primary-soft);
-  color: var(--primary-ink);
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--primary);
 }
-.note-card .kind-ico {
-  width: 22px;
-  height: 22px;
-  background: transparent;
+.note-kind {
+  display: flex;
+  color: var(--text-3);
+}
+.note-card[aria-selected="true"] .note-kind {
+  color: var(--primary);
+}
+.note-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.note-tag {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.note-meta {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The reader column only exists while a note is open; until then the list has the room. */
+.workbench.notes-layout:not(.inspect) > .inspector-col {
+  display: none;
 }
 .result-row {
   display: flex;
@@ -2935,9 +2964,6 @@ h2.source-title {
 /* surfaces */
 .metric.unavailable {
   opacity: 0.85;
-}
-.card.note-list {
-  padding: 6px;
 }
 .card.explorer {
   max-height: calc(100vh - 150px);
@@ -3915,4 +3941,8 @@ body {
   .stack-state {
     padding: 0 0 var(--space-2) calc(4ch + var(--space-3) + var(--space-2));
   }
+}
+/* Filter selects fill the filter column, like the checkbox groups above and below them. */
+.filters .fgroup .select {
+  width: 100%;
 }

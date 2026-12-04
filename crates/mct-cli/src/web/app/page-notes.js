@@ -20,7 +20,6 @@ import {
   icon,
   pageHead,
   pagedLinks,
-  badge,
   pager,
   searchBox,
   filterGroup,
@@ -39,21 +38,26 @@ import { graphView } from "./graph.js";
 import { glGraph } from "./graph-loader.js";
 import { t } from "./i18n.js";
 
-// The note page's views; the graph is its own page (`#/grafo`) with the same filters.
-const VIEWS = ["notas", "etiquetas", "backlinks", "codigo"];
+// Older versions had views on this page; each became a filter or sort of the one list, and the
+// graph its own page (`#/grafo`). Their links still land on the same notes.
+const OLD_VIEWS = {
+  backlinks: { rel: "with-backlinks", sort: "backlinks", order: "desc" },
+  codigo: { rel: "with-code" },
+  etiquetas: {},
+};
+// The list's orders: [sort, order, label key]. Most linked and most code come first.
+const SORTS = [
+  ["title", "asc", "obs.sort.title"],
+  ["backlinks", "desc", "obs.sort.backlinks"],
+  ["symbols", "desc", "obs.sort.symbols"],
+];
 // Each relation group holds options that exclude each other, so it is a single choice.
 const REL_GROUPS = {
   code: ["with-code", "no-code", "duplicates", "dead-code"],
   backlinks: ["with-backlinks", "no-backlinks"],
 };
-const DAYS = ["0", "7", "30"];
 // Facets an older or partial response may leave out.
 const NO_FACETS = { folder: [], kind: [], tag: [] };
-// The "Related code" and "Backlinks" views are the note list with one relation filter preset.
-const REL_BY_VIEW = new Map([
-  ["codigo", ["with-code"]],
-  ["backlinks", ["with-backlinks"]],
-]);
 const CHIP_LABEL = {
   kind: (kind) => t(`obs.kind.${kind}`),
   tag: (tag) => `#${tag}`,
@@ -77,6 +81,7 @@ function resolveRelative(from, target) {
   return parts.join("/");
 }
 
+const SYMBOL_CHIPS = 8;
 // Above this many notes the graph is drawn with WebGL: an SVG of that size is unreadable and slow.
 const GL_MIN_NODES = 250;
 
@@ -113,6 +118,13 @@ export async function render({ root, page, params: initial }) {
     location.replace(hrefTo("grafo", moved));
     return null;
   }
+  if (!graphPage && Object.hasOwn(OLD_VIEWS, initial.get("view"))) {
+    const moved = new URLSearchParams(initial);
+    for (const [key, value] of Object.entries(OLD_VIEWS[initial.get("view")])) moved.set(key, value);
+    moved.delete("view");
+    location.replace(hrefTo("obsidian", moved));
+    return null;
+  }
   const listHost = h("div", {});
   const viewer = h("div", { class: "inspector-col sticky" });
   const filtersHost = h("div", {});
@@ -127,19 +139,15 @@ export async function render({ root, page, params: initial }) {
   let graphGeneration = 0;
   let graph = null;
   const q = () => parseHash().params;
-  const view = (params) =>
-    graphPage ? "grafo" : VIEWS.includes(params.get("view")) ? params.get("view") : "notas";
   const listQuery = (params) => {
-    const v = view(params);
     return {
       q: params.get("q") || "",
       folder: listParam(params, "folder"),
       kind: listParam(params, "kind"),
       tag: listParam(params, "tag"),
-      rel: [...listParam(params, "rel"), ...(REL_BY_VIEW.get(v) || [])],
-      days: params.get("days") || "",
-      sort: params.get("sort") || (v === "backlinks" ? "backlinks" : "title"),
-      order: params.get("order") || (v === "backlinks" ? "desc" : "asc"),
+      rel: listParam(params, "rel"),
+      sort: params.get("sort") || "title",
+      order: params.get("order") || "asc",
       page: Number(params.get("page") || 0),
       size: 40,
     };
@@ -152,7 +160,6 @@ export async function render({ root, page, params: initial }) {
       kind: null,
       tag: null,
       rel: null,
-      days: null,
       sort: null,
       order: null,
     });
@@ -168,43 +175,7 @@ export async function render({ root, page, params: initial }) {
   };
 
   function drawFilters(params) {
-    const v = view(params);
-    const navItem = (id) =>
-      h(
-        "a",
-        {
-          class: "btn ghost justify-start w-full",
-          href: "#",
-          "aria-current": v === id ? "page" : null,
-          onclick: (e) => {
-            e.preventDefault();
-            patchQuery({ view: id === "notas" ? null : id, page: null });
-          },
-        },
-        icon({ notas: "note", etiquetas: "tag", backlinks: "link", codigo: "code" }[id], 16),
-        t(`obs.view.${id}`),
-      );
     clear(filtersHost).append(
-      !graphPage &&
-        h(
-          "div",
-          { class: "card filters mb-3" },
-          h(
-            "div",
-            { class: "head" },
-            h("h2", {}, t("obs.nav")),
-            h(
-              "button",
-              {
-                class: "icon-btn only-mobile",
-                "aria-label": t("common.close"),
-                onclick: () => drawer.current?.classList.remove("open"),
-              },
-              icon("x"),
-            ),
-          ),
-          h("nav", { "aria-label": t("obs.nav"), class: "stack gap-1" }, VIEWS.map(navItem)),
-        ),
       h(
         "div",
         { class: "card filters" },
@@ -213,6 +184,15 @@ export async function render({ root, page, params: initial }) {
           { class: "head" },
           h("h2", {}, t("filters.title")),
           h("button", { class: "btn ghost sm", onclick: clearAll }, t("filters.clear")),
+          h(
+            "button",
+            {
+              class: "icon-btn only-mobile",
+              "aria-label": t("common.close"),
+              onclick: () => drawer.current?.classList.remove("open"),
+            },
+            icon("x"),
+          ),
         ),
         filterGroup({
           id: "kind",
@@ -221,6 +201,7 @@ export async function render({ root, page, params: initial }) {
           selected: listParam(params, "kind"),
           onChange: (x) => patchQuery({ kind: x }),
         }),
+        Object.entries(REL_GROUPS).map(([group, options]) => relationSelect(params, group, options)),
         filterGroup({
           id: "folder",
           label: t("obs.folder"),
@@ -239,28 +220,11 @@ export async function render({ root, page, params: initial }) {
             onChange: (x) => patchQuery({ tag: x }),
             search: true,
           }),
-        Object.entries(REL_GROUPS).map(([group, options]) => relationSelect(params, group, options)),
-        h(
-          "details",
-          { class: "fgroup", open: false },
-          h("summary", {}, t("obs.modified")),
-          selectBox({
-            label: t("obs.modified"),
-            value: params.get("days") || "0",
-            options: DAYS.map((d) => [d, t(`obs.days.${d}`)]),
-            onChange: (x) => patchQuery({ days: x === "0" ? null : x }),
-            cls: "wide",
-          }),
-        ),
-        h("p", { class: "logic" }, t("filters.logic")),
-        note(t("obs.unsupported"), "", "info"),
       ),
     );
   }
 
-  // A view that already presets this group (Related code, Backlinks) hides it.
   function relationSelect(params, group, options) {
-    if ((REL_BY_VIEW.get(view(params)) || []).some((rel) => options.includes(rel))) return null;
     const chosen = listParam(params, "rel");
     const others = chosen.filter((rel) => !options.includes(rel));
     return h(
@@ -286,37 +250,40 @@ export async function render({ root, page, params: initial }) {
           remove: () => patchQuery({ [key]: listParam(params, key).filter((x) => x !== v) }),
         });
     if (params.get("q")) chips.push({ label: `“${params.get("q")}”`, remove: () => patchQuery({ q: null }) });
-    if (params.get("days"))
-      chips.push({ label: t(`obs.days.${params.get("days")}`), remove: () => patchQuery({ days: null }) });
     clear(chipsHost).append(activeChips(chips, clearAll) || "");
   }
 
-  const noteCard = (n) =>
-    h(
+  // One line per note: what it describes (file, folder, other), its name, and how connected it is.
+  // The note's own path is in the viewer and on hover; it only repeats the name with a prefix.
+  const KIND_ICON = { file: "file", folder: "folder" };
+  const noteCard = (n) => {
+    const meta = [
+      n.symbolCount > 0 && t(n.symbolCount === 1 ? "obs.symbol" : "obs.symbols", { n: fmt(n.symbolCount) }),
+      n.backlinks > 0 && t(n.backlinks === 1 ? "obs.backlink" : "obs.backlinksN", { n: fmt(n.backlinks) }),
+    ].filter(Boolean);
+    return h(
       "button",
       {
         class: "note-card",
         "data-path": n.path,
+        title: n.path,
         "aria-selected": String(n.path === selected),
         onclick: () => patchQuery({ note: n.path }),
       },
-      h("span", { class: "kind-ico tone-primary" }, icon("file", 15)),
       h(
         "span",
-        { class: "min-w-0 flex-1" },
-        h("strong", { class: "ellipsis d-block" }, n.title),
-        h("span", { class: "muted small ellipsis d-block" }, n.path),
-        h(
-          "span",
-          { class: "row gap-1 mt-1" },
-          n.tags.slice(0, 3).map((tag) => badge(`#${tag}`, "primary")),
-          n.symbolCount != null &&
-            badge(t(n.symbolCount === 1 ? "obs.symbol" : "obs.symbols", { n: n.symbolCount }), "info"),
-          n.backlinks > 0 &&
-            badge(t(n.backlinks === 1 ? "obs.backlink" : "obs.backlinksN", { n: n.backlinks }), "accent"),
-        ),
+        { class: "note-kind", "aria-label": t(`obs.kind.${n.kind}`) },
+        icon(KIND_ICON[n.kind] || "note", 15),
       ),
+      h(
+        "span",
+        { class: "note-name" },
+        n.title,
+        n.tags.slice(0, 3).map((tag) => h("span", { class: "note-tag" }, ` #${tag}`)),
+      ),
+      h("span", { class: "note-meta" }, meta.join(" · ")),
     );
+  };
 
   async function ensureFacets(params) {
     if (facets.folder.length || facets.tag.length) return;
@@ -331,7 +298,6 @@ export async function render({ root, page, params: initial }) {
   async function drawList(params) {
     const generation = ++listGeneration;
     graphGeneration += 1;
-    const v = view(params);
     graph?.destroy();
     graph = null;
     cancelApi("notes");
@@ -339,15 +305,10 @@ export async function render({ root, page, params: initial }) {
     drawFilters(params);
     clear(listHost);
     clear(center);
-    if (v === "grafo") {
+    if (graphPage) {
       await ensureFacets(params);
-      if (generation !== listGeneration || view(q()) !== v) return;
+      if (generation !== listGeneration) return;
       return drawGraph(params);
-    }
-    if (v === "etiquetas") {
-      await ensureFacets(params);
-      if (generation !== listGeneration || view(q()) !== v) return;
-      return drawTags(params);
     }
     clear(listHost).append(loading());
     try {
@@ -369,9 +330,27 @@ export async function render({ root, page, params: initial }) {
         listHost.append(noResults({ onClear: clearAll }));
         return;
       }
+      const sorted = `${params.get("sort") || "title"}:${params.get("order") || "asc"}`;
+      const sortSelect = h(
+        "select",
+        {
+          onchange: (event) => {
+            const [sort, order] = event.target.value.split(":");
+            patchQuery({ sort: sort === "title" ? null : sort, order: sort === "title" ? null : order });
+          },
+        },
+        SORTS.map(([sort, order, key]) =>
+          h("option", { value: `${sort}:${order}`, selected: `${sort}:${order}` === sorted }, t(key)),
+        ),
+      );
       listHost.append(
-        h("h2", { class: "m-0 mb-2" }, t("obs.notesCount", { n: fmt(data.total) })),
-        h("div", { class: "card note-list" }, data.items.map(noteCard)),
+        h(
+          "div",
+          { class: "row spread list-head" },
+          h("p", { class: "list-count m-0" }, t("obs.found", { n: fmt(data.total) })),
+          h("label", { class: "pick" }, h("span", {}, t("obs.sortBy")), sortSelect, icon("down", 14)),
+        ),
+        h("div", { class: "note-list" }, data.items.map(noteCard)),
         pager({
           page: data.page,
           size: data.size,
@@ -383,29 +362,6 @@ export async function render({ root, page, params: initial }) {
       if (!isAbort(error) && generation === listGeneration)
         clear(listHost).append(errorBox(error, () => drawList(q())));
     }
-  }
-
-  function drawTags(params) {
-    clear(listHost).append(
-      h(
-        "div",
-        { class: "card" },
-        h("h2", {}, t("obs.tags")),
-        facets.tag.length
-          ? h(
-              "div",
-              { class: "chips mt-3" },
-              facets.tag.map(([tag, n]) =>
-                h(
-                  "button",
-                  { class: "tag", onclick: () => patchQuery({ view: null, tag }) },
-                  `#${tag} · ${n}`,
-                ),
-              ),
-            )
-          : emptyState({ title: t("obs.noTags"), iconName: "tag" }),
-      ),
-    );
   }
 
   async function drawGraph(params) {
@@ -426,7 +382,7 @@ export async function render({ root, page, params: initial }) {
         },
         "ngraph",
       );
-      if (generation !== graphGeneration || view(q()) !== "grafo") return;
+      if (generation !== graphGeneration) return;
       clear(listHost);
       const search = h("input", {
         class: "input",
@@ -531,7 +487,7 @@ export async function render({ root, page, params: initial }) {
       const onSelect = (node) => patchQuery({ note: node.id });
       // Large vaults are drawn by WebGL; the SVG graph stays for small ones and as the fallback.
       const createGl = nodes.length > GL_MIN_NODES ? await glGraph() : null;
-      if (generation !== graphGeneration || view(q()) !== "grafo") return;
+      if (generation !== graphGeneration) return;
       graph = createGl
         ? createGl({
             nodes,
@@ -580,13 +536,7 @@ export async function render({ root, page, params: initial }) {
       .querySelectorAll(".note-card")
       .forEach((el) => el.setAttribute("aria-selected", String(el.dataset.path === path)));
     if (!path) {
-      clear(viewer).append(
-        h(
-          "div",
-          { class: "card inspector" },
-          emptyState({ iconName: "note", title: t("obs.pickTitle"), text: t("obs.pickText") }),
-        ),
-      );
+      clear(viewer);
       return;
     }
     clear(viewer).append(h("div", { class: "card inspector" }, loading()));
@@ -650,19 +600,71 @@ export async function render({ root, page, params: initial }) {
               icon("link", 14),
               t("obs.copyLink"),
             ),
+            !graphPage &&
+              h("a", { class: "btn sm", href: graphHref(n.path) }, icon("graph", 14), t("obs.showInGraph")),
           ),
+          // The code the note describes comes first: jumping to it is why most notes are opened.
+          n.codePath &&
+            h("div", { class: "section" }, h("h4", {}, t("obs.code")), [
+              h(
+                "p",
+                {},
+                h("a", { href: hrefTo("espacio", { file: n.codePath }), class: "mono" }, n.codePath),
+              ),
+              n.symbols.length > 0 &&
+                h(
+                  "div",
+                  { class: "chips" },
+                  // The first few; the rest are one link away on Indexed code, filtered to this file.
+                  n.symbols
+                    .slice(0, SYMBOL_CHIPS)
+                    .map((s) =>
+                      h(
+                        "a",
+                        { class: "chip", href: hrefTo("codigo", { sel: s.id, dir: n.codePath }) },
+                        s.name,
+                      ),
+                    ),
+                  n.symbols.length > SYMBOL_CHIPS &&
+                    h(
+                      "a",
+                      { class: "chip", href: hrefTo("codigo", { dir: n.codePath }) },
+                      t("obs.moreSymbols", { n: n.symbols.length - SYMBOL_CHIPS }),
+                    ),
+                ),
+              (n.duplicateKeys.length > 0 || n.deadCodeKeys.length > 0) &&
+                h(
+                  "p",
+                  { class: "muted" },
+                  t("obs.findings", { d: n.duplicateKeys.length, m: n.deadCodeKeys.length }),
+                  " ",
+                  n.duplicateKeys.length > 0 &&
+                    h(
+                      "a",
+                      { href: hrefTo("duplicados", { dir: n.codePath, state: "all" }) },
+                      t("nav.duplicados"),
+                    ),
+                  " ",
+                  n.deadCodeKeys.length > 0 &&
+                    h(
+                      "a",
+                      { href: hrefTo("codigo-muerto", { dir: n.codePath, state: "all" }) },
+                      t("nav.muerto"),
+                    ),
+                ),
+            ]),
           n.tags.length > 0 &&
             h(
               "div",
               { class: "chips mb-3" },
               n.tags.map((tag) =>
-                h("button", { class: "tag", onclick: () => patchQuery({ view: null, tag }) }, `#${tag}`),
+                h("button", { class: "tag", onclick: () => patchQuery({ tag }) }, `#${tag}`),
               ),
             ),
           n.frontmatter.length > 0 &&
             h(
               "details",
-              { class: "section", open: true },
+              { class: "section" },
               h("summary", {}, t("obs.frontmatter")),
               h(
                 "dl",
@@ -673,98 +675,42 @@ export async function render({ root, page, params: initial }) {
           h(
             "div",
             { class: "section" },
-            render(n.body, { onNote: open, onTag: (tag) => patchQuery({ view: null, tag }), preview }),
+            render(n.body, { onNote: open, onTag: (tag) => patchQuery({ tag }), preview }),
           ),
-          h(
-            "div",
-            { class: "section" },
-            h("h4", {}, t("obs.links", { n: n.linksTo.length })),
-            n.linksTo.length
-              ? pagedLinks(n.linksTo, (l) =>
+          n.linksTo.length > 0 &&
+            h(
+              "div",
+              { class: "section" },
+              h("h4", {}, t("obs.links", { n: n.linksTo.length })),
+              pagedLinks(n.linksTo, (l) =>
+                h(
+                  "div",
+                  {},
                   h(
-                    "div",
-                    {},
-                    h(
-                      "button",
-                      { class: "btn ghost sm", onclick: () => patchQuery({ note: l.path }) },
-                      l.title || l.path,
-                    ),
+                    "button",
+                    { class: "btn ghost sm", onclick: () => patchQuery({ note: l.path }) },
+                    l.title || l.path,
                   ),
-                )
-              : h("p", { class: "muted" }, t("obs.none")),
-          ),
-          h(
-            "div",
-            { class: "section" },
-            h("h4", {}, t("obs.backlinks", { n: n.backlinkList.length })),
-            n.backlinkList.length
-              ? pagedLinks(n.backlinkList, (l) =>
-                  h(
-                    "div",
-                    {},
-                    h(
-                      "button",
-                      { class: "btn ghost sm", onclick: () => patchQuery({ note: l.path }) },
-                      l.title || l.path,
-                    ),
-                  ),
-                )
-              : h("p", { class: "muted" }, t("obs.none")),
-            !graphPage &&
-              h(
-                "a",
-                { class: "btn sm mt-2", href: graphHref(n.path) },
-                icon("graph", 14),
-                t("obs.showInGraph"),
+                ),
               ),
-          ),
-          h(
-            "div",
-            { class: "section" },
-            h("h4", {}, t("obs.code")),
-            n.codePath
-              ? [
+            ),
+          n.backlinkList.length > 0 &&
+            h(
+              "div",
+              { class: "section" },
+              h("h4", {}, t("obs.backlinks", { n: n.backlinkList.length })),
+              pagedLinks(n.backlinkList, (l) =>
+                h(
+                  "div",
+                  {},
                   h(
-                    "p",
-                    {},
-                    h("a", { href: hrefTo("espacio", { file: n.codePath }), class: "mono" }, n.codePath),
+                    "button",
+                    { class: "btn ghost sm", onclick: () => patchQuery({ note: l.path }) },
+                    l.title || l.path,
                   ),
-                  n.symbols.length > 0 &&
-                    h(
-                      "div",
-                      { class: "chips" },
-                      n.symbols.map((s) =>
-                        h(
-                          "a",
-                          { class: "chip", href: hrefTo("codigo", { sel: s.id, dir: n.codePath }) },
-                          s.name,
-                        ),
-                      ),
-                    ),
-                  (n.duplicateKeys.length > 0 || n.deadCodeKeys.length > 0) &&
-                    h(
-                      "p",
-                      { class: "muted" },
-                      t("obs.findings", { d: n.duplicateKeys.length, m: n.deadCodeKeys.length }),
-                      " ",
-                      n.duplicateKeys.length > 0 &&
-                        h(
-                          "a",
-                          { href: hrefTo("duplicados", { dir: n.codePath, state: "all" }) },
-                          t("nav.duplicados"),
-                        ),
-                      " ",
-                      n.deadCodeKeys.length > 0 &&
-                        h(
-                          "a",
-                          { href: hrefTo("codigo-muerto", { dir: n.codePath, state: "all" }) },
-                          t("nav.muerto"),
-                        ),
-                    ),
-                  h("p", { class: "muted small" }, t("obs.relationSource")),
-                ]
-              : h("p", { class: "muted" }, t("obs.noCode")),
-          ),
+                ),
+              ),
+            ),
         ),
       );
     } catch (error) {
@@ -788,7 +734,7 @@ export async function render({ root, page, params: initial }) {
   });
   const layout = h(
     "div",
-    { class: "workbench inspect" },
+    { class: "workbench notes-layout" },
     h("aside", { class: "filters-col" }, filtersHost),
     h(
       "div",
@@ -807,15 +753,14 @@ export async function render({ root, page, params: initial }) {
   drawer.current = layout.querySelector("aside");
   // The graph gets the whole width; the note a node opens floats over its right side.
   const syncLayout = () => {
-    const wide = view(q()) === "grafo";
-    root.classList.toggle("graph-only", wide);
-    layout.classList.toggle("graph-wide", wide);
-    layout.classList.toggle("note-open", wide && Boolean(selected));
+    root.classList.toggle("graph-only", graphPage);
+    layout.classList.toggle("graph-wide", graphPage);
+    layout.classList.toggle("note-open", Boolean(selected));
+    // The reader column only takes room once a note is open.
+    layout.classList.toggle("inspect", graphPage || Boolean(selected));
   };
   root.append(
-    graphPage
-      ? pageHead(t("graph.title"), t("graph.subtitle"))
-      : pageHead(t("obs.title"), t("obs.subtitle"), [badge(t("obs.readOnly"), "primary", "lock")]),
+    graphPage ? pageHead(t("graph.title"), t("graph.subtitle")) : pageHead(t("obs.title"), t("obs.subtitle")),
     layout,
   );
   lastQuery = stable(initial);
