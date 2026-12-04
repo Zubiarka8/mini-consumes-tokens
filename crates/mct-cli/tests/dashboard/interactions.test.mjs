@@ -508,7 +508,7 @@ test("reduced-motion graph layout yields work to animation frames instead of blo
   assert.equal(env.frames.size, 0);
 });
 
-test("Obsidian navigation reflects Graph after Backlinks even with cached facets", async () => {
+test("Obsidian navigation reflects Tags after Backlinks even with cached facets", async () => {
   const env = harness({ hash: "#/obsidian?view=backlinks", fetch: defaultApi });
   const { render } = await env.load("page-notes.js");
   const cleanup = await render({
@@ -516,12 +516,12 @@ test("Obsidian navigation reflects Graph after Backlinks even with cached facets
     params: new URLSearchParams("view=backlinks"),
   });
   const core = await env.load("core.js");
-  core.patchQuery({ view: "grafo" });
+  core.patchQuery({ view: "etiquetas" });
   await settle();
   assert.equal(
     env.root.querySelector('nav[aria-label="Navigation"] [aria-current="page"]')
       ?.textContent,
-    "Graph",
+    "Tags",
   );
   cleanup();
 });
@@ -1443,6 +1443,21 @@ test("repeated member names have one readable label while every location stays a
   env.cleanup();
 });
 
+test("an older link to the graph view of the notes moves to the graph's own page", async () => {
+  const env = harness({
+    hash: "#/obsidian?view=grafo&folder=docs",
+    fetch: defaultApi,
+  });
+  const { render } = await env.load("page-notes.js");
+  const cleanup = await render({
+    root: env.root,
+    page: "obsidian",
+    params: new URLSearchParams("view=grafo&folder=docs"),
+  });
+  assert.equal(cleanup, null);
+  assert.equal(env.location.hash, "#/grafo?folder=docs");
+});
+
 test("the Obsidian graph draws edges sent as positions in the node list", async () => {
   const nodes = ["a.md", "b.md", "c.md"].map((id) => ({
     id,
@@ -1464,11 +1479,12 @@ test("the Obsidian graph draws edges sent as positions in the node list", async 
           total: 3,
         }
       : defaultApi(url);
-  const env = harness({ hash: "#/obsidian?view=grafo", fetch });
+  const env = harness({ hash: "#/grafo", fetch });
   const { render } = await env.load("page-notes.js");
   const cleanup = await render({
     root: env.root,
-    params: new URLSearchParams("view=grafo"),
+    page: "grafo",
+    params: new URLSearchParams(),
   });
   await settle();
   await settle();

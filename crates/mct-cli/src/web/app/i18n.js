@@ -13,9 +13,8 @@ const es = {
   "dup.lineRange": "Líneas {from}–{to}",
   "dup.groupDecision":
     "Guardar aquí aplica a las {n} ubicaciones y sustituye las decisiones tomadas para un archivo.",
-  "dup.reviewScope": "Revisar el duplicado entero o un archivo",
+  "dup.reviewScope": "La decisión se aplica a",
   "dup.reviewAll": "Todos los archivos",
-  "dup.reviewFile": "Solo el archivo {letter}",
   "dup.memberDecision": "El estado y las notas son solo del archivo {letter}; los demás conservan los suyos.",
   "dup.meta": "{locations} · {files} · {lines} líneas · {tokens} tokens",
   "dup.fileListLabel": "Archivos del duplicado",
@@ -486,6 +485,7 @@ const es = {
   "dup.reason.call-only-bodies": "Los cuerpos son solo llamadas encadenadas.",
   "dup.reason.call-shape-mixed": "La forma de las llamadas es mixta.",
   "dup.reason.body-shape-not-evaluated": "No se evaluó la forma del cuerpo.",
+  "dead.found": "{n} candidatos sin uso",
   "dead.title": "Posible código sin uso",
   "dead.subtitle": "Elementos sin referencias conocidas en el proyecto.",
   "dead.caution":
@@ -828,7 +828,12 @@ const es = {
   "obs.noGraph": "No hay notas para el grafo",
   "obs.noGraphText": "Cambia los filtros de carpeta o etiqueta.",
   "obs.graphLabel": "Grafo de notas",
-  "obs.backToNotes": "Volver a las notas",
+  "nav.grafo": "Grafo de Obsidian",
+  "nav.group.review": "Revisar",
+  "nav.group.explore": "Explorar",
+  "graph.title": "Grafo de Obsidian",
+  "graph.subtitle":
+    "Las notas y el código que describen, como un mapa. Los filtros lo acotan; un nodo abre su nota.",
   "obs.graphNote": "Las aristas son enlaces Markdown verificados entre notas del vault.",
   "obs.legend.note": "Nota",
   "obs.legend.code": "Nota con código enlazado",

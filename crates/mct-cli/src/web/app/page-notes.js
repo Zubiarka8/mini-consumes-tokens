@@ -40,7 +40,8 @@ import { graphView } from "./graph.js";
 import { glGraph } from "./graph-loader.js";
 import { t } from "./i18n.js";
 
-const VIEWS = ["notas", "grafo", "etiquetas", "backlinks", "codigo"];
+// The note page's views; the graph is its own page (`#/grafo`) with the same filters.
+const VIEWS = ["notas", "etiquetas", "backlinks", "codigo"];
 // Each relation group holds options that exclude each other, so it is a single choice.
 const REL_GROUPS = {
   code: ["with-code", "no-code", "duplicates", "dead-code"],
@@ -104,7 +105,15 @@ function wikiMatches(path, target) {
   return note === wanted || note.endsWith(`/${wanted}`);
 }
 
-export async function render({ root, params: initial }) {
+export async function render({ root, page, params: initial }) {
+  const graphPage = page === "grafo";
+  // Older links opened the graph as a view of the notes: move them to the graph's own page.
+  if (!graphPage && initial.get("view") === "grafo") {
+    const moved = new URLSearchParams(initial);
+    moved.delete("view");
+    location.replace(hrefTo("grafo", moved));
+    return null;
+  }
   const listHost = h("div", {});
   const viewer = h("div", { class: "inspector-col sticky" });
   const filtersHost = h("div", {});
@@ -119,7 +128,8 @@ export async function render({ root, params: initial }) {
   let graphGeneration = 0;
   let graph = null;
   const q = () => parseHash().params;
-  const view = (params) => (VIEWS.includes(params.get("view")) ? params.get("view") : "notas");
+  const view = (params) =>
+    graphPage ? "grafo" : VIEWS.includes(params.get("view")) ? params.get("view") : "notas";
   const listQuery = (params) => {
     const v = view(params);
     return {
@@ -163,29 +173,30 @@ export async function render({ root, params: initial }) {
             patchQuery({ view: id === "notas" ? null : id, page: null });
           },
         },
-        icon({ notas: "note", grafo: "graph", etiquetas: "tag", backlinks: "link", codigo: "code" }[id], 16),
+        icon({ notas: "note", etiquetas: "tag", backlinks: "link", codigo: "code" }[id], 16),
         t(`obs.view.${id}`),
       );
     clear(filtersHost).append(
-      h(
-        "div",
-        { class: "card filters mb-3" },
+      !graphPage &&
         h(
           "div",
-          { class: "head" },
-          h("h2", {}, t("obs.nav")),
+          { class: "card filters mb-3" },
           h(
-            "button",
-            {
-              class: "icon-btn only-mobile",
-              "aria-label": t("common.close"),
-              onclick: () => drawer.current?.classList.remove("open"),
-            },
-            icon("x"),
+            "div",
+            { class: "head" },
+            h("h2", {}, t("obs.nav")),
+            h(
+              "button",
+              {
+                class: "icon-btn only-mobile",
+                "aria-label": t("common.close"),
+                onclick: () => drawer.current?.classList.remove("open"),
+              },
+              icon("x"),
+            ),
           ),
+          h("nav", { "aria-label": t("obs.nav"), class: "stack gap-1" }, VIEWS.map(navItem)),
         ),
-        h("nav", { "aria-label": t("obs.nav"), class: "stack gap-1" }, VIEWS.map(navItem)),
-      ),
       h(
         "div",
         { class: "card filters" },
@@ -450,11 +461,6 @@ export async function render({ root, params: initial }) {
         h(
           "div",
           { class: "toolbar" },
-          h(
-            "button",
-            { class: "btn sm", onclick: () => patchQuery({ view: null, page: null }) },
-            t("obs.backToNotes"),
-          ),
           search,
           dl,
           h(
@@ -815,7 +821,9 @@ export async function render({ root, params: initial }) {
     layout.classList.toggle("note-open", wide && Boolean(selected));
   };
   root.append(
-    pageHead(t("obs.title"), t("obs.subtitle"), [badge(t("obs.readOnly"), "primary", "lock")]),
+    graphPage
+      ? pageHead(t("graph.title"), t("graph.subtitle"))
+      : pageHead(t("obs.title"), t("obs.subtitle"), [badge(t("obs.readOnly"), "primary", "lock")]),
     layout,
   );
   lastQuery = stable(initial);

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Copy, CopyCheck, ExternalLink, Eye, EyeOff, X } from "lucide-react";
+import { Copy, CopyCheck, ExternalLink, EyeOff, X } from "lucide-react";
 import { CodeView, revealLine, type LineMark } from "./code/CodeView";
 import { History } from "./History";
 import { ReviewPanel } from "./ReviewPanel";
@@ -57,8 +57,29 @@ function Letter({
 }
 
 const basename = (path: string) => path.split("/").pop() ?? path;
-const directory = (path: string) => path.split("/").slice(0, -1).join("/");
 const range = (member: Member) => `${member.start}–${member.end}`;
+
+/**
+ * What tells each file of a group apart: the folders between the path start
+ * and end every member shares. `crates/mct-lang-bash/tests/duplicates.rs` and
+ * `crates/mct-lang-cpp/tests/duplicates.rs` read `mct-lang-bash` and
+ * `mct-lang-cpp`. Members in one file fall back to the file name.
+ */
+export function distinctLabels(paths: string[]): string[] {
+  const parts = paths.map((path) => path.split("/"));
+  const shortest = Math.min(...parts.map((p) => p.length));
+  const same = (pick: (p: string[]) => string) =>
+    parts.every((p) => pick(p) === pick(parts[0]));
+  let head = 0;
+  while (head < shortest - 1 && same((p) => p[head])) head += 1;
+  let tail = 0;
+  while (tail < shortest - head && same((p) => p[p.length - 1 - tail]))
+    tail += 1;
+  return parts.map((p) => {
+    const middle = p.slice(head, p.length - tail);
+    return middle.length ? middle.join("/") : (p[p.length - 1] ?? "");
+  });
+}
 
 /**
  * Lines the detector found different, per member, with the differing values
@@ -93,6 +114,7 @@ function differenceMarks(
 function FileColumn({
   item,
   index,
+  label,
   selected,
   marks,
   props,
@@ -100,6 +122,8 @@ function FileColumn({
 }: {
   item: DuplicateFinding;
   index: number;
+  /** What tells this file apart from the others of the group. */
+  label: string;
   selected: boolean;
   marks: Map<number, LineMark>;
   props: WorkspaceProps;
@@ -144,12 +168,12 @@ function FileColumn({
           <span className="flex items-center gap-1.5">
             <Letter index={index} bridge={bridge} />
             <span className="min-w-0 flex-1 truncate font-semibold">
-              {member.path}
+              {label}
             </span>
           </span>
           <span className="block truncate text-[11.5px] text-fg-2">
-            {t("dup.lineRange", { from: member.start, to: member.end })} ·{" "}
-            {member.name}
+            {basename(member.path)} ·{" "}
+            {t("dup.lineRange", { from: member.start, to: member.end })}
           </span>
         </button>
         <Button
@@ -301,13 +325,20 @@ export function DuplicateWorkspace(
   const visible = item.members
     .map((_, index) => index)
     .filter((index) => !hidden.includes(index));
-  const names = item.members.map((member) => basename(member.path));
-  const ambiguous = (name: string) =>
-    names.filter((other) => other === name).length > 1;
+  const labels = useMemo(
+    () => distinctLabels(item.members.map((member) => member.path)),
+    [item.members],
+  );
+  // Members in one file share a label; their first line tells them apart.
+  const ambiguous = (label: string) =>
+    labels.filter((other) => other === label).length > 1;
   // Whose decision the review edits: the whole group (null) or one file.
   const [scope, setScope] = useState<number | null>(null);
   const member = scope === null ? undefined : item.members[scope];
   const memberReview = member?.review;
+  // Every file in the same state says nothing a per-file list would add.
+  const mixed =
+    new Set(item.members.map((m) => m.review?.state ?? item.state)).size > 1;
   const reviewed = memberReview
     ? { ...item, ...memberReview, history: memberReview.history }
     : item;
@@ -344,24 +375,14 @@ export function DuplicateWorkspace(
                 title={`${member.path}:${range(member)} · ${member.name}`}
                 onClick={() => select(index)}
                 className={cn(
-                  "flex w-full cursor-pointer items-start gap-2 rounded-ui border-0 border-l-[3px] px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-focus",
-                  // Open: tinted and coloured. Closed: faded, as if switched off.
-                  closed
-                    ? "border-l-transparent bg-transparent text-fg-2 opacity-60 hover:bg-hover hover:opacity-100"
-                    : "border-l-success bg-success-soft text-fg",
+                  "flex w-full cursor-pointer items-start gap-2 rounded-ui border-0 px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus",
+                  // Shown files read plainly; a closed one fades, as if switched off.
+                  closed ? "text-fg-2 opacity-60 hover:opacity-100" : "text-fg",
+                  index !== file && "bg-transparent",
                   index === file &&
-                    "font-semibold outline-2 -outline-offset-2 outline-topbar",
+                    "bg-hover font-semibold shadow-[inset_2px_0_0_var(--primary)]",
                 )}
               >
-                {closed ? (
-                  <EyeOff aria-hidden size={15} className="mt-px shrink-0" />
-                ) : (
-                  <Eye
-                    aria-hidden
-                    size={15}
-                    className="mt-px shrink-0 text-success"
-                  />
-                )}
                 <Letter index={index} bridge={bridge} dim={closed} />
                 <span className="min-w-0 flex-1">
                   <span
@@ -370,14 +391,17 @@ export function DuplicateWorkspace(
                       closed && "line-through decoration-1",
                     )}
                   >
-                    {names[index]}
+                    {labels[index]}
                   </span>
-                  {ambiguous(names[index]) && (
-                    <span className="block truncate text-[11px] font-normal text-fg-2">
-                      {directory(member.path) || "."} · {member.start}
-                    </span>
-                  )}
+                  <span className="block truncate text-[11px] font-normal text-fg-2">
+                    {ambiguous(labels[index])
+                      ? `${t("dup.lineRange", { from: member.start, to: member.end })}`
+                      : basename(member.path)}
+                  </span>
                 </span>
+                {closed && (
+                  <EyeOff aria-hidden size={14} className="mt-px shrink-0" />
+                )}
                 <span className="sr-only">
                   {closed ? t("rw.fileClosed") : t("rw.fileOpen")}
                 </span>
@@ -402,6 +426,7 @@ export function DuplicateWorkspace(
           key={`${item.members[index].path}:${item.members[index].start}`}
           item={item}
           index={index}
+          label={labels[index]}
           selected={index === file}
           marks={marks[index]}
           props={props}
@@ -416,42 +441,29 @@ export function DuplicateWorkspace(
   const review = (
     <PaneBody as="aside" label={t("rw.review")}>
       <div className="flex flex-col gap-3 px-3 pb-3">
-        <div
-          role="radiogroup"
-          aria-label={t("dup.reviewScope")}
-          className="flex flex-wrap items-center gap-1"
-        >
-          <Button
-            size="sm"
-            role="radio"
-            aria-checked={scope === null}
-            className={cn(
-              scope === null && "outline-2 -outline-offset-2 outline-topbar",
-            )}
-            onClick={() => setScope(null)}
-          >
-            {t("dup.reviewAll")}
-          </Button>
-          {item.members.map((m, index) =>
-            m.review ? (
-              <Button
-                key={`${m.path}:${m.start}`}
-                size="sm"
-                role="radio"
-                aria-checked={scope === index}
-                aria-label={t("dup.reviewFile", { letter: fileLetter(index) })}
-                title={`${m.path}:${range(m)} · ${bridge.stateLabel(m.review.state, "duplicate")}`}
-                className={cn(
-                  scope === index &&
-                    "outline-2 -outline-offset-2 outline-topbar",
-                )}
-                onClick={() => setScope(index)}
-              >
-                {fileLetter(index)}
-              </Button>
-            ) : null,
-          )}
-        </div>
+        {item.members.some((m) => m.review) && (
+          <label className="flex flex-col gap-1 text-xs font-medium text-fg-2">
+            {t("dup.reviewScope")}
+            <select
+              value={scope === null ? "" : String(scope)}
+              onChange={(event) =>
+                setScope(
+                  event.target.value === "" ? null : Number(event.target.value),
+                )
+              }
+              className="h-8 w-full rounded-ui border border-control bg-surface px-2 text-[13px] text-fg focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <option value="">{t("dup.reviewAll")}</option>
+              {item.members.map((m, index) =>
+                m.review ? (
+                  <option key={`${m.path}:${m.start}`} value={index}>
+                    {`${fileLetter(index)} · ${labels[index]} · ${bridge.stateLabel(m.review.state, "duplicate")}`}
+                  </option>
+                ) : null,
+              )}
+            </select>
+          </label>
+        )}
         <ReviewPanel
           item={reviewed}
           bridge={bridge}
@@ -469,21 +481,21 @@ export function DuplicateWorkspace(
                 {t("dup.memberDecision", { letter: fileLetter(scope) })}
               </p>
             </div>
-          ) : (
-            <div className="flex flex-col gap-1.5 rounded-ui border border-line bg-elevated p-2">
+          ) : mixed ? (
+            <div className="flex flex-col gap-1.5 rounded-ui border border-line p-2">
               <span className="text-xs font-semibold text-fg">
                 {t("dup.decisionTarget")}
               </span>
-              <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {item.members.map((m, index) => (
                   <li
                     key={`${m.path}:${m.start}`}
                     title={`${m.path}:${range(m)}`}
-                    className="flex items-center gap-1 text-xs"
+                    className="flex items-center gap-1.5 text-xs"
                   >
                     <Letter index={index} bridge={bridge} />
-                    <span className="max-w-[120px] truncate text-fg-2">
-                      {basename(m.path)}
+                    <span className="min-w-0 flex-1 truncate text-fg-2">
+                      {labels[index]}
                     </span>
                     {m.review && (
                       <Badge tone={stateTone(m.review.state)}>
@@ -497,6 +509,10 @@ export function DuplicateWorkspace(
                 {t("dup.groupDecision", { n: item.members.length })}
               </p>
             </div>
+          ) : (
+            <p className="m-0 text-xs text-fg-2">
+              {t("dup.groupDecision", { n: item.members.length })}
+            </p>
           )}
         </ReviewPanel>
         <ActionGroup label={t("rw.aiTools")}>

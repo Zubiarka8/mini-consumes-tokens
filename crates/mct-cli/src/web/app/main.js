@@ -8,6 +8,7 @@ import {
   parseHash,
   hrefTo,
   PAGES,
+  NAV_GROUPS,
   applyTheme,
   ago,
   dateTime,
@@ -31,6 +32,7 @@ const PAGE_MODULES = {
   dependencias: () => import("./page-deps.js"),
   estadisticas: () => import("./page-stats.js"),
   obsidian: () => import("./page-notes.js"),
+  grafo: () => import("./page-notes.js"),
   configuracion: () => import("./page-settings.js"),
   espacio: () => import("./page-workspace.js"),
 };
@@ -173,10 +175,17 @@ function renderNav() {
       h("span", {}, t(entry.label)),
       counts[entry.id] !== undefined && h("span", { class: "count" }, fmt(counts[entry.id])),
     );
+  const shown = PAGES.filter((entry) => entry.nav !== false);
   clear(nav).append(
-    PAGES.filter((entry) => !entry.group && entry.nav !== false).map(link),
-    h("div", { class: "nav-group", role: "presentation" }),
-    PAGES.filter((entry) => entry.group === "more" && entry.nav !== false).map(link),
+    shown.filter((entry) => !entry.group).map(link),
+    NAV_GROUPS.map((group) => [
+      h(
+        "div",
+        { class: "nav-group", role: "presentation" },
+        group !== "more" && h("span", {}, t(`nav.group.${group}`)),
+      ),
+      shown.filter((entry) => entry.group === group).map(link),
+    ]),
   );
 }
 

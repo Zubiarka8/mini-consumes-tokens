@@ -40,8 +40,8 @@
   --color-info-soft: var(--info-soft);
   --color-code: var(--code-bg);
   --color-diff: var(--diff-del);
-  /* The finding's own lines and the selection: the shell's yellow, softened for text on top. */
-  --color-match: color-mix(in srgb, var(--topbar) 30%, transparent);
+  /* The finding's own lines and the selection: the theme's accent ink, a light wash for text on top. */
+  --color-match: color-mix(in srgb, var(--topbar) 14%, transparent);
   --color-topbar: var(--topbar);
   --color-focus: var(--focus);
   --font-sans: var(--font);

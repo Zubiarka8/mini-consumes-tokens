@@ -8,6 +8,9 @@
   --surface: #10304f;
   --elevated: #153a60;
   --primary: #d6e6f8;
+  /* The review workspace's selection and matched lines (web-ui reads it as --color-topbar/match):
+     the theme's accent ink, so it follows dark and light. */
+  --topbar: var(--accent);
   --primary-hover: #ffffff;
   --primary-soft: rgba(214, 230, 248, 0.12);
   --primary-ink: #e8f1fb;
@@ -2110,14 +2113,14 @@ dialog .dlg footer {
   position: relative;
   grid-template-columns: minmax(0, 1fr);
 }
-/* Graph only: no navigation, filters, note search or page heading, so the graph gets the room. */
-.graph-only .page-head,
+/* Graph page: title and title block stay, filters and note search leave so the graph gets the room. */
+.graph-only .page-head p,
 .workbench.graph-wide > .filters-col,
 .graph-wide .notes-only {
   display: none;
 }
 .graph-only .graph-gl {
-  height: max(560px, calc(100vh - 190px));
+  height: max(520px, calc(100vh - 280px));
 }
 .workbench.graph-wide > .inspector-col {
   display: none;
@@ -3780,5 +3783,136 @@ body {
   textarea,
   .gsearch input {
     font-size: 16px;
+  }
+}
+
+/* ---------- Finding lists as a schedule: one ruled table, not a stack of boxes ---------- */
+.stack-list {
+  padding: 0;
+}
+.stack-bar {
+  margin-bottom: var(--space-3);
+  padding: 0 0 var(--space-3);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.stack-bar .pick {
+  flex: none;
+}
+.stack-bar .grow {
+  flex: 1 1 240px;
+}
+.list-head {
+  margin: 0 0 var(--space-2);
+  align-items: baseline;
+}
+.list-count {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.stack-rows {
+  gap: 0;
+  border-top: 1px solid var(--rule);
+}
+.stack-row {
+  grid-template-columns: minmax(0, 1fr) auto 32px;
+  gap: var(--space-3);
+  padding-right: var(--space-1);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.stack-row:hover {
+  background: var(--hover);
+}
+.stack-row.current {
+  border-color: var(--rule);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+.stack-open {
+  grid-template-columns: 4ch minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  min-height: 0;
+  padding: 10px var(--space-2);
+  border-radius: 0;
+}
+/* The rank: a plain tabular figure in the margin, like an item number on a drawing schedule. */
+.stack-no {
+  display: block;
+  height: auto;
+  background: none;
+  color: var(--text-3);
+  font-weight: 500;
+  font-size: var(--fs-small);
+  text-align: right;
+  align-self: start;
+  padding-top: 1px;
+}
+.group-names {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.group-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 500;
+}
+.group-separator {
+  color: var(--text-3);
+}
+.stack-where {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.stack-state {
+  border-left: 0;
+  padding-left: 0;
+}
+/* Unused code: name and place on one line. */
+.stack-row.one-line .stack-open {
+  grid-template-columns: 4ch minmax(0, 1fr) auto;
+}
+.stack-row.one-line .stack-no {
+  grid-row: auto;
+  align-self: baseline;
+}
+.stack-row.one-line .stack-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.stack-row.one-line .stack-where {
+  grid-column: auto;
+  font-family: var(--mono);
+}
+/* Pending is the default of the list, so it reads quiet; decided states keep their colour. */
+.stack-state .pill.warning {
+  background: none;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.stack-state .pill.warning > svg {
+  color: var(--warning);
+}
+@media (max-width: 640px) {
+  .stack-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .stack-row.one-line .stack-open {
+    grid-template-columns: 4ch minmax(0, 1fr);
+  }
+  .stack-row.one-line .stack-where {
+    grid-column: 2;
+  }
+  .stack-state {
+    padding: 0 0 var(--space-2) calc(4ch + var(--space-3) + var(--space-2));
   }
 }

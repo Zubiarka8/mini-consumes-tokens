@@ -152,8 +152,12 @@ const copyBriefButton = (row, cls) => {
   );
 };
 /** Both counts describe the whole group; the member array can be a preview. */
-const locationsLabel = (r) =>
-  `${t(r.memberCount === 1 ? "dup.locationCount" : "dup.locationsCount", { n: r.memberCount })} · ${t(r.fileCount === 1 ? "dup.fileCount" : "dup.filesCount", { n: r.fileCount })}`;
+const locationsLabel = (r) => {
+  const files = t(r.fileCount === 1 ? "dup.fileCount" : "dup.filesCount", { n: r.fileCount });
+  // One location per file: the file count says it all.
+  if (r.memberCount === r.fileCount) return files;
+  return `${t(r.memberCount === 1 ? "dup.locationCount" : "dup.locationsCount", { n: r.memberCount })} · ${files}`;
+};
 /** Every fragment the row carries, one per line, and how many the preview leaves out. */
 const fragmentLines = (r) => {
   const hidden = r.membersOmitted ?? r.memberCount - r.members.length;
@@ -167,8 +171,8 @@ const NAMES_SHOWN = 3;
 /** Repeated names share a label; counts and the locations panel still describe every member. */
 const groupNames = (r) => {
   const names = [...new Set(r.members.map((member) => member.name))];
-  const omitted = r.membersOmitted ?? Math.max(0, r.memberCount - r.members.length);
   // Three names identify a group; the rest stay one hover away so long groups keep one row height.
+  // The location count under the names covers members the preview leaves out.
   const shown = names.slice(0, NAMES_SHOWN);
   const rest = names.slice(NAMES_SHOWN);
   return h(
@@ -184,7 +188,6 @@ const groupNames = (r) => {
         { class: "group-more", title: rest.join("\n") },
         ` ${t("dup.moreNames", { n: rest.length })}`,
       ),
-    omitted > 0 && h("span", { class: "group-more" }, ` (+${omitted})`),
   );
 };
 
@@ -985,7 +988,7 @@ export async function render({ root, page, params: initial }) {
       rows.map((r) =>
         h(
           "li",
-          { class: "stack-row", "data-key": r.key },
+          { class: `stack-row${r.type === "duplicate" ? "" : " one-line"}`, "data-key": r.key },
           h(
             "button",
             {
@@ -1015,11 +1018,13 @@ export async function render({ root, page, params: initial }) {
             h(
               "span",
               { class: "stack-where" },
-              // A candidate names its file, whose full path is in the block's tooltip.
+              // A candidate names its file, whose full path is in the block's tooltip. "Several
+              // files" repeats the file count, so only the same-file and cross-folder scopes show.
               r.type === "duplicate"
                 ? [
                     h("span", { class: "stack-counts" }, locationsLabel(r)),
-                    h("span", { class: "stack-scope" }, t(`dup.scope.${r.scope}`)),
+                    r.scope !== "cross-file" &&
+                      h("span", { class: "stack-scope" }, t(`dup.scope.${r.scope}`)),
                   ]
                 : `${basename(r.path)}:${r.line}`,
             ),
@@ -1076,10 +1081,12 @@ export async function render({ root, page, params: initial }) {
       results.append(
         h(
           "div",
-          { class: "row spread m-0 mb-2" },
-          cfg.type === "duplicate"
-            ? h("p", { class: "muted m-0" }, t("dup.found", { n: fmt(data.total) }))
-            : h("span", {}),
+          { class: "row spread list-head" },
+          h(
+            "p",
+            { class: "list-count m-0" },
+            t(cfg.type === "duplicate" ? "dup.found" : "dead.found", { n: fmt(data.total) }),
+          ),
           h(
             "button",
             {
@@ -1329,11 +1336,10 @@ export async function render({ root, page, params: initial }) {
   const listArea = cfg.stacked
     ? h(
         "section",
-        { class: "card stack-list", "aria-label": t(cfg.title) },
+        { class: "stack-list", "aria-label": t(cfg.title) },
         h(
           "div",
           { class: "toolbar stack-bar", role: "group", "aria-label": t("filters.title") },
-          h("span", { class: "stack-bar-label", "aria-hidden": "true" }, t("filters.title")),
           stateSelect,
           filesSelect,
           search,
