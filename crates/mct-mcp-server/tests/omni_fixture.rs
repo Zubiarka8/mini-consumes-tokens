@@ -68,7 +68,7 @@ const EXPECTED_COVERAGE: &[(&str, usize, usize)] = &[
     ("cpp", 2, 10),
     ("csharp", 2, 11),
     ("css", 1, 6),
-    ("dart", 1, 6),
+    ("dart", 1, 7),
     ("gdscript", 1, 4),
     ("go", 2, 19),
     ("html", 1, 3),
