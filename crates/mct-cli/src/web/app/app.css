@@ -1197,17 +1197,11 @@ label.field {
   gap: 10px;
   color: var(--text-2);
 }
-.skeleton {
-  background: linear-gradient(90deg, var(--elevated), var(--hover), var(--elevated));
-  border-radius: 6px;
-  height: 14px;
-}
+
 .muted {
   color: var(--text-2);
 }
-.faint {
-  color: var(--text-3);
-}
+
 .small {
   font-size: var(--fs-small);
 }
@@ -1371,26 +1365,13 @@ label.field {
   white-space: normal;
   text-align: left;
 }
-.inspector .group-files {
-  max-height: 220px;
-  overflow-y: auto;
-}
+
 .inspector .mono,
 .inspector .kv dd {
   overflow-wrap: anywhere;
   word-break: normal;
 }
-.decision-now {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-bottom: 4px;
-}
-.decision-now .badge {
-  font-size: var(--fs-body);
-  padding: 3px 10px;
-}
+
 .decisions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -1738,14 +1719,7 @@ table.t {
 .compare.single {
   grid-template-columns: minmax(0, 1fr);
 }
-.sim {
-  display: inline-grid;
-  place-items: center;
-  min-width: 56px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-weight: 700;
-}
+
 .timeline {
   list-style: none;
   margin: 0;
@@ -2035,15 +2009,6 @@ table.t {
   overflow: hidden;
   margin-bottom: 12px;
 }
-.review-form {
-  display: grid;
-  gap: 10px;
-}
-.review-form .btn.primary {
-  justify-content: center;
-  width: 100%;
-  min-height: 36px;
-}
 
 /* ---------- overlays ---------- */
 dialog {
@@ -2082,18 +2047,19 @@ dialog .dlg footer {
   max-width: min(92vw, 380px);
 }
 .toast {
-  background: var(--elevated);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--info);
+  background: linear-gradient(var(--info-soft), var(--info-soft)), var(--elevated);
+  border: 1px solid var(--info);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
   box-shadow: var(--shadow);
 }
 .toast.ok {
-  border-left-color: var(--success);
+  background: linear-gradient(var(--success-soft), var(--success-soft)), var(--elevated);
+  border-color: var(--success);
 }
 .toast.err {
-  border-left-color: var(--danger);
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--elevated);
+  border-color: var(--danger);
 }
 .menu {
   position: absolute;
@@ -2246,9 +2212,6 @@ dialog .dlg footer {
   .compare {
     grid-template-columns: 1fr;
   }
-  .compare-wide {
-    display: none;
-  }
 }
 @media (min-width: 1025px) {
   .menu-btn {
@@ -2300,11 +2263,6 @@ dialog .dlg footer {
     display: none;
   }
 }
-@media (max-width: 1540px) {
-  .header .hide-lg {
-    display: none;
-  }
-}
 
 .t td .ellipsis {
   max-width: 36ch;
@@ -2323,112 +2281,7 @@ dialog .dlg footer {
 .graph .gnode:focus text.faint-label {
   display: block;
 }
-/* An open finding: its code on the left, the review panel on the right (stacked on narrow screens). */
-.workbench.compare-mode {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-}
-.workbench.compare-mode > aside {
-  display: none;
-}
-.workbench.compare-mode > .inspector-col {
-  grid-column: auto;
-}
-@media (max-width: 1100px) {
-  .workbench.compare-mode {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workbench.compare-mode > .inspector-col {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
-}
-
-/* ---------- open finding: title bar, file strip and comparison columns ---------- */
-.finding-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-.finding-bar-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  flex: 1 1 220px;
-  min-width: 0;
-}
-.finding-bar-title h2 {
-  margin: 0;
-  font-size: var(--fs-title);
-  white-space: nowrap;
-}
-.finding-bar-sub {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-2);
-}
-/* Positioned so a chip's or column's offsetLeft is measured from its scroll container. */
-.file-strip,
-.dup-columns {
-  position: relative;
-}
-.file-strip {
-  display: flex;
-  gap: var(--space-1);
-  overflow-x: auto;
-  padding-bottom: var(--space-1);
-  margin-bottom: var(--space-2);
-}
-.file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  max-width: 280px;
-  padding: 5px 10px;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-code);
-  cursor: pointer;
-}
-.file-chip:hover {
-  background: var(--hover);
-}
-.file-chip[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  font-weight: 600;
-}
-.compare-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-2);
-}
-.diff-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-code);
-  color: var(--text-2);
-}
-.diff-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
+/* ---------- open finding: matching and differing lines ---------- */
 .swatch {
   width: 14px;
   height: 14px;
@@ -2448,107 +2301,8 @@ dialog .dlg footer {
 .code .ln.diff > span:first-child {
   box-shadow: inset 3px 0 var(--danger);
 }
-/* Every file in its own column, never squeezed: past the available width the area scrolls sideways.
-   One scroll container keeps the columns' headers in view while reading down. */
-.dup-columns {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(min(380px, 85vw), 1fr);
-  align-items: start;
-  gap: var(--space-3);
-  overflow: auto;
-  max-height: calc(100vh - var(--header-h) - 240px);
-  min-height: 280px;
-  padding-bottom: var(--space-1);
-}
-.dup-col {
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-.dup-col.selected {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
-}
-.dup-col-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: var(--elevated);
-}
-.dup-col.selected .dup-col-head {
-  background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--elevated);
-}
-.dup-col-pick {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.dup-col-pick:hover .mono {
-  text-decoration: underline;
-}
-.dup-col .code {
-  max-height: none;
-  border: 0;
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-}
-
 /* ---------- review panel ---------- */
-.panel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-.panel-eyebrow {
-  margin: 0;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.panel-title {
-  margin: 2px 0 0;
-  font-size: var(--fs-title);
-}
-.panel-sub {
-  margin: 2px 0 0;
-  font-size: var(--fs-body);
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-}
-.panel-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 6px;
-  margin: var(--space-3) 0;
-}
-.panel-actions .btn {
-  justify-content: flex-start;
-  white-space: normal;
-  text-align: left;
-}
-.panel-actions .btn.primary {
-  grid-column: 1 / -1;
-  justify-content: center;
-}
+
 .banner.compact {
   margin: var(--space-2) 0;
   padding: 8px 10px;
@@ -2931,13 +2685,6 @@ dialog .dlg footer {
   }
 }
 
-.lang-select {
-  width: auto;
-  min-width: 0;
-  padding: 4px 8px;
-  height: 34px;
-}
-
 .pop {
   position: absolute;
   display: grid;
@@ -3189,11 +2936,7 @@ h2.source-title {
   max-height: 40vh;
   overflow: auto;
 }
-.analysis-text {
-  white-space: pre-wrap;
-  overflow: auto;
-  max-height: 300px;
-}
+
 .spacer {
   height: var(--space-3);
 }
@@ -3312,9 +3055,7 @@ pre.md-code {
 .note-body .align-left {
   text-align: left;
 }
-.note-body .align-center {
-  text-align: center;
-}
+
 .note-body .align-right {
   text-align: right;
 }
@@ -3542,9 +3283,7 @@ pre.md-code {
 .mb-3 {
   margin-bottom: var(--space-3) !important;
 }
-.mb-4 {
-  margin-bottom: var(--space-4) !important;
-}
+
 .my-2 {
   margin-block: var(--space-2) !important;
 }
