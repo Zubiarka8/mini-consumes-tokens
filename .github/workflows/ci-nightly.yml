@@ -57,6 +57,10 @@ jobs:
           - mct-lang-c
           - mct-lang-objc
           - mct-lang-swift
+          - mct-lang-ruby
+          - mct-lang-dart
+          - mct-lang-solidity
+          - mct-lang-r
           - mct-lang-go
           - mct-lang-bash
           - mct-lang-powershell

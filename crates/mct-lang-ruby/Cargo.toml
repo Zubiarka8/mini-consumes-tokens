@@ -1,0 +1,19 @@
+[package]
+name = "mct-lang-ruby"
+description = "Ruby language plugin (tree-sitter-ruby) for mini-consumes-tokens's LanguageParser trait. Registered in the production mct-cli/mct-mcp-server registries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["mcp", "tree-sitter", "ruby", "code-index"]
+categories = ["development-tools", "parser-implementations"]
+
+[dependencies]
+mct-core.workspace = true
+mct-tree-sitter.workspace = true
+tree-sitter.workspace = true
+tree-sitter-ruby = "0.23.1"
+
+[dev-dependencies]
+mct-corpus.workspace = true
+mct-index.workspace = true

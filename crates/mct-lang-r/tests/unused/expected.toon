@@ -1,0 +1,9 @@
+dead[2]{file,name}:
+  util.R,global_unused
+  util.R,LegacyExporter
+alive[5]{file,name}:
+  util.R,used_helper
+  util.R,same_file_helper
+  util.R,Account
+  main.R,run
+  util.R,export

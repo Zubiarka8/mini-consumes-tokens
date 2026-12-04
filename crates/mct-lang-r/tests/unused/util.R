@@ -1,0 +1,19 @@
+used_helper <- function(x) {
+  same_file_helper(x) + 1
+}
+
+same_file_helper <- function(x) {
+  x * 2
+}
+
+global_unused <- function() {
+  0
+}
+
+Account <- R6::R6Class("Account",
+  public = list(balance = 0)
+)
+
+LegacyExporter <- R6::R6Class("LegacyExporter",
+  public = list(export = function() 1)
+)

@@ -8,7 +8,7 @@
 > [symbol-coverage.md](../symbol-coverage.md) (synced 2026-11-15); that page is the one kept up to date. Rows
 > of the markup languages are unchanged.
 
-Secondary view. One checklist per language, all 21 languages. Definitions are in [features.md](../features.md).
+Secondary view. One checklist per language, all 25 languages. Definitions are in [features.md](../features.md).
 Same data as [by-feature.md](by-feature.md).
 
 Marks:
@@ -40,6 +40,10 @@ Every feature the language does not have is named under *Not applicable*, with t
 | C | 14 | 1 | 4 | 7 | 27 |
 | Objective-C | 24 | 1 | 6 | 7 | 15 |
 | Swift | 23 | 5 | 6 | 10 | 9 |
+| Ruby | 31 | 3 | 2 | 0 | 17 |
+| Dart | 36 | 2 | 3 | 0 | 12 |
+| Solidity | 35 | 1 | 3 | 0 | 14 |
+| R | 25 | 3 | 4 | 0 | 21 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1283,6 +1287,314 @@ Done 23 · Partial 5 · Not done 6 · Not verified 10 · Not applicable 9
 - — DA02 Constructor-promoted field: Swift has no constructor-promoted fields
 - — DA07 Macro / preprocessor define: Swift has no macro definitions the parser sees
 - — RE09 Struct / type embedding: Swift has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Ruby (`ruby`)
+
+Done 31 · Partial 3 · Not done 2 · Not verified 0 · Not applicable 17
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: file-scope `def`
+- [x] FN02 Nested function: a `def` inside a method is a `function` with that method as parent; its calls are its own (Ruby defines it on the class when the method runs)
+- [x] FN03 Lambda or closure assigned to a name: `name = ->(x) {}`, `lambda {}`, `proc {}` and `Proc.new {}` are `function`s of the type, file or method they are bound in, with their parameters; a constant bound to one stays a `constant`
+- [x] FN04 Method: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
+- [x] FN05 Constructor: `initialize` is a method named `initialize`
+- [x] FN07 Operator overload: `def ==(o)` and other operator definitions are methods named by the operator
+- [x] FN09 Property accessors (get/set): `attr_accessor :a` gives one `field` row per name, not a getter and a setter
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `class`
+- [x] TY07 Trait / mixin: `module` as `module`, the closest kind, with its methods as members
+- [~] TY10 Record / data class: `Struct.new` and `Data.define` assigned to a constant are classes, but their members are not fields
+- [x] TY11 Nested / inner class: a class declared in another has the outer type as parent
+- [x] TY13 Partial class: reopening a class gives a row per `class` block; members keep the class as parent
+- [~] TY14 Singleton / companion object: methods of `class << self` keep the enclosing type as parent; the singleton class gets no row
+- [x] TY16 Module / namespace / package: file `module`, plus `module` blocks
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: `attr_*`, `@x` assigned in a method and `@@x` as `field` of the type
+- [x] DA03 Constant (module or global): `NAME = value` as `constant`
+- [x] DA04 Global / module-level variable: `$name = value` as `variable`
+- [x] DA05 Local variable: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
+- [x] DA06 Parameter: `a`, `b = 1`, `*rest`, `k:`, `k: 1`, `**opts` and `&blk` are `variable`s of their method; their kinds and defaults are in the method's details
+**Relations**
+
+- [x] RE01 Calls: `f(x)` and `a.f(x)` call `f`
+- [x] RE02 Constructor call: `Foo.new` calls `Foo`
+- [x] RE03 Super / base constructor call: `super` and `super(…)` give `calls super`
+- [x] RE04 Imports: `require`, `require_relative` and `load` give `imports` of the required file's module (`'lib/cart'` imports `cart`)
+- [x] RE05 Class extends class: `class A < B` gives `extends B`
+- [x] RE06 Implements interface / trait: `include`, `extend` and `prepend` give `implements`
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(audit)` reaches its caller `post` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: `"…"`, `'…'` and heredoc text is collected, cut at each `#{…}`
+**Code quality**
+
+- [x] QU01 Dead code: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
+- [x] QU02 Repeated code: `RubyTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
+**Structure**
+
+- [x] ST01 Import graph: `require_relative` resolves to the file next to the requiring one; `require 'a/b'` only to a `b.rb` under `a`; a gem stays unresolved
+- [~] ST02 File outline: `get_file_skeleton`: declaration-line fallback, as for Python and Lua (bodies end with `end`, not braces)
+- [ ] ST03 Declared dependencies: no manifest the index reads (`Gemfile`, `*.gemspec`)
+
+**Not applicable:**
+
+- — FN06 Destructor / finalizer: Ruby has no destructors
+- — FN08 Abstract / pure virtual method: Ruby has no abstract or bodiless methods
+- — FN10 Overloads kept apart: Ruby has no overloading; a second `def` of a name replaces the first
+- — TY02 Abstract class: Ruby has no abstract classes
+- — TY03 Struct: Ruby has no struct keyword; `Struct.new` is TY10
+- — TY04 Union: Ruby has no unions
+- — TY05 Interface / protocol: Ruby has no interfaces; modules are TY07
+- — TY06 Interface members: Ruby has no interfaces
+- — TY08 Enum: Ruby has no enum declaration
+- — TY09 Enum members: Ruby has no enum declaration
+- — TY12 Anonymous class: Ruby has no anonymous class declaration
+- — TY15 Type alias: Ruby has no type aliases
+- — DA02 Constructor-promoted field: Ruby has no constructor-promoted fields
+- — DA07 Macro / preprocessor define: Ruby has no macro definitions
+- — RE07 Interface extends interface / supertrait: Ruby has no interfaces; a module including a module is RE06
+- — RE08 Decorator / annotation / attribute: Ruby has no decorators or attributes; macros such as `has_many` are calls (RE01)
+- — RE09 Struct / type embedding: Ruby has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Dart (`dart`)
+
+Done 36 · Partial 2 · Not done 3 · Not verified 0 · Not applicable 12
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: top-level `function`
+- [x] FN02 Nested function: a local function is a `function` with the function or method around it as parent; its calls are its own (`tests/nested_functions.rs`)
+- [x] FN03 Lambda or closure assigned to a name: `final f = (x) => …` and `var f = (x) {…}` are `function`s of the type, file or function they are bound in, with their parameters in details (`tests/nested_functions.rs`, `tests/details.rs`)
+- [x] FN04 Method: members of a class, mixin, enum or extension are `method`s of it
+- [x] FN05 Constructor: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
+- [x] FN07 Operator overload: `operator ==` and other operators are `method`s named `operator <op>`
+- [x] FN08 Abstract / pure virtual method: an abstract signature (`void f();`, `int get x;`) is a `method`
+- [x] FN09 Property accessors (get/set): a getter and a setter are two `method` rows with the same name and parent
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `class`, including `class A = B with C`
+- [x] TY02 Abstract class: `abstract class` is a `class`
+- [x] TY07 Trait / mixin: `mixin` as `trait`, with its members
+- [x] TY08 Enum: `enum`
+- [x] TY09 Enum members: enum values as `constant` of the enum
+- [~] TY10 Record / data class: an `extension type` is a `class` with its representation field; records are anonymous types and give no symbol
+- [x] TY15 Type alias: `typedef` as `type_alias`
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: `Type a, b;` and `static const k = 1;` in a type as `field`
+- [~] DA02 Constructor-promoted field: the representation field of an `extension type` is a `field`; `this.x` parameters are not (the field is declared separately and indexed)
+- [x] DA03 Constant (module or global): top-level `const` and `final` as `constant`
+- [x] DA04 Global / module-level variable: other top-level variables as `variable`
+- [x] DA05 Local variable: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] DA06 Parameter: positional, optional `[…]`, named `{…}` and `this.x` parameters are `variable`s of their callable; type, kind and default are in its details (`tests/details.rs`)
+**Relations**
+
+- [x] RE01 Calls: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
+- [x] RE02 Constructor call: `new T()`, `const T()` and `T()` call `T`
+- [x] RE03 Super / base constructor call: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
+- [x] RE04 Imports: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
+- [x] RE05 Class extends class: `extends` gives `extends`
+- [x] RE06 Implements interface / trait: `with` and `implements` give `implements`
+- [x] RE07 Interface extends interface / supertrait: a mixin's `on` clause gives `extends`
+- [ ] RE08 Decorator / annotation / attribute: annotations such as `@override` are not recorded
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(Cart)` reaches its caller `emptyCart` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: single, double and triple-quoted string text is collected, cut at each `$x` or `${…}`; raw strings are skipped (`tests/literals.rs`)
+**Code quality**
+
+- [x] QU01 Dead code: unused top-level functions and classes are reported, used ones are not (`tests/unused.rs`)
+- [x] QU02 Repeated code: `DartTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
+**Structure**
+
+- [x] ST01 Import graph: relative imports resolve to the imported file across directories (`tests/depgraph.rs`)
+- [x] ST02 File outline: Dart bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
+- [ ] ST03 Declared dependencies: `pubspec.yaml` is not read
+
+**Not applicable:**
+
+- — FN06 Destructor / finalizer: Dart has no destructors
+- — FN10 Overloads kept apart: Dart has no overloads
+- — TY03 Struct: Dart has no struct
+- — TY04 Union: Dart has no unions
+- — TY05 Interface / protocol: every Dart class is an interface; `interface class` is a `class` (TY01)
+- — TY06 Interface members: Dart has no separate interface declaration
+- — TY11 Nested / inner class: Dart has no nested classes
+- — TY12 Anonymous class: Dart has no anonymous classes
+- — TY13 Partial class: Dart has no partial classes
+- — TY14 Singleton / companion object: Dart has no singleton or companion declaration
+- — DA07 Macro / preprocessor define: Dart has no macros or preprocessor
+- — RE09 Struct / type embedding: Dart has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## Solidity (`solidity`)
+
+Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 14
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: free `function` at file scope
+- [x] FN04 Method: functions and modifiers of a contract, interface or library are `method`s
+- [x] FN05 Constructor: `constructor` is a `method` named `constructor`; `receive` and `fallback` likewise
+- [x] FN08 Abstract / pure virtual method: an interface function without a body is a `method`
+- [x] FN10 Overloads kept apart: overloads are separate rows with the same name and parent
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `contract`
+- [x] TY02 Abstract class: `abstract contract` is a `class`
+- [x] TY03 Struct: `struct`, with its members as `field`s
+- [x] TY05 Interface / protocol: `interface` as `interface`
+- [x] TY06 Interface members: interface functions are `method`s of the interface
+- [x] TY07 Trait / mixin: `library` as `module`, with its functions as members
+- [x] TY08 Enum: `enum`
+- [x] TY09 Enum members: enum values as `constant` of the enum
+- [x] TY11 Nested / inner class: a struct or enum declared in a contract has the contract as parent
+- [x] TY15 Type alias: `type T is uint256` as `type_alias`
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: state variables as `field` of the contract
+- [x] DA03 Constant (module or global): `constant` and `immutable` state variables and file-level `constant`s as `constant`
+- [x] DA05 Local variable: declarations, each named slot of a tuple declaration, `for` variables and the variables of `try … returns (…)` and `catch (…)` are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] DA06 Parameter: parameters of functions, modifiers, constructors and `fallback`/`receive` are `variable`s of them; type and data location are in the details, with the `returns (…)` type (`tests/details.rs`)
+**Relations**
+
+- [x] RE01 Calls: `f(x)`, `a.f(x)` and header modifiers call their name
+- [x] RE02 Constructor call: `new T(…)` calls `T`
+- [x] RE03 Super / base constructor call: a base constructor run from a constructor header (`Base(o)`) or an `is Base(x)` list calls `Base`; `super.f()` calls `f` (`tests/inheritance.rs`)
+- [x] RE04 Imports: `import` gives `imports` with the path, quotes removed
+- [x] RE05 Class extends class: `contract A is B` gives `extends B`
+- [~] RE06 Implements interface / trait: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
+- [x] RE07 Interface extends interface / supertrait: `interface I is J` gives `extends J`
+- [ ] RE08 Decorator / annotation / attribute: `override`, `virtual` and `using for` are not recorded
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [x] SE01 Find a definition: `find_symbol` finds contracts and functions across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, base constructors included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(_pay)` reaches its caller `release` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: `"…"`, `'…'` and `unicode"…"` text is collected; import paths are skipped (`tests/literals.rs`)
+**Code quality**
+
+- [x] QU01 Dead code: unused free functions and contracts are reported, used ones are not; a deployed contract with no caller in the repository is reported too (`tests/unused.rs`)
+- [x] QU02 Repeated code: `SolidityTokenSource`: the same function body in two files is one group, different bodies none (`tests/duplicates.rs`)
+**Structure**
+
+- [x] ST01 Import graph: relative imports resolve to the imported file across directories; a package path keeps its directory (`tests/depgraph.rs`)
+- [x] ST02 File outline: Solidity bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
+- [ ] ST03 Declared dependencies: no manifest the index reads (`foundry.toml`, `hardhat.config`)
+
+**Not applicable:**
+
+- — FN02 Nested function: Solidity has no nested functions
+- — FN03 Lambda or closure assigned to a name: Solidity has no closures
+- — FN06 Destructor / finalizer: Solidity has no destructors
+- — FN07 Operator overload: Solidity has no operator overloading except `using for` operator bindings
+- — FN09 Property accessors (get/set): Solidity has no accessor pairs; a `public` state variable is a field
+- — TY04 Union: Solidity has no unions
+- — TY10 Record / data class: Solidity has no record or data class
+- — TY12 Anonymous class: Solidity has no anonymous contract
+- — TY13 Partial class: Solidity has no partial contract
+- — TY14 Singleton / companion object: Solidity has no singleton declaration
+- — DA02 Constructor-promoted field: Solidity has no constructor-promoted fields
+- — DA04 Global / module-level variable: Solidity has no module-level mutable variables
+- — DA07 Macro / preprocessor define: Solidity has no macros
+- — RE09 Struct / type embedding: Solidity has no struct embedding
+
+Markup features (MK) do not apply to code languages.
+
+## R (`r`)
+
+Done 25 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 21
+
+**Functions and methods**
+
+- [x] FN01 Top-level function: `name <- function(…)` at file scope is a `function`
+- [x] FN02 Nested function: a function bound inside a function is a `function` with that function as parent; its calls are its own (`tests/nested_functions.rs`)
+- [x] FN03 Lambda or closure assigned to a name: `name <- function(…)` and `name <- \(x) …` are `function`s wherever bound, of the function around them inside one; an anonymous function passed as an argument keeps its calls with that function (`tests/nested_functions.rs`)
+- [x] FN04 Method: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
+- [~] FN05 Constructor: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
+- [x] FN07 Operator overload: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
+- [~] FN09 Property accessors (get/set): R6 `active` bindings are methods; there are no getter and setter pairs
+**Types and object-oriented programming**
+
+- [x] TY01 Class: `setClass`, `setRefClass` and `R6Class` are `class`es
+- [~] TY07 Trait / mixin: S4 class unions (`setClassUnion`) are not recorded
+- [x] TY16 Module / namespace / package: file `module` row
+**Fields, constants and variables**
+
+- [x] DA01 Field / instance attribute: S4 slots, reference-class `fields` and R6 non-function members are `field`s
+- [x] DA04 Global / module-level variable: file-scope bindings that are not functions or classes are `variable`s
+- [x] DA05 Local variable: `<-`, `=` and `->` bindings and `for` variables are `variable`s of their function; `<<-` binds in an enclosing scope and is not a local (`tests/local_variables.rs`)
+- [x] DA06 Parameter: parameters of functions and methods are `variable`s of them; defaults and `...` (variadic) are in the details (`tests/details.rs`)
+**Relations**
+
+- [x] RE01 Calls: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
+- [x] RE02 Constructor call: `Cls$new(…)`, `pkg::Cls$new(…)` and `new("Cls", …)` call `Cls` (`tests/nested_functions.rs`, `tests/inheritance.rs`)
+- [x] RE03 Super / base constructor call: `callSuper(…)` calls `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
+- [x] RE04 Imports: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
+- [x] RE05 Class extends class: `contains` and R6 `inherit` give `extends`
+- [ ] RE06 Implements interface / trait: R has no interface declaration; `setClassUnion` is not recorded
+- [ ] RE08 Decorator / annotation / attribute: R has no decorators; roxygen tags in comments are not read
+- [ ] RE10 Cross-language HTTP link: no HTTP route detection
+**Search and lookup**
+
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` and constructor calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(fit_trend)` reaches its caller `report_trend` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: `"…"`, `'…'` and raw `r"(…)"` text is collected; names given to `library` or `source` are skipped (`tests/literals.rs`)
+**Code quality**
+
+- [x] QU01 Dead code: unused functions and classes are reported, used ones are not (`tests/unused.rs`)
+- [x] QU02 Repeated code: `RTokenSource`: the same function body in two files is one group, different bodies none (`tests/duplicates.rs`)
+**Structure**
+
+- [x] ST01 Import graph: `source("R/f.R")` resolves to that file from the project root; `library(x)` is an external package (`tests/depgraph.rs`)
+- [x] ST02 File outline: R function bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
+- [ ] ST03 Declared dependencies: `DESCRIPTION` and `renv.lock` are not read
+
+**Not applicable:**
+
+- — FN06 Destructor / finalizer: R has no destructors; R6 `finalize` is an ordinary method
+- — FN08 Abstract / pure virtual method: R has no abstract methods
+- — FN10 Overloads kept apart: R has no overloads; `setMethod` signatures give separate rows with different parents
+- — TY02 Abstract class: R has no abstract class declaration
+- — TY03 Struct: R has no struct
+- — TY04 Union: R has no unions
+- — TY05 Interface / protocol: R has no interface declaration
+- — TY06 Interface members: R has no interface members
+- — TY08 Enum: R has no enum declaration
+- — TY09 Enum members: R has no enum declaration
+- — TY10 Record / data class: R has no record declaration; S4 classes are TY01
+- — TY11 Nested / inner class: R has no nested class declaration
+- — TY12 Anonymous class: R has no anonymous class declaration
+- — TY13 Partial class: R has no partial classes
+- — TY14 Singleton / companion object: R has no singleton declaration
+- — TY15 Type alias: R has no type aliases
+- — DA02 Constructor-promoted field: R has no constructor-promoted fields
+- — DA03 Constant (module or global): R has no constants
+- — DA07 Macro / preprocessor define: R has no macros
+- — RE07 Interface extends interface / supertrait: R has no interface inheritance
+- — RE09 Struct / type embedding: R has no struct embedding
 
 Markup features (MK) do not apply to code languages.
 
