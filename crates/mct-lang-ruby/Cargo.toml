@@ -13,3 +13,7 @@ mct-core.workspace = true
 mct-tree-sitter.workspace = true
 tree-sitter.workspace = true
 tree-sitter-ruby = "0.23.1"
+
+[dev-dependencies]
+mct-corpus.workspace = true
+mct-index.workspace = true
