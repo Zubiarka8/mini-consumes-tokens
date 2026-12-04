@@ -81,6 +81,7 @@ const EXPECTED_COVERAGE: &[(&str, usize, usize)] = &[
     ("php", 2, 12),
     ("powershell", 2, 6),
     ("python", 2, 15),
+    ("r", 1, 9),
     ("ruby", 1, 9),
     ("rust", 4, 21),
     ("solidity", 1, 10),
@@ -454,7 +455,7 @@ fn an_incremental_reindex_of_a_real_polyglot_tree_picks_up_one_edit_and_drops_it
     let registry = mct_mcp_server::registry::build_registry();
     let mut index = Index::open_in_memory(&root, ExcludeSet::default()).unwrap();
     let first = index.reindex(&registry, false).unwrap();
-    assert_eq!(first.files_parsed, 38);
+    assert_eq!(first.files_parsed, 39);
 
     assert_eq!(index.find_symbol("Describe").unwrap().len(), 1);
     assert!(index
@@ -478,7 +479,7 @@ fn an_incremental_reindex_of_a_real_polyglot_tree_picks_up_one_edit_and_drops_it
 
     let second = index.reindex(&registry, false).unwrap();
     assert_eq!(second.files_parsed, 1, "only the edited file re-parses");
-    assert_eq!(second.files_unchanged, 37);
+    assert_eq!(second.files_unchanged, 38);
     assert_eq!(second.files_removed, 0);
 
     assert!(

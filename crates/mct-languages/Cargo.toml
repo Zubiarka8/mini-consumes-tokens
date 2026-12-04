@@ -17,6 +17,7 @@ mct-lang-swift.workspace = true
 mct-lang-ruby.workspace = true
 mct-lang-dart.workspace = true
 mct-lang-solidity.workspace = true
+mct-lang-r.workspace = true
 mct-lang-cpp.workspace = true
 mct-lang-csharp.workspace = true
 mct-lang-css.workspace = true
