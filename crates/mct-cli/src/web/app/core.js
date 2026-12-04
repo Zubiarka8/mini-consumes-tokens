@@ -119,6 +119,16 @@ export async function api(path, params = {}, key = null) {
   }
 }
 
+/** Every row of a paged list, read in the server's largest pages (200), for copying or saving it whole. */
+export async function apiAll(path, params = {}) {
+  const items = [];
+  for (let page = 0; ; page += 1) {
+    const data = await api(path, { ...params, page, size: 200 });
+    items.push(...data.items);
+    if (items.length >= data.total || data.items.length === 0) return { total: data.total, items };
+  }
+}
+
 export const isAbort = (error) => error?.name === "AbortError";
 
 let csrf = "";

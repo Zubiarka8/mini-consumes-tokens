@@ -3,6 +3,7 @@ import {
   h,
   clear,
   api,
+  apiAll,
   cancelApi,
   isAbort,
   patchQuery,
@@ -43,6 +44,7 @@ import {
   errorBox,
   note,
   drawerButton,
+  listActions,
 } from "./components.js";
 import { openSource } from "./code.js";
 import { partialBlocksPanel } from "./partial-blocks.js";
@@ -200,6 +202,14 @@ const filesPanel = (r) =>
       h("span", { class: "files-pop-line" }, line),
     ),
   );
+// Rows a page shows; the first is the default and stays out of the URL.
+const PAGE_SIZES = [25, 50, 100];
+const pageSize = (params) => {
+  const size = Number(params.get("size"));
+  return PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0];
+};
+// The file a saved list gets, named after its page.
+const LIST_FILE = { duplicate: "duplicate-code.md", "dead-code": "unused-code.md", "": "reviews.md" };
 const CONFIDENCE_TONE = { high: "danger", medium: "warning" };
 const confidenceBadge = (confidence) =>
   badge(t(`dead.confidence.${confidence}`), CONFIDENCE_TONE[confidence] || "");
@@ -444,7 +454,7 @@ export async function render({ root, page, params: initial }) {
     sort: params.get("sort") || "rank",
     order: params.get("order") || "asc",
     page: Number(params.get("page") || 0),
-    size: 25,
+    size: pageSize(params),
   });
   const clearAll = () => {
     forget(page);
@@ -461,6 +471,7 @@ export async function render({ root, page, params: initial }) {
       type: null,
       sort: null,
       order: null,
+      size: null,
     });
   };
 
@@ -1078,6 +1089,21 @@ export async function render({ root, page, params: initial }) {
               (r) => r.type || cfg.type,
               (r) => `${r.path || ""}${r.line ? `:${r.line}` : ""}`,
             ];
+      const rowText =
+        cfg.type === "duplicate"
+          ? (r) =>
+              duplicateListRow(r, findingNumber(r).replace("#", ""), (n) =>
+                t(n === 1 ? "dup.moreFragment" : "dup.moreFragments", { n }),
+              )
+          : undefined;
+      const sizeSelect = pick(t("list.pageSize"), (value) =>
+        patchQuery({ size: Number(value) === PAGE_SIZES[0] ? null : value, page: null }),
+      );
+      sizeSelect.classList.add("sm");
+      sizeSelect.set(
+        PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) })),
+        String(query.size),
+      );
       results.append(
         h(
           "div",
@@ -1085,32 +1111,23 @@ export async function render({ root, page, params: initial }) {
           h(
             "p",
             { class: "list-count m-0" },
-            t(cfg.type === "duplicate" ? "dup.found" : "dead.found", { n: fmt(data.total) }),
+            t(cfg.type === "duplicate" ? "dup.found" : cfg.type ? "dead.found" : "rev.found", {
+              n: fmt(data.total),
+            }),
           ),
           h(
-            "button",
-            {
-              class: "btn sm",
-              onclick: () =>
-                copy(
-                  listText({
-                    title: t(cfg.title),
-                    total: data.total,
-                    columns: listColumns,
-                    rows: data.items,
-                    rowText:
-                      cfg.type === "duplicate"
-                        ? (r) =>
-                            duplicateListRow(r, findingNumber(r).replace("#", ""), (n) =>
-                              t(n === 1 ? "dup.moreFragment" : "dup.moreFragments", { n }),
-                            )
-                        : undefined,
-                  }),
-                  t("ai.listCopied"),
-                ),
-            },
-            icon("copy", 14),
-            t("ai.copyList"),
+            "span",
+            { class: "row gap-2" },
+            // One page is the whole list: nothing to page through.
+            data.total > PAGE_SIZES[0] && sizeSelect,
+            listActions({
+              rows: data.items,
+              total: data.total,
+              text: (rows) =>
+                listText({ title: t(cfg.title), total: data.total, columns: listColumns, rows, rowText }),
+              fetchAll: () => apiAll("findings", query),
+              filename: LIST_FILE[cfg.type],
+            }),
           ),
         ),
       );

@@ -251,6 +251,34 @@ describe("duplicate workspace", () => {
     expect(screen.queryByRole("button", { name: /^rw\.hideFile/ })).toBeNull();
   });
 
+  test("Show all and Close the others are off when they would change nothing", async () => {
+    const user = userEvent.setup();
+    show(duplicate(), 1);
+    const files = screen.getByRole("group", { name: "rw.fileActions" });
+    const showAll = within(files).getByRole("button", { name: "rw.showAll" });
+    const closeOthers = within(files).getByRole("button", {
+      name: "rw.closeOthers",
+    });
+    expect(files).toHaveTextContent("rw.openCount(n=3,total=3)");
+    expect(showAll).toBeDisabled();
+    expect(closeOthers).toBeEnabled();
+
+    await user.click(closeOthers);
+    expect(
+      screen.getAllByRole("region", { name: /^src\/.*:\d+–\d+$/ }),
+    ).toHaveLength(1);
+    expect(column("src/b.rs")).toBeInTheDocument();
+    expect(files).toHaveTextContent("rw.openCount(n=1,total=3)");
+    expect(closeOthers).toBeDisabled();
+    expect(showAll).toBeEnabled();
+
+    await user.click(showAll);
+    expect(
+      screen.getAllByRole("region", { name: /^src\/.*:\d+–\d+$/ }),
+    ).toHaveLength(3);
+    expect(showAll).toBeDisabled();
+  });
+
   test("the columns share one horizontally scrollable region", () => {
     show();
     const region = screen.getByRole("region", { name: "dup.compareTitle" });

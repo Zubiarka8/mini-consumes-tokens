@@ -3834,6 +3834,17 @@ body {
   margin: 0 0 var(--space-2);
   align-items: baseline;
 }
+/* The page-size pick sits beside the small list buttons, at their height. */
+.pick.sm {
+  min-height: 0;
+  font-size: var(--fs-small);
+}
+.pick.sm select {
+  padding-block: 3px;
+}
+.list-actions .btn[aria-busy="true"] {
+  cursor: progress;
+}
 .list-count {
   color: var(--text-2);
   font-size: var(--fs-small);

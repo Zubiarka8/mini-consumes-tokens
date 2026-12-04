@@ -1,5 +1,5 @@
 // Reusable UI pieces: icons, badges, metric cards, tables, filters, pagination, states.
-import { h, clear, fmt, debounce, copy } from "./core.js";
+import { h, clear, fmt, debounce, copy, toast } from "./core.js";
 import { t, hasKey } from "./i18n.js";
 
 const dot = (x, y, r = 2) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -786,4 +786,54 @@ export function pagedLinks(items, renderItem, size = 30) {
   }
   reveal();
   return h("div", {}, list, items.length > size && h("div", { class: "row mt-2" }, more, status));
+}
+
+/**
+ * Copy and save for a paged list. A list that fits on its page copies at once; a longer one
+ * copies this page, or every row (read from the server when asked), and saves every row as a
+ * Markdown file. A button is busy, and off, while it reads the rest of the list.
+ */
+export function listActions({ rows, total, text, fetchAll, filename }) {
+  const whole = rows.length >= total;
+  const run = async (button, use) => {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+      const all = whole ? rows : (await fetchAll()).items;
+      await use(text(all));
+    } catch {
+      toast(t("list.readFailed"), "err");
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  };
+  const save = (body) => {
+    const url = URL.createObjectURL(new Blob([body], { type: "text/markdown" }));
+    const link = h("a", { href: url, download: filename, hidden: true });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    toast(t("list.saved", { name: filename }), "ok");
+  };
+  const button = (label, title, iconName, onclick) => {
+    const el = h("button", { class: "btn sm", title, onclick: () => onclick(el) }, icon(iconName, 14), label);
+    return el;
+  };
+  return h(
+    "span",
+    { class: "row gap-1 list-actions", role: "group", "aria-label": t("list.actions") },
+    !whole &&
+      button(t("list.copyPage", { n: fmt(rows.length) }), t("list.copyPageHint"), "copy", () =>
+        copy(text(rows), t("ai.listCopied")),
+      ),
+    button(
+      whole ? t("ai.copyList") : t("list.copyAll", { n: fmt(total) }),
+      t("list.copyAllHint", { n: fmt(total) }),
+      "copy",
+      (el) => run(el, (body) => copy(body, t("list.allCopied", { n: fmt(total) }))),
+    ),
+    button(t("list.save"), t("list.saveHint", { name: filename }), "download", (el) => run(el, save)),
+  );
 }

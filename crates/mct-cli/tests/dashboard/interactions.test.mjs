@@ -1234,6 +1234,63 @@ test("copying the duplicate list uses grouped locations and omits internal revie
   env.cleanup();
 });
 
+test("a longer duplicate list copies this page or every row, read in pages of 200", async () => {
+  const copied = [];
+  const asked = [];
+  const rows = Array.from({ length: 30 }, (_, index) => ({
+    ...finding,
+    key: `duplicate-${index}`,
+    number: index + 1,
+  }));
+  const env = await findings((url) => {
+    if (!url.pathname.endsWith("/findings")) return defaultApi(url);
+    asked.push(url.searchParams.get("size"));
+    const size = Number(url.searchParams.get("size") || 25);
+    const page = Number(url.searchParams.get("page") || 0);
+    return {
+      ...list(rows.slice(page * size, (page + 1) * size)),
+      total: 30,
+      size,
+      page,
+    };
+  }, "");
+  env.context.navigator.clipboard.writeText = async (text) => copied.push(text);
+  const buttons = [...env.root.querySelectorAll(".list-actions button")];
+  assert.deepEqual(
+    buttons.map((button) => button.textContent),
+    ["Copy page (25)", "Copy all (30)", "Save .md"],
+  );
+  buttons[0].click();
+  await settle();
+  assert.match(copied[0], /25 of 30 rows \(this page\)/);
+  buttons[1].click();
+  await settle();
+  await settle();
+  assert.match(copied[1], /— 30 rows\n/);
+  assert.match(copied[1], /Duplicate 30: /);
+  assert.equal(asked.at(-1), "200");
+  assert.equal(buttons[1].disabled, false);
+  env.cleanup();
+});
+
+test("the page size picks 25, 50 or 100 rows and only shows when there is more than one page", async () => {
+  const sizes = [];
+  const env = await findings((url) => {
+    if (!url.pathname.endsWith("/findings")) return defaultApi(url);
+    sizes.push(url.searchParams.get("size"));
+    return { ...list([finding]), total: 80 };
+  }, "size=50");
+  const select = env.root.querySelector(".list-head .pick select");
+  assert.ok(select);
+  assert.deepEqual(
+    [...select.options].map((option) => option.value),
+    ["25", "50", "100"],
+  );
+  assert.equal(select.value, "50");
+  assert.equal(sizes[0], "50");
+  env.cleanup();
+});
+
 async function filteredDeadPage(query, typeCount, area = []) {
   const fetch = async (url) => {
     const route = url.pathname.split("/").at(-1);

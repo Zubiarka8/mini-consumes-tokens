@@ -290,7 +290,10 @@ export function symbolBrief(s, data, kind, only) {
 
 // Findings can supply a grouped row; technical ids are included only when requested.
 export function listText({ title, total, columns, rows, idKey, rowText }) {
-  const head = `${title} — ${rows.length} of ${total} rows (this page)`;
+  const head =
+    rows.length < total
+      ? `${title} — ${rows.length} of ${total} rows (this page)`
+      : `${title} — ${total} rows`;
   const body = rows.map((r) => (rowText ? rowText(r) : columns.map((c) => c(r)).join(" | ")));
   const ids = idKey ? `\n\n${idKey}s: ${rows.map((r) => r[idKey]).join(",")}` : "";
   return `${head}\n${body.join(rowText ? "\n\n" : "\n")}${ids}`;

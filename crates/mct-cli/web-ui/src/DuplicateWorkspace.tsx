@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Copy, CopyCheck, ExternalLink, EyeOff, X } from "lucide-react";
+import { Copy, CopyCheck, Eye, EyeOff, ExternalLink, X } from "lucide-react";
 import { CodeView, revealLine, type LineMark } from "./code/CodeView";
 import { History } from "./History";
 import { ReviewPanel } from "./ReviewPanel";
@@ -351,6 +351,14 @@ export function DuplicateWorkspace(
     setHidden(hidden.filter((other) => other !== index));
     onSelectFile(index);
   };
+  // Bring every closed file back, or keep only the selected one; each is off when it would change nothing.
+  const showAll = () => setHidden([]);
+  const onlySelected = () =>
+    setHidden(
+      item.members.map((_, index) => index).filter((index) => index !== file),
+    );
+  const allShown = hidden.length === 0;
+  const onlyOne = visible.length === 1 && visible[0] === file;
   // Every file scrolls to its own line of the difference.
   const reveal = (difference: Difference) =>
     columns.current?.querySelectorAll("[data-member]").forEach((column) => {
@@ -364,6 +372,46 @@ export function DuplicateWorkspace(
       label={t("dup.fileListLabel")}
       footer={<BackButton bridge={bridge} onBack={onBack} />}
     >
+      {item.members.length > 1 && (
+        <div
+          role="group"
+          aria-label={t("rw.fileActions")}
+          className="flex flex-col gap-1 px-3 pb-1.5 pt-0.5"
+        >
+          <span className="text-[11.5px] tabular-nums text-fg-2">
+            {t("rw.openCount", {
+              n: visible.length,
+              total: item.members.length,
+            })}
+          </span>
+          <span className="flex flex-wrap gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-1.5 text-[12px]"
+              disabled={allShown}
+              title={t(allShown ? "rw.allShown" : "rw.showAllHint")}
+              onClick={showAll}
+            >
+              <Eye aria-hidden size={13} />
+              {t("rw.showAll")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-1.5 text-[12px]"
+              disabled={onlyOne}
+              title={t(onlyOne ? "rw.onlyOneShown" : "rw.closeOthersHint", {
+                letter: fileLetter(file),
+              })}
+              onClick={onlySelected}
+            >
+              <EyeOff aria-hidden size={13} />
+              {t("rw.closeOthers")}
+            </Button>
+          </span>
+        </div>
+      )}
       <ul className="m-0 flex list-none flex-col gap-0.5 px-1.5 pb-2 pt-1">
         {item.members.map((member, index) => {
           const closed = hidden.includes(index);
