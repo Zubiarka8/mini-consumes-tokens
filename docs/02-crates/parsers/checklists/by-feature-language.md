@@ -58,7 +58,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 6 | 2 | 0 | 11 |
+| 4 | 6 | 1 | 0 | 11 |
 
 - [x] Rust: nested function is indexed with the enclosing function as `parent`
 - [~] Python: file skeleton shows `nested` indented, but the parser test confirms `parent` is `None`
@@ -76,7 +76,7 @@ Marks:
 - — C: standard C has no nested functions
 - — Objective-C: Objective-C has no nested functions
 - [ ] Swift: nested functions are not symbols; their calls belong to the enclosing function
-- [ ] Ruby: a `def` inside a method is not a symbol
+- [x] Ruby: a `def` inside a method is a `function` with that method as parent; its calls are its own (Ruby defines it on the class when the method runs)
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
 - — XML: XML is markup; it has no nested function
@@ -90,7 +90,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 2 | 8 | 0 | 7 |
+| 6 | 2 | 7 | 0 | 7 |
 
 - [x] Rust: `let name = |..| ..` closure is a `function` owned by the enclosing function; closures not bound by a plain `let` are not indexed
 - [ ] Python: `find_symbol("assigned_lambda")` returns no symbol
@@ -108,7 +108,7 @@ Marks:
 - — C: C has no lambda or closure
 - [ ] Objective-C: a block assigned to a variable is a variable, not a function
 - [~] Swift: a closure bound to a file-scope or member name is a symbol; a local one is not
-- [ ] Ruby: a lambda or proc assigned to a name is not a symbol
+- [x] Ruby: `name = ->(x) {}`, `lambda {}`, `proc {}` and `Proc.new {}` are `function`s of the type, file or method they are bound in, with their parameters; a constant bound to one stays a `constant`
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
 - — XML: XML is markup; it has no lambda or closure assigned to a name
@@ -316,7 +316,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 1 | 0 | 2 | 15 |
+| 4 | 1 | 0 | 1 | 16 |
 
 
 - — Rust: Rust has no overloads kept apart
@@ -335,7 +335,7 @@ Marks:
 - — C: C has no overloads
 - — Objective-C: selectors differ by their keyword parts, so there are no overloads
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- — Ruby: Ruby has no overloading; a second `def` of a name replaces the first
 - — HTML: HTML is markup; it has no overloads kept apart
 - — CSS: CSS is markup; it has no overloads kept apart
 - — XML: XML is markup; it has no overloads kept apart
@@ -1002,7 +1002,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 0 | 14 | 0 | 5 |
+| 4 | 0 | 13 | 0 | 5 |
 
 - [x] Rust: `local_value` is a `variable` owned by its function, like the bindings of `for`, `if let`, `while let` and `match` arms
 - [ ] Python: `find_symbol("local_value")` returns no symbol
@@ -1020,7 +1020,7 @@ Marks:
 - [ ] C: local variables are not symbols
 - [ ] Objective-C: local variables are not symbols
 - [ ] Swift: local variables are not symbols
-- [ ] Ruby: local variables are not symbols
+- [x] Ruby: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
 - — XML: XML is markup; it has no local variable
@@ -1034,7 +1034,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0 | 14 | 0 | 6 |
+| 3 | 0 | 13 | 0 | 6 |
 
 - [x] Rust: `input` is a `variable` owned by its function
 - [ ] Python: `find_symbol("argument")` returns no symbol
@@ -1052,7 +1052,7 @@ Marks:
 - [ ] C: parameters are not symbols
 - [ ] Objective-C: parameters are not symbols
 - [ ] Swift: parameters are not symbols
-- [ ] Ruby: parameters are not symbols
+- [x] Ruby: `a`, `b = 1`, `*rest`, `k:`, `k: 1`, `**opts` and `&blk` are `variable`s of their method; their kinds and defaults are in the method's details
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
 - — XML: XML is markup; it has no parameter
@@ -1165,7 +1165,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 6 | 3 | 1 | 0 | 12 |
+| 7 | 3 | 0 | 0 | 12 |
 
 
 - — Rust: Rust has no super / base constructor call
@@ -1184,7 +1184,7 @@ Marks:
 - — C: C has no base constructor call
 - — Objective-C: `[super init]` is a message (RE01)
 - [~] Swift: `super.init()` records a call to `init`, not to the base type
-- [ ] Ruby: `super` is not recorded
+- [x] Ruby: `super` and `super(…)` give `calls super`
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -1216,7 +1216,7 @@ Marks:
 - [x] C: `#include "a.h"` and `<a.h>` give `imports` with the path as written
 - [x] Objective-C: `#import` and `#include` give `imports` with the path as written
 - [x] Swift: `import` gives `imports` with the module path as written
-- [x] Ruby: `require`, `require_relative` and `load` give `imports` with the path as written
+- [x] Ruby: `require`, `require_relative` and `load` give `imports` of the required file's module (`'lib/cart'` imports `cart`)
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
 - — XML: XML is markup; it has no imports
@@ -1425,7 +1425,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 4 | 5 |
+| 14 | 0 | 0 | 3 | 5 |
 
 - [x] Rust: `find_symbol("top_level")` returns a `function`
 - [x] Python: `find_symbol`
@@ -1443,7 +1443,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [x] Ruby: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
 - — XML: XML is markup; it has no find a definition
@@ -1457,7 +1457,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 13 | 0 | 0 | 4 | 5 |
+| 14 | 0 | 0 | 3 | 5 |
 
 - [x] Rust: `audit_macro!` and an imported function called inside a macro (`println!("{}", helper(x))`) are `calls`
 - [x] Python: `find_calls`, `find_callers`
@@ -1475,7 +1475,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [x] Ruby: `find_calls` and `find_callers` across files (`tests/index_integration.rs`, `tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
 - — XML: XML is markup; it has no callers and callees
@@ -1489,7 +1489,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 4 | 5 |
+| 9 | 5 | 0 | 3 | 5 |
 
 - [~] Rust: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
 - [x] Python: references to `abstractmethod`
@@ -1507,7 +1507,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [x] Ruby: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
@@ -1521,7 +1521,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 4 | 5 |
+| 9 | 5 | 0 | 3 | 5 |
 
 - [~] Rust: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] Python: `build_context_pack` lists the base class
@@ -1539,7 +1539,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [x] Ruby: `impact_analysis(audit)` reaches its caller `post` (`omni_tools.rs`)
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
 - — XML: XML is markup; it has no blast radius and context
@@ -1553,7 +1553,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 0 | 15 | 0 | 5 |
+| 3 | 0 | 14 | 0 | 5 |
 
 - [x] Rust: exact phrase query finds the `SEARCH_TEXT` literal
 - [ ] Python: exact phrase query does not list the `page.html` literal
@@ -1571,7 +1571,7 @@ Marks:
 - [ ] C: string literals are not collected
 - [ ] Objective-C: string literals are not collected
 - [ ] Swift: string literals are not collected
-- [ ] Ruby: string literals are not collected
+- [x] Ruby: `"…"`, `'…'` and heredoc text is collected, cut at each `#{…}`
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
 - — XML: XML is markup; it has no exact text in strings
@@ -1587,7 +1587,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 5 | 0 | 4 | 5 |
+| 9 | 5 | 0 | 3 | 5 |
 
 - [x] Rust: unused functions and types are reported; `Inner`, macros and associated types of trait impls are not false positives
 - [x] Python: unused function and class reported
@@ -1605,7 +1605,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [x] Ruby: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
 - — XML: XML is markup; it has no dead code
@@ -1619,7 +1619,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0 | 13 | 0 | 5 |
+| 5 | 0 | 12 | 0 | 5 |
 
 - [x] Rust: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
 - [x] Python: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
@@ -1637,7 +1637,7 @@ Marks:
 - [ ] C: no token source for `duplicates`
 - [ ] Objective-C: no token source for `duplicates`
 - [ ] Swift: no token source for `duplicates`
-- [ ] Ruby: no token source for `duplicates`
+- [x] Ruby: `RubyTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
 - — XML: XML is markup; it has no repeated code
@@ -1653,7 +1653,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 11 | 2 | 0 | 4 | 5 |
+| 8 | 6 | 0 | 3 | 5 |
 
 - [x] Rust: `src/lib.rs → src/dependency.rs`; external `Add` is listed separately
 - [x] Python: `src/audit.py → src/sibling.py`; standard and framework imports are listed as external
@@ -1671,7 +1671,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [x] Ruby: `require_relative` resolves to the file next to the requiring one; `require 'a/b'` only to a `b.rb` under `a`; a gem stays unresolved
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
 - — XML: XML is markup; it has no import graph
@@ -1685,7 +1685,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 9 | 4 | 0 | 4 | 5 |
+| 9 | 5 | 0 | 3 | 5 |
 
 - [x] Rust: declarations shown with bodies collapsed; nested function retained
 - [~] Python: `get_file_skeleton`: declaration-line fallback, as for Lua/Bash/PowerShell; a one-line body remains visible
@@ -1703,7 +1703,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- [~] Ruby: `get_file_skeleton`: declaration-line fallback, as for Python and Lua (bodies end with `end`, not braces)
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
 - — XML: XML is markup; it has no file outline

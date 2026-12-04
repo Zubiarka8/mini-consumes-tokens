@@ -79,7 +79,7 @@ fn require_relative_is_an_import_reference() {
     let index = open_indexed();
 
     let imports: Vec<_> = index
-        .find_references("lib/cart")
+        .find_references("cart")
         .unwrap()
         .into_iter()
         .filter(|r| r.kind == "imports")
