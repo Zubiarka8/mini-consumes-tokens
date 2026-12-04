@@ -560,9 +560,9 @@ export async function render({ root, params: initial }) {
             ),
             h(
               "a",
-              { class: "btn sm", href: hrefTo("dependencias", { level: "file", focus: s.path }) },
+              { class: "btn sm", href: hrefTo("espacio", { file: s.path, tab: "refs" }) },
               icon("graph", 14),
-              t("code.viewDeps"),
+              t("ws.refs"),
             ),
           ),
           data.code

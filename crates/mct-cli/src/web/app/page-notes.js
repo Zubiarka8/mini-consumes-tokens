@@ -10,7 +10,6 @@ import {
   parseHash,
   listParam,
   fmt,
-  ago,
   copy,
   hrefTo,
   forget,
@@ -159,6 +158,15 @@ export async function render({ root, page, params: initial }) {
     });
   };
 
+  // "Show in graph": the graph page with the same filters, centred on the note.
+  const graphHref = (path) => {
+    const params = new URLSearchParams(q());
+    ["view", "page", "sort", "order"].forEach((key) => params.delete(key));
+    params.set("note", path);
+    params.set("focus", path);
+    return hrefTo("grafo", params);
+  };
+
   function drawFilters(params) {
     const v = view(params);
     const navItem = (id) =>
@@ -302,11 +310,12 @@ export async function render({ root, page, params: initial }) {
           "span",
           { class: "row gap-1 mt-1" },
           n.tags.slice(0, 3).map((tag) => badge(`#${tag}`, "primary")),
-          n.symbolCount != null && badge(t("obs.symbols", { n: n.symbolCount }), "info"),
-          n.backlinks > 0 && badge(t("obs.backlinksN", { n: n.backlinks }), "accent"),
+          n.symbolCount != null &&
+            badge(t(n.symbolCount === 1 ? "obs.symbol" : "obs.symbols", { n: n.symbolCount }), "info"),
+          n.backlinks > 0 &&
+            badge(t(n.backlinks === 1 ? "obs.backlink" : "obs.backlinksN", { n: n.backlinks }), "accent"),
         ),
       ),
-      h("span", { class: "muted small" }, ago(n.modified)),
     );
 
   async function ensureFacets(params) {
@@ -542,7 +551,7 @@ export async function render({ root, page, params: initial }) {
               repel: t("graph.repel"),
             },
           })
-        : graphView({ label: t("obs.graphLabel"), directed: false, nodes, edges, onSelect });
+        : graphView({ label: t("obs.graphLabel"), nodes, edges, onSelect });
       listHost.append(
         graph.el,
         h("p", { class: "muted small mt-2" }, t("obs.graphNote")),
@@ -567,7 +576,9 @@ export async function render({ root, page, params: initial }) {
   async function showNote(path) {
     selected = path;
     cancelApi("note");
-    root.querySelectorAll(".note-card").forEach((el) => el.setAttribute("aria-selected", "false"));
+    root
+      .querySelectorAll(".note-card")
+      .forEach((el) => el.setAttribute("aria-selected", String(el.dataset.path === path)));
     if (!path) {
       clear(viewer).append(
         h(
@@ -628,16 +639,6 @@ export async function render({ root, page, params: initial }) {
             "div",
             { class: "row mb-3" },
             h(
-              "div",
-              { class: "seg", role: "group", "aria-label": t("obs.mode") },
-              h("button", { "aria-pressed": "true" }, t("obs.preview")),
-              h(
-                "button",
-                { disabled: true, title: t("obs.editDisabled"), "aria-pressed": "false" },
-                t("obs.edit"),
-              ),
-            ),
-            h(
               "button",
               { class: "btn sm", onclick: () => copy(n.path, t("common.pathCopied")) },
               icon("copy", 14),
@@ -648,12 +649,6 @@ export async function render({ root, page, params: initial }) {
               { class: "btn sm", onclick: () => copy(mdLink, t("obs.linkCopied")) },
               icon("link", 14),
               t("obs.copyLink"),
-            ),
-            h(
-              "button",
-              { class: "btn sm", disabled: true, title: t("obs.openDisabled") },
-              icon("external", 14),
-              t("obs.openObsidian"),
             ),
           ),
           n.tags.length > 0 &&
@@ -715,16 +710,13 @@ export async function render({ root, page, params: initial }) {
                   ),
                 )
               : h("p", { class: "muted" }, t("obs.none")),
-            h(
-              "button",
-              {
-                class: "btn sm mt-2",
-
-                onclick: () => patchQuery({ view: "grafo", focus: n.path }),
-              },
-              icon("graph", 14),
-              t("obs.showInGraph"),
-            ),
+            !graphPage &&
+              h(
+                "a",
+                { class: "btn sm mt-2", href: graphHref(n.path) },
+                icon("graph", 14),
+                t("obs.showInGraph"),
+              ),
           ),
           h(
             "div",

@@ -99,7 +99,7 @@ export function repel(node, root) {
   node.vy += vy;
 }
 
-export function graphView({ nodes, edges, onSelect, directed = true, label }) {
+export function graphView({ nodes, edges, onSelect, label }) {
   const narrow = window.innerWidth < 700;
   const width = narrow ? 400 : 900;
   const height = narrow ? 600 : 560;
@@ -148,24 +148,10 @@ export function graphView({ nodes, edges, onSelect, directed = true, label }) {
         );
 
   const root = svg("g", {});
-  const marker = svg(
-    "marker",
-    {
-      id: "arrow",
-      viewBox: "0 0 10 10",
-      refX: 9,
-      refY: 5,
-      markerWidth: 6,
-      markerHeight: 6,
-      orient: "auto-start-reverse",
-    },
-    svg("path", { d: "M0 0L10 5L0 10z", fill: "var(--text-3)" }),
-  );
   const edgeEls = links.map((edge) =>
     svg("line", {
       class: "gedge",
       "stroke-width": Math.min(4, 1 + Math.log2(1 + (edge.weight || 1))),
-      "marker-end": directed ? "url(#arrow)" : null,
       style: edge.color ? `stroke:${edge.color}` : undefined,
     }),
   );
@@ -226,7 +212,7 @@ export function graphView({ nodes, edges, onSelect, directed = true, label }) {
       return [node.id, el];
     }),
   );
-  root.append(svg("defs", {}, marker), ...edgeEls, ...nodeEls.values());
+  root.append(...edgeEls, ...nodeEls.values());
   const canvas = svg(
     "svg",
     {

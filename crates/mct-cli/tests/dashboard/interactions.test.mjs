@@ -1458,6 +1458,57 @@ test("an older link to the graph view of the notes moves to the graph's own page
   assert.equal(env.location.hash, "#/grafo?folder=docs");
 });
 
+test("the menu link to the notes drops a graph view remembered by an older version", async () => {
+  const env = harness({ hash: "#/panel", fetch: defaultApi });
+  env.context.localStorage.setItem(
+    "mct:filters",
+    JSON.stringify({
+      obsidian: "view=grafo&folder=docs",
+      duplicados: "q=parse",
+    }),
+  );
+  const { hrefTo } = await env.load("core.js");
+  assert.equal(hrefTo("obsidian"), "#/obsidian?folder=docs");
+  assert.equal(hrefTo("duplicados"), "#/duplicados?q=parse");
+});
+
+test("Show in graph on a note opens the graph page focused on it", async () => {
+  const note = {
+    path: "docs/a.md",
+    title: "A",
+    body: "# A",
+    tags: [],
+    frontmatter: {},
+    linksTo: [],
+    backlinkList: [],
+    codePath: null,
+    symbols: [],
+    duplicateKeys: [],
+    deadCodeKeys: [],
+  };
+  const fetch = (url) =>
+    url.pathname.endsWith("/note") ? note : defaultApi(url);
+  const env = harness({
+    hash: "#/obsidian?folder=docs&note=docs%2Fa.md",
+    fetch,
+  });
+  const { render } = await env.load("page-notes.js");
+  await render({
+    root: env.root,
+    page: "obsidian",
+    params: new URLSearchParams("folder=docs&note=docs%2Fa.md"),
+  });
+  const showInGraph = () =>
+    env.root.querySelector('.inspector a.btn[href^="#/grafo"]');
+  for (let tick = 0; tick < 50 && !showInGraph(); tick++)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  const link = showInGraph();
+  assert.equal(
+    link.getAttribute("href"),
+    "#/grafo?folder=docs&note=docs%2Fa.md&focus=docs%2Fa.md",
+  );
+});
+
 test("the Obsidian graph draws edges sent as positions in the node list", async () => {
   const nodes = ["a.md", "b.md", "c.md"].map((id) => ({
     id,

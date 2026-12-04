@@ -21,8 +21,9 @@ export function targetOf(item) {
     case "symbol":
       return hrefTo("codigo", { q: item.title, sel: item.symbolId ?? "" });
     case "file":
-    case "dependency":
       return hrefTo("espacio", { file: item.path });
+    case "dependency":
+      return hrefTo("espacio", { file: item.path, tab: "refs" });
     case "note":
       return hrefTo("obsidian", { note: item.path });
     case "duplicate":

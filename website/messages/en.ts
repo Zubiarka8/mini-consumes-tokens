@@ -221,7 +221,7 @@ const en = {
     "Counts, language bars, project health and recent activity. Metrics the index does not record are shown as unavailable, never invented.",
   web2Title: "Browse code and dependencies",
   web2Text:
-    "Files and symbols with filters, a source preview and the imports of each file. The dependency graph comes as a tree or a table.",
+    "Files and symbols with filters, a source preview, and the files each file imports and is imported by.",
   web3Title: "Review duplicate and unused code",
   web3Text:
     "Compare duplicates side by side with an aligned diff. Mark a finding as a false positive or not relevant, add a note and restore it later. Decisions stay on your computer.",
@@ -322,7 +322,7 @@ const en = {
     "Yes. Every scan writes linked notes to .mct-index/obsidian/. Open that folder as a vault in Obsidian: one map per folder and one note per file, listing its imports and symbols. Your code is not copied into the notes, and your own notes in the vault survive regeneration. Skip it with --no-obsidian.",
   faq12: "Is there a visual dashboard?",
   answer12:
-    "Yes. mct-cli web serves a dashboard on localhost with search, a dependency graph, a notes reader and review of duplicate and unused code. It stops by itself after 30 minutes without use.",
+    "Yes. mct-cli web serves a dashboard on localhost with search, a file browser, a notes reader with its graph, and review of duplicate and unused code. It stops by itself after 30 minutes without use.",
   footer: "Better context. Fewer wasted tokens.",
   license: "Apache 2.0 license",
   top: "Back to top",

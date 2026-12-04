@@ -29,7 +29,6 @@ const PAGE_MODULES = {
   "codigo-muerto": () => import("./page-findings.js"),
   revisiones: () => import("./page-findings.js"),
   busqueda: () => import("./page-search.js"),
-  dependencias: () => import("./page-deps.js"),
   estadisticas: () => import("./page-stats.js"),
   obsidian: () => import("./page-notes.js"),
   grafo: () => import("./page-notes.js"),
@@ -123,7 +122,9 @@ function applyStatus() {
 /** The drawing-set title block under each page title: sheet number, project, index state and time. */
 function sheetBlock() {
   const { page } = parseHash();
-  const sheet = PAGES.findIndex((entry) => entry.id === page) + 1;
+  // Sheets are numbered in menu order; a page outside the menu has no sheet number.
+  const sheets = PAGES.filter((entry) => entry.nav !== false);
+  const sheet = sheets.findIndex((entry) => entry.id === page) + 1;
   const [tone, label] = indexingState(ctx.meta);
   const at = ctx.meta.indexing.lastIndexedAt;
   const cell = (key, value, cls = "") =>
@@ -131,7 +132,8 @@ function sheetBlock() {
   return h(
     "dl",
     { class: "sheet-block", "aria-label": t("sheet.label") },
-    cell("sheet.sheet", `${String(sheet).padStart(2, "0")} / ${String(PAGES.length).padStart(2, "0")}`),
+    sheet > 0 &&
+      cell("sheet.sheet", `${String(sheet).padStart(2, "0")} / ${String(sheets.length).padStart(2, "0")}`),
     cell("sheet.project", ctx.meta.project, "grow"),
     cell("sheet.index", [h("span", { class: `dot ${tone}` }), t(label)]),
     cell("sheet.indexed", at ? dateTime(at) : t("sheet.never")),
@@ -427,6 +429,12 @@ function buildShell() {
 }
 
 async function route() {
+  // The Dependencies page became each file's References tab on Files.
+  if (/^#\/dependencias\b/.test(location.hash)) {
+    const focus = new URLSearchParams(location.hash.split("?")[1] || "").get("focus");
+    location.replace(hrefTo("espacio", focus ? { file: focus, tab: "refs" } : {}));
+    return;
+  }
   const { page } = parseHash();
   cleanup?.();
   cleanup = null;

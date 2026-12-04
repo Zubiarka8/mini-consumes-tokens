@@ -43,7 +43,6 @@ pub(super) fn serve(path: &str) -> Option<Response> {
         "js/page-symbols.js" => (JS, app!("page-symbols.js")),
         "js/page-findings.js" => (JS, app!("page-findings.js")),
         "js/page-search.js" => (JS, app!("page-search.js")),
-        "js/page-deps.js" => (JS, app!("page-deps.js")),
         "js/page-stats.js" => (JS, app!("page-stats.js")),
         "js/page-notes.js" => (JS, app!("page-notes.js")),
         "js/page-workspace.js" => (JS, app!("page-workspace.js")),

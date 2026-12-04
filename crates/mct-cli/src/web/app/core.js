@@ -188,7 +188,6 @@ export const PAGES = [
   { id: "duplicados", icon: "copy", label: "nav.duplicados", group: "review" },
   { id: "codigo-muerto", icon: "unused", label: "nav.muerto", group: "review" },
   { id: "espacio", icon: "file", label: "nav.espacio", group: "explore" },
-  { id: "dependencias", icon: "graph", label: "nav.dependencias", group: "explore" },
   { id: "obsidian", icon: "note", label: "nav.obsidian", group: "explore" },
   { id: "grafo", icon: "constellation", label: "nav.grafo", group: "explore" },
   { id: "busqueda", icon: "search", label: "nav.busqueda", nav: false },
@@ -203,17 +202,20 @@ export const isPage = (id) => PAGES.some((page) => page.id === id);
 export const FINDING_PARAMS = ["key", "n", "view", "file", "left", "right", "context"];
 const FINDING_PAGES = ["duplicados", "codigo-muerto", "revisiones"];
 // An open finding is not remembered with the filters: the menu link opens the list again.
+// The graph left the notes for its own page, so an older `view=grafo` is dropped too:
+// kept, the notes link would open the graph.
 const remembered = (page, query) => {
-  if (!FINDING_PAGES.includes(page)) return query;
   const params = new URLSearchParams(query);
-  FINDING_PARAMS.forEach((key) => params.delete(key));
+  if (FINDING_PAGES.includes(page)) FINDING_PARAMS.forEach((key) => params.delete(key));
+  else if (page === "obsidian" && params.get("view") === "grafo") params.delete("view");
+  else return query;
   return params.toString();
 };
 /** Last query of each page, so filters and searches survive tab changes. */
 const memory = new Map(
   Object.entries(store.get("filters", {}))
     .map(([page, query]) => [page, remembered(page, query)])
-    .filter(([, query]) => query),
+    .filter(([page, query]) => isPage(page) && query),
 );
 export const parseHash = () => {
   const raw = location.hash.replace(/^#\/?/, "");
