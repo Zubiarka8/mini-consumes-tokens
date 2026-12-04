@@ -793,7 +793,8 @@ export function pagedLinks(items, renderItem, size = 30) {
  * copies this page, or every row (read from the server when asked), and saves every row as a
  * Markdown file. A button is busy, and off, while it reads the rest of the list.
  */
-export function listActions({ rows, total, text, fetchAll, filename }) {
+export function listActions({ rows, total, text, fetchAll, filename, size = "sm" }) {
+  const cls = size === "sm" ? "btn sm" : "btn";
   const whole = rows.length >= total;
   const run = async (button, use) => {
     button.disabled = true;
@@ -817,8 +818,13 @@ export function listActions({ rows, total, text, fetchAll, filename }) {
     setTimeout(() => URL.revokeObjectURL(url), 0);
     toast(t("list.saved", { name: filename }), "ok");
   };
-  const button = (label, title, iconName, onclick) => {
-    const el = h("button", { class: "btn sm", title, onclick: () => onclick(el) }, icon(iconName, 14), label);
+  const button = (label, title, iconName, onclick, extra = "") => {
+    const el = h(
+      "button",
+      { class: `${cls}${extra}`, title, onclick: () => onclick(el) },
+      icon(iconName, size === "sm" ? 14 : 16),
+      label,
+    );
     return el;
   };
   return h(
@@ -833,6 +839,8 @@ export function listActions({ rows, total, text, fetchAll, filename }) {
       t("list.copyAllHint", { n: fmt(total) }),
       "copy",
       (el) => run(el, (body) => copy(body, t("list.allCopied", { n: fmt(total) }))),
+      // In the filter bar, copying the whole list is the main action.
+      size === "sm" ? "" : " primary",
     ),
     button(t("list.save"), t("list.saveHint", { name: filename }), "download", (el) => run(el, save)),
   );

@@ -1068,6 +1068,7 @@ export async function render({ root, page, params: initial }) {
       drawFilters(params);
       if (cfg.stacked) drawBar(params);
       clear(results);
+      clear(actionsHost);
       if (!data.total) {
         results.append(
           noResults({
@@ -1096,6 +1097,18 @@ export async function render({ root, page, params: initial }) {
                 t(n === 1 ? "dup.moreFragment" : "dup.moreFragments", { n }),
               )
           : undefined;
+      const actions = (size) =>
+        listActions({
+          rows: data.items,
+          total: data.total,
+          text: (rows) =>
+            listText({ title: t(cfg.title), total: data.total, columns: listColumns, rows, rowText }),
+          fetchAll: () => apiAll("findings", query),
+          filename: LIST_FILE[cfg.type],
+          size,
+        });
+      // Stacked pages keep them above the filter bar, at its left.
+      if (cfg.stacked) clear(actionsHost).append(actions("md"));
       const sizeSelect = pick(t("list.pageSize"), (value) =>
         patchQuery({ size: Number(value) === PAGE_SIZES[0] ? null : value, page: null }),
       );
@@ -1120,14 +1133,7 @@ export async function render({ root, page, params: initial }) {
             { class: "row gap-2" },
             // One page is the whole list: nothing to page through.
             data.total > PAGE_SIZES[0] && sizeSelect,
-            listActions({
-              rows: data.items,
-              total: data.total,
-              text: (rows) =>
-                listText({ title: t(cfg.title), total: data.total, columns: listColumns, rows, rowText }),
-              fetchAll: () => apiAll("findings", query),
-              filename: LIST_FILE[cfg.type],
-            }),
+            !cfg.stacked && actions("sm"),
           ),
         ),
       );
@@ -1350,10 +1356,13 @@ export async function render({ root, page, params: initial }) {
     drawer.current?.querySelector("button")?.focus();
   };
   const moreButton = h("button", { class: "btn", "aria-haspopup": "true", onclick: openPanel });
+  // Copy and save for the whole list, filled by refresh(); empty while there is nothing to copy.
+  const actionsHost = h("span", { class: "bar-actions" });
   const listArea = cfg.stacked
     ? h(
         "section",
         { class: "stack-list", "aria-label": t(cfg.title) },
+        actionsHost,
         h(
           "div",
           { class: "toolbar stack-bar", role: "group", "aria-label": t("filters.title") },

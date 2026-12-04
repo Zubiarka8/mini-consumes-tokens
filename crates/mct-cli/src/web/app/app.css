@@ -3842,6 +3842,21 @@ body {
 .pick.sm select {
   padding-block: 3px;
 }
+.bar-actions {
+  display: flex;
+  margin-bottom: var(--space-2);
+}
+.bar-actions:empty {
+  display: none;
+}
+/* Above the filter bar the list actions are filled, so they read as buttons, not as filters. */
+.bar-actions .btn {
+  min-height: 34px;
+  background: var(--surface);
+}
+.bar-actions .btn.primary {
+  background: var(--primary);
+}
 .list-actions .btn[aria-busy="true"] {
   cursor: progress;
 }
