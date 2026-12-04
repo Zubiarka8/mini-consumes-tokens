@@ -1547,6 +1547,8 @@ name = "mct-lang-dart"
 version = "0.3.2"
 dependencies = [
  "mct-core",
+ "mct-corpus",
+ "mct-index",
  "mct-tree-sitter",
  "tree-sitter",
  "tree-sitter-dart",
@@ -1706,6 +1708,8 @@ name = "mct-lang-ruby"
 version = "0.3.2"
 dependencies = [
  "mct-core",
+ "mct-corpus",
+ "mct-index",
  "mct-tree-sitter",
  "tree-sitter",
  "tree-sitter-ruby",
