@@ -271,7 +271,7 @@ export function render({ root, meta }) {
   // The reference tables stay folded: they are long and nobody changes them.
   const capabilities = h(
     "details",
-    { class: "card fold mt-4" },
+    { class: "card fold" },
     h("summary", {}, h("h2", {}, t("settings.capabilities"))),
     h("p", { class: "muted mb-3" }, t("settings.capabilitiesNote")),
     h(
@@ -297,7 +297,7 @@ export function render({ root, meta }) {
   );
   const shortcuts = h(
     "details",
-    { class: "card fold mt-4" },
+    { class: "card fold" },
     h("summary", {}, h("h2", {}, t("settings.shortcuts"))),
     h(
       "dl",
@@ -310,17 +310,20 @@ export function render({ root, meta }) {
       ].map(([k, d]) => [h("dt", {}, h("span", { class: "kbd" }, k)), h("dd", {}, t(d))]),
     ),
   );
-  // What a person changes comes first; what only describes the server comes after.
+  // One column read top to bottom: what a person changes comes first, what only describes
+  // the server comes after.
   root.append(
     pageHead(t("settings.title"), t("settings.subtitle")),
     h(
       "div",
-      { class: "grid two top" },
-      h("div", { class: "stack" }, appearance, localData),
-      h("div", { class: "stack" }, background, server),
+      { class: "settings-col" },
+      appearance,
+      background,
+      localData,
+      ignoreCard(),
+      server,
+      capabilities,
+      shortcuts,
     ),
-    h("div", { class: "mt-4" }, ignoreCard()),
-    capabilities,
-    shortcuts,
   );
 }
