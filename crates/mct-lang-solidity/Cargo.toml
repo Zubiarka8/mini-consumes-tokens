@@ -1,0 +1,19 @@
+[package]
+name = "mct-lang-solidity"
+description = "Solidity language plugin (tree-sitter-solidity) for mini-consumes-tokens's LanguageParser trait. Registered in the production mct-cli/mct-mcp-server registries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["mcp", "tree-sitter", "solidity", "code-index"]
+categories = ["development-tools", "parser-implementations"]
+
+[dependencies]
+mct-core.workspace = true
+mct-tree-sitter.workspace = true
+tree-sitter.workspace = true
+tree-sitter-solidity = "1.2.13"
+
+[dev-dependencies]
+mct-corpus.workspace = true
+mct-index.workspace = true
