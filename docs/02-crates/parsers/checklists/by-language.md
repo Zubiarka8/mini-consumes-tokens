@@ -41,7 +41,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Objective-C | 24 | 1 | 6 | 7 | 15 |
 | Swift | 23 | 5 | 6 | 10 | 9 |
 | Ruby | 31 | 3 | 2 | 0 | 17 |
-| Dart | 22 | 2 | 10 | 7 | 12 |
+| Dart | 36 | 2 | 3 | 0 | 12 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -1367,13 +1367,13 @@ Markup features (MK) do not apply to code languages.
 
 ## Dart (`dart`)
 
-Done 22 · Partial 2 · Not done 10 · Not verified 7 · Not applicable 12
+Done 36 · Partial 2 · Not done 3 · Not verified 0 · Not applicable 12
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: top-level `function`
-- [ ] FN02 Nested function: a local function is not a symbol; its calls belong to the function around it
-- [ ] FN03 Lambda or closure assigned to a name: a closure assigned to a name is not a symbol
+- [x] FN02 Nested function: a local function is a `function` with the function or method around it as parent; its calls are its own (`tests/nested_functions.rs`)
+- [x] FN03 Lambda or closure assigned to a name: `final f = (x) => …` and `var f = (x) {…}` are `function`s of the type, file or function they are bound in, with their parameters in details (`tests/nested_functions.rs`, `tests/details.rs`)
 - [x] FN04 Method: members of a class, mixin, enum or extension are `method`s of it
 - [x] FN05 Constructor: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
 - [x] FN07 Operator overload: `operator ==` and other operators are `method`s named `operator <op>`
@@ -1395,14 +1395,14 @@ Done 22 · Partial 2 · Not done 10 · Not verified 7 · Not applicable 12
 - [~] DA02 Constructor-promoted field: the representation field of an `extension type` is a `field`; `this.x` parameters are not (the field is declared separately and indexed)
 - [x] DA03 Constant (module or global): top-level `const` and `final` as `constant`
 - [x] DA04 Global / module-level variable: other top-level variables as `variable`
-- [ ] DA05 Local variable: local variables are not symbols
-- [ ] DA06 Parameter: parameters are not symbols
+- [x] DA05 Local variable: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] DA06 Parameter: positional, optional `[…]`, named `{…}` and `this.x` parameters are `variable`s of their callable; type, kind and default are in its details (`tests/details.rs`)
 **Relations**
 
 - [x] RE01 Calls: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
 - [x] RE02 Constructor call: `new T()`, `const T()` and `T()` call `T`
-- [ ] RE03 Super / base constructor call: `super(...)` initializers are not recorded
-- [x] RE04 Imports: `import`, `export` and `part` give `imports` with the URI as written
+- [x] RE03 Super / base constructor call: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
+- [x] RE04 Imports: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
 - [x] RE05 Class extends class: `extends` gives `extends`
 - [x] RE06 Implements interface / trait: `with` and `implements` give `implements`
 - [x] RE07 Interface extends interface / supertrait: a mixin's `on` clause gives `extends`
@@ -1410,19 +1410,19 @@ Done 22 · Partial 2 · Not done 10 · Not verified 7 · Not applicable 12
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
-- [?] SE01 Find a definition: not verified
-- [?] SE02 Callers and callees: not verified
-- [?] SE03 Every use: not verified
-- [?] SE04 Blast radius and context: not verified
-- [ ] SE05 Exact text in strings: string literals are not collected
+- [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE04 Blast radius and context: `impact_analysis(Cart)` reaches its caller `emptyCart` (`omni_tools.rs`)
+- [x] SE05 Exact text in strings: single, double and triple-quoted string text is collected, cut at each `$x` or `${…}`; raw strings are skipped (`tests/literals.rs`)
 **Code quality**
 
-- [?] QU01 Dead code: not verified
-- [ ] QU02 Repeated code: no token source for `duplicates`
+- [x] QU01 Dead code: unused top-level functions and classes are reported, used ones are not (`tests/unused.rs`)
+- [x] QU02 Repeated code: `DartTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 **Structure**
 
-- [?] ST01 Import graph: not verified
-- [?] ST02 File outline: not verified
+- [x] ST01 Import graph: relative imports resolve to the imported file across directories (`tests/depgraph.rs`)
+- [x] ST02 File outline: Dart bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
 - [ ] ST03 Declared dependencies: `pubspec.yaml` is not read
 
 **Not applicable:**
