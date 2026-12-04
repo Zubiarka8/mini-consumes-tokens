@@ -72,8 +72,8 @@ Done 16 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 - — C: standard C has no nested functions
 - — Objective-C: Objective-C has no nested functions
 - [ ] Swift: nested functions are not symbols; their calls belong to the enclosing function
-- [ ] Ruby: a `def` inside a method is not a symbol
-- [ ] Dart: a local function is not a symbol; its calls belong to the function around it
+- [x] Ruby: a `def` inside a method is a `function` with that method as parent; its calls are its own (Ruby defines it on the class when the method runs)
+- [x] Dart: a local function is a `function` with the function or method around it as parent; its calls are its own (`tests/nested_functions.rs`)
 - [ ] Solidity: Solidity has no nested functions
 - — HTML: HTML is markup; it has no nested function
 - — CSS: CSS is markup; it has no nested function
@@ -83,7 +83,7 @@ Done 16 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 8
 
 *Done when:* Named function inside another function, indexed as `function` with the outer function as parent.
 
-Done 3 · Partial 6 · Not done 4 · Not verified 0 · Not applicable 11
+Done 5 · Partial 6 · Not done 2 · Not verified 0 · Not applicable 11
 
 ### FN03 Lambda or closure assigned to a name
 
@@ -103,8 +103,8 @@ Done 3 · Partial 6 · Not done 4 · Not verified 0 · Not applicable 11
 - — C: C has no lambda or closure
 - [ ] Objective-C: a block assigned to a variable is a variable, not a function
 - [~] Swift: a closure bound to a file-scope or member name is a symbol; a local one is not
-- [ ] Ruby: a lambda or proc assigned to a name is not a symbol
-- [ ] Dart: a closure assigned to a name is not a symbol
+- [x] Ruby: `name = ->(x) {}`, `lambda {}`, `proc {}` and `Proc.new {}` are `function`s of the type, file or method they are bound in, with their parameters; a constant bound to one stays a `constant`
+- [x] Dart: `final f = (x) => …` and `var f = (x) {…}` are `function`s of the type, file or function they are bound in, with their parameters in details (`tests/nested_functions.rs`, `tests/details.rs`)
 - — Solidity: Solidity has no closures
 - — HTML: HTML is markup; it has no lambda or closure assigned to a name
 - — CSS: CSS is markup; it has no lambda or closure assigned to a name
@@ -114,7 +114,7 @@ Done 3 · Partial 6 · Not done 4 · Not verified 0 · Not applicable 11
 
 *Done when:* `f = <lambda>` or `f := func…` gives a symbol, not only a `calls` relation.
 
-Done 5 · Partial 2 · Not done 9 · Not verified 0 · Not applicable 8
+Done 7 · Partial 2 · Not done 7 · Not verified 0 · Not applicable 8
 
 ### FN04 Method
 
@@ -320,7 +320,7 @@ Done 6 · Partial 2 · Not done 1 · Not verified 1 · Not applicable 14
 - — C: C has no overloads
 - — Objective-C: selectors differ by their keyword parts, so there are no overloads
 - [?] Swift: not verified
-- [?] Ruby: not verified
+- — Ruby: Ruby has no overloading; a second `def` of a name replaces the first
 - — Dart: Dart has no overloads
 - [x] Solidity: overloads are separate rows with the same name and parent
 - — HTML: HTML is markup; it has no overloads kept apart
@@ -331,7 +331,7 @@ Done 6 · Partial 2 · Not done 1 · Not verified 1 · Not applicable 14
 
 *Done when:* Each overload is its own row with the same name and parent.
 
-Done 5 · Partial 1 · Not done 0 · Not verified 2 · Not applicable 16
+Done 5 · Partial 1 · Not done 0 · Not verified 1 · Not applicable 17
 
 ## Types and object-oriented programming
 
@@ -979,8 +979,8 @@ Done 14 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 - [ ] C: local variables are not symbols
 - [ ] Objective-C: local variables are not symbols
 - [ ] Swift: local variables are not symbols
-- [ ] Ruby: local variables are not symbols
-- [ ] Dart: local variables are not symbols
+- [x] Ruby: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
+- [x] Dart: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
 - [ ] Solidity: local variables are not symbols
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
@@ -990,7 +990,7 @@ Done 14 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Variable inside a function indexed as a symbol.
 
-Done 3 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
+Done 5 · Partial 0 · Not done 14 · Not verified 0 · Not applicable 5
 
 ### DA06 Parameter
 
@@ -1010,8 +1010,8 @@ Done 3 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
 - [ ] C: parameters are not symbols
 - [ ] Objective-C: parameters are not symbols
 - [ ] Swift: parameters are not symbols
-- [ ] Ruby: parameters are not symbols
-- [ ] Dart: parameters are not symbols
+- [x] Ruby: `a`, `b = 1`, `*rest`, `k:`, `k: 1`, `**opts` and `&blk` are `variable`s of their method; their kinds and defaults are in the method's details
+- [x] Dart: positional, optional `[…]`, named `{…}` and `this.x` parameters are `variable`s of their callable; type, kind and default are in its details (`tests/details.rs`)
 - [ ] Solidity: parameters are not symbols
 - — HTML: HTML is markup; it has no parameter
 - — CSS: CSS is markup; it has no parameter
@@ -1021,7 +1021,7 @@ Done 3 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 5
 
 *Done when:* Function parameter indexed as a symbol.
 
-Done 2 · Partial 0 · Not done 16 · Not verified 0 · Not applicable 6
+Done 4 · Partial 0 · Not done 14 · Not verified 0 · Not applicable 6
 
 ### DA07 Macro / preprocessor define
 
@@ -1138,8 +1138,8 @@ Done 11 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 - — C: C has no base constructor call
 - — Objective-C: `[super init]` is a message (RE01)
 - [~] Swift: `super.init()` records a call to `init`, not to the base type
-- [ ] Ruby: `super` is not recorded
-- [ ] Dart: `super(...)` initializers are not recorded
+- [x] Ruby: `super` and `super(…)` give `calls super`
+- [x] Dart: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
 - [~] Solidity: a base constructor invoked in the constructor header (`Base(o)`) is a call; `super.f()` calls `f`
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
@@ -1149,7 +1149,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 
 *Done when:* `super()`, `parent::__construct()` or a base initializer gives a call to the base constructor.
 
-Done 6 · Partial 4 · Not done 2 · Not verified 0 · Not applicable 12
+Done 8 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 12
 
 ### RE04 Imports
 
@@ -1169,8 +1169,8 @@ Done 6 · Partial 4 · Not done 2 · Not verified 0 · Not applicable 12
 - [x] C: `#include "a.h"` and `<a.h>` give `imports` with the path as written
 - [x] Objective-C: `#import` and `#include` give `imports` with the path as written
 - [x] Swift: `import` gives `imports` with the module path as written
-- [x] Ruby: `require`, `require_relative` and `load` give `imports` with the path as written
-- [x] Dart: `import`, `export` and `part` give `imports` with the URI as written
+- [x] Ruby: `require`, `require_relative` and `load` give `imports` of the required file's module (`'lib/cart'` imports `cart`)
+- [x] Dart: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
 - [x] Solidity: `import` gives `imports` with the path, quotes removed
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
@@ -1390,8 +1390,8 @@ What the search and query tools return for a language, checked end to end throug
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [x] Ruby: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
+- [x] Dart: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no find a definition
 - — CSS: CSS is markup; it has no find a definition
@@ -1401,7 +1401,7 @@ What the search and query tools return for a language, checked end to end throug
 
 *Done when:* `find_symbol`, `list_symbols` and `search_symbols` return the symbol.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
+Done 15 · Partial 0 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### SE02 Callers and callees
 
@@ -1421,8 +1421,8 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [x] Ruby: `find_calls` and `find_callers` across files (`tests/index_integration.rs`, `tests/inheritance.rs`)
+- [x] Dart: `find_calls` and `find_callers` across files, `super` calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no callers and callees
 - — CSS: CSS is markup; it has no callers and callees
@@ -1432,7 +1432,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `find_callers` and `find_calls` return the relation, including inside macros.
 
-Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
+Done 15 · Partial 0 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### SE03 Every use
 
@@ -1452,8 +1452,8 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [x] Ruby: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
+- [x] Dart: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
@@ -1463,7 +1463,7 @@ Done 13 · Partial 0 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `find_references` returns each use of the symbol.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
+Done 10 · Partial 5 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### SE04 Blast radius and context
 
@@ -1483,8 +1483,8 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [x] Ruby: `impact_analysis(audit)` reaches its caller `post` (`omni_tools.rs`)
+- [x] Dart: `impact_analysis(Cart)` reaches its caller `emptyCart` (`omni_tools.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no blast radius and context
 - — CSS: CSS is markup; it has no blast radius and context
@@ -1494,7 +1494,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `impact_analysis` and `build_context_pack` include callers, references and tests.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
+Done 10 · Partial 5 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### SE05 Exact text in strings
 
@@ -1514,8 +1514,8 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 - [x] C: Exact-phrase search finds prose strings.
 - [x] Objective-C: Exact-phrase search finds C and Objective-C prose strings.
 - [x] Swift: Exact-phrase search finds prose between interpolations.
-- [ ] Ruby: string literals are not collected
-- [ ] Dart: string literals are not collected
+- [x] Ruby: `"…"`, `'…'` and heredoc text is collected, cut at each `#{…}`
+- [x] Dart: single, double and triple-quoted string text is collected, cut at each `$x` or `${…}`; raw strings are skipped (`tests/literals.rs`)
 - [ ] Solidity: string literals are not collected
 - — HTML: HTML is markup; it has no exact text in strings
 - — CSS: CSS is markup; it has no exact text in strings
@@ -1525,7 +1525,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `hybrid_search` with a `"quoted"` query finds literal text.
 
-Done 5 · Partial 0 · Not done 14 · Not verified 0 · Not applicable 5
+Done 7 · Partial 0 · Not done 12 · Not verified 0 · Not applicable 5
 
 ## Code quality
 
@@ -1549,8 +1549,8 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [x] Ruby: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
+- [x] Dart: unused top-level functions and classes are reported, used ones are not (`tests/unused.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no dead code
 - — CSS: CSS is markup; it has no dead code
@@ -1560,7 +1560,7 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 
 *Done when:* `find_dead_code` reports unused symbols of the kinds it checks, without false positives.
 
-Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
+Done 10 · Partial 5 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### QU02 Repeated code
 
@@ -1580,8 +1580,8 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 - [ ] C: no token source for `duplicates`
 - [ ] Objective-C: no token source for `duplicates`
 - [ ] Swift: no token source for `duplicates`
-- [ ] Ruby: no token source for `duplicates`
-- [ ] Dart: no token source for `duplicates`
+- [x] Ruby: `RubyTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
+- [x] Dart: `DartTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 - [ ] Solidity: no token source for `duplicates`
 - — HTML: HTML is markup; it has no repeated code
 - — CSS: CSS is markup; it has no repeated code
@@ -1591,7 +1591,7 @@ Done 8 · Partial 5 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `mct-cli duplicates` covers the language (it has a token source).
 
-Done 4 · Partial 0 · Not done 15 · Not verified 0 · Not applicable 5
+Done 6 · Partial 0 · Not done 13 · Not verified 0 · Not applicable 5
 
 ## Structure
 
@@ -1615,8 +1615,8 @@ How the project fits together: the import graph, the outline of a file and the d
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [x] Ruby: `require_relative` resolves to the file next to the requiring one; `require 'a/b'` only to a `b.rb` under `a`; a gem stays unresolved
+- [x] Dart: relative imports resolve to the imported file across directories (`tests/depgraph.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no import graph
 - — CSS: CSS is markup; it has no import graph
@@ -1626,7 +1626,7 @@ How the project fits together: the import graph, the outline of a file and the d
 
 *Done when:* `get_dependency_graph` shows local import edges without false external entries.
 
-Done 11 · Partial 2 · Not done 0 · Not verified 6 · Not applicable 5
+Done 13 · Partial 2 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### ST02 File outline
 
@@ -1646,8 +1646,8 @@ Done 11 · Partial 2 · Not done 0 · Not verified 6 · Not applicable 5
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [?] Ruby: not verified
-- [?] Dart: not verified
+- [~] Ruby: `get_file_skeleton`: declaration-line fallback, as for Python and Lua (bodies end with `end`, not braces)
+- [x] Dart: Dart bodies are braces, so the skeleton collapses them (`omni_tools.rs`)
 - [?] Solidity: not verified
 - — HTML: HTML is markup; it has no file outline
 - — CSS: CSS is markup; it has no file outline
@@ -1657,7 +1657,7 @@ Done 11 · Partial 2 · Not done 0 · Not verified 6 · Not applicable 5
 
 *Done when:* `get_file_skeleton` shows the file's declarations with bodies collapsed.
 
-Done 9 · Partial 4 · Not done 0 · Not verified 6 · Not applicable 5
+Done 10 · Partial 5 · Not done 0 · Not verified 4 · Not applicable 5
 
 ### ST03 Declared dependencies
 

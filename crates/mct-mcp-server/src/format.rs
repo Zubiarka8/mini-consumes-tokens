@@ -562,6 +562,7 @@ const BRACE_LANGUAGES: &[&str] = &[
     "javascript_typescript",
     "php",
     "kotlin",
+    "dart",
 ];
 
 /// Placeholder comment for the non-brace fallback, in each language's own

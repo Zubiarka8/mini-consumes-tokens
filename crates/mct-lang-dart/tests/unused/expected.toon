@@ -1,0 +1,8 @@
+dead[2]{file,name}:
+  util.dart,globalUnused
+  util.dart,LegacyExporter
+alive[4]{file,name}:
+  util.dart,usedHelper
+  util.dart,sameFileHelper
+  util.dart,Account
+  main.dart,main

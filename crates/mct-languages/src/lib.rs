@@ -56,6 +56,8 @@ pub fn build_token_sources() -> TokenSourceRegistry {
     registry.register(Arc::new(mct_lang_c::CTokenSource));
     registry.register(Arc::new(mct_lang_objc::ObjcTokenSource));
     registry.register(Arc::new(mct_lang_swift::SwiftTokenSource));
+    registry.register(Arc::new(mct_lang_ruby::RubyTokenSource));
+    registry.register(Arc::new(mct_lang_dart::DartTokenSource));
     registry
 }
 
@@ -147,6 +149,7 @@ mod tests {
                 "c",
                 "cpp",
                 "csharp",
+                "dart",
                 "gdscript",
                 "go",
                 "java",
@@ -157,6 +160,7 @@ mod tests {
                 "php",
                 "powershell",
                 "python",
+                "ruby",
                 "rust",
                 "swift"
             ]

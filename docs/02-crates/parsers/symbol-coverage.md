@@ -740,7 +740,7 @@ languages:
 
 | Feature | Languages | Where it is decided |
 |---|---|---|
-| Repeated code (`mct-cli duplicates`) | Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift, PHP, Bash, PowerShell, GDScript | `build_token_sources` in `crates/mct-languages/src/lib.rs`; every other language is reported under `unsupported_languages` |
+| Repeated code (`mct-cli duplicates`) | Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift, PHP, Bash, PowerShell, GDScript, Ruby, Dart | `build_token_sources` in `crates/mct-languages/src/lib.rs`; every other language is reported under `unsupported_languages` |
 | String literals for `hybrid_search` `"quoted"` queries | Rust, Python, JS/TS, Java, Kotlin, C#, C++, Go, PHP, Lua, Bash, PowerShell, Markdown, GDScript | Every language parser here fills `ParsedFile::literals`; all but Rust, PowerShell, Markdown and GDScript share `mct_tree_sitter::collect_literals` |
 | Brace-based body elision in `get_file_skeleton` | Rust, Go, Java, C++, C#, JS/TS, PHP, Kotlin | `BRACE_LANGUAGES` in `crates/mct-mcp-server/src/format.rs`; other languages show declaration lines. A GDScript file shows its script class's members as file declarations (`LanguageParser::file_is_class`, [ADR-051](../../01-architecture/adrs/051-language-parser-hooks.md)) |
 | Declared dependencies in `get_indexing_status` | Rust, JS/TS, Python, Go, PHP, Lua, C#, GDScript (`project.godot` editor plugins) | `manifest_language` in `crates/mct-index/src/manifests.rs` |
