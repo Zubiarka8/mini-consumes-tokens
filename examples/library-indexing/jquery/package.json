@@ -1,0 +1,9 @@
+{
+  "name": "mct-jquery-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "jquery": "3.7.1"
+  },
+  "type": "module"
+}
