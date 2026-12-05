@@ -1,0 +1,9 @@
+{
+  "name": "mct-underscore-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "underscore": "1.13.7"
+  },
+  "type": "module"
+}
