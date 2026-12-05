@@ -1,0 +1,6 @@
+---
+import type { Product } from '../data/products';
+interface Props { product: Product }
+const { product } = Astro.props;
+---
+<article><h2><a href={`/products/${product.id}`}>{product.name}</a></h2><p>{product.price}</p></article>
