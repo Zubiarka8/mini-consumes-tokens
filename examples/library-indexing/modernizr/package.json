@@ -1,0 +1,9 @@
+{
+  "name": "mct-modernizr-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "modernizr": "3.13.1"
+  },
+  "type": "module"
+}
