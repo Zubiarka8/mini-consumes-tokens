@@ -1,0 +1,1 @@
+{"name":"mct-vue-index-example","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite"},"dependencies":{"vue":"3.5.13","vue-router":"4.5.0","pinia":"2.3.0"},"devDependencies":{"vite":"6.0.0","@vitejs/plugin-vue":"5.2.1"}}
