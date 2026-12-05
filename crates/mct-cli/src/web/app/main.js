@@ -8,13 +8,14 @@ import {
   parseHash,
   hrefTo,
   PAGES,
+  NAV_GROUPS,
   applyTheme,
   ago,
   dateTime,
   toast,
   fmt,
 } from "./core.js";
-import { icon, loading, errorBox, vaultSkippedText } from "./components.js";
+import { icon, loading, errorBox, vaultSkippedText, setSheetBlock } from "./components.js";
 import { createGlobalSearch, pageCommands } from "./palette.js";
 import { openIssues } from "./issues.js";
 import { t, getLang, setLang, LANGUAGES } from "./i18n.js";
@@ -28,9 +29,9 @@ const PAGE_MODULES = {
   "codigo-muerto": () => import("./page-findings.js"),
   revisiones: () => import("./page-findings.js"),
   busqueda: () => import("./page-search.js"),
-  dependencias: () => import("./page-deps.js"),
   estadisticas: () => import("./page-stats.js"),
   obsidian: () => import("./page-notes.js"),
+  grafo: () => import("./page-notes.js"),
   configuracion: () => import("./page-settings.js"),
   espacio: () => import("./page-workspace.js"),
 };
@@ -118,6 +119,28 @@ function applyStatus() {
     );
 }
 
+/** The drawing-set title block under each page title: sheet number, project, index state and time. */
+function sheetBlock() {
+  const { page } = parseHash();
+  // Sheets are numbered in menu order; a page outside the menu has no sheet number.
+  const sheets = PAGES.filter((entry) => entry.nav !== false);
+  const sheet = sheets.findIndex((entry) => entry.id === page) + 1;
+  const [tone, label] = indexingState(ctx.meta);
+  const at = ctx.meta.indexing.lastIndexedAt;
+  const cell = (key, value, cls = "") =>
+    h("div", { class: `sheet-cell ${cls}` }, h("dt", {}, t(key)), h("dd", {}, value));
+  return h(
+    "dl",
+    { class: "sheet-block", "aria-label": t("sheet.label") },
+    sheet > 0 &&
+      cell("sheet.sheet", `${String(sheet).padStart(2, "0")} / ${String(sheets.length).padStart(2, "0")}`),
+    cell("sheet.project", ctx.meta.project, "grow"),
+    cell("sheet.index", [h("span", { class: `dot ${tone}` }), t(label)]),
+    cell("sheet.indexed", at ? dateTime(at) : t("sheet.never")),
+  );
+}
+setSheetBlock(sheetBlock);
+
 /** The project logo, from index.html's favicon so the image is embedded once; the old bolt mark when absent. */
 function brandLogo() {
   const src = document.querySelector("link[rel='icon']")?.getAttribute("href");
@@ -154,10 +177,17 @@ function renderNav() {
       h("span", {}, t(entry.label)),
       counts[entry.id] !== undefined && h("span", { class: "count" }, fmt(counts[entry.id])),
     );
+  const shown = PAGES.filter((entry) => entry.nav !== false);
   clear(nav).append(
-    PAGES.filter((entry) => !entry.group).map(link),
-    h("div", { class: "nav-group", role: "presentation" }, h("span", {}, t("nav.more"))),
-    PAGES.filter((entry) => entry.group === "more").map(link),
+    shown.filter((entry) => !entry.group).map(link),
+    NAV_GROUPS.map((group) => [
+      h(
+        "div",
+        { class: "nav-group", role: "presentation" },
+        group !== "more" && h("span", {}, t(`nav.group.${group}`)),
+      ),
+      shown.filter((entry) => entry.group === group).map(link),
+    ]),
   );
 }
 
@@ -399,6 +429,12 @@ function buildShell() {
 }
 
 async function route() {
+  // The Dependencies page became each file's References tab on Files.
+  if (/^#\/dependencias\b/.test(location.hash)) {
+    const focus = new URLSearchParams(location.hash.split("?")[1] || "").get("focus");
+    location.replace(hrefTo("espacio", focus ? { file: focus, tab: "refs" } : {}));
+    return;
+  }
   const { page } = parseHash();
   cleanup?.();
   cleanup = null;

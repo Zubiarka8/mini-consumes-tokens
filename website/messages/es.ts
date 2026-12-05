@@ -225,7 +225,7 @@ const es: Record<keyof typeof en, string> = {
     "Recuentos, barras por lenguaje, salud del proyecto y actividad reciente. Las métricas que el índice no registra aparecen como no disponibles, nunca inventadas.",
   web2Title: "Explora código y dependencias",
   web2Text:
-    "Archivos y símbolos con filtros, vista previa del código y las importaciones de cada archivo. El grafo de dependencias se ve como árbol o como tabla.",
+    "Archivos y símbolos con filtros, vista previa del código y, en cada archivo, qué importa y quién lo importa.",
   web3Title: "Revisa código duplicado y sin uso",
   web3Text:
     "Compara duplicados lado a lado con un diff alineado. Marca un hallazgo como falso positivo o no relevante, añade una nota y restáuralo cuando quieras. Las decisiones se quedan en tu equipo.",
@@ -326,7 +326,7 @@ const es: Record<keyof typeof en, string> = {
     "Sí. Cada análisis escribe notas enlazadas en .mct-index/obsidian/. Abre esa carpeta como bóveda en Obsidian: un mapa por carpeta y una nota por archivo, con sus importaciones y símbolos. Tu código no se copia en las notas y tus propias notas de la bóveda sobreviven a la regeneración. Omítelo con --no-obsidian.",
   faq12: "¿Hay un panel visual?",
   answer12:
-    "Sí. mct-cli web sirve un panel en localhost con búsqueda, grafo de dependencias, lector de notas y revisión de código duplicado y sin uso. Se detiene solo tras 30 minutos sin uso.",
+    "Sí. mct-cli web sirve un panel en localhost con búsqueda, explorador de archivos, lector de notas con su grafo y revisión de código duplicado y sin uso. Se detiene solo tras 30 minutos sin uso.",
   footer: "Mejor contexto. Menos tokens desperdiciados.",
   license: "Licencia Apache 2.0",
   top: "Volver al inicio",

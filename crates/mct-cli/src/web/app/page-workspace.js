@@ -12,7 +12,6 @@ import {
   errorBox,
   emptyState,
   kindIcon,
-  note,
   docTabs,
   breadcrumb,
 } from "./components.js";
@@ -226,7 +225,6 @@ export async function render({ root, params: initial }) {
               h("div", {}, h("a", { class: "mono", href: hrefTo("espacio", { file: p }) }, p)),
             ),
           ),
-          note(t("ws.refsNote"), "", "info"),
         ],
         notes: () =>
           notes.items.length
@@ -262,12 +260,6 @@ export async function render({ root, params: initial }) {
                 { class: "btn sm", onclick: () => copy(file, t("common.pathCopied")) },
                 icon("copy", 14),
                 t("common.copyPath"),
-              ),
-              h(
-                "a",
-                { class: "btn sm", href: hrefTo("dependencias", { level: "file", focus: file }) },
-                icon("graph", 14),
-                t("code.viewDeps"),
               ),
             ),
           ),

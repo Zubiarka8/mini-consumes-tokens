@@ -3,6 +3,7 @@ import {
   h,
   clear,
   api,
+  apiAll,
   cancelApi,
   isAbort,
   patchQuery,
@@ -43,6 +44,7 @@ import {
   errorBox,
   note,
   drawerButton,
+  listActions,
 } from "./components.js";
 import { openSource } from "./code.js";
 import { partialBlocksPanel } from "./partial-blocks.js";
@@ -152,8 +154,12 @@ const copyBriefButton = (row, cls) => {
   );
 };
 /** Both counts describe the whole group; the member array can be a preview. */
-const locationsLabel = (r) =>
-  `${t(r.memberCount === 1 ? "dup.locationCount" : "dup.locationsCount", { n: r.memberCount })} · ${t(r.fileCount === 1 ? "dup.fileCount" : "dup.filesCount", { n: r.fileCount })}`;
+const locationsLabel = (r) => {
+  const files = t(r.fileCount === 1 ? "dup.fileCount" : "dup.filesCount", { n: r.fileCount });
+  // One location per file: the file count says it all.
+  if (r.memberCount === r.fileCount) return files;
+  return `${t(r.memberCount === 1 ? "dup.locationCount" : "dup.locationsCount", { n: r.memberCount })} · ${files}`;
+};
 /** Every fragment the row carries, one per line, and how many the preview leaves out. */
 const fragmentLines = (r) => {
   const hidden = r.membersOmitted ?? r.memberCount - r.members.length;
@@ -163,18 +169,27 @@ const fragmentLines = (r) => {
   ];
 };
 const fragmentsTitle = (r) => fragmentLines(r).join("\n");
+const NAMES_SHOWN = 3;
 /** Repeated names share a label; counts and the locations panel still describe every member. */
 const groupNames = (r) => {
   const names = [...new Set(r.members.map((member) => member.name))];
-  const omitted = r.membersOmitted ?? Math.max(0, r.memberCount - r.members.length);
+  // Three names identify a group; the rest stay one hover away so long groups keep one row height.
+  // The location count under the names covers members the preview leaves out.
+  const shown = names.slice(0, NAMES_SHOWN);
+  const rest = names.slice(NAMES_SHOWN);
   return h(
     "span",
     { class: "stack-title group-names" },
-    names.flatMap((name, index) => [
+    shown.flatMap((name, index) => [
       index > 0 && h("span", { class: "group-separator", "aria-hidden": "true" }, " · "),
       h("span", { class: "group-name", title: name }, symbolLabel(name)),
     ]),
-    omitted > 0 && h("span", { class: "group-more" }, ` (+${omitted})`),
+    rest.length > 0 &&
+      h(
+        "span",
+        { class: "group-more", title: rest.join("\n") },
+        ` ${t("dup.moreNames", { n: rest.length })}`,
+      ),
   );
 };
 
@@ -187,6 +202,14 @@ const filesPanel = (r) =>
       h("span", { class: "files-pop-line" }, line),
     ),
   );
+// Rows a page shows; the first is the default and stays out of the URL.
+const PAGE_SIZES = [25, 50, 100];
+const pageSize = (params) => {
+  const size = Number(params.get("size"));
+  return PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0];
+};
+// The file a saved list gets, named after its page.
+const LIST_FILE = { duplicate: "duplicate-code.md", "dead-code": "unused-code.md", "": "reviews.md" };
 const CONFIDENCE_TONE = { high: "danger", medium: "warning" };
 const confidenceBadge = (confidence) =>
   badge(t(`dead.confidence.${confidence}`), CONFIDENCE_TONE[confidence] || "");
@@ -431,7 +454,7 @@ export async function render({ root, page, params: initial }) {
     sort: params.get("sort") || "rank",
     order: params.get("order") || "asc",
     page: Number(params.get("page") || 0),
-    size: 25,
+    size: pageSize(params),
   });
   const clearAll = () => {
     forget(page);
@@ -448,6 +471,7 @@ export async function render({ root, page, params: initial }) {
       type: null,
       sort: null,
       order: null,
+      size: null,
     });
   };
 
@@ -975,7 +999,7 @@ export async function render({ root, page, params: initial }) {
       rows.map((r) =>
         h(
           "li",
-          { class: "stack-row", "data-key": r.key },
+          { class: `stack-row${r.type === "duplicate" ? "" : " one-line"}`, "data-key": r.key },
           h(
             "button",
             {
@@ -1005,11 +1029,13 @@ export async function render({ root, page, params: initial }) {
             h(
               "span",
               { class: "stack-where" },
-              // A candidate names its file, whose full path is in the block's tooltip.
+              // A candidate names its file, whose full path is in the block's tooltip. "Several
+              // files" repeats the file count, so only the same-file and cross-folder scopes show.
               r.type === "duplicate"
                 ? [
                     h("span", { class: "stack-counts" }, locationsLabel(r)),
-                    h("span", { class: "stack-scope" }, t(`dup.scope.${r.scope}`)),
+                    r.scope !== "cross-file" &&
+                      h("span", { class: "stack-scope" }, t(`dup.scope.${r.scope}`)),
                   ]
                 : `${basename(r.path)}:${r.line}`,
             ),
@@ -1042,6 +1068,7 @@ export async function render({ root, page, params: initial }) {
       drawFilters(params);
       if (cfg.stacked) drawBar(params);
       clear(results);
+      clear(actionsHost);
       if (!data.total) {
         results.append(
           noResults({
@@ -1063,37 +1090,50 @@ export async function render({ root, page, params: initial }) {
               (r) => r.type || cfg.type,
               (r) => `${r.path || ""}${r.line ? `:${r.line}` : ""}`,
             ];
+      const rowText =
+        cfg.type === "duplicate"
+          ? (r) =>
+              duplicateListRow(r, findingNumber(r).replace("#", ""), (n) =>
+                t(n === 1 ? "dup.moreFragment" : "dup.moreFragments", { n }),
+              )
+          : undefined;
+      const actions = (size) =>
+        listActions({
+          rows: data.items,
+          total: data.total,
+          text: (rows) =>
+            listText({ title: t(cfg.title), total: data.total, columns: listColumns, rows, rowText }),
+          fetchAll: () => apiAll("findings", query),
+          filename: LIST_FILE[cfg.type],
+          size,
+        });
+      // Stacked pages keep them above the filter bar, at its left.
+      if (cfg.stacked) clear(actionsHost).append(actions("md"));
+      const sizeSelect = pick(t("list.pageSize"), (value) =>
+        patchQuery({ size: Number(value) === PAGE_SIZES[0] ? null : value, page: null }),
+      );
+      sizeSelect.classList.add("sm");
+      sizeSelect.set(
+        PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) })),
+        String(query.size),
+      );
       results.append(
         h(
           "div",
-          { class: "row spread m-0 mb-2" },
-          cfg.type === "duplicate"
-            ? h("p", { class: "muted m-0" }, t("dup.found", { n: fmt(data.total) }))
-            : h("span", {}),
+          { class: "row spread list-head" },
           h(
-            "button",
-            {
-              class: "btn sm",
-              onclick: () =>
-                copy(
-                  listText({
-                    title: t(cfg.title),
-                    total: data.total,
-                    columns: listColumns,
-                    rows: data.items,
-                    rowText:
-                      cfg.type === "duplicate"
-                        ? (r) =>
-                            duplicateListRow(r, findingNumber(r).replace("#", ""), (n) =>
-                              t(n === 1 ? "dup.moreFragment" : "dup.moreFragments", { n }),
-                            )
-                        : undefined,
-                  }),
-                  t("ai.listCopied"),
-                ),
-            },
-            icon("copy", 14),
-            t("ai.copyList"),
+            "p",
+            { class: "list-count m-0" },
+            t(cfg.type === "duplicate" ? "dup.found" : cfg.type ? "dead.found" : "rev.found", {
+              n: fmt(data.total),
+            }),
+          ),
+          h(
+            "span",
+            { class: "row gap-2" },
+            // One page is the whole list: nothing to page through.
+            data.total > PAGE_SIZES[0] && sizeSelect,
+            !cfg.stacked && actions("sm"),
           ),
         ),
       );
@@ -1316,14 +1356,16 @@ export async function render({ root, page, params: initial }) {
     drawer.current?.querySelector("button")?.focus();
   };
   const moreButton = h("button", { class: "btn", "aria-haspopup": "true", onclick: openPanel });
+  // Copy and save for the whole list, filled by refresh(); empty while there is nothing to copy.
+  const actionsHost = h("span", { class: "bar-actions" });
   const listArea = cfg.stacked
     ? h(
         "section",
-        { class: "card stack-list", "aria-label": t(cfg.title) },
+        { class: "stack-list", "aria-label": t(cfg.title) },
+        actionsHost,
         h(
           "div",
           { class: "toolbar stack-bar", role: "group", "aria-label": t("filters.title") },
-          h("span", { class: "stack-bar-label", "aria-hidden": "true" }, t("filters.title")),
           stateSelect,
           filesSelect,
           search,

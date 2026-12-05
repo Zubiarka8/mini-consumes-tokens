@@ -1,5 +1,5 @@
 // Reusable UI pieces: icons, badges, metric cards, tables, filters, pagination, states.
-import { h, clear, fmt, debounce, copy } from "./core.js";
+import { h, clear, fmt, debounce, copy, toast } from "./core.js";
 import { t, hasKey } from "./i18n.js";
 
 const dot = (x, y, r = 2) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -9,6 +9,17 @@ const ICONS = {
   copy: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
   skull: ["M3 6h18", "M8 6V4h8v2", "M6 6l1 14h10l1-14", "M10 10v6", "M14 10v6"],
   search: [dot(11, 11, 7), "M21 21l-4.3-4.3"],
+  constellation: [
+    dot(5, 6, 2),
+    dot(18, 5, 2),
+    dot(12, 13, 2.5),
+    dot(6, 19, 2),
+    dot(19, 18, 2),
+    "M6.7 7.3l3.6 3.9",
+    "M16.4 6.4l-3 4.6",
+    "M10.6 14.8l-3.2 2.7",
+    "M14.2 14.4l3.4 2.4",
+  ],
   graph: [dot(6, 6), dot(18, 6), dot(12, 18), "M7.5 7.5l3.5 8", "M16.5 7.5l-3.5 8", "M8 6h8"],
   check: ["M20 6L9 17l-5-5"],
   checkCircle: ["M22 11.1V12a10 10 0 1 1-5.9-9.1", "M22 4L12 14l-3-3"],
@@ -155,12 +166,19 @@ export function kindIcon(kind) {
 }
 
 // ---------- structure ----------
+// The shell registers the title block (sheet number, project, index state) every page head carries.
+let sheetBlock = null;
+export const setSheetBlock = (render) => {
+  sheetBlock = render;
+};
+
 export function pageHead(title, subtitle, tools) {
   return h(
     "div",
     { class: "page-head" },
     h("div", {}, h("h1", { id: "page-title", tabindex: -1 }, title), subtitle && h("p", {}, subtitle)),
     tools && h("div", { class: "page-tools" }, tools),
+    sheetBlock?.(),
   );
 }
 
@@ -768,4 +786,62 @@ export function pagedLinks(items, renderItem, size = 30) {
   }
   reveal();
   return h("div", {}, list, items.length > size && h("div", { class: "row mt-2" }, more, status));
+}
+
+/**
+ * Copy and save for a paged list. A list that fits on its page copies at once; a longer one
+ * copies this page, or every row (read from the server when asked), and saves every row as a
+ * Markdown file. A button is busy, and off, while it reads the rest of the list.
+ */
+export function listActions({ rows, total, text, fetchAll, filename, size = "sm" }) {
+  const cls = size === "sm" ? "btn sm" : "btn";
+  const whole = rows.length >= total;
+  const run = async (button, use) => {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+      const all = whole ? rows : (await fetchAll()).items;
+      await use(text(all));
+    } catch {
+      toast(t("list.readFailed"), "err");
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  };
+  const save = (body) => {
+    const url = URL.createObjectURL(new Blob([body], { type: "text/markdown" }));
+    const link = h("a", { href: url, download: filename, hidden: true });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    toast(t("list.saved", { name: filename }), "ok");
+  };
+  const button = (label, title, iconName, onclick, extra = "") => {
+    const el = h(
+      "button",
+      { class: `${cls}${extra}`, title, onclick: () => onclick(el) },
+      icon(iconName, size === "sm" ? 14 : 16),
+      label,
+    );
+    return el;
+  };
+  return h(
+    "span",
+    { class: "row gap-1 list-actions", role: "group", "aria-label": t("list.actions") },
+    !whole &&
+      button(t("list.copyPage", { n: fmt(rows.length) }), t("list.copyPageHint"), "copy", () =>
+        copy(text(rows), t("ai.listCopied")),
+      ),
+    button(
+      whole ? t("ai.copyList") : t("list.copyAll", { n: fmt(total) }),
+      t("list.copyAllHint", { n: fmt(total) }),
+      "copy",
+      (el) => run(el, (body) => copy(body, t("list.allCopied", { n: fmt(total) }))),
+      // In the filter bar, copying the whole list is the main action.
+      size === "sm" ? "" : " primary",
+    ),
+    button(t("list.save"), t("list.saveHint", { name: filename }), "download", (el) => run(el, save)),
+  );
 }

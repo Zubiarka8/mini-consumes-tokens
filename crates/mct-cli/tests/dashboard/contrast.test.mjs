@@ -98,7 +98,7 @@ for (const [themeName, tokens] of [
     }
     for (const background of [tokens.primary, tokens["primary-hover"]])
       assert.ok(
-        ratio("#ffffff", background) >= 4.5,
+        ratio(tokens["on-primary"], background) >= 4.5,
         `${themeName}: button label on ${background}`,
       );
     const primaryInk = tokens["primary-ink"];

@@ -1,47 +1,51 @@
-/* MCT local dashboard — design tokens first, components after. No external assets. */
+/* MCT local dashboard — design tokens first, components after. No external assets.
+   Visual world: a drawing set. Dark is a cyanotype (white linework on Prussian blue),
+   light is a whiteprint (blue-violet line ink on white paper). */
 :root {
   color-scheme: dark;
-  --bg: #090e1a;
-  --sidebar: #0d1424;
-  --surface: #111b2e;
-  --elevated: #17243a;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: rgba(59, 130, 246, 0.18);
-  --primary-ink: #93c5fd;
-  --on-primary: #ffffff;
-  --topbar: #d9b32f;
-  --topbar-border: #b8941c;
-  --on-topbar: #1c1a12;
-  --accent: #38bdf8;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #f87171;
-  --info: #60a5fa;
-  --success-soft: rgba(34, 197, 94, 0.16);
-  --warning-soft: rgba(245, 158, 11, 0.16);
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --info-soft: rgba(96, 165, 250, 0.16);
-  --accent-soft: rgba(56, 189, 248, 0.14);
+  --bg: #0e2a4a;
+  --sidebar: #0b2340;
+  --surface: #10304f;
+  --elevated: #153a60;
+  --primary: #d6e6f8;
+  /* The review workspace's selection and matched lines (web-ui reads it as --color-topbar/match):
+     the theme's accent ink, so it follows dark and light. */
+  --topbar: var(--accent);
+  --primary-hover: #ffffff;
+  --primary-soft: rgba(214, 230, 248, 0.12);
+  --primary-ink: #e8f1fb;
+  --on-primary: #0b2340;
+  --accent: #9fd0ff;
+  --success: #8fe3b0;
+  --warning: #f5c46b;
+  --danger: #ffa08f;
+  --info: #9fd0ff;
+  --success-soft: rgba(143, 227, 176, 0.14);
+  --warning-soft: rgba(245, 196, 107, 0.15);
+  --danger-soft: rgba(255, 160, 143, 0.13);
+  --info-soft: rgba(159, 208, 255, 0.14);
+  --accent-soft: rgba(159, 208, 255, 0.12);
   /* Solid status fills carry white text in both themes (each pair is at least 4.5:1). */
-  --success-fill: #15803d;
-  --warning-fill: #a16207;
-  --danger-fill: #b91c1c;
-  --neutral-fill: #57606a;
+  --success-fill: #1d6b45;
+  --warning-fill: #8a5a00;
+  --danger-fill: #b4352a;
+  --neutral-fill: #4a5f7a;
   --on-fill: #ffffff;
-  --text: #f1f5f9;
-  --text-2: #94a3b8;
-  --text-3: #94a3b8;
-  --border: #263449;
-  --control-border: #64748b;
-  --hover: rgba(148, 163, 184, 0.08);
-  --code-bg: #0b1322;
-  --diff-add: rgba(34, 197, 94, 0.14);
-  --diff-del: rgba(239, 68, 68, 0.16);
-  --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-  --focus: #60a5fa;
-  --radius: 6px;
-  --radius-sm: 4px;
+  --text: #e8f1fb;
+  --text-2: #a9c1de;
+  --text-3: #a9c1de;
+  --border: #2c4a70;
+  --rule: rgba(214, 230, 248, 0.22);
+  --control-border: #7193bb;
+  --hover: rgba(214, 230, 248, 0.07);
+  --code-bg: #0a1f38;
+  --grid-line: rgba(214, 230, 248, 0.045);
+  --diff-add: rgba(143, 227, 176, 0.14);
+  --diff-del: rgba(255, 138, 122, 0.16);
+  --shadow: 0 8px 24px rgba(3, 12, 26, 0.45);
+  --focus: #9fd0ff;
+  --radius: 2px;
+  --radius-sm: 2px;
   --sidebar-w: 208px;
   --header-h: 48px;
   --tabs-h: 38px;
@@ -58,58 +62,59 @@
   --fs-body: 13px; /* body and controls */
   --fs-heading: 15px; /* section headings (h2) */
   --fs-title: 18px; /* panel and dialog titles */
-  --fs-page: 20px; /* page title (h1) */
-  --fs-figure: 24px; /* headline numbers in metrics and charts */
-  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --tok-keyword: #f9a8d4;
-  --tok-string: #86efac;
-  --tok-number: #fdba74;
-  --tok-comment: #94a3b8;
-  --tok-type: #7dd3fc;
-  --tok-fn: #fde68a;
+  --fs-page: 22px; /* page title (h1) */
+  --fs-figure: 28px; /* headline numbers in metrics and charts */
+  /* System faces only: nothing is downloaded or embedded. */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --tok-keyword: #ffb3d1;
+  --tok-string: #9be7b4;
+  --tok-number: #ffc48a;
+  --tok-comment: #8fa9c8;
+  --tok-type: #9fd0ff;
+  --tok-fn: #f8e08e;
 }
-/* Light is the default theme: yellow top bar, light sidebar, blue for interaction. */
+/* Whiteprint: white paper, blue-violet line ink. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #ffffff;
-  --sidebar: #f7f8fa;
+  --bg: #fbfcfe;
+  --sidebar: #f2f4fa;
   --surface: #ffffff;
-  --elevated: #f4f5f7;
-  --primary: #1b5bd0;
-  --primary-hover: #1748a8;
-  --primary-soft: rgba(27, 91, 208, 0.1);
-  --primary-ink: #1b5bd0;
-  --topbar: #f8d548;
-  --topbar-border: #e2bc23;
-  --on-topbar: #1f2328;
-  --accent: #0a58b8;
-  --success: #166534;
-  --warning: #92400e;
-  --danger: #b91c1c;
-  --info: #1d4ed8;
-  --success-soft: rgba(34, 197, 94, 0.16);
-  --warning-soft: rgba(245, 170, 11, 0.22);
-  --danger-soft: rgba(239, 68, 68, 0.12);
-  --info-soft: rgba(29, 78, 216, 0.1);
-  --accent-soft: rgba(10, 88, 184, 0.1);
-  --text: #1f2328;
-  --text-2: #57606a;
-  --text-3: #57606a;
-  --border: #e1e4e8;
-  --control-border: #818a94;
-  --hover: rgba(31, 35, 40, 0.05);
+  --elevated: #eef1f9;
+  --primary: #23308f;
+  --primary-hover: #1a246e;
+  --primary-soft: rgba(35, 48, 143, 0.08);
+  --primary-ink: #23308f;
+  --on-primary: #ffffff;
+  --accent: #2a3aa8;
+  --success: #1c6b3e;
+  --warning: #8a4b00;
+  --danger: #b42318;
+  --info: #23308f;
+  --success-soft: rgba(28, 107, 62, 0.1);
+  --warning-soft: rgba(214, 140, 20, 0.16);
+  --danger-soft: rgba(180, 35, 24, 0.09);
+  --info-soft: rgba(35, 48, 143, 0.08);
+  --accent-soft: rgba(42, 58, 168, 0.08);
+  --text: #161c3a;
+  --text-2: #4a5275;
+  --text-3: #4a5275;
+  --border: #d5daea;
+  --rule: rgba(35, 48, 143, 0.22);
+  --control-border: #7d86a8;
+  --hover: rgba(35, 48, 143, 0.05);
   --code-bg: #ffffff;
-  --diff-add: rgba(34, 197, 94, 0.14);
-  --diff-del: rgba(239, 68, 68, 0.12);
-  --shadow: 0 6px 18px rgba(31, 35, 40, 0.1);
-  --focus: #1b5bd0;
-  --tok-keyword: #c0245e;
+  --grid-line: rgba(35, 48, 143, 0.045);
+  --diff-add: rgba(28, 107, 62, 0.12);
+  --diff-del: rgba(180, 35, 24, 0.1);
+  --shadow: 0 8px 22px rgba(22, 28, 58, 0.1);
+  --focus: #23308f;
+  --tok-keyword: #b0265f;
   --tok-string: #116329;
-  --tok-number: #953800;
-  --tok-comment: #57606a;
-  --tok-type: #0550ae;
-  --tok-fn: #6639ba;
+  --tok-number: #8a3c00;
+  --tok-comment: #5b6386;
+  --tok-type: #1f3fae;
+  --tok-fn: #6a2fb0;
 }
 [hidden] {
   display: none !important;
@@ -1948,7 +1953,8 @@ table.t {
 .note-body blockquote {
   margin: 10px 0;
   padding: 2px 14px;
-  border-left: 3px solid var(--primary);
+  border: 1px solid var(--rule);
+  background: var(--hover);
   color: var(--text-2);
 }
 .tag {
@@ -1960,31 +1966,60 @@ table.t {
   cursor: pointer;
   border: 0;
 }
+/* Obsidian notes: a ruled list, one line per note, like the finding lists. */
+.note-list {
+  border-top: 1px solid var(--rule);
+  margin-bottom: var(--space-3);
+}
 .note-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  border: 1px solid transparent;
-  text-align: left;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
+  padding: 9px var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .note-card:hover {
   background: var(--hover);
 }
 .note-card[aria-selected="true"] {
-  background: var(--primary-soft);
-  color: var(--primary-ink);
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--primary);
 }
-.note-card .kind-ico {
-  width: 22px;
-  height: 22px;
-  background: transparent;
+.note-kind {
+  display: flex;
+  color: var(--text-3);
+}
+.note-card[aria-selected="true"] .note-kind {
+  color: var(--primary);
+}
+.note-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.note-tag {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.note-meta {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The reader column only exists while a note is open; until then the list has the room. */
+.workbench.notes-layout:not(.inspect) > .inspector-col {
+  display: none;
 }
 .result-row {
   display: flex;
@@ -2107,14 +2142,14 @@ dialog .dlg footer {
   position: relative;
   grid-template-columns: minmax(0, 1fr);
 }
-/* Graph only: no navigation, filters, note search or page heading, so the graph gets the room. */
-.graph-only .page-head,
+/* Graph page: title and title block stay, filters and note search leave so the graph gets the room. */
+.graph-only .page-head p,
 .workbench.graph-wide > .filters-col,
 .graph-wide .notes-only {
   display: none;
 }
 .graph-only .graph-gl {
-  height: max(560px, calc(100vh - 190px));
+  height: max(520px, calc(100vh - 280px));
 }
 .workbench.graph-wide > .inspector-col {
   display: none;
@@ -2930,9 +2965,6 @@ h2.source-title {
 .metric.unavailable {
   opacity: 0.85;
 }
-.card.note-list {
-  padding: 6px;
-}
 .card.explorer {
   max-height: calc(100vh - 150px);
   overflow: auto;
@@ -3135,8 +3167,7 @@ pre.md-code {
 .note-body .callout {
   --callout: var(--primary);
   margin: 12px 0;
-  border: 1px solid color-mix(in srgb, var(--callout) 35%, var(--border));
-  border-left: 4px solid var(--callout);
+  border: 1px solid color-mix(in srgb, var(--callout) 55%, var(--border));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--callout) 8%, var(--surface));
 }
@@ -3486,6 +3517,257 @@ pre.md-code {
    The dashboard is dense for a mouse. On a touch screen (tablet, touch laptop) the same
    controls grow to a 44px hit area; fine pointers keep the dense layout. Kept last so it
    wins over the component rules above. */
+/* ---------- drawing set: each page is a sheet, each decision a revision ---------- */
+body {
+  font-variant-numeric: tabular-nums;
+}
+/* The sheet ground: a faint measuring grid under the work, never under code. */
+.main {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.header,
+.sidebar {
+  background: var(--sidebar);
+  border-color: var(--rule);
+}
+.header {
+  border-bottom: 1px solid var(--rule);
+}
+.sidebar {
+  border-right: 1px solid var(--rule);
+}
+.brand {
+  letter-spacing: 0.01em;
+}
+.nav a {
+  color: var(--text-2);
+}
+.nav a:hover {
+  color: var(--text);
+}
+.nav a[aria-current="page"] {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+.nav-group,
+.nav-foot {
+  border-color: var(--rule);
+}
+.nav-group {
+  letter-spacing: 0.14em;
+}
+.status-pill {
+  border-radius: var(--radius);
+  background: transparent;
+  border-color: var(--rule);
+}
+
+/* Page head: the title, then the ruled title block (sheet, project, index, indexed). */
+.page {
+  padding: 22px 28px 40px;
+}
+.page-head {
+  margin-bottom: 18px;
+}
+.page-head h1 {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.sheet-block {
+  order: 3;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  margin: 2px 0 0;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+.sheet-cell {
+  padding: 4px 12px 5px;
+  border-right: 1px solid var(--rule);
+  min-width: 0;
+}
+.sheet-cell:last-child {
+  border-right: 0;
+}
+.sheet-cell.grow {
+  flex: 1 1 160px;
+}
+.sheet-block dt {
+  font-size: var(--fs-badge);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.sheet-block dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Surfaces are drawn, not floated: hairline rules, square corners, no shadow. */
+.card {
+  border-color: var(--rule);
+  border-radius: var(--radius);
+  box-shadow: none;
+  padding: 16px 18px;
+}
+.card > h2,
+.card > header h2,
+.card.fold > summary h2 {
+  font-size: var(--fs-meta);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.metric.plain {
+  padding: 12px 16px;
+}
+.metric.plain .v {
+  font-weight: 350;
+  letter-spacing: -0.01em;
+}
+.metric:hover {
+  border-color: var(--primary);
+}
+.tone-card-warning,
+.tone-card-danger {
+  background: var(--surface);
+  border-color: var(--rule);
+}
+.tone-card-warning {
+  box-shadow: inset 0 -2px 0 var(--warning);
+}
+.tone-card-danger {
+  box-shadow: inset 0 -2px 0 var(--danger);
+}
+.count-box,
+.badge,
+.chip,
+.tag {
+  border-radius: var(--radius-sm);
+}
+.count-box.warning {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 45%, transparent);
+}
+.count-box.danger {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.count-box.info {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 45%, transparent);
+}
+.btn {
+  border-color: var(--control-border);
+  background: transparent;
+}
+/* Review states read as stamps on the sheet, not as pills. */
+.state-btn,
+.pill,
+.bar,
+.bar > i {
+  border-radius: var(--radius-sm);
+}
+.btn.primary {
+  font-weight: 650;
+}
+.btn.ghost {
+  border-color: transparent;
+}
+.seg button[aria-pressed="true"] {
+  font-weight: 650;
+}
+
+/* A list row carries one copy action as an icon; its name is in the tooltip and aria-label. */
+.stack-row .copy-brief {
+  padding: 0;
+  min-width: 32px;
+  justify-content: center;
+}
+.stack-row .copy-brief .btn-label {
+  display: none;
+}
+
+/* Overview lead: the pending count owns the sheet, framed by a double rule like a drawing border. */
+.sheet-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin: 4px 4px 6px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  outline: 1px solid var(--rule);
+  outline-offset: 3px;
+}
+.lead-figure {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  max-width: none;
+}
+.lead-n {
+  font-size: 56px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.lead-l {
+  font-size: var(--fs-heading);
+  color: var(--text-2);
+}
+.lead-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lead-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  font-weight: 600;
+}
+.lead-split .ink-warning {
+  color: var(--warning);
+}
+.lead-split .ink-danger {
+  color: var(--danger);
+}
+.lead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 640px) {
+  .page {
+    padding: 16px 14px 32px;
+  }
+  .sheet-cell {
+    flex: 1 1 45%;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lead-n {
+    font-size: 44px;
+  }
+}
+
 @media (pointer: coarse) {
   .btn,
   .btn.sm,
@@ -3528,4 +3810,165 @@ pre.md-code {
   .gsearch input {
     font-size: 16px;
   }
+}
+
+/* ---------- Finding lists as a schedule: one ruled table, not a stack of boxes ---------- */
+.stack-list {
+  padding: 0;
+}
+.stack-bar {
+  margin-bottom: var(--space-3);
+  padding: 0 0 var(--space-3);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.stack-bar .pick {
+  flex: none;
+}
+.stack-bar .grow {
+  flex: 1 1 240px;
+}
+.list-head {
+  margin: 0 0 var(--space-2);
+  align-items: baseline;
+}
+/* The page-size pick sits beside the small list buttons, at their height. */
+.pick.sm {
+  min-height: 0;
+  font-size: var(--fs-small);
+}
+.pick.sm select {
+  padding-block: 3px;
+}
+.bar-actions {
+  display: flex;
+  margin-bottom: var(--space-2);
+}
+.bar-actions:empty {
+  display: none;
+}
+/* Above the filter bar the list actions are filled, so they read as buttons, not as filters. */
+.bar-actions .btn {
+  min-height: 34px;
+  background: var(--surface);
+}
+.bar-actions .btn.primary {
+  background: var(--primary);
+}
+.list-actions .btn[aria-busy="true"] {
+  cursor: progress;
+}
+.list-count {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.stack-rows {
+  gap: 0;
+  border-top: 1px solid var(--rule);
+}
+.stack-row {
+  grid-template-columns: minmax(0, 1fr) auto 32px;
+  gap: var(--space-3);
+  padding-right: var(--space-1);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.stack-row:hover {
+  background: var(--hover);
+}
+.stack-row.current {
+  border-color: var(--rule);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+.stack-open {
+  grid-template-columns: 4ch minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  min-height: 0;
+  padding: 10px var(--space-2);
+  border-radius: 0;
+}
+/* The rank: a plain tabular figure in the margin, like an item number on a drawing schedule. */
+.stack-no {
+  display: block;
+  height: auto;
+  background: none;
+  color: var(--text-3);
+  font-weight: 500;
+  font-size: var(--fs-small);
+  text-align: right;
+  align-self: start;
+  padding-top: 1px;
+}
+.group-names {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.group-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 500;
+}
+.group-separator {
+  color: var(--text-3);
+}
+.stack-where {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.stack-state {
+  border-left: 0;
+  padding-left: 0;
+}
+/* Unused code: name and place on one line. */
+.stack-row.one-line .stack-open {
+  grid-template-columns: 4ch minmax(0, 1fr) auto;
+}
+.stack-row.one-line .stack-no {
+  grid-row: auto;
+  align-self: baseline;
+}
+.stack-row.one-line .stack-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.stack-row.one-line .stack-where {
+  grid-column: auto;
+  font-family: var(--mono);
+}
+/* Pending is the default of the list, so it reads quiet; decided states keep their colour. */
+.stack-state .pill.warning {
+  background: none;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.stack-state .pill.warning > svg {
+  color: var(--warning);
+}
+@media (max-width: 640px) {
+  .stack-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .stack-row.one-line .stack-open {
+    grid-template-columns: 4ch minmax(0, 1fr);
+  }
+  .stack-row.one-line .stack-where {
+    grid-column: 2;
+  }
+  .stack-state {
+    padding: 0 0 var(--space-2) calc(4ch + var(--space-3) + var(--space-2));
+  }
+}
+/* Filter selects fill the filter column, like the checkbox groups above and below them. */
+.filters .fgroup .select {
+  width: 100%;
 }

@@ -330,7 +330,7 @@ test("copied duplicate lists group paths under readable numbers without internal
   });
   assert.equal(
     text,
-    "Duplicados — 2 of 2 rows (this page)\n" +
+    "Duplicados — 2 rows\n" +
       "Duplicado 1: alpha ≈ beta\n - src/same.cpp L1-3\n - src/same.cpp L5-7\n - other.cpp L9-11\n\n" +
       "Duplicado 2: delta ≈ epsilon\n - src/other.rs L12-24\n - 1 more fragments",
   );
@@ -343,6 +343,15 @@ test("copied duplicate lists group paths under readable numbers without internal
       columns: [(r) => r.id],
       idKey: "id",
     }),
-    "Symbols — 1 of 1 rows (this page)\n5\n\nids: 5",
+    "Symbols — 1 rows\n5\n\nids: 5",
+  );
+  assert.equal(
+    listText({
+      title: "Symbols",
+      total: 3,
+      rows: [{ id: 5 }],
+      columns: [(r) => r.id],
+    }),
+    "Symbols — 1 of 3 rows (this page)\n5",
   );
 });

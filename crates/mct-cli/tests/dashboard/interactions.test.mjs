@@ -508,22 +508,25 @@ test("reduced-motion graph layout yields work to animation frames instead of blo
   assert.equal(env.frames.size, 0);
 });
 
-test("Obsidian navigation reflects Graph after Backlinks even with cached facets", async () => {
-  const env = harness({ hash: "#/obsidian?view=backlinks", fetch: defaultApi });
-  const { render } = await env.load("page-notes.js");
-  const cleanup = await render({
-    root: env.root,
-    params: new URLSearchParams("view=backlinks"),
-  });
-  const core = await env.load("core.js");
-  core.patchQuery({ view: "grafo" });
-  await settle();
-  assert.equal(
-    env.root.querySelector('nav[aria-label="Navigation"] [aria-current="page"]')
-      ?.textContent,
-    "Graph",
-  );
-  cleanup();
+test("an older Backlinks or Related code view of the notes becomes a filter and sort", async () => {
+  for (const [old, moved] of [
+    [
+      "view=backlinks&folder=docs",
+      "#/obsidian?folder=docs&rel=with-backlinks&sort=backlinks&order=desc",
+    ],
+    ["view=codigo", "#/obsidian?rel=with-code"],
+    ["view=etiquetas", "#/obsidian"],
+  ]) {
+    const env = harness({ hash: `#/obsidian?${old}`, fetch: defaultApi });
+    const { render } = await env.load("page-notes.js");
+    const cleanup = await render({
+      root: env.root,
+      page: "obsidian",
+      params: new URLSearchParams(old),
+    });
+    assert.equal(cleanup, null);
+    assert.equal(env.location.hash, moved);
+  }
 });
 
 test("obsolete Obsidian note requests cannot replace the newly selected detail", async () => {
@@ -1146,19 +1149,18 @@ test("the dashboard shows the server's pending count, which includes findings th
       indexing: { state: "ready", lastIndexedAt: null },
     },
   });
-  const counts = [...env.root.querySelectorAll(".count-box")].map((el) =>
+  // The lead adds the server's per-type pending counts and links each type to its list.
+  assert.equal(env.root.querySelector(".lead-n").textContent.trim(), "6");
+  const split = [...env.root.querySelectorAll(".lead-split a")].map((el) =>
     el.textContent.trim(),
   );
-  assert.deepEqual(counts.slice(0, 2), ["4", "2"]);
-  const health = [...env.root.querySelectorAll("dt")].find(
-    (el) => el.textContent === "Pending reviews",
-  );
-  const pending = health ? health.nextElementSibling : null;
-  assert.ok(pending, "the health row is shown");
-  assert.equal(pending.textContent.trim(), "6");
-  assert.match(
-    pending.querySelector("a").getAttribute("href"),
-    /needs-reevaluation/,
+  assert.deepEqual(split, ["4 duplicate groups", "2 unused candidates"]);
+  // Each link opens its list with the default filter, which keeps re-evaluation findings.
+  assert.deepEqual(
+    [...env.root.querySelectorAll(".lead-split a")].map((el) =>
+      el.getAttribute("href"),
+    ),
+    ["#/duplicados", "#/codigo-muerto"],
   );
 });
 
@@ -1229,6 +1231,63 @@ test("copying the duplicate list uses grouped locations and omits internal revie
     /Duplicate 12: alpha ≈ beta\n - src\/same.cpp L1-3\n - src\/same.cpp L5-7/,
   );
   assert.doesNotMatch(copied[0], /keys:|duplicate-test| ↔ /);
+  env.cleanup();
+});
+
+test("a longer duplicate list copies this page or every row, read in pages of 200", async () => {
+  const copied = [];
+  const asked = [];
+  const rows = Array.from({ length: 30 }, (_, index) => ({
+    ...finding,
+    key: `duplicate-${index}`,
+    number: index + 1,
+  }));
+  const env = await findings((url) => {
+    if (!url.pathname.endsWith("/findings")) return defaultApi(url);
+    asked.push(url.searchParams.get("size"));
+    const size = Number(url.searchParams.get("size") || 25);
+    const page = Number(url.searchParams.get("page") || 0);
+    return {
+      ...list(rows.slice(page * size, (page + 1) * size)),
+      total: 30,
+      size,
+      page,
+    };
+  }, "");
+  env.context.navigator.clipboard.writeText = async (text) => copied.push(text);
+  const buttons = [...env.root.querySelectorAll(".list-actions button")];
+  assert.deepEqual(
+    buttons.map((button) => button.textContent),
+    ["Copy page (25)", "Copy all (30)", "Save .md"],
+  );
+  buttons[0].click();
+  await settle();
+  assert.match(copied[0], /25 of 30 rows \(this page\)/);
+  buttons[1].click();
+  await settle();
+  await settle();
+  assert.match(copied[1], /— 30 rows\n/);
+  assert.match(copied[1], /Duplicate 30: /);
+  assert.equal(asked.at(-1), "200");
+  assert.equal(buttons[1].disabled, false);
+  env.cleanup();
+});
+
+test("the page size picks 25, 50 or 100 rows and only shows when there is more than one page", async () => {
+  const sizes = [];
+  const env = await findings((url) => {
+    if (!url.pathname.endsWith("/findings")) return defaultApi(url);
+    sizes.push(url.searchParams.get("size"));
+    return { ...list([finding]), total: 80 };
+  }, "size=50");
+  const select = env.root.querySelector(".list-head .pick select");
+  assert.ok(select);
+  assert.deepEqual(
+    [...select.options].map((option) => option.value),
+    ["25", "50", "100"],
+  );
+  assert.equal(select.value, "50");
+  assert.equal(sizes[0], "50");
   env.cleanup();
 });
 
@@ -1444,6 +1503,72 @@ test("repeated member names have one readable label while every location stays a
   env.cleanup();
 });
 
+test("an older link to the graph view of the notes moves to the graph's own page", async () => {
+  const env = harness({
+    hash: "#/obsidian?view=grafo&folder=docs",
+    fetch: defaultApi,
+  });
+  const { render } = await env.load("page-notes.js");
+  const cleanup = await render({
+    root: env.root,
+    page: "obsidian",
+    params: new URLSearchParams("view=grafo&folder=docs"),
+  });
+  assert.equal(cleanup, null);
+  assert.equal(env.location.hash, "#/grafo?folder=docs");
+});
+
+test("the menu link to the notes drops a graph view remembered by an older version", async () => {
+  const env = harness({ hash: "#/panel", fetch: defaultApi });
+  env.context.localStorage.setItem(
+    "mct:filters",
+    JSON.stringify({
+      obsidian: "view=grafo&folder=docs",
+      duplicados: "q=parse",
+    }),
+  );
+  const { hrefTo } = await env.load("core.js");
+  assert.equal(hrefTo("obsidian"), "#/obsidian?folder=docs");
+  assert.equal(hrefTo("duplicados"), "#/duplicados?q=parse");
+});
+
+test("Show in graph on a note opens the graph page focused on it", async () => {
+  const note = {
+    path: "docs/a.md",
+    title: "A",
+    body: "# A",
+    tags: [],
+    frontmatter: {},
+    linksTo: [],
+    backlinkList: [],
+    codePath: null,
+    symbols: [],
+    duplicateKeys: [],
+    deadCodeKeys: [],
+  };
+  const fetch = (url) =>
+    url.pathname.endsWith("/note") ? note : defaultApi(url);
+  const env = harness({
+    hash: "#/obsidian?folder=docs&note=docs%2Fa.md",
+    fetch,
+  });
+  const { render } = await env.load("page-notes.js");
+  await render({
+    root: env.root,
+    page: "obsidian",
+    params: new URLSearchParams("folder=docs&note=docs%2Fa.md"),
+  });
+  const showInGraph = () =>
+    env.root.querySelector('.inspector a.btn[href^="#/grafo"]');
+  for (let tick = 0; tick < 50 && !showInGraph(); tick++)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  const link = showInGraph();
+  assert.equal(
+    link.getAttribute("href"),
+    "#/grafo?folder=docs&note=docs%2Fa.md&focus=docs%2Fa.md",
+  );
+});
+
 test("the Obsidian graph draws edges sent as positions in the node list", async () => {
   const nodes = ["a.md", "b.md", "c.md"].map((id) => ({
     id,
@@ -1465,11 +1590,12 @@ test("the Obsidian graph draws edges sent as positions in the node list", async 
           total: 3,
         }
       : defaultApi(url);
-  const env = harness({ hash: "#/obsidian?view=grafo", fetch });
+  const env = harness({ hash: "#/grafo", fetch });
   const { render } = await env.load("page-notes.js");
   const cleanup = await render({
     root: env.root,
-    params: new URLSearchParams("view=grafo"),
+    page: "grafo",
+    params: new URLSearchParams(),
   });
   await settle();
   await settle();

@@ -119,6 +119,16 @@ export async function api(path, params = {}, key = null) {
   }
 }
 
+/** Every row of a paged list, read in the server's largest pages (200), for copying or saving it whole. */
+export async function apiAll(path, params = {}) {
+  const items = [];
+  for (let page = 0; ; page += 1) {
+    const data = await api(path, { ...params, page, size: 200 });
+    items.push(...data.items);
+    if (items.length >= data.total || data.items.length === 0) return { total: data.total, items };
+  }
+}
+
 export const isAbort = (error) => error?.name === "AbortError";
 
 let csrf = "";
@@ -178,18 +188,22 @@ export async function saveSettings(patch) {
 }
 
 // ---------- routing: #/page?query ----------
-// The first group is the main navigation; `more` pages follow it under a divider.
+// The sidebar groups pages by job: the overview, then Review (findings to decide on), Explore
+// (browse the index) and Settings. Pages with `nav: false` keep their route but leave the sidebar:
+// Search opens from the header search and Ctrl K; Indexed code, Reviews and Statistics from links
+// where their data appears and from Ctrl K. The Obsidian graph has its own entry, next to the notes.
+export const NAV_GROUPS = ["review", "explore", "more"];
 export const PAGES = [
   { id: "panel", icon: "dashboard", label: "nav.panel" },
-  { id: "espacio", icon: "file", label: "nav.espacio" },
-  { id: "duplicados", icon: "copy", label: "nav.duplicados" },
-  { id: "codigo-muerto", icon: "unused", label: "nav.muerto" },
-  { id: "busqueda", icon: "search", label: "nav.busqueda" },
-  { id: "dependencias", icon: "graph", label: "nav.dependencias" },
-  { id: "obsidian", icon: "note", label: "nav.obsidian" },
-  { id: "codigo", icon: "code", label: "nav.codigo", group: "more" },
-  { id: "revisiones", icon: "check", label: "nav.revisiones", group: "more" },
-  { id: "estadisticas", icon: "chart", label: "nav.estadisticas", group: "more" },
+  { id: "duplicados", icon: "copy", label: "nav.duplicados", group: "review" },
+  { id: "codigo-muerto", icon: "unused", label: "nav.muerto", group: "review" },
+  { id: "espacio", icon: "file", label: "nav.espacio", group: "explore" },
+  { id: "obsidian", icon: "note", label: "nav.obsidian", group: "explore" },
+  { id: "grafo", icon: "constellation", label: "nav.grafo", group: "explore" },
+  { id: "busqueda", icon: "search", label: "nav.busqueda", nav: false },
+  { id: "codigo", icon: "code", label: "nav.codigo", group: "more", nav: false },
+  { id: "revisiones", icon: "check", label: "nav.revisiones", group: "more", nav: false },
+  { id: "estadisticas", icon: "chart", label: "nav.estadisticas", group: "more", nav: false },
   { id: "configuracion", icon: "gear", label: "nav.configuracion", group: "more" },
 ];
 export const isPage = (id) => PAGES.some((page) => page.id === id);
@@ -198,17 +212,20 @@ export const isPage = (id) => PAGES.some((page) => page.id === id);
 export const FINDING_PARAMS = ["key", "n", "view", "file", "left", "right", "context"];
 const FINDING_PAGES = ["duplicados", "codigo-muerto", "revisiones"];
 // An open finding is not remembered with the filters: the menu link opens the list again.
+// The graph left the notes for its own page, so an older `view=grafo` is dropped too:
+// kept, the notes link would open the graph.
 const remembered = (page, query) => {
-  if (!FINDING_PAGES.includes(page)) return query;
   const params = new URLSearchParams(query);
-  FINDING_PARAMS.forEach((key) => params.delete(key));
+  if (FINDING_PAGES.includes(page)) FINDING_PARAMS.forEach((key) => params.delete(key));
+  else if (page === "obsidian" && params.get("view") === "grafo") params.delete("view");
+  else return query;
   return params.toString();
 };
 /** Last query of each page, so filters and searches survive tab changes. */
 const memory = new Map(
   Object.entries(store.get("filters", {}))
     .map(([page, query]) => [page, remembered(page, query)])
-    .filter(([, query]) => query),
+    .filter(([page, query]) => isPage(page) && query),
 );
 export const parseHash = () => {
   const raw = location.hash.replace(/^#\/?/, "");

@@ -3,6 +3,7 @@ import {
   h,
   clear,
   api,
+  apiAll,
   cancelApi,
   isAbort,
   patchQuery,
@@ -33,6 +34,7 @@ import {
   noResults,
   loading,
   errorBox,
+  listActions,
   buildTree,
   treeView,
   drawerButton,
@@ -345,30 +347,25 @@ export async function render({ root, params: initial }) {
         h(
           "div",
           { class: "row justify-end m-0 mb-2" },
-          h(
-            "button",
-            {
-              class: "btn sm",
-              onclick: () =>
-                copy(
-                  listText({
-                    title: t("code.tableCaption"),
-                    total: data.total,
-                    columns: [
-                      (r) => r.id,
-                      (r) => r.name,
-                      (r) => r.kind,
-                      (r) => `${r.path}:${r.line}${r.endLine ? `-${r.endLine}` : ""}`,
-                    ],
-                    rows: data.items,
-                    idKey: "id",
-                  }),
-                  t("ai.listCopied"),
-                ),
-            },
-            icon("copy", 14),
-            t("ai.copyList"),
-          ),
+          listActions({
+            rows: data.items,
+            total: data.total,
+            text: (rows) =>
+              listText({
+                title: t("code.tableCaption"),
+                total: data.total,
+                columns: [
+                  (r) => r.id,
+                  (r) => r.name,
+                  (r) => r.kind,
+                  (r) => `${r.path}:${r.line}${r.endLine ? `-${r.endLine}` : ""}`,
+                ],
+                rows,
+                idKey: "id",
+              }),
+            fetchAll: () => apiAll("symbols", query),
+            filename: "code.md",
+          }),
         ),
       );
       results.append(
@@ -560,9 +557,9 @@ export async function render({ root, params: initial }) {
             ),
             h(
               "a",
-              { class: "btn sm", href: hrefTo("dependencias", { level: "file", focus: s.path }) },
+              { class: "btn sm", href: hrefTo("espacio", { file: s.path, tab: "refs" }) },
               icon("graph", 14),
-              t("code.viewDeps"),
+              t("ws.refs"),
             ),
           ),
           data.code

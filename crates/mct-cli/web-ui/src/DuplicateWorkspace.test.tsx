@@ -190,18 +190,18 @@ describe("duplicate workspace", () => {
     );
     expect(screen.queryByRole("region", { name: /^src\/c\.rs:/ })).toBeNull();
     const files = screen.getByRole("navigation", { name: "dup.fileListLabel" });
-    // A closed file reads as switched off, in words as well as in colour; an open one as lit.
+    // A closed file reads as switched off, in words as well as by fading; an open one reads plainly.
     const closed = within(files).getByRole("button", { name: /c\.rs/ });
     expect(closed).toHaveTextContent("rw.fileClosed");
     expect(closed).toHaveClass("opacity-60");
     const open = within(files).getByRole("button", { name: /b\.rs/ });
     expect(open).toHaveTextContent("rw.fileOpen");
-    expect(open).toHaveClass("bg-success-soft");
+    expect(open).not.toHaveClass("opacity-60");
     await user.click(closed);
     expect(column("src/c.rs")).toBeInTheDocument();
-    expect(within(files).getByRole("button", { name: /c\.rs/ })).toHaveClass(
-      "bg-success-soft",
-    );
+    expect(
+      within(files).getByRole("button", { name: /c\.rs/ }),
+    ).not.toHaveClass("opacity-60");
     expect(props.onSelectFile).toHaveBeenLastCalledWith(2);
   });
 
@@ -219,7 +219,7 @@ describe("duplicate workspace", () => {
     ]);
   });
 
-  test("each file shows its letter in the list and the column, and the review names the whole group by letter", () => {
+  test("each file shows its letter in the list and the column, and one shared state needs no per-file list", () => {
     show();
     const files = screen.getByRole("navigation", { name: "dup.fileListLabel" });
     expect(
@@ -233,12 +233,10 @@ describe("duplicate workspace", () => {
       }),
     ).toBeInTheDocument();
     const review = screen.getByRole("complementary", { name: "rw.review" });
-    expect(within(review).getByText("dup.decisionTarget")).toBeInTheDocument();
+    expect(within(review).queryByText("dup.decisionTarget")).toBeNull();
     expect(
-      within(review)
-        .getAllByRole("img")
-        .map((chip) => chip.textContent),
-    ).toEqual(["A", "B", "C"]);
+      within(review).getByText("dup.groupDecision(n=3)"),
+    ).toBeInTheDocument();
   });
 
   test("the last file in the comparison cannot be removed", async () => {
@@ -251,6 +249,34 @@ describe("duplicate workspace", () => {
       screen.getByRole("button", { name: "rw.hideFile(path=src/b.rs)" }),
     );
     expect(screen.queryByRole("button", { name: /^rw\.hideFile/ })).toBeNull();
+  });
+
+  test("Show all and Close the others are off when they would change nothing", async () => {
+    const user = userEvent.setup();
+    show(duplicate(), 1);
+    const files = screen.getByRole("group", { name: "rw.fileActions" });
+    const showAll = within(files).getByRole("button", { name: "rw.showAll" });
+    const closeOthers = within(files).getByRole("button", {
+      name: "rw.closeOthers",
+    });
+    expect(files).toHaveTextContent("rw.openCount(n=3,total=3)");
+    expect(showAll).toBeDisabled();
+    expect(closeOthers).toBeEnabled();
+
+    await user.click(closeOthers);
+    expect(
+      screen.getAllByRole("region", { name: /^src\/.*:\d+–\d+$/ }),
+    ).toHaveLength(1);
+    expect(column("src/b.rs")).toBeInTheDocument();
+    expect(files).toHaveTextContent("rw.openCount(n=1,total=3)");
+    expect(closeOthers).toBeDisabled();
+    expect(showAll).toBeEnabled();
+
+    await user.click(showAll);
+    expect(
+      screen.getAllByRole("region", { name: /^src\/.*:\d+–\d+$/ }),
+    ).toHaveLength(3);
+    expect(showAll).toBeDisabled();
   });
 
   test("the columns share one horizontally scrollable region", () => {
@@ -336,18 +362,14 @@ describe("duplicate workspace", () => {
     const saved = { ...member("m2", "dismissed"), history: [] };
     const save = vi.fn(async () => saved);
     const props = show(item, 0, { ...pending(), save });
-    const scope = screen.getByRole("radiogroup", { name: "dup.reviewScope" });
-    expect(
-      within(scope).getByRole("radio", { name: "dup.reviewAll" }),
-    ).toHaveAttribute("aria-checked", "true");
+    const scope = screen.getByRole("combobox", { name: "dup.reviewScope" });
+    expect(scope).toHaveValue("");
     const review = screen.getByRole("complementary", { name: "rw.review" });
     expect(within(review).getAllByRole("listitem")[1]).toHaveTextContent(
       "state:confirmed",
     );
 
-    await user.click(
-      within(scope).getByRole("radio", { name: "dup.reviewFile(letter=C)" }),
-    );
+    await user.selectOptions(scope, "2");
     expect(
       within(review).getByText("dup.memberDecision(letter=C)"),
     ).toBeInTheDocument();
