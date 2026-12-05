@@ -1,0 +1,9 @@
+{
+  "name": "mct-gsap-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "gsap": "3.12.5"
+  },
+  "type": "module"
+}
