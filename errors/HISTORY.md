@@ -343,3 +343,5 @@ The stdio server built from `8054f015` exited before initialization with `table 
 2026-12-02 ERR-014 (RESOLVED caller error, `feat/obsidian-mirror-layout`): `mct-cli call --tool find_references` with `name` returned ``missing field `symbol` ``. Retrying with `symbol` succeeded. No server change.
 
 2026-12-02 MCP connection drop (cause not established, same class as the 2026-11-30 observation; no new ID): during work on `feat/dashboard-deep-notes`, the client reported that `mini-consumes-tokens` disconnected and its tools left the session, with no diagnostic text. `scripts/unix/mcp-smoke.sh` in the primary checkout right after: `server ok — 23 tool(s)` (`~/.cargo/bin/mct-mcp-server`). Exploration continued with the branch-built `mct-cli call`. Next: reconnect with `/mcp`; record the client's error text if it recurs.
+
+2026-12-05 ERR-014 (RESOLVED caller error, `audit/library-indexing`, base `e4d5b13c`): `get_dependency_graph` was called with `path` rather than `module`, yielding ``invalid args for `get_dependency_graph`: missing field `module` ``. The schema-guided retry returned the Angular example's HTML and CSS edges. No server change.

@@ -1,0 +1,185 @@
+# Library indexing progress
+
+Each example is application-owned source with a fixed external dependency version. Index it with `mct-cli --root examples/library-indexing/<library> init`; dependencies are not needed for indexing. The per-library observations below were made before later hierarchy expansions, so file counts describe the initial checks rather than the current project sizes.
+
+## React 19.0.0
+
+- `Counter` renders `CounterLabel` across files; `find_references CounterLabel` reports the `renders` relation resolved to the function.
+- Both files parse, the React dependency is detected, and the index reports no parse issues.
+- The named import is ambiguous between the same-named module and function; this observation needs separate resolution analysis.
+- JSX props and event semantics are not modeled by the existing framework coverage.
+
+## Angular 19.0.0
+
+- Three source files parse and the Angular dependency is detected.
+- `get_dependency_graph` resolves the component's `templateUrl` and `styleUrl` to the HTML and CSS files.
+- Inline templates, selectors, template event bindings and dependency injection are outside this example's verified scope.
+
+## Vue 3.5.13
+
+- Both single-file components parse; the template's `CounterLabel` render resolves across files.
+- The `@click` template expression references the script's `increment` function.
+- Props, emitted events and globally registered components remain outside the modeled scope.
+
+## jQuery 3.7.1
+
+- The plugin assignment defines `jQuery.fn.markSelected` and the call in the application reaches it as an ambiguous receiver candidate, matching the documented scope.
+- Both files parse; computed plugin names and selector resolution were not checked.
+
+## Lodash 4.17.21
+
+- `_.map` is external even when the project defines a different `map` function.
+- The file parses; mixins and chained wrappers were not checked.
+
+## Underscore 1.13.7
+
+- `_.map` is external even when the project defines a different `map` function.
+- The file parses; mixins and chained wrappers were not checked.
+
+## GSAP 3.12.5
+
+- `gsap.to` is external even when the project defines a different `to` function.
+- The file parses; timeline values and plugin objects were not checked.
+
+## Modernizr 3.13.1
+
+- An unbound `Modernizr.addTest` global is external even when the project defines a different `addTest` function.
+- The file parses; generated feature classes were not checked.
+
+## Astro 5.1.0
+
+- Both `.astro` files parse; the page's render of `Greeting` resolves to the component file.
+- Template expressions, styling and content collections are outside the verified scope.
+
+## Next.js 15.0.0
+
+- The App Router page parses and `find_dead_code` annotates its default export as a possible Next.js entry point.
+- Routing graphs, dynamic segments and layouts are outside this example's verified scope.
+
+## cffi 1.17.1
+
+- The decorated callback parses and is annotated as a possible `def_extern` entry point in `find_dead_code`.
+- C declarations and C-side names are not modeled.
+
+## boto3 1.35.0
+
+- The example parses and `find_calls build_client` records `client`: `app.py,4,18,python,build_client,calls,client,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## packaging 24.2
+
+- The example parses and `find_calls parse_version` records `Version`: `app.py,4,12,python,parse_version,calls,Version,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## typing-extensions 4.12.2
+
+- The example parses and `find_calls make_item` records `Item`: `app.py,7,12,python,make_item,calls,Item,1,resolved,declared,1,L3`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## certifi 2024.8.30
+
+- The example parses and `find_calls ca_bundle` records `where`: `app.py,4,20,python,ca_bundle,calls,where,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## idna 3.10
+
+- The example parses and `find_calls encode_host` records `encode`: `app.py,4,17,python,encode_host,calls,encode,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## urllib3 2.2.3
+
+- The example parses and `find_calls make_pool` records `PoolManager`: `app.py,4,20,python,make_pool,calls,PoolManager,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## charset-normalizer 3.4.0
+
+- The example parses and `find_calls detect` records `from_bytes`: `app.py,4,12,python,detect,calls,from_bytes,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## requests 2.32.3
+
+- The example parses and `find_calls create_session` records `Session`: `app.py,4,21,python,create_session,calls,Session,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## cryptography 44.0.0
+
+- The example parses and `find_calls cipher` records `Fernet`: `app.py,4,12,python,cipher,calls,Fernet,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## PySide6 6.8.1
+
+- The example parses and `find_calls create_app` records `QApplication`: `app.py,4,12,python,create_app,calls,QApplication,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## customtkinter 5.2.2
+
+- The example parses and `find_calls create_window` records `CTk`: `app.py,4,16,python,create_window,calls,CTk,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## kivy 2.3.0
+
+- The example parses and `find_calls create_button` records `Button`: `app.py,4,12,python,create_button,calls,Button,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## pygame 2.6.1
+
+- The example parses and `find_calls start` records `init`: `app.py,4,19,python,start,calls,init,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## dearpygui 2.0.0
+
+- The example parses and `find_calls create_interface` records `add_button`: `app.py,4,16,python,create_interface,calls,add_button,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## Flask 3.1.0
+
+- The example parses and `find_calls create_app` records `Flask`: `app.py,4,11,python,create_app,calls,Flask,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## Django 5.1.4
+
+- The example parses and `find_calls routes` records `path`: `app.py,7,13,python,routes,calls,path,1,unresolved,,0,`.
+- This is a focused application-source check; it does not establish full framework coverage.
+
+## Project hierarchy expansion
+
+- React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
+- Vue: added Vite entry, app, components, views, router, store, service and assets. `ProductCard` rendering resolves across files.
+- Angular: bootstrapping, root and products components, template, stylesheet, service and model.
+- Astro: pages, layout, components, service, styles and public asset.
+- Next.js: App Router layout, page and API route, component, data module and public asset.
+- jQuery: HTML entry, plugin, application module, product service, data, rendering and styles.
+- Lodash: HTML entry, application module, product service, data, rendering and styles.
+- Underscore: HTML entry, application module, product service, data, rendering and styles.
+- GSAP: HTML entry, animation module, product service, data, rendering and styles.
+- Modernizr: HTML entry, feature module, product service, data, rendering and styles.
+- Django: management entry, project settings and routes, ASGI/WSGI, products app, model, view, admin, routes, tests, migrations, templates and static assets.
+- Flask: application factory, WSGI entry, blueprint, product model and service, templates, static assets and tests.
+- cffi: callback module, interop declarations, configuration, entry and configuration test.
+- boto3: storage package, settings, service, entry and configuration test.
+- packaging: versions package, settings, service, entry and configuration test.
+- typing-extensions: catalog package, settings, service, entry and configuration test.
+- certifi: certificates package, settings, service, entry and configuration test.
+- idna: domains package, settings, service, entry and configuration test.
+- urllib3: transport package, settings, service, entry and configuration test.
+- charset-normalizer: encoding package, settings, service, entry and configuration test.
+- requests: HTTP client package, settings, service, entry and configuration test.
+- cryptography: security package, settings, service, entry and configuration test.
+- PySide6: desktop settings, service, entry, counter window, signal/slot connection and test.
+- CustomTkinter: desktop settings, service, entry, counter window, callback and test.
+- Kivy: mobile settings, service, entry, counter screen, event binding and test.
+- Pygame: game settings, service, entry, scene and test.
+- Dear PyGui: interface settings, service, entry, layout and test.
+
+Each expanded example was reindexed and checked for one library-specific query plus an import edge between its project files. These are indexing fixtures; they do not prove that the applications run with installed dependencies or that every library relationship is captured.
+
+## Per-project indexing tests
+
+Each of the 10 JavaScript/TypeScript examples and 17 Python examples now has its own runnable integration test with library-specific query and import expectations. All 27 passed against the locally built MCT CLI. These tests cover representative indexing behavior, not the full runtime behavior of the libraries.
+
+## Final verification
+
+- All 27 examples passed `check.py` after expansion. Each local indexing test also passed.
+- The 10 JavaScript/TypeScript examples passed 25 Node tests, including their indexing tests. Lodash and Underscore were installed for their runtime tests.
+- All 17 Python example unittest discovery suites passed with Python 3.11; Django also passed three tests using its own test runner.
+- GUI rendering, browser rendering and complete framework builds were not exercised. Network operations in application tests use mocks.
