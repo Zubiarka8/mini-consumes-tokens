@@ -1,0 +1,11 @@
+{
+  "name": "mct-angular-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@angular/core": "19.0.0",
+    "@angular/platform-browser": "19.0.0",
+    "@angular/forms": "19.0.0"
+  },
+  "type": "module"
+}
