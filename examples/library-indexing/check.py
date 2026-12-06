@@ -69,6 +69,7 @@ CASES = {
     "pug-advanced": ("find_references", {"symbol": "money"}, ",filters,references,money,1,resolved,declared,"),
     "kivy-advanced": ("find_references", {"symbol": "_tick"}, ",on_running,references,_tick,1,resolved,declared,"),
     "customtkinter-advanced": ("find_references", {"symbol": "_on_tool"}, ",__init__,references,_on_tool,1,resolved,declared,"),
+    "dearpygui-advanced": ("find_references", {"symbol": "on_clear"}, ",build_window,references,on_clear,1,resolved,declared,"),
 }
 
 
@@ -121,6 +122,7 @@ HIERARCHIES = {
     "pug-advanced": ("src/build/site.js", "src/build/compile.js"),
     "kivy-advanced": ("stopwatch/app.py", "stopwatch/screens.py"),
     "customtkinter-advanced": ("notes/app.py", "notes/widgets.py"),
+    "dearpygui-advanced": ("monitor/app.py", "monitor/callbacks.py"),
 }
 
 
