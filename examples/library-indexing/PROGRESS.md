@@ -498,6 +498,15 @@ Sources: Boto3 1.35.0 guides for [sessions](https://boto3.amazonaws.com/v1/docum
 - Limitation: `Config=MULTIPART`, a same-module constant, records no reference.
 - No dead-code candidates under `archive/`.
 
+### urllib3 2.2.3 (advanced)
+
+Sources: urllib3 2.2.3 [user guide](https://urllib3.readthedocs.io/en/2.2.3/user-guide.html) and API reference for [`Retry`](https://urllib3.readthedocs.io/en/2.2.3/reference/urllib3.util.html#urllib3.util.Retry) and [`PoolManager`](https://urllib3.readthedocs.io/en/2.2.3/reference/urllib3.poolmanager.html). Version from PyPI (`urllib3` 2.2.3), 2026-12-06.
+
+- `all_items` calls `_get_json`, `items_of` and `next_cursor` (resolved); `default_retries` builds the project's `LoggingRetry`; the imported `TIMEOUT` is a resolved `references` row.
+- Negative cases: `PoolManager`, `make_headers`, `request`, `json`, `stream`, `release_conn`, `MaxRetryError` are unresolved; `Retry` is an unresolved base.
+- `super().increment(...)` in the `Retry` subclass is not pinned: it depends on the `super()` receiver rule.
+- No dead-code candidates under `feeds/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
