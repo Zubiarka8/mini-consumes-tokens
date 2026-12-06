@@ -1,0 +1,13 @@
+---
+import { listReviews } from '../lib/reviews.ts';
+
+interface Props {
+  productId: string;
+}
+
+const reviews = listReviews(Astro.props.productId);
+---
+
+<ul>
+  {reviews.map((review) => <li>{review.author}: {review.rating}/5</li>)}
+</ul>
