@@ -21,7 +21,7 @@ these guides do not replace them.
 Keep focused parser tests close to the code they exercise. Multi-file project
 fixtures and integration tests belong under the language crate's `tests/`;
 preserve existing corpus, snapshot and fixture paths during organizational
-refactors. A new general-language project can go under `tests/projects/`; a
-library-specific project can go under `tests/libraries/<library>/projects/`.
+refactors. A general-language project can go directly under `tests/<project>/`;
+a library-specific project can go under `tests/libraries/<library>/<project>/`.
 Those directories hold test inputs; Cargo discovers Rust integration tests only
 when they are connected through an appropriate test target or module.

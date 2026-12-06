@@ -2,7 +2,7 @@
 
 This document describes a reusable test project for MCT. Implement the same
 online-store scenario in different languages to exercise indexing on a
-multi-file application. The existing [Python project](../../../../crates/mct-lang-python/tests/projects/store-indexing-project/README.md)
+multi-file application. The existing [Python project](../../../../crates/mct-lang-python/tests/store/README.md)
 is a concrete example; this blueprint does not claim that other language
 implementations exist or have equivalent coverage.
 
@@ -47,7 +47,7 @@ store project/
 
 This is a logical map, not a mandatory filesystem layout. A language may use
 packages, modules or project files differently. Keep the executable project
-under the language crate's `tests/projects/`; document its actual tree locally.
+under the language crate's `tests/`; document its actual tree locally.
 
 ## Responsibilities and representative elements
 
