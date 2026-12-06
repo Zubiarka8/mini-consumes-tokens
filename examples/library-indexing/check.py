@@ -48,6 +48,7 @@ CASES = {
     "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
     "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
     "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),
+    "django-advanced": ("find_references", {"symbol": "published"}, ",get_queryset,calls,published,1,resolved,name,"),
 }
 
 
@@ -79,6 +80,7 @@ HIERARCHIES = {
     "express-advanced": ("src/app.js", "src/domain/products/service.js"),
     "fastify-advanced": ("src/plugins/repository.ts", "src/domain/product-repository.ts"),
     "flask-advanced": ("shop/catalog.py", "shop/auth.py"),
+    "django-advanced": ("catalog/models.py", "catalog/pricing.py"),
 }
 
 
