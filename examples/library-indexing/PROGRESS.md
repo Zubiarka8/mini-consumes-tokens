@@ -459,6 +459,16 @@ Sources: Pug [API reference](https://pugjs.org/api/reference.html) and language 
 - Limitation: `import { filters } from './filters.js'` is `ambiguous` between the module `filters` and the exported const; filters and mixins used in `.pug` are not linked.
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### Kivy 2.3.0 (advanced)
+
+Sources: Kivy 2.3 docs for [events and properties](https://kivy.org/doc/stable/guide/events.html), [the KV language](https://kivy.org/doc/stable/guide/lang.html), [`Clock`](https://kivy.org/doc/stable/api-kivy.clock.html) and [`ScreenManager`](https://kivy.org/doc/stable/api-kivy.uix.screenmanager.html). Version from PyPI (`kivy` 2.3.0), 2026-12-06.
+
+- `build` creates `Stopwatch`, `TimerScreen` and `HistoryScreen` across modules (resolved); handlers reach `format_seconds` and `LapLog.record`.
+- `Clock.schedule_interval(self._tick, ...)` and `bind(elapsed=self._show, on_lap=self._record)` are resolved `references` rows.
+- Negative cases: `schedule_interval`, `dispatch`, `bind`, `add_widget` are unresolved; `EventDispatcher`, `Screen`, `App` are unresolved bases.
+- Limitations: `dispatch("on_lap")`, the `on_running` property handler and KV-string calls (`root.stopwatch.toggle()`) are not linked.
+- No dead-code candidates under `stopwatch/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
