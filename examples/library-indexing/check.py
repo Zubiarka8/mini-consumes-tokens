@@ -60,6 +60,7 @@ CASES = {
     "pygame-advanced": ("find_references", {"symbol": "score_for"}, ",update,calls,score_for,1,resolved,declared,"),
     "requests-advanced": ("find_references", {"symbol": "parse_issue"}, ",issues,calls,parse_issue,1,resolved,declared,"),
     "lodash-advanced": ("find_references", {"symbol": "percentOf"}, ",main,calls,percentOf,1,external,"),
+    "jquery-advanced": ("find_references", {"symbol": "stepper"}, ",main,calls,stepper,1,ambiguous,receiver,"),
 }
 
 
@@ -103,6 +104,7 @@ HIERARCHIES = {
     "pygame-advanced": ("dodger/scenes.py", "dodger/scoring.py"),
     "requests-advanced": ("ghclient/client.py", "ghclient/models.py"),
     "lodash-advanced": ("src/main.js", "src/pipeline/orders.js"),
+    "jquery-advanced": ("src/ui/cart.js", "src/services/cart-api.js"),
 }
 
 
