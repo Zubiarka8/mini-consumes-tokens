@@ -74,6 +74,7 @@ CASES = {
     "urllib3-advanced": ("find_references", {"symbol": "TIMEOUT"}, ",__init__,references,TIMEOUT,1,resolved,declared,"),
     "cryptography-advanced": ("find_references", {"symbol": "keyring"}, ",__init__,calls,keyring,1,resolved,declared,"),
     "cffi-advanced": ("find_references", {"symbol": "descending"}, ",compare_ints_desc,calls,descending,1,resolved,declared,"),
+    "packaging-advanced": ("find_references", {"symbol": "pins_from_wheels"}, ",check,calls,pins_from_wheels,1,resolved,declared,"),
 }
 
 
@@ -131,6 +132,7 @@ HIERARCHIES = {
     "urllib3-advanced": ("feeds/client.py", "feeds/policy.py"),
     "cryptography-advanced": ("vault/store.py", "vault/keys.py"),
     "cffi-advanced": ("native/sorter.py", "native/compare.py"),
+    "packaging-advanced": ("lockcheck/check.py", "lockcheck/pins.py"),
 }
 
 
