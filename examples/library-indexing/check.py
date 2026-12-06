@@ -68,6 +68,7 @@ CASES = {
     "ejs-advanced": ("find_references", {"symbol": "escapeCsv"}, ",render,references,escapeCsv,1,resolved,declared,"),
     "pug-advanced": ("find_references", {"symbol": "money"}, ",filters,references,money,1,resolved,declared,"),
     "kivy-advanced": ("find_references", {"symbol": "_tick"}, ",on_running,references,_tick,1,resolved,declared,"),
+    "customtkinter-advanced": ("find_references", {"symbol": "_on_tool"}, ",__init__,references,_on_tool,1,resolved,declared,"),
 }
 
 
@@ -119,6 +120,7 @@ HIERARCHIES = {
     "ejs-advanced": ("src/routes/orders.js", "src/mail/render.js"),
     "pug-advanced": ("src/build/site.js", "src/build/compile.js"),
     "kivy-advanced": ("stopwatch/app.py", "stopwatch/screens.py"),
+    "customtkinter-advanced": ("notes/app.py", "notes/widgets.py"),
 }
 
 
