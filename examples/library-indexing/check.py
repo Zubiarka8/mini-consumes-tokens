@@ -62,6 +62,7 @@ CASES = {
     "lodash-advanced": ("find_references", {"symbol": "percentOf"}, ",main,calls,percentOf,1,external,"),
     "jquery-advanced": ("find_references", {"symbol": "stepper"}, ",main,calls,stepper,1,ambiguous,receiver,"),
     "gsap-advanced": ("find_references", {"symbol": "markDone"}, ",heroTimeline,references,markDone,1,resolved,declared,"),
+    "underscore-advanced": ("find_references", {"symbol": "discounted"}, ",shelf,references,discounted,1,resolved,declared,"),
 }
 
 
@@ -107,6 +108,7 @@ HIERARCHIES = {
     "lodash-advanced": ("src/main.js", "src/pipeline/orders.js"),
     "jquery-advanced": ("src/ui/cart.js", "src/services/cart-api.js"),
     "gsap-advanced": ("src/ui/page.js", "src/animations/hero.js"),
+    "underscore-advanced": ("src/main.js", "src/catalog/shelf.js"),
 }
 
 
