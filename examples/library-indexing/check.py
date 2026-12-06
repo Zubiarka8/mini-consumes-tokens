@@ -38,6 +38,20 @@ CASES = {
     "dearpygui": ("find_calls", {"function": "create_interface"}, ",calls,add_button,"),
     "flask": ("find_calls", {"function": "create_app"}, ",calls,Flask,"),
     "django": ("find_calls", {"function": "routes"}, ",calls,path,"),
+    "express": ("find_calls", {"function": "createApp"}, ",calls,express,1,unresolved,"),
+    "fastify": ("find_calls", {"function": "buildApp"}, ",calls,Fastify,1,unresolved,"),
+    "svelte": ("find_calls", {"function": "load"}, ",calls,listProducts,1,resolved,"),
+    "nuxt": ("find_references", {"symbol": "listProducts"}, "products.get,calls,listProducts,1,resolved,name,"),
+    "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
+    "ejs": ("find_references", {"symbol": "render"}, ",products,calls,render,1,unresolved,"),
+    "pug": ("find_references", {"symbol": "compileFile"}, ",receipt,calls,compileFile,1,unresolved,"),
+    "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
+    "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
+    "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),
+    "django-advanced": ("find_references", {"symbol": "published"}, ",get_queryset,calls,published,1,resolved,name,"),
+    "react-advanced": ("find_references", {"symbol": "CartProvider"}, ",main,renders,CartProvider,1,resolved,name,"),
+    "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
+    "vue-advanced": ("find_references", {"symbol": "QuantityInput"}, ",ProductView,renders,QuantityInput,1,resolved,name,"),
 }
 
 
@@ -59,6 +73,20 @@ HIERARCHIES = {
         "kivy": "mobile", "pygame": "game", "dearpygui": "interface",
     }.items()},
     "cffi": ("main.py", "interop/declarations.py"),
+    "express": ("src/app.js", "src/routes/products.js"),
+    "fastify": ("src/app.js", "src/plugins/catalog.js"),
+    "svelte": ("src/routes/+page.server.js", "src/lib/server/products.js"),
+    "nuxt": ("tests/catalog.test.mjs", "server/utils/catalog.ts"),
+    "handlebars": ("src/render.js", "src/helpers.js"),
+    "ejs": ("src/routes/products.js", "src/services/catalog.js"),
+    "pug": ("src/routes/orders.js", "src/mail/receipt.js"),
+    "express-advanced": ("src/app.js", "src/domain/products/service.js"),
+    "fastify-advanced": ("src/plugins/repository.ts", "src/domain/product-repository.ts"),
+    "flask-advanced": ("shop/catalog.py", "shop/auth.py"),
+    "django-advanced": ("catalog/models.py", "catalog/pricing.py"),
+    "react-advanced": ("src/components/Header.tsx", "src/state/cart-context.tsx"),
+    "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
+    "vue-advanced": ("src/views/ProductView.vue", "src/state/cart.ts"),
 }
 
 

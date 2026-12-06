@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - JavaScript/TypeScript: `export default name` and `export { name }` name a binding of the file, never a member, so they resolve to the file's own declaration. Before, a field of the same name in another file's interface (for example the `products` field of a `declare module 'fastify'` augmentation, next to `export default products` in a route plugin) made the row `ambiguous`. `export default ns.name` still sees members.
 
+- JavaScript/TypeScript: a relative spec with a dotted stem and a `.js`/`.mjs`/`.cjs` extension, such as a Svelte 5 rune module (`./cart.svelte.js`), names that file's module. `export { addToCart } from './cart.svelte.js'` now gives a dependency-graph edge; before, only an import with a binding did. A dotted spec without a script extension (`./Card.svelte`, `./data.json`) is still an asset.
+
 - Python: a method of the enclosing class used as a value through `self`, such as a GUI callback (`clicked.connect(self.on_save)`, `command=self.on_go`, `bind(on_press=self.pressed)`), records a `references` relation qualified by the class, the evidence a call `self.on_save()` gets. An inherited method, a plain field and another object's attribute still record nothing.
 
 - Python: a caught exception type is a use of it. `except E:`, `except (A, B) as e:`, `except* E:` and `except A, B:` record a `references` relation from the enclosing function, so an exception class that is only caught is no longer a `find_dead_code` candidate.

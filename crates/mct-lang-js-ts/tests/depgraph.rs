@@ -262,6 +262,30 @@ fn evidence_is_set_only_where_the_source_proves_it() {
     assert!(!parsed.relations.iter().any(|r| r.to_name == "data"));
 }
 
+/// A Svelte 5 rune module (`cart.svelte.js`) has a dotted stem. A spec that
+/// names it with its `.js` extension is a module, so a re-export, which has
+/// no imported binding to resolve, still links the two files. A dotted spec
+/// with no script extension (`./Card.svelte`) stays an asset.
+#[test]
+fn a_spec_with_a_dotted_stem_and_a_script_extension_names_a_module() {
+    let (root, index, _registry) = index_files(
+        "dotted-stem",
+        &[
+            ("lib/cart.svelte.js", "export function addToCart() {}\n"),
+            (
+                "lib/index.js",
+                "export { addToCart } from './cart.svelte.js';\nimport Card from './Card.svelte';\n",
+            ),
+        ],
+    );
+    assert_eq!(
+        import_target(&index, "cart.svelte", "lib/index.js").as_deref(),
+        Some("lib/cart.svelte.js")
+    );
+    assert_eq!(import_target(&index, "Card", "lib/index.js"), None);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// Issue #563 (Node): a `#…` specifier resolves through the nearest
 /// `package.json` `imports` map. A wildcard key, an exact key and a
 /// condition object all count. A `.js` target also finds its `.ts` source.

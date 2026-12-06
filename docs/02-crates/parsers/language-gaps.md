@@ -287,7 +287,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### JavaScript / TypeScript
 - Module-level `const` values are `Constant`s and `let`/`var` values `Variable`s; a `const` bound to an arrow function or function expression is a `Function`.
-- Imports: bare specifiers (`lodash`) and path aliases (`@/x`) record nothing. An extensionless `./dir` that resolves to `dir/index.ts` does not resolve. `.json` and asset imports are skipped.
+- Imports: bare specifiers (`lodash`) and path aliases (`@/x`) record nothing. An extensionless `./dir` that resolves to `dir/index.ts` does not resolve. `.json` and asset imports are skipped; a dotted stem with a script extension (`./cart.svelte.js`) is a module, not an asset.
 - JSX has no dedicated render relation and no framework-specific resolution (issue #51). Vue `.vue` SFCs: only `<script>` blocks, template component tags and the script names template expressions read are indexed; `<style>`, `src=` blocks, props and events are not (issue #51).
 - A token source exists (`build_token_sources`).
 

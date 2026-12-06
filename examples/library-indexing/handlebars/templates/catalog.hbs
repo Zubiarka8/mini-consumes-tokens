@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><title>{{title}}</title></head>
+  <body>
+    <h1>{{title}}</h1>
+    <p>{{products.length}} {{pluralize products.length "product" "products"}}</p>
+    <ul>
+      {{#each products}}
+        <li>{{> productCard}}</li>
+      {{else}}
+        <li>No products.</li>
+      {{/each}}
+    </ul>
+  </body>
+</html>

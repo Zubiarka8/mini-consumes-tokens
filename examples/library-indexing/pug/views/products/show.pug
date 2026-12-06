@@ -1,0 +1,6 @@
+extends ../layouts/base.pug
+include ../mixins/product.pug
+
+block content
+  +productCard(product)
+  a(href='/products') Back to products
