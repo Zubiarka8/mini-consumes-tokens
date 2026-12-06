@@ -162,6 +162,16 @@ Sources: [routes](https://fastify.dev/docs/latest/Reference/Routes/) (shorthand 
 - Imported values passed to Fastify add nothing beyond their import rows: handlers in `fastify.get`, `fastify.post` and `route({ handler })`, hooks in `addHook`, and schemas in `schema`. No route path, method, prefix or hook name is stored.
 - A decorator is not modeled: `this.catalog.find(…)` in a handler is an unresolved `find` call, not linked to `createCatalog`'s `find`.
 
+## Svelte 5.60.2 / SvelteKit 3.5.0
+
+Sources: [routing](https://svelte.dev/docs/kit/routing) (`+page.svelte`, `+page.server.js`, `+server.js`, `[id]` parameters), [loading data](https://svelte.dev/docs/kit/load) (server `load`, `error()`), [`$state`](https://svelte.dev/docs/svelte/$state) and [`.svelte.js` files](https://svelte.dev/docs/svelte/svelte-js-files) (runes outside components), and Node's [subpath imports](https://nodejs.org/api/packages.html#subpath-imports) for `#lib`. Versions from the npm registry, 2026-12-06 (`@sveltejs/vite-plugin-svelte` 7.3.3, `@sveltejs/adapter-auto` 9.0.0, `vite` 8.4.1).
+
+- The nine `.js` files and `app.html` parse; the five `.svelte` files are only catalogued (`find_files` category `other`, `unknown: unregistered extension .svelte`), so their imports, `$props`, `$derived` and markup add nothing.
+- `#lib/server/products.js` resolves through the `package.json` `imports` map: `load` calls `listProducts` `resolved,declared`, with a graph edge. SvelteKit's `$lib/…` alias lives in generated config; a scratch probe linked it only by unique name (`ambiguous` and no edge once another file declares the same function).
+- Route exports are not entry points: both `load` functions and `GET` are `find_dead_code` candidates without a `possible entry point` note. `error()` and `json()` from `@sveltejs/kit` are unresolved calls.
+- `$state({…})` in `cart.svelte.js` is an unresolved call from the module. The `src/lib/index.js` re-exports are `references` with `name` evidence, so the library functions are not dead code.
+- `export { … } from './cart.svelte.js'` gave no graph edge: the dotted stem was treated as an asset. Fixed in #732 (with a regression test); this example does not assert the edge, so it passes before and after that fix.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

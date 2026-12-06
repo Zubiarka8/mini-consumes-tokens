@@ -40,6 +40,7 @@ CASES = {
     "django": ("find_calls", {"function": "routes"}, ",calls,path,"),
     "express": ("find_calls", {"function": "createApp"}, ",calls,express,1,unresolved,"),
     "fastify": ("find_calls", {"function": "buildApp"}, ",calls,Fastify,1,unresolved,"),
+    "svelte": ("find_calls", {"function": "load"}, ",calls,listProducts,1,resolved,"),
 }
 
 
@@ -63,6 +64,7 @@ HIERARCHIES = {
     "cffi": ("main.py", "interop/declarations.py"),
     "express": ("src/app.js", "src/routes/products.js"),
     "fastify": ("src/app.js", "src/plugins/catalog.js"),
+    "svelte": ("src/routes/+page.server.js", "src/lib/server/products.js"),
 }
 
 
