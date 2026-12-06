@@ -320,6 +320,18 @@ Sources: SvelteKit [migrating to v3](https://svelte.dev/docs/kit/migrating-to-sv
   - `handleError`;
   - the two context helpers.
 
+### Nuxt 4.7.1 (advanced)
+
+Sources: Nuxt [server directory](https://nuxt.com/docs/guide/directory-structure/server), [shared directory](https://nuxt.com/docs/guide/directory-structure/shared), [composables](https://nuxt.com/docs/guide/directory-structure/composables), [utils](https://nuxt.com/docs/guide/directory-structure/utils), [route middleware](https://nuxt.com/docs/guide/directory-structure/middleware), [plugins](https://nuxt.com/docs/guide/directory-structure/plugins), [`useFetch`](https://nuxt.com/docs/api/composables/use-fetch), [`useState`](https://nuxt.com/docs/api/composables/use-state), [auto-imports](https://nuxt.com/docs/guide/concepts/auto-imports) and [error handling](https://nuxt.com/docs/getting-started/error-handling). Version from the npm registry, 2026-12-06. Reference: [nuxt/examples](https://github.com/nuxt/examples).
+
+- No source file imports another. Auto-imported `server/utils` and `app/composables` calls resolve by unique `name`, never `declared`, and the dependency graph has no edges between them.
+- A `shared/utils` function has no app or server reference in two cases:
+  - passed by value (`readValidatedBody(event, validateProduct)`);
+  - used only in a template (`formatPrice`).
+- `components/Product/Card.vue` is used as `<ProductCard>`, Nuxt's path-prefixed name. The `renders` row is `unresolved`.
+- Negative case: `$fetch.create(...)` in a plugin resolves by unique name to the unrelated `create` function in `pages/admin.vue`. That is a false link.
+- Convention files (`server/api`, middleware, plugins) export anonymous defaults, so the only dead-code candidate is the `onRequest` fetch hook (an `object-literal-callback` possible entry point).
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
