@@ -55,6 +55,7 @@ CASES = {
     "angular-advanced": ("find_references", {"symbol": "withProduct"}, ",add,calls,withProduct,1,resolved,declared,"),
     "svelte-advanced": ("find_references", {"symbol": "findProduct"}, ",load,calls,findProduct,1,resolved,declared,"),
     "nuxt-advanced": ("find_references", {"symbol": "requireAdmin"}, "index.post,calls,requireAdmin,1,resolved,name,"),
+    "astro-advanced": ("find_references", {"symbol": "listReviews"}, ",Reviews,calls,listReviews,1,resolved,declared,"),
 }
 
 
@@ -93,6 +94,7 @@ HIERARCHIES = {
     "angular-advanced": ("src/app/core/cart.store.ts", "src/app/core/cart-math.ts"),
     "svelte-advanced": ("src/routes/products/[id]/+page.server.js", "src/lib/server/db.js"),
     "nuxt-advanced": ("tests/validate.test.mjs", "shared/utils/validate.ts"),
+    "astro-advanced": ("src/components/Reviews.astro", "src/lib/reviews.ts"),
 }
 
 

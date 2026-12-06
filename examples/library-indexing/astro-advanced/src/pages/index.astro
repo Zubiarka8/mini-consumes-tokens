@@ -1,0 +1,20 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PriceTag from '../components/PriceTag.astro';
+
+const products = await getCollection('products');
+---
+
+<Base title="Products">
+  <ul>
+    {
+      products.map((product) => (
+        <li>
+          <a href={`/products/${product.id}`}>{product.data.name}</a>
+          <PriceTag priceCents={product.data.priceCents} discountPercent={product.data.discountPercent} />
+        </li>
+      ))
+    }
+  </ul>
+</Base>
