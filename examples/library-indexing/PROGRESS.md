@@ -489,6 +489,15 @@ Sources: [Dear PyGui documentation](https://dearpygui.readthedocs.io/en/latest/)
 - Limitations: `state["buffer"].push(...)` keeps its only candidate as `ambiguous,receiver`; item tags link nothing.
 - No dead-code candidates under `monitor/`; no circular dependencies.
 
+### Boto3 1.35.0 (advanced)
+
+Sources: Boto3 1.35.0 guides for [sessions](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/session.html), [configuration](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/configuration.html), [paginators](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/paginators.html), [error handling](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/error-handling.html), [S3 uploads](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/s3-uploading-files.html), [presigned URLs](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/s3-presigned-urls.html) and [DynamoDB](https://boto3.amazonaws.com/v1/documentation/api/1.35.0/guide/dynamodb.html). Version from PyPI (`boto3` 1.35.0), 2026-12-06.
+
+- `sync_folder` builds `ObjectArchive` and `Catalog` and their method calls resolve; error, progress and config helpers resolve across modules; the imported `RETRY_CONFIG` is a resolved `references` row.
+- Negative cases: `client`, `resource`, `Table`, `create_bucket`, `get_waiter`, `get_paginator`/`paginate`, `upload_file`, `query`, `Key`/`Attr` and `ClientError` are unresolved.
+- Limitation: `Config=MULTIPART`, a same-module constant, records no reference.
+- No dead-code candidates under `archive/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

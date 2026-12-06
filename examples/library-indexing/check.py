@@ -70,6 +70,7 @@ CASES = {
     "kivy-advanced": ("find_references", {"symbol": "_tick"}, ",on_running,references,_tick,1,resolved,declared,"),
     "customtkinter-advanced": ("find_references", {"symbol": "_on_tool"}, ",__init__,references,_on_tool,1,resolved,declared,"),
     "dearpygui-advanced": ("find_references", {"symbol": "on_clear"}, ",build_window,references,on_clear,1,resolved,declared,"),
+    "boto3-advanced": ("find_references", {"symbol": "RETRY_CONFIG"}, ",__init__,references,RETRY_CONFIG,1,resolved,declared,"),
 }
 
 
@@ -123,6 +124,7 @@ HIERARCHIES = {
     "kivy-advanced": ("stopwatch/app.py", "stopwatch/screens.py"),
     "customtkinter-advanced": ("notes/app.py", "notes/widgets.py"),
     "dearpygui-advanced": ("monitor/app.py", "monitor/callbacks.py"),
+    "boto3-advanced": ("archive/sync.py", "archive/objects.py"),
 }
 
 
