@@ -220,6 +220,17 @@ Sources: Express [routing](https://expressjs.com/en/guide/routing.html) (`router
 - Methods of the object a service factory returns (`get`, `list`, `forProduct`) are function symbols. Calls through the injected object (`products.get(id)`, `reviews.forProduct(...)`) stay `unresolved`, even when the name is unique.
 - `return function validate(...)` inside the middleware factory is not a symbol. `find_symbol validate` returns only the `validate.js` module.
 
+### Fastify 5.12.8 (advanced, TypeScript)
+
+Sources: Fastify [plugins](https://fastify.dev/docs/latest/Reference/Plugins/), [plugins guide](https://fastify.dev/docs/latest/Guides/Plugins-Guide/), [encapsulation](https://fastify.dev/docs/latest/Reference/Encapsulation/), [decorators](https://fastify.dev/docs/latest/Reference/Decorators/), [hooks](https://fastify.dev/docs/latest/Reference/Hooks/), [validation and serialization](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/) (`addSchema`, `$ref`) and [testing](https://fastify.dev/docs/latest/Guides/Testing/). Versions from the npm registry (fastify 5.12.8, fastify-plugin 6.0.1, @fastify/autoload 6.6.0), 2026-12-06. Layout reference: [fastify/demo](https://github.com/fastify/demo) and [fastify-plugin](https://github.com/fastify/fastify-plugin).
+
+- Twelve `.ts`/`.mjs` files parse. `implements Repository` and type-only imports (`NewProduct`) resolve.
+- `fastify.products.insert(...)` is `ambiguous,receiver` between the class method and the interface method it implements.
+- Each `declare module 'fastify'` block is a local `FastifyInstance` interface. Its fields (`products`) are field symbols.
+- `@fastify/autoload` loads `plugins/` and `routes/` at runtime, so `src/app.ts` has no edges to them. They stay off the dead-code list for other reasons. A route plugin `const` is referenced by its own `export default` row. A function passed to `fp(async function repository …)` is not a symbol (`find_symbol repository` returns the module).
+- `fastify.decorate('authenticate', …)` and `addHook('onRequest', fastify.authenticate)` record nothing for `authenticate`. `addSchema(productSchema)` keeps only the import row.
+- `export default products` (a route plugin) was `ambiguous` between the local `const products` and the `products` field of the augmented interface. A separate parser fix marks exported bindings as top-level names. This example does not assert that row.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
