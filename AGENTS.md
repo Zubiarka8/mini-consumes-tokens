@@ -198,6 +198,7 @@ Follow the [implementation map](docs/01-architecture/library-support.md).
 - Put library-specific extraction and focused parser regressions under `crates/mct-lang-<language>/src/libraries/<name>/`, with English names. Keep common grammar and traversal shared.
 - A test-only library module uses `#[cfg(test)]` and documents its real scope. A folder's existence does not mean production support.
 - Keep corpus fixtures, snapshots and index integration under `tests/`, and keep their paths during organizational refactors.
+- Put standalone test projects under `code-tests/<language>/<project>/`, or `code-tests/<language>/<library>/<project>/` for library-specific projects. See [code-tests/README.md](code-tests/README.md).
 - Update the framework coverage and corpus records when behavior changes. Language support alone is not complete framework support.
 
 ### Cross-cutting changes

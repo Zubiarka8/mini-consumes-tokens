@@ -18,10 +18,10 @@ selected case to its test or record it as pending in the change's normal
 tracking. Keep coverage status in the existing checklists and framework records;
 these guides do not replace them.
 
-Keep focused parser tests close to the code they exercise. Multi-file project
-fixtures and integration tests belong under the language crate's `tests/`;
-preserve existing corpus, snapshot and fixture paths during organizational
-refactors. A general-language project can go directly under `tests/<project>/`;
-a library-specific project can go under `tests/libraries/<library>/<project>/`.
-Those directories hold test inputs; Cargo discovers Rust integration tests only
+Keep focused parser tests close to the code they exercise, and existing corpus,
+snapshot and integration fixtures under the language crate's `tests/`. Put
+standalone multi-file test projects under [code-tests](../../../../code-tests/README.md):
+`code-tests/<language>/<project>/` for a language project, or
+`code-tests/<language>/<library>/<project>/` for a library-specific project.
+These projects are test inputs; Cargo discovers Rust integration tests only
 when they are connected through an appropriate test target or module.
