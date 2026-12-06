@@ -533,6 +533,16 @@ Sources: packaging 24.2 docs for [versions](https://packaging.pypa.io/en/24.2/ve
 - Limitation: `from lockcheck.check import check` (a function named like its module) gives an `ambiguous` import row with two candidates; the call resolves to the function.
 - No dead-code candidates under `lockcheck/`.
 
+### typing_extensions 4.12.2 (advanced)
+
+Sources: [typing_extensions documentation](https://typing-extensions.readthedocs.io/en/latest/) for 4.12 (`TypedDict`, `ReadOnly`, `Protocol`, `runtime_checkable`, `Self`, `override`, `deprecated`, `TypeIs`, `assert_never`, `ParamSpec`, `TypeAlias`). Version from PyPI (`typing_extensions` 4.12.2), 2026-12-06.
+
+- `TypedDict` and `Protocol` annotations and the `@logged` decorator are resolved `references` rows; `@override describe` has an `overrides` row to `BaseHandler.describe`.
+- `handler.handle(...)` on the protocol is `ambiguous,receiver` with three candidates.
+- Negative cases: `assert_never` and `ParamSpec` are unresolved; `TypedDict` and `Protocol` are unresolved bases.
+- Limitations: `Self` returns are not followed (`renamed(...).describe()` keeps two candidates); structural `Protocol` matches get no hierarchy row.
+- No dead-code candidates under `events/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
