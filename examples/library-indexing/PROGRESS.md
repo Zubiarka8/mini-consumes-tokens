@@ -469,6 +469,16 @@ Sources: Kivy 2.3 docs for [events and properties](https://kivy.org/doc/stable/g
 - Limitations: `dispatch("on_lap")`, the `on_running` property handler and KV-string calls (`root.stopwatch.toggle()`) are not linked.
 - No dead-code candidates under `stopwatch/`; no circular dependencies.
 
+### CustomTkinter 5.2.2 (advanced)
+
+Sources: [CustomTkinter documentation](https://customtkinter.tomschimansky.com/documentation/) (`CTk`, `CTkFrame`, `CTkScrollableFrame`, `CTkToplevel`, `CTkEntry`, `CTkTextbox`, `CTkOptionMenu`, `CTkSegmentedButton`, appearance mode and themes). Version from PyPI (`customtkinter` 5.2.2), 2026-12-06.
+
+- The window builds `NoteList`, `Editor` and `ConfirmDialog` across modules (resolved); handlers reach `NoteStore` and `Editor` methods, also inside `lambda` commands.
+- Methods given as `command=`, `on_pick=`, `trace_add(...)` and `bind(...)` values are resolved `references` rows.
+- Negative cases: widget constructors, `StringVar`, `trace_add`, `set_appearance_mode`, `mainloop` are unresolved; `command=ctk.set_appearance_mode` records no project row; CustomTkinter bases are unresolved.
+- Limitation: a callback received as a parameter (`on_confirm()`) is unresolved.
+- No dead-code candidates under `notes/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
