@@ -291,6 +291,16 @@ Sources: Vue [composables](https://vuejs.org/guide/reusability/composables.html)
 - `formatPrice` called only inside `<template>` keeps its import rows. `requireAdmin` passed to `router.beforeEach` keeps only its import.
 - `cart.add` (used as `@add="cart.add"`) and the `customRef` `get`/`set` are dead-code candidates with an `object-literal-callback` possible-entry-point note.
 
+### Angular 22.3.2 (advanced)
+
+Sources: Angular [signals](https://angular.dev/guide/signals), [dependency injection](https://angular.dev/guide/di/dependency-injection), [HTTP interceptors](https://angular.dev/guide/http/interceptors), [lazy loading](https://angular.dev/guide/routing/lazy-loading), [data resolvers](https://angular.dev/guide/routing/data-resolvers), [route guards](https://angular.dev/guide/routing/route-guards), [inputs](https://angular.dev/guide/components/inputs), [outputs](https://angular.dev/guide/components/outputs) and [control flow](https://angular.dev/guide/templates/control-flow). Version from the npm registry, 2026-12-06. Reference: the [angular.dev examples](https://github.com/angular/angular/tree/main/adev/src/content/examples).
+
+- Eighteen `.ts` files and two HTML files parse. Class methods calling imported helpers resolve `declared` (`add` → `withProduct`).
+- DI tokens (`inject(CartStore)`) and standalone `imports: [ProductCardComponent]` arrays record only the import row, with no use at the call site.
+- The functional interceptor, guard and resolver are passed by value. Each keeps one import row.
+- `loadComponent: () => import('./admin/admin.component.ts').then((m) => m.AdminComponent)` is a graph edge, but `m.AdminComponent` names nothing. `AdminComponent` is the only dead-code candidate, and it has no possible-entry-point note.
+- A method called only from a template (`cart.add($event)`, in a `templateUrl` file and an inline template) has no reference.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
