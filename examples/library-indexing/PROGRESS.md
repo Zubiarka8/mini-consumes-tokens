@@ -516,6 +516,14 @@ Sources: cryptography 44.0.0 docs for [Fernet and MultiFernet](https://cryptogra
 - Limitation: `self.fernet.rotate(...)` is `resolved,name` to `Vault.rotate` and `self.private_key.sign(...)` to `Signer.sign` (name evidence, not proof).
 - No dead-code candidates under `vault/`; no circular dependencies.
 
+### cffi 1.17.1 (advanced)
+
+Sources: cffi 1.17.1 docs for [the main modes of usage](https://cffi.readthedocs.io/en/v1.17.1/overview.html), [extern "Python"](https://cffi.readthedocs.io/en/v1.17.1/using.html#extern-python-new-style-callbacks) and the [ffi/lib reference](https://cffi.readthedocs.io/en/v1.17.1/ref.html). Version from PyPI (`cffi` 1.17.1), 2026-12-06.
+
+- `@ffi.def_extern()` callbacks call `three_way`, `descending` and `as_int` (resolved).
+- Negative cases: `ffi.new`, `ffi.cast`, `ffi.sizeof`, `ffi.string`, `lib.qsort`, `C.getenv`/`C.strlen`, `ffibuilder.compile` and the import from the generated `native._sorter` are unresolved.
+- Limitation: nothing in the source references the callbacks (`lib.compare_ints` is an attribute), so `find_dead_code` lists them as possible cffi entry points.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
