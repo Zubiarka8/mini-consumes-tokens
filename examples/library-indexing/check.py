@@ -50,6 +50,7 @@ CASES = {
     "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),
     "django-advanced": ("find_references", {"symbol": "published"}, ",get_queryset,calls,published,1,resolved,name,"),
     "react-advanced": ("find_references", {"symbol": "CartProvider"}, ",main,renders,CartProvider,1,resolved,name,"),
+    "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
 }
 
 
@@ -83,6 +84,7 @@ HIERARCHIES = {
     "flask-advanced": ("shop/catalog.py", "shop/auth.py"),
     "django-advanced": ("catalog/models.py", "catalog/pricing.py"),
     "react-advanced": ("src/components/Header.tsx", "src/state/cart-context.tsx"),
+    "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
 }
 
 

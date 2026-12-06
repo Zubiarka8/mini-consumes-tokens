@@ -267,6 +267,20 @@ Sources: React [`lazy`](https://react.dev/reference/react/lazy), [`Suspense`](ht
 - `class ErrorBoundary extends Component` (imported from `react`) resolves by `name` to the lazy route's `export function Component`. A bare specifier is not treated as external, so a same-named repository symbol wins.
 - The type arguments of `extends Component<Props, State>` are not references, so `interface Props` is a dead-code candidate.
 
+### Next.js 16.5.0 (advanced)
+
+Sources: Next.js [fetching data](https://nextjs.org/docs/app/getting-started/fetching-data), [mutating data](https://nextjs.org/docs/app/getting-started/mutating-data) and [`'use server'`](https://nextjs.org/docs/app/api-reference/directives/use-server) (authorize inside every action), [route handlers](https://nextjs.org/docs/app/api-reference/file-conventions/route), [proxy](https://nextjs.org/docs/app/api-reference/file-conventions/proxy) (`middleware` renamed in v16), [`generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params), [`generateMetadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata), [error](https://nextjs.org/docs/app/api-reference/file-conventions/error) and [loading](https://nextjs.org/docs/app/api-reference/file-conventions/loading) files, [route groups](https://nextjs.org/docs/app/api-reference/file-conventions/route-groups) and [`revalidatePath`](https://nextjs.org/docs/app/api-reference/functions/revalidatePath). Version from the npm registry, 2026-12-06. Reference: the [Next.js examples](https://github.com/vercel/next.js/tree/canary/examples).
+
+- Sixteen `.ts`/`.tsx` files parse, including paths with `(group)` and `[slug]` segments.
+- All eleven dead-code candidates carry a `possible entry point` note:
+  - the layout and the pages;
+  - `loading`/`error`/`not-found`;
+  - `generateStaticParams` and `generateMetadata`;
+  - the `GET` route handler;
+  - `proxy` in `proxy.ts` (`proxy-file-convention`).
+- The server action is passed by value to `useActionState`, so `createProduct` keeps only its import row. `'use client'`/`'use server'` boundaries are not recorded.
+- Named imports of a component from a file of the same name (`import { PriceTag } from '…/PriceTag.tsx'`) are `ambiguous` with the module, as in the React example. Both candidates sit on line 1 here.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
