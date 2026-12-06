@@ -56,6 +56,7 @@ CASES = {
     "svelte-advanced": ("find_references", {"symbol": "findProduct"}, ",load,calls,findProduct,1,resolved,declared,"),
     "nuxt-advanced": ("find_references", {"symbol": "requireAdmin"}, "index.post,calls,requireAdmin,1,resolved,name,"),
     "astro-advanced": ("find_references", {"symbol": "listReviews"}, ",Reviews,calls,listReviews,1,resolved,declared,"),
+    "pyside6-advanced": ("find_references", {"symbol": "add_from_input"}, ",__init__,references,add_from_input,1,resolved,declared,"),
 }
 
 
@@ -95,6 +96,7 @@ HIERARCHIES = {
     "svelte-advanced": ("src/routes/products/[id]/+page.server.js", "src/lib/server/db.js"),
     "nuxt-advanced": ("tests/validate.test.mjs", "shared/utils/validate.ts"),
     "astro-advanced": ("src/components/Reviews.astro", "src/lib/reviews.ts"),
+    "pyside6-advanced": ("tracker/worker.py", "tracker/store.py"),
 }
 
 
