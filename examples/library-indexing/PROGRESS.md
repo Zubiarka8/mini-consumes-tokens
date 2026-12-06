@@ -507,6 +507,15 @@ Sources: urllib3 2.2.3 [user guide](https://urllib3.readthedocs.io/en/2.2.3/user
 - `super().increment(...)` in the `Retry` subclass is not pinned: it depends on the `super()` receiver rule.
 - No dead-code candidates under `feeds/`.
 
+### cryptography 44.0.0 (advanced)
+
+Sources: cryptography 44.0.0 docs for [Fernet and MultiFernet](https://cryptography.io/en/44.0.0/fernet/), [Scrypt](https://cryptography.io/en/44.0.0/hazmat/primitives/key-derivation-functions/#scrypt), [Ed25519](https://cryptography.io/en/44.0.0/hazmat/primitives/asymmetric/ed25519/) and [key serialization](https://cryptography.io/en/44.0.0/hazmat/primitives/asymmetric/serialization/). Version from PyPI (`cryptography` 44.0.0), 2026-12-06.
+
+- `Vault` calls `new_salt`, `derive_key`, `keyring`, `Signer`, `pack`, `b64`, `unpack`, `unb64` and `verify` across modules (resolved).
+- Negative cases: `Scrypt`, `Fernet`/`MultiFernet`, `encrypt`/`decrypt`, `load_pem_public_key`, `public_bytes`, `InvalidToken`, `InvalidSignature` are unresolved; `public_key.verify(...)` never links to the project's `verify`.
+- Limitation: `self.fernet.rotate(...)` is `resolved,name` to `Vault.rotate` and `self.private_key.sign(...)` to `Signer.sign` (name evidence, not proof).
+- No dead-code candidates under `vault/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
