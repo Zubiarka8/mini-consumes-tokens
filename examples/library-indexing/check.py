@@ -59,6 +59,7 @@ CASES = {
     "pyside6-advanced": ("find_references", {"symbol": "add_from_input"}, ",__init__,references,add_from_input,1,resolved,declared,"),
     "pygame-advanced": ("find_references", {"symbol": "score_for"}, ",update,calls,score_for,1,resolved,declared,"),
     "requests-advanced": ("find_references", {"symbol": "parse_issue"}, ",issues,calls,parse_issue,1,resolved,declared,"),
+    "lodash-advanced": ("find_references", {"symbol": "percentOf"}, ",main,calls,percentOf,1,external,"),
 }
 
 
@@ -101,6 +102,7 @@ HIERARCHIES = {
     "pyside6-advanced": ("tracker/worker.py", "tracker/store.py"),
     "pygame-advanced": ("dodger/scenes.py", "dodger/scoring.py"),
     "requests-advanced": ("ghclient/client.py", "ghclient/models.py"),
+    "lodash-advanced": ("src/main.js", "src/pipeline/orders.js"),
 }
 
 

@@ -380,6 +380,16 @@ Sources: Requests [advanced usage](https://requests.readthedocs.io/en/latest/use
 - `super().send(...)` in `TimeoutAdapter` is ambiguous today. The test does not pin it, because the `super()` fix changes it.
 - No dead-code candidates under `ghclient/`.
 
+### Lodash 4.17.21 (advanced)
+
+Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, implicit `_(value)` wrapper chains, `_.flow`, `_.conforms`, `_.memoize`, `_.debounce`, `_.template`, `_.mixin`) and the [per-method packages note](https://lodash.com/per-method-packages). Version from npm (`lodash` 4.17.21), 2026-12-06.
+
+- `main` calls `cleanOrders`, `cachedRevenue` (a `memoize` wrapper), `createSaver`, `formatReport` and `topCustomers` across modules (resolved). The compiled template `row` is a local binding, so `row(...)` resolves to it.
+- A local function passed by value is a `references` row: `normalize` in `_.map(rawOrders, normalize)` and `revenueByRegion` in `_.flow([...])`.
+- Limitation: an imported function passed by value (`sumBy(group, lineTotal)`, `_.flow([cleanOrders, ...])`, `memoize(reportPipeline, ...)`) only has its `imports` row. A `const` passed by value (`isValid`) has no row.
+- Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
