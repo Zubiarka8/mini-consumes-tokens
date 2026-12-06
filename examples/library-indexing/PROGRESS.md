@@ -148,8 +148,8 @@ Sources: [routing](https://expressjs.com/en/guide/routing.html) (5.x docs: verb 
 - All nine source files parse; `get_indexing_status` reports one manifest with one declared dependency.
 - `find_calls createApp` records `express()` as `src/app.js,7,15,…,calls,express,1,unresolved` and each `app.use`/`app.get` as an unresolved member call.
 - `get_dependency_graph src/app.js` follows the router and middleware imports two levels deep and lists `Router` and `express` as external imports.
-- Route registration is not modeled: `productsRouter.get('/', indexProducts)` adds no relation to `indexProducts`; its only reference is the import in `src/routes/products.js`. No route path is stored, and an inline handler (`/health`) is an anonymous function inside `createApp`.
-- Handlers stay out of `find_dead_code` because their import counts as a use, not because the route is known.
+- Route registration is not modeled; a handler is linked only as an ordinary value. `app.get('/health', health)` with `health` in the same file is `createApp,references,health,…,resolved`. `productsRouter.get('/', indexProducts)` with an imported handler adds nothing: the import row in `src/routes/products.js` is its only reference. A scratch probe gave the same split for a module-level `router.get`. No route path or HTTP method is stored.
+- Handlers stay out of `find_dead_code` because their import or value reference counts as a use, not because the route is known.
 - A named import whose module file has the same name (`requireApiKey` from `requireApiKey.js`) also yields an `ambiguous` import row naming the module and the function, the same observation as React's `CounterLabel`.
 
 ## Project hierarchy expansion

@@ -11,6 +11,6 @@ node --test examples/library-indexing/express/indexing.test.mjs examples/library
 ```
 
 The indexing tests check the `express()` call, the import graph from the app to
-the router and its middleware, and that route handlers are linked only by their
-imports. The service tests run without installing Express; no HTTP server is
+the router and its middleware, and how handlers passed to a route are linked: a
+same-file handler as a `references` value, an imported one only by its import. The service tests run without installing Express; no HTTP server is
 started.
