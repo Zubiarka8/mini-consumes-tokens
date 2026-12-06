@@ -358,6 +358,17 @@ Sources: Qt for Python [signals and slots](https://doc.qt.io/qtforpython-6/tutor
 - `super().closeEvent(event)` is `ambiguous` by receiver, and its only candidate is the class's own `closeEvent`. `super().m()` lists every project method named `m`, the caller's own included. The test does not pin it.
 - `find_calls` for `run` returns the calls of both `tracker/app.py:run` and `LoadTasksWorker.run`.
 
+### Pygame 2.6.1 (advanced)
+
+Sources: pygame [sprite module](https://www.pygame.org/docs/ref/sprite.html), [sprite tutorial](https://www.pygame.org/docs/tut/SpriteIntro.html), [time](https://www.pygame.org/docs/ref/time.html), [event](https://www.pygame.org/docs/ref/event.html), [Rect](https://www.pygame.org/docs/ref/rect.html), [display](https://www.pygame.org/docs/ref/display.html), [key](https://www.pygame.org/docs/ref/key.html) and the [newbie guide](https://www.pygame.org/docs/tut/newbieguide.html). Version from PyPI (`pygame` 2.6.1), 2026-12-06.
+
+- Scenes share a `Scene` base. `type_hierarchy` lists the three scenes as resolved `extends` children.
+- `self.scene.handle_event(event)` in the game loop lists all four `handle_event` methods. `self.scene.update(dt)` also lists `Player.update` and `Rock.update`, because the receiver type is not known.
+- Negative case: `self.all_sprites.update(...)` and `self.all_sprites.draw(screen)` call pygame's `Group` methods, but they list the project's `update` and `draw` methods as candidates.
+- An inherited `Sprite` method (`self.kill()`) is unresolved. The custom event constant (`SPAWN_EVENT`) has resolved `references` rows.
+- `super().__init__(...)` lists every project `__init__` (7 candidates). The test does not pin it, because the `super()` fix changes it.
+- No dead-code candidates under `dodger/`: methods are not listed, and every class is called.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
