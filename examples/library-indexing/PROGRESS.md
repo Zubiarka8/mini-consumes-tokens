@@ -552,6 +552,15 @@ Sources: [idna 3.10 documentation on PyPI](https://pypi.org/project/idna/3.10/) 
 - Limitation: `except idna.IDNAError` (dotted) records no row; the `"idna2008"` codec name links nothing.
 - No dead-code candidates under `hosts/`.
 
+### certifi 2024.8.30 (advanced)
+
+Sources: [certifi documentation on PyPI](https://pypi.org/project/certifi/2024.8.30/) (`where()`, `contents()`) and the Python [`ssl` docs](https://docs.python.org/3/library/ssl.html#ssl.create_default_context). Version from PyPI (`certifi` 2024.8.30), 2026-12-06.
+
+- The probes call `make_context`, which calls `bundle_path` and `pick_cafile`; `bundle_info` calls `bundle_size` and `count_certificates` (resolved).
+- Negative cases: `where()` and `contents()`, from-imported or through `certifi.`, are unresolved.
+- Limitations: standard-library TLS calls are unresolved, not external; nothing links the `cafile=` value to certifi's bundle (no data flow).
+- No dead-code candidates under `tlscheck/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
