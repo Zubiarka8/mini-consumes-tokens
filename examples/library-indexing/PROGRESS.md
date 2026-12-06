@@ -190,6 +190,14 @@ Sources: [guide](https://handlebarsjs.com/guide/), [expressions and helpers](htt
 - `Handlebars.create()`, `registerHelper`, `registerPartial` and `compile` are `unresolved` calls, not `external`: the JS parser marks member calls external only for its listed global objects (`_`, `gsap`, `Modernizr`; `crates/mct-lang-js-ts/src/libraries/namespaces.rs`). A scratch probe confirmed `_.map` external and `Handlebars.compile` unresolved with the same import shape.
 - A helper passed by value (`registerHelper('price', formatPrice)`) adds no `references` row; the import keeps `formatPrice` off the dead-code list. A helper defined inline in `registerHelper` and never imported would only be reachable through the template.
 
+## EJS 7.0.2
+
+Sources: [EJS docs](https://ejs.co/#docs) (`<%= %>` escaped output, `<%- %>` unescaped output, `include(path, data)`), Express 5.x [using template engines](https://expressjs.com/en/guide/using-template-engines.html) (`app.set('views')`, `app.set('view engine', 'ejs')`), [`res.render`](https://expressjs.com/en/5x/api.html#res.render) and [`app.locals`](https://expressjs.com/en/5x/api.html#app.locals). Versions from the npm registry (ejs 7.0.2, express 5.3.0), 2026-12-06.
+
+- The five `.js` files parse and the router resolves `listProducts`/`findProduct` from the service. The six `.ejs` views are only catalogued (`unknown: unregistered extension .ejs`).
+- `res.render('products/index', …)` is an `unresolved` call. The view name is a string, so there is no edge from the router to the `.ejs` file. `include('../partials/…')` inside views is not recorded.
+- `app.locals.formatPrice = formatPrice` exposes the formatter to every view but adds no reference. Only the import row from `src/app.js` keeps it off the dead-code list.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
