@@ -15,3 +15,7 @@ This is a real connection failure, not a missing list. It usually means `.mct-in
 An installed binary older than the index fails the same way, for example after you run a newer `target/debug` server against this repo. `scripts/unix/reinstall.sh` covers that too.
 
 The problem comes back whenever you switch between branches with a different migration count without reindexing first. `scripts/unix/install-hooks.sh` installs a `post-checkout` hook that rebuilds the index automatically.
+
+## Worktree code missing from answers
+
+The tools answer, but about the wrong code: the server indexes only the root in `.mcp.json` (`--root`), usually the main checkout on `main`. A change in another worktree is not in that index. For that code, run `mct-cli --root <worktree> init`, then `mct-cli --root <worktree> call --tool <tool> --args '<json>'`. For a branch's own changes, `diff_impact` with `base: main` (`mct-cli impact --base main` from the worktree). The open fix is roadmap item 37 in [the backlog](../05-backlog/roadmap.md).
