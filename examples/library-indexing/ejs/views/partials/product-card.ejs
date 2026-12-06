@@ -1,0 +1,4 @@
+<article id="<%= product.id %>">
+  <h2><a href="/products/<%= encodeURIComponent(product.id) %>"><%= product.name %></a></h2>
+  <p><%= formatPrice(product.price) %></p>
+</article>

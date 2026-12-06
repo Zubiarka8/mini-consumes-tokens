@@ -43,6 +43,7 @@ CASES = {
     "svelte": ("find_calls", {"function": "load"}, ",calls,listProducts,1,resolved,"),
     "nuxt": ("find_references", {"symbol": "listProducts"}, "products.get,calls,listProducts,1,resolved,name,"),
     "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
+    "ejs": ("find_references", {"symbol": "render"}, ",products,calls,render,1,unresolved,"),
 }
 
 
@@ -69,6 +70,7 @@ HIERARCHIES = {
     "svelte": ("src/routes/+page.server.js", "src/lib/server/products.js"),
     "nuxt": ("tests/catalog.test.mjs", "server/utils/catalog.ts"),
     "handlebars": ("src/render.js", "src/helpers.js"),
+    "ejs": ("src/routes/products.js", "src/services/catalog.js"),
 }
 
 
