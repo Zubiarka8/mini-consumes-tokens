@@ -1,0 +1,14 @@
+---
+import { discountedCents, formatPrice } from '../lib/pricing.ts';
+
+interface Props {
+  priceCents: number;
+  discountPercent: number;
+}
+
+const { priceCents, discountPercent } = Astro.props;
+const final = discountedCents(priceCents, discountPercent);
+---
+
+{discountPercent > 0 && <s>{formatPrice(priceCents)}</s>}
+<strong>{formatPrice(final)}</strong>

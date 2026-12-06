@@ -291,6 +291,174 @@ Sources: Vue [composables](https://vuejs.org/guide/reusability/composables.html)
 - `formatPrice` called only inside `<template>` keeps its import rows. `requireAdmin` passed to `router.beforeEach` keeps only its import.
 - `cart.add` (used as `@add="cart.add"`) and the `customRef` `get`/`set` are dead-code candidates with an `object-literal-callback` possible-entry-point note.
 
+### Angular 22.3.2 (advanced)
+
+Sources: Angular [signals](https://angular.dev/guide/signals), [dependency injection](https://angular.dev/guide/di/dependency-injection), [HTTP interceptors](https://angular.dev/guide/http/interceptors), [lazy loading](https://angular.dev/guide/routing/lazy-loading), [data resolvers](https://angular.dev/guide/routing/data-resolvers), [route guards](https://angular.dev/guide/routing/route-guards), [inputs](https://angular.dev/guide/components/inputs), [outputs](https://angular.dev/guide/components/outputs) and [control flow](https://angular.dev/guide/templates/control-flow). Version from the npm registry, 2026-12-06. Reference: the [angular.dev examples](https://github.com/angular/angular/tree/main/adev/src/content/examples).
+
+- Eighteen `.ts` files and two HTML files parse. Class methods calling imported helpers resolve `declared` (`add` → `withProduct`).
+- DI tokens (`inject(CartStore)`) and standalone `imports: [ProductCardComponent]` arrays record only the import row, with no use at the call site.
+- The functional interceptor, guard and resolver are passed by value. Each keeps one import row.
+- `loadComponent: () => import('./admin/admin.component.ts').then((m) => m.AdminComponent)` is a graph edge, but `m.AdminComponent` names nothing. `AdminComponent` is the only dead-code candidate, and it has no possible-entry-point note.
+- A method called only from a template (`cart.add($event)`, in a `templateUrl` file and an inline template) has no reference.
+
+### SvelteKit 3.5.0 + Svelte 5.60.2 (advanced)
+
+Sources: SvelteKit [migrating to v3](https://svelte.dev/docs/kit/migrating-to-sveltekit-3), [routing](https://svelte.dev/docs/kit/routing), [loading data](https://svelte.dev/docs/kit/load), [form actions](https://svelte.dev/docs/kit/form-actions), [hooks](https://svelte.dev/docs/kit/hooks), [errors](https://svelte.dev/docs/kit/errors) and [`#lib`](https://svelte.dev/docs/kit/$lib). Svelte [`$state`](https://svelte.dev/docs/svelte/$state), [`$derived`](https://svelte.dev/docs/svelte/$derived), [`$props`](https://svelte.dev/docs/svelte/$props), [snippets](https://svelte.dev/docs/svelte/snippet), [`.svelte.js` files](https://svelte.dev/docs/svelte/svelte-js-files) and [context](https://svelte.dev/docs/svelte/context). Versions from the npm registry, 2026-12-06. Reference: [sveltejs/realworld](https://github.com/sveltejs/realworld).
+
+- SvelteKit 3 changes that the fixture follows:
+  - `svelte.config.js` is gone (config goes in `sveltekit({ … })`);
+  - `$lib` became `#lib` in `package.json` `imports`;
+  - `json()` is deprecated;
+  - hook types live in `@sveltejs/kit/hooks`.
+- `#lib/…` imports in `.js` route modules resolve `declared`, and they are graph edges.
+- `sequence(authenticate, securityHeaders)` records `references` rows to the local handles.
+- A call inside a form action (`actions = { review: async (…) => … }`) is owned by the module (`+page.server`), not by the action.
+- The five `.svelte` files are not parsed (category `other`). So the `.svelte.js` context helpers `setCart`/`getCart` and the `Cart#add` method have no references. The `Stars` component is unknown.
+- Seven dead-code candidates have no possible-entry-point note:
+  - `load` in each server route;
+  - the `GET` handler;
+  - `handleError`;
+  - the two context helpers.
+
+### Nuxt 4.7.1 (advanced)
+
+Sources: Nuxt [server directory](https://nuxt.com/docs/guide/directory-structure/server), [shared directory](https://nuxt.com/docs/guide/directory-structure/shared), [composables](https://nuxt.com/docs/guide/directory-structure/composables), [utils](https://nuxt.com/docs/guide/directory-structure/utils), [route middleware](https://nuxt.com/docs/guide/directory-structure/middleware), [plugins](https://nuxt.com/docs/guide/directory-structure/plugins), [`useFetch`](https://nuxt.com/docs/api/composables/use-fetch), [`useState`](https://nuxt.com/docs/api/composables/use-state), [auto-imports](https://nuxt.com/docs/guide/concepts/auto-imports) and [error handling](https://nuxt.com/docs/getting-started/error-handling). Version from the npm registry, 2026-12-06. Reference: [nuxt/examples](https://github.com/nuxt/examples).
+
+- No source file imports another. Auto-imported `server/utils` and `app/composables` calls resolve by unique `name`, never `declared`, and the dependency graph has no edges between them.
+- A `shared/utils` function has no app or server reference in two cases:
+  - passed by value (`readValidatedBody(event, validateProduct)`);
+  - used only in a template (`formatPrice`).
+- `components/Product/Card.vue` is used as `<ProductCard>`, Nuxt's path-prefixed name. The `renders` row is `unresolved`.
+- Negative case: `$fetch.create(...)` in a plugin resolves by unique name to the unrelated `create` function in `pages/admin.vue`. That is a false link.
+- Convention files (`server/api`, middleware, plugins) export anonymous defaults, so the only dead-code candidate is the `onRequest` fetch hook (an `object-literal-callback` possible entry point).
+
+### Astro 7.4.14 (advanced)
+
+Sources: Astro [content collections](https://docs.astro.build/en/guides/content-collections/), [`astro:content`](https://docs.astro.build/en/reference/modules/astro-content/), [actions](https://docs.astro.build/en/guides/actions/), [middleware](https://docs.astro.build/en/guides/middleware/), [endpoints](https://docs.astro.build/en/guides/endpoints/), [server islands](https://docs.astro.build/en/guides/server-islands/), [on-demand rendering](https://docs.astro.build/en/guides/on-demand-rendering/) and [routing](https://docs.astro.build/en/guides/routing/). Versions from the npm registry (`astro` 7.4.14, `@astrojs/node` 11.1.15), 2026-12-06.
+
+- Components, layouts and the `server:defer` island render by `name` from their imports. The page's dependency graph reaches `src/lib` through the components.
+- A call inside an action `handler` is owned by the actions module. `actions.addReview` in a page names nothing.
+- Middleware built with `defineMiddleware(...)` and stored in a `const` gets no row from `sequence(authenticate, securityHeaders)`. SvelteKit's function-declaration handles do get `references` rows.
+- Content collections (`collections`, `reference('categories')`, `getEntry`) are not modeled.
+- Five dead-code candidates:
+  - three `interface Props` declarations that Astro reads implicitly;
+  - the `App.Locals` augmentation in `src/env.d.ts`.
+
+  None of these has a note. `getStaticPaths` keeps its `astro-page-convention` note.
+
+### PySide6 6.12.1 (advanced)
+
+Sources: Qt for Python [signals and slots](https://doc.qt.io/qtforpython-6/tutorials/basictutorial/signals_and_slots.html), [model/view programming](https://doc.qt.io/qtforpython-6/overviews/qtwidgets-model-view-programming.html), [`QAbstractListModel`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QAbstractListModel.html), [`QSortFilterProxyModel`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QSortFilterProxyModel.html), [`QThreadPool`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QThreadPool.html), [`QRunnable`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QRunnable.html), [`QAction`](https://doc.qt.io/qtforpython-6/PySide6/QtGui/QAction.html), [`QSettings`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QSettings.html) and [`Property`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/Property.html). Version from PyPI (`PySide6` 6.12.1), 2026-12-06.
+
+- Slots connected through `self` and the `Property` getter are `references` to the class's method.
+- Another object's method as a slot (`self.model.replace_all`, `self.proxy.setFilterFixedString`) records nothing.
+- `Signal` fields have no reference from `.emit()` or `.connect()`.
+- Qt's virtual overrides (`rowCount`, `data`, `roleNames`, `filterAcceptsRow`, `closeEvent`) have no caller in the project. They are methods, so `find_dead_code` does not list them. It reports 0 candidates under `tracker/`.
+- `self.sourceModel().data(...)` is `ambiguous` by receiver to `TaskListModel.data`.
+- `super().closeEvent(event)` is `ambiguous` by receiver, and its only candidate is the class's own `closeEvent`. `super().m()` lists every project method named `m`, the caller's own included. The test does not pin it.
+- `find_calls` for `run` returns the calls of both `tracker/app.py:run` and `LoadTasksWorker.run`.
+
+### Pygame 2.6.1 (advanced)
+
+Sources: pygame [sprite module](https://www.pygame.org/docs/ref/sprite.html), [sprite tutorial](https://www.pygame.org/docs/tut/SpriteIntro.html), [time](https://www.pygame.org/docs/ref/time.html), [event](https://www.pygame.org/docs/ref/event.html), [Rect](https://www.pygame.org/docs/ref/rect.html), [display](https://www.pygame.org/docs/ref/display.html), [key](https://www.pygame.org/docs/ref/key.html) and the [newbie guide](https://www.pygame.org/docs/tut/newbieguide.html). Version from PyPI (`pygame` 2.6.1), 2026-12-06.
+
+- Scenes share a `Scene` base. `type_hierarchy` lists the three scenes as resolved `extends` children.
+- `self.scene.handle_event(event)` in the game loop lists all four `handle_event` methods. `self.scene.update(dt)` also lists `Player.update` and `Rock.update`, because the receiver type is not known.
+- Negative case: `self.all_sprites.update(...)` and `self.all_sprites.draw(screen)` call pygame's `Group` methods, but they list the project's `update` and `draw` methods as candidates.
+- An inherited `Sprite` method (`self.kill()`) is unresolved. The custom event constant (`SPAWN_EVENT`) has resolved `references` rows.
+- `super().__init__(...)` lists every project `__init__` (7 candidates). The test does not pin it, because the `super()` fix changes it.
+- No dead-code candidates under `dodger/`: methods are not listed, and every class is called.
+
+### Requests 2.32.3 (advanced)
+
+Sources: Requests [advanced usage](https://requests.readthedocs.io/en/latest/user/advanced/) (sessions, transport adapters, custom authentication, event hooks, streaming downloads, link headers, timeouts), [API reference](https://requests.readthedocs.io/en/latest/api/) and urllib3 [`Retry`](https://urllib3.readthedocs.io/en/stable/reference/urllib3.util.html#urllib3.util.Retry). Version from PyPI (`requests` 2.32.3), 2026-12-06.
+
+- `GitHubClient.repo` and `GitHubClient.issues` call `self._get(...)`, which resolves to the method in the same class.
+- Helpers resolve across modules: `parse_issue`, `next_url` and `error_for` have resolved `calls` rows to their declarations.
+- `build_session` calls `TokenAuth` and `TimeoutAdapter` (resolved). The response hook `log_response` is appended as a value, so it has a resolved `references` row.
+- Negative cases: `self.session.get(...)`, `response.raise_for_status()` and `response.iter_content(...)` are Requests methods, so they are unresolved. `type_hierarchy` stops at `HTTPAdapter` and `AuthBase` (unresolved).
+- `super().send(...)` in `TimeoutAdapter` is ambiguous today. The test does not pin it, because the `super()` fix changes it.
+- No dead-code candidates under `ghclient/`.
+
+### Lodash 4.17.21 (advanced)
+
+Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, implicit `_(value)` wrapper chains, `_.flow`, `_.conforms`, `_.memoize`, `_.debounce`, `_.template`, `_.mixin`) and the [per-method packages note](https://lodash.com/per-method-packages). Version from npm (`lodash` 4.17.21), 2026-12-06.
+
+- `main` calls `cleanOrders`, `cachedRevenue` (a `memoize` wrapper), `createSaver`, `formatReport` and `topCustomers` across modules (resolved). The compiled template `row` is a local binding, so `row(...)` resolves to it.
+- A local function passed by value is a `references` row: `normalize` in `_.map(rawOrders, normalize)` and `revenueByRegion` in `_.flow([...])`.
+- Limitation: an imported function passed by value (`sumBy(group, lineTotal)`, `_.flow([cleanOrders, ...])`, `memoize(reportPipeline, ...)`) only has its `imports` row. A `const` passed by value (`isValid`) has no row.
+- Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
+- No dead-code candidates under `src/`; no circular dependencies.
+
+### jQuery 3.7.1 (advanced)
+
+Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/advanced-plugin-concepts/) (public defaults, `$.extend`), [event delegation](https://learn.jquery.com/events/event-delegation/), [`jQuery.ajax`](https://api.jquery.com/jQuery.ajax/), [`jQuery.getJSON`](https://api.jquery.com/jQuery.getJSON/), [`jQuery.Deferred`](https://api.jquery.com/jQuery.Deferred/) and [`jQuery.fn.extend`](https://api.jquery.com/jQuery.fn.extend/). Version from npm (`jquery` 3.7.1), 2026-12-06.
+
+- `$.fn.stepper = function` is a method of `jQuery.fn`; `$(...).stepper(...)` is an `ambiguous` call by receiver to it.
+- A delegated handler (`.on('change', 'input.qty', onQuantityChange)`) and a `.then(normalizeCart)` callback are resolved `references` rows.
+- `bindCart`, `onQuantityChange` and `renderItems` resolve their calls to the service and format modules.
+- Limitation: a method added with `$.fn.extend({ highlight() {} })` is a plain function, and `$input.highlight()` is unresolved.
+- Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
+- No dead-code candidates under `src/`; no circular dependencies.
+
+### GSAP 3.12.5 (advanced)
+
+Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gsap.registerEffect`](https://gsap.com/docs/v3/GSAP/gsap.registerEffect()), [`gsap.context`](https://gsap.com/docs/v3/GSAP/gsap.context()), [`gsap.matchMedia`](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()) and [ScrollTrigger](https://gsap.com/docs/v3/Plugins/ScrollTrigger/). Version from npm (`gsap` 3.12.5), 2026-12-06.
+
+- `mountPage` calls `registerEffects`, `heroTimeline` and `revealSections` inside `gsap.context`/`matchMedia` callbacks (resolved). Helpers in timeline options (`staggerFor`, `durationFor`) resolve.
+- An `onComplete: markDone` callback is a resolved `references` row.
+- Negative cases: `gsap.timeline`, `gsap.context`, `gsap.matchMedia` and `gsap.registerEffect` are external; timeline methods (`.from`, `.to`), `gsap.utils.toArray` and `ScrollTrigger.create` are unresolved.
+- Limitation: an effect registered by name (`fadeUp`) is not a symbol, so `tl.fadeUp(...)` and `gsap.effects.fadeUp(...)` are unresolved.
+- No dead-code candidates under `src/`; no circular dependencies.
+
+### Underscore 1.13.7 (advanced)
+
+Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
+
+- `main` calls `shelves`, `byIsbn`, `byAuthor`, `clearance`, `renderShelf` and `bindSearch` across modules (resolved). `bookRow(...)`, a compiled template in a `const`, resolves.
+- `partial(discounted, 0.3)` and `_.partial(matches, ...)` are resolved `references` rows.
+- Negative cases: `_.chain`, `_.map`, `_.pluck` are external; chained steps and named Underscore imports (`indexBy`, `groupBy`) are unresolved.
+- Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
+- No dead-code candidates under `src/`; no circular dependencies.
+
+### Modernizr 3.13.1 (advanced)
+
+Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds and `modernizr-config.json`, `Modernizr.addTest`, `Modernizr.on`, `Modernizr.mq`, `Modernizr.prefixed`, `Modernizr.atRule`, `Modernizr.hasEvent`). Version from npm (`modernizr` 3.13.1), 2026-12-06.
+
+- `mountGallery` calls `registerCustomTests`, `currentLayout`, `transformProperty`, `canAnimate` and `whenImagesReady` across modules (resolved). Helpers inside `addTest` arguments and the `Modernizr.on` callback resolve.
+- Negative cases: `modernizr.build` and the global `Modernizr.prefixed` are external; methods of an injected `Modernizr` are unresolved and never link to the project's own `prefixed`.
+- Limitation: a detect added by name (`popover`) is not a symbol.
+- No dead-code candidates under `src/` or `build/`; no circular dependencies.
+
+### Handlebars 4.7.10 (advanced)
+
+Sources: [Handlebars guide](https://handlebarsjs.com/guide/) ([block helpers](https://handlebarsjs.com/guide/block-helpers.html), [partials](https://handlebarsjs.com/guide/partials.html)) and [API reference](https://handlebarsjs.com/api-reference/). Version from npm (`handlebars` 4.7.10), 2026-12-06.
+
+- `createEngine` calls `formatMoney`/`sumLines` inside a helper lambda, `makeLink` and the local `read` (resolved); the block helper `ifOverdue` calls `isOverdue` (resolved).
+- Negative cases: `Handlebars.create`, `registerHelper`, `registerPartial`, `compile`, `precompile`, `options.fn`/`options.inverse`, `Utils.escapeExpression` and the compiled template call are unresolved.
+- Limitations: a helper registered by value (`ifOverdue`) only has its `imports` row; helper and partial names in `.hbs` templates are not linked.
+- No dead-code candidates under `src/`; no circular dependencies.
+
+### EJS 7.0.2 (advanced)
+
+Sources: [EJS documentation](https://ejs.co/#docs) (options, includes, custom delimiters, caching, custom file loader) and the Express [template engine guide](https://expressjs.com/en/guide/using-template-engines.html). Versions from npm (`ejs` 7.0.2, `express` 5.3.0), 2026-12-06.
+
+- Route handlers call `listOrders`, `findOrder`, `receiptHtml` and the compiled `ordersCsv` (resolved); `receiptHtml` calls `orderTotal` (resolved).
+- A local `escape` option (`escapeCsv`) and a local `ejs.fileLoader` (`loadTemplate`) are resolved `references` rows.
+- Negative cases: `ejs.renderFile`, `ejs.compile`, `res.render`, `Router` and `app.set` are unresolved.
+- Limitations: imported functions used as values (`orders.map(orderTotal)`, `app.locals.formatDate`) only have `imports` rows; calls inside `.ejs` views are not indexed.
+- No dead-code candidates under `src/`; no circular dependencies.
+
+### Pug 3.0.4 (advanced)
+
+Sources: Pug [API reference](https://pugjs.org/api/reference.html) and language docs for [inheritance](https://pugjs.org/language/inheritance.html), [includes](https://pugjs.org/language/includes.html), [mixins](https://pugjs.org/language/mixins.html), [filters](https://pugjs.org/language/filters.html), [iteration](https://pugjs.org/language/iteration.html) and [case](https://pugjs.org/language/case.html). Version from npm (`pug` 3.0.4), 2026-12-06.
+
+- `buildSite` calls `loadReport`, `summarize`, `compileReport` and `badgeClientSource` across modules (resolved).
+- A local filter (`money`) in the `filters` option object is a resolved `references` row.
+- Negative cases: `pug.compileFile`, `pug.compileFileClient` and the compiled function in a local (`renderReport`) are unresolved.
+- Limitation: `import { filters } from './filters.js'` is `ambiguous` between the module `filters` and the exported const; filters and mixins used in `.pug` are not linked.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

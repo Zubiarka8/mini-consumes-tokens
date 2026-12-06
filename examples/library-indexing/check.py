@@ -52,6 +52,21 @@ CASES = {
     "react-advanced": ("find_references", {"symbol": "CartProvider"}, ",main,renders,CartProvider,1,resolved,name,"),
     "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
     "vue-advanced": ("find_references", {"symbol": "QuantityInput"}, ",ProductView,renders,QuantityInput,1,resolved,name,"),
+    "angular-advanced": ("find_references", {"symbol": "withProduct"}, ",add,calls,withProduct,1,resolved,declared,"),
+    "svelte-advanced": ("find_references", {"symbol": "findProduct"}, ",load,calls,findProduct,1,resolved,declared,"),
+    "nuxt-advanced": ("find_references", {"symbol": "requireAdmin"}, "index.post,calls,requireAdmin,1,resolved,name,"),
+    "astro-advanced": ("find_references", {"symbol": "listReviews"}, ",Reviews,calls,listReviews,1,resolved,declared,"),
+    "pyside6-advanced": ("find_references", {"symbol": "add_from_input"}, ",__init__,references,add_from_input,1,resolved,declared,"),
+    "pygame-advanced": ("find_references", {"symbol": "score_for"}, ",update,calls,score_for,1,resolved,declared,"),
+    "requests-advanced": ("find_references", {"symbol": "parse_issue"}, ",issues,calls,parse_issue,1,resolved,declared,"),
+    "lodash-advanced": ("find_references", {"symbol": "percentOf"}, ",main,calls,percentOf,1,external,"),
+    "jquery-advanced": ("find_references", {"symbol": "stepper"}, ",main,calls,stepper,1,ambiguous,receiver,"),
+    "gsap-advanced": ("find_references", {"symbol": "markDone"}, ",heroTimeline,references,markDone,1,resolved,declared,"),
+    "underscore-advanced": ("find_references", {"symbol": "discounted"}, ",shelf,references,discounted,1,resolved,declared,"),
+    "modernizr-advanced": ("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"),
+    "handlebars-advanced": ("find_references", {"symbol": "isOverdue"}, ",ifOverdue,calls,isOverdue,1,resolved,declared,"),
+    "ejs-advanced": ("find_references", {"symbol": "escapeCsv"}, ",render,references,escapeCsv,1,resolved,declared,"),
+    "pug-advanced": ("find_references", {"symbol": "money"}, ",filters,references,money,1,resolved,declared,"),
 }
 
 
@@ -87,6 +102,21 @@ HIERARCHIES = {
     "react-advanced": ("src/components/Header.tsx", "src/state/cart-context.tsx"),
     "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
     "vue-advanced": ("src/views/ProductView.vue", "src/state/cart.ts"),
+    "angular-advanced": ("src/app/core/cart.store.ts", "src/app/core/cart-math.ts"),
+    "svelte-advanced": ("src/routes/products/[id]/+page.server.js", "src/lib/server/db.js"),
+    "nuxt-advanced": ("tests/validate.test.mjs", "shared/utils/validate.ts"),
+    "astro-advanced": ("src/components/Reviews.astro", "src/lib/reviews.ts"),
+    "pyside6-advanced": ("tracker/worker.py", "tracker/store.py"),
+    "pygame-advanced": ("dodger/scenes.py", "dodger/scoring.py"),
+    "requests-advanced": ("ghclient/client.py", "ghclient/models.py"),
+    "lodash-advanced": ("src/main.js", "src/pipeline/orders.js"),
+    "jquery-advanced": ("src/ui/cart.js", "src/services/cart-api.js"),
+    "gsap-advanced": ("src/ui/page.js", "src/animations/hero.js"),
+    "underscore-advanced": ("src/main.js", "src/catalog/shelf.js"),
+    "modernizr-advanced": ("src/ui/gallery.js", "src/features/runtime.js"),
+    "handlebars-advanced": ("src/index.js", "src/engine.js"),
+    "ejs-advanced": ("src/routes/orders.js", "src/mail/render.js"),
+    "pug-advanced": ("src/build/site.js", "src/build/compile.js"),
 }
 
 
