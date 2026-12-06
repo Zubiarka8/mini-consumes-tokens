@@ -1,0 +1,10 @@
+<article id="{{id}}">
+  <h2>{{name}}</h2>
+  <p>{{price price}}</p>
+  {{#inStock this}}
+    <span>{{stock}} left</span>
+  {{else}}
+    <span>Sold out</span>
+  {{/inStock}}
+  {{#if tags.length}}<small>{{#each tags}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</small>{{/if}}
+</article>

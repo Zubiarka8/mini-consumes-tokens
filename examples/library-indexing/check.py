@@ -42,6 +42,7 @@ CASES = {
     "fastify": ("find_calls", {"function": "buildApp"}, ",calls,Fastify,1,unresolved,"),
     "svelte": ("find_calls", {"function": "load"}, ",calls,listProducts,1,resolved,"),
     "nuxt": ("find_references", {"symbol": "listProducts"}, "products.get,calls,listProducts,1,resolved,name,"),
+    "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
 }
 
 
@@ -67,6 +68,7 @@ HIERARCHIES = {
     "fastify": ("src/app.js", "src/plugins/catalog.js"),
     "svelte": ("src/routes/+page.server.js", "src/lib/server/products.js"),
     "nuxt": ("tests/catalog.test.mjs", "server/utils/catalog.ts"),
+    "handlebars": ("src/render.js", "src/helpers.js"),
 }
 
 
