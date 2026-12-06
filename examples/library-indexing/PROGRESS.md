@@ -479,6 +479,16 @@ Sources: [CustomTkinter documentation](https://customtkinter.tomschimansky.com/d
 - Limitation: a callback received as a parameter (`on_confirm()`) is unresolved.
 - No dead-code candidates under `notes/`.
 
+### Dear PyGui 2.0.0 (advanced)
+
+Sources: [Dear PyGui documentation](https://dearpygui.readthedocs.io/en/latest/) (item callbacks, item handlers and registries, plots, themes, render loop). Version from PyPI (`dearpygui` 2.0.0), 2026-12-06.
+
+- `run` calls `build_window`, `SampleBuffer` and `refresh` across modules; `refresh` calls `moving_average` and `over_threshold` (resolved).
+- `callback=` values are resolved `references` rows for a local function (`toggle_pause`) and imported ones (`on_threshold`, `on_clear`).
+- Negative cases: context managers, `add_*` constructors, `set_value` and render-loop functions are unresolved.
+- Limitations: `state["buffer"].push(...)` keeps its only candidate as `ambiguous,receiver`; item tags link nothing.
+- No dead-code candidates under `monitor/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
