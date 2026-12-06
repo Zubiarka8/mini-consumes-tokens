@@ -73,6 +73,7 @@ CASES = {
     "boto3-advanced": ("find_references", {"symbol": "RETRY_CONFIG"}, ",__init__,references,RETRY_CONFIG,1,resolved,declared,"),
     "urllib3-advanced": ("find_references", {"symbol": "TIMEOUT"}, ",__init__,references,TIMEOUT,1,resolved,declared,"),
     "cryptography-advanced": ("find_references", {"symbol": "keyring"}, ",__init__,calls,keyring,1,resolved,declared,"),
+    "cffi-advanced": ("find_references", {"symbol": "descending"}, ",compare_ints_desc,calls,descending,1,resolved,declared,"),
 }
 
 
@@ -129,6 +130,7 @@ HIERARCHIES = {
     "boto3-advanced": ("archive/sync.py", "archive/objects.py"),
     "urllib3-advanced": ("feeds/client.py", "feeds/policy.py"),
     "cryptography-advanced": ("vault/store.py", "vault/keys.py"),
+    "cffi-advanced": ("native/sorter.py", "native/compare.py"),
 }
 
 
