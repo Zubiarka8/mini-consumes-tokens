@@ -430,6 +430,15 @@ Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds an
 - Limitation: a detect added by name (`popover`) is not a symbol.
 - No dead-code candidates under `src/` or `build/`; no circular dependencies.
 
+### Handlebars 4.7.10 (advanced)
+
+Sources: [Handlebars guide](https://handlebarsjs.com/guide/) ([block helpers](https://handlebarsjs.com/guide/block-helpers.html), [partials](https://handlebarsjs.com/guide/partials.html)) and [API reference](https://handlebarsjs.com/api-reference/). Version from npm (`handlebars` 4.7.10), 2026-12-06.
+
+- `createEngine` calls `formatMoney`/`sumLines` inside a helper lambda, `makeLink` and the local `read` (resolved); the block helper `ifOverdue` calls `isOverdue` (resolved).
+- Negative cases: `Handlebars.create`, `registerHelper`, `registerPartial`, `compile`, `precompile`, `options.fn`/`options.inverse`, `Utils.escapeExpression` and the compiled template call are unresolved.
+- Limitations: a helper registered by value (`ifOverdue`) only has its `imports` row; helper and partial names in `.hbs` templates are not linked.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

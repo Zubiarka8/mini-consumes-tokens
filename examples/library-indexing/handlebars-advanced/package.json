@@ -1,0 +1,11 @@
+{
+  "name": "handlebars-advanced-indexing-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "handlebars": "4.7.10"
+  }
+}
