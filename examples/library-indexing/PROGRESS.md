@@ -281,6 +281,16 @@ Sources: Next.js [fetching data](https://nextjs.org/docs/app/getting-started/fet
 - The server action is passed by value to `useActionState`, so `createProduct` keeps only its import row. `'use client'`/`'use server'` boundaries are not recorded.
 - Named imports of a component from a file of the same name (`import { PriceTag } from '…/PriceTag.tsx'`) are `ambiguous` with the module, as in the React example. Both candidates sit on line 1 here.
 
+### Vue 3.5.47 + Vue Router 5.6.1 (advanced)
+
+Sources: Vue [composables](https://vuejs.org/guide/reusability/composables.html), [provide/inject](https://vuejs.org/guide/components/provide-inject.html) (typed `InjectionKey`), [component v-model](https://vuejs.org/guide/components/v-model.html) (`defineModel`), [async components](https://vuejs.org/guide/components/async.html) and [TypeScript with the Composition API](https://vuejs.org/guide/typescript/composition-api.html). Vue Router: [navigation guards](https://router.vuejs.org/guide/advanced/navigation-guards.html), [lazy loading](https://router.vuejs.org/guide/advanced/lazy-loading.html) and [passing props](https://router.vuejs.org/guide/essentials/passing-props.html). Versions from the npm registry, 2026-12-06. Reference: the [Vue SFC playground](https://github.com/vuejs/core/tree/main/packages-private/sfc-playground) for `<script setup lang="ts">` shape.
+
+- Eighteen `.ts`/`.vue` files parse, and default-imported SFCs render by `name`. Lazy route components (`component: () => import('./views/X.vue')`) are dependency-graph edges.
+- Each composable is named after its file (`useFetch.ts` exports `useFetch`). The call resolves `declared`, but the named import is `ambiguous` with the module (ADR-026), as with React components.
+- `const ReviewList = defineAsyncComponent(() => import('…/ReviewList.vue'))` gives `<ReviewList>` two candidates: the SFC and the local.
+- `formatPrice` called only inside `<template>` keeps its import rows. `requireAdmin` passed to `router.beforeEach` keeps only its import.
+- `cart.add` (used as `@add="cart.add"`) and the `customRef` `get`/`set` are dead-code candidates with an `object-literal-callback` possible-entry-point note.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

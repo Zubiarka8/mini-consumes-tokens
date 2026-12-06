@@ -51,6 +51,7 @@ CASES = {
     "django-advanced": ("find_references", {"symbol": "published"}, ",get_queryset,calls,published,1,resolved,name,"),
     "react-advanced": ("find_references", {"symbol": "CartProvider"}, ",main,renders,CartProvider,1,resolved,name,"),
     "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
+    "vue-advanced": ("find_references", {"symbol": "QuantityInput"}, ",ProductView,renders,QuantityInput,1,resolved,name,"),
 }
 
 
@@ -85,6 +86,7 @@ HIERARCHIES = {
     "django-advanced": ("catalog/models.py", "catalog/pricing.py"),
     "react-advanced": ("src/components/Header.tsx", "src/state/cart-context.tsx"),
     "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
+    "vue-advanced": ("src/views/ProductView.vue", "src/state/cart.ts"),
 }
 
 
