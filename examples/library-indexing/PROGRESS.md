@@ -256,6 +256,17 @@ Sources: Django [generic display views](https://docs.djangoproject.com/en/stable
 - A call on a class (`X.as_view()`, `X.as_manager()`) records only the unresolved method, not a reference to `X`. The same gap leaves the Flask `MethodView` unreferenced.
 - `include("catalog.urls")` is a string, so `config/urls.py` has no edges. `path()` routes are not entry points.
 
+### React 19.3.1 + React Router 8.5.3 (advanced)
+
+Sources: React [`lazy`](https://react.dev/reference/react/lazy), [`Suspense`](https://react.dev/reference/react/Suspense), [`useReducer`](https://react.dev/reference/react/useReducer), [scaling up with reducer and context](https://react.dev/learn/scaling-up-with-reducer-and-context), [error boundaries](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary), [`memo`](https://react.dev/reference/react/memo) and the [React 19 release notes](https://react.dev/blog/2024/12/05/react-19) (`ref` as a prop, `<Context>` as provider, `use`). React Router data mode: [routing](https://reactrouter.com/start/data/routing), [data loading](https://reactrouter.com/start/data/data-loading) and [actions](https://reactrouter.com/start/data/actions). Versions from the npm registry (react 19.3.1, react-router 8.5.3, vite 8.4.1), 2026-12-06. Reference: the [React Router examples](https://github.com/remix-run/react-router/tree/main/examples).
+
+- Nineteen `.ts`/`.tsx` files parse. JSX renders resolve by `name`, including the provider in `main.tsx` and a `memo(function ProductGrid …)` component. Hooks and the reducer resolve `declared`. The lazy route and `lazy(() => import(…))` are dependency-graph edges.
+- `import { SearchInput } from './SearchInput.tsx'` is `ambiguous` between the file's module and the export: [ADR-026](../../docs/01-architecture/adrs/026-same-file-module-shadowing.md) keeps module candidates for every `imports` row. The `renders` row still resolves.
+- `const Reviews = lazy(() => import('./Reviews.tsx'))` and the default-exported `Reviews` are two candidates for `<Reviews />`.
+- Route objects (`Component: ProductsPage`, `loader: productsLoader`) pass values in an object literal. Only the imports are recorded.
+- `class ErrorBoundary extends Component` (imported from `react`) resolves by `name` to the lazy route's `export function Component`. A bare specifier is not treated as external, so a same-named repository symbol wins.
+- The type arguments of `extends Component<Props, State>` are not references, so `interface Props` is a dead-code candidate.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
