@@ -1,0 +1,12 @@
+{% extends "catalog/base.html" %} {% load catalog_extras %} {% block content %}
+<ul>
+  {% for product in product_list %}
+  <li>
+    <a href="{{ product.get_absolute_url }}">{{ product.name }}</a> {{
+    product.gross_cents|eur }}
+  </li>
+  {% empty %}
+  <li>No products yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

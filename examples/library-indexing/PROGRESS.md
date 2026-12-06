@@ -242,6 +242,20 @@ Sources: Flask [application factories](https://flask.palletsprojects.com/en/stab
 - `@bp.route`/`@bp.get`/`@bp.post` handlers are HTTP entry points. The blueprint's `url_prefix` is not applied (`POST /login`, not `/auth/login`).
 - `indexing_test_helper.py` gained `index_project`, the counterpart of the JS helper's `indexProject`, so Python tests can assert several tools on one index.
 
+### Django 6.1.4 (advanced)
+
+Sources: Django [generic display views](https://docs.djangoproject.com/en/stable/topics/class-based-views/generic-display/), [authentication](https://docs.djangoproject.com/en/stable/topics/auth/default/) (`LoginRequiredMixin`), [managers](https://docs.djangoproject.com/en/stable/topics/db/managers/) (`QuerySet.as_manager()`), [signals](https://docs.djangoproject.com/en/stable/topics/signals/) (`@receiver`, connected in `AppConfig.ready()`), [applications](https://docs.djangoproject.com/en/stable/ref/applications/), [custom management commands](https://docs.djangoproject.com/en/stable/howto/custom-management-commands/), [custom template tags and filters](https://docs.djangoproject.com/en/stable/howto/custom-template-tags/), [middleware](https://docs.djangoproject.com/en/stable/topics/http/middleware/) and [URL dispatcher](https://docs.djangoproject.com/en/stable/topics/http/urls/) (`app_name`, `include`). Version from PyPI, 2026-12-06. Layout reference: [djangoproject.com](https://github.com/django/djangoproject.com) (apps with `management/commands`, `templatetags`, signals).
+
+- 23 `.py` files and four templates parse. `ProductQuerySet` methods called through `Product.objects` link: `published` by `name`, `cheaper_than` as `ambiguous,receiver`. The model property's `with_vat` call resolves `declared`, and `ready()` importing `signals` links the module.
+- Ten classes and functions that Django reaches by convention are false dead-code candidates, plus two inner `Meta` classes:
+  - class-based views used as `views.X.as_view()`;
+  - `MIDDLEWARE` and `INSTALLED_APPS` dotted strings;
+  - `@admin.register(Product)`, `@receiver(post_save, …)` and `@register.filter`;
+  - the management `Command`;
+  - `ProductQuerySet.as_manager()`.
+- A call on a class (`X.as_view()`, `X.as_manager()`) records only the unresolved method, not a reference to `X`. The same gap leaves the Flask `MethodView` unreferenced.
+- `include("catalog.urls")` is a string, so `config/urls.py` has no edges. `path()` routes are not entry points.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
