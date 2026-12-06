@@ -78,6 +78,7 @@ CASES = {
     "typing_extensions-advanced": ("find_references", {"symbol": "OrderPlaced"}, ",is_placed,references,OrderPlaced,1,resolved,declared,"),
     "idna-advanced": ("find_references", {"symbol": "HostError"}, ",safe_hosts,references,HostError,1,resolved,declared,"),
     "certifi-advanced": ("find_references", {"symbol": "bundle_path"}, ",make_context,calls,bundle_path,1,resolved,declared,"),
+    "charset_normalizer-advanced": ("find_references", {"symbol": "UndecodableError"}, ",convert_all,references,UndecodableError,1,resolved,declared,"),
 }
 
 
@@ -139,6 +140,7 @@ HIERARCHIES = {
     "typing_extensions-advanced": ("events/dispatch.py", "events/handlers.py"),
     "idna-advanced": ("hosts/normalize.py", "hosts/convert.py"),
     "certifi-advanced": ("tlscheck/probe.py", "tlscheck/context.py"),
+    "charset_normalizer-advanced": ("decoder/convert.py", "decoder/detect.py"),
 }
 
 
