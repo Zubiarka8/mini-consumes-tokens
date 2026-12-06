@@ -1,0 +1,7 @@
+<ul>
+  @for (product of products(); track product.id) {
+    <li><app-product-card [product]="product" (added)="cart.add($event)" /></li>
+  } @empty {
+    <li>No products.</li>
+  }
+</ul>
