@@ -1,0 +1,12 @@
+{
+  "name": "handlebars-indexing-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test tests/helpers.test.mjs"
+  },
+  "dependencies": {
+    "handlebars": "4.7.10"
+  }
+}

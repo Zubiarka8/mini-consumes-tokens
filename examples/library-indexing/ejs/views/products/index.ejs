@@ -1,0 +1,10 @@
+<%- include('../partials/header') %>
+<form><input name="q" value="<%= query %>"></form>
+<% if (products.length === 0) { %>
+  <p>No products match.</p>
+<% } else { %>
+  <% products.forEach((product) => { %>
+    <%- include('../partials/product-card', { product }) %>
+  <% }) %>
+<% } %>
+<%- include('../partials/footer') %>
