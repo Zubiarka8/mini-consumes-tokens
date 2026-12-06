@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Python: `super().m()` in a method calls `m` on the class's base, so it is qualified by that base. With one project base it resolves to the base's method or the nearest ancestor's. With an imported base it has no project candidate, and with no base it is external (`object`). Before, it listed every project method named `m`, the caller's own included (`super().closeEvent(event)` in a Qt window was `ambiguous` with the window's own `closeEvent` as its only candidate). Several bases, `super(C, self)` and a file that binds `super` keep the old name evidence.
+
 - JavaScript/TypeScript: a relative spec with a dotted stem and a `.js`/`.mjs`/`.cjs` extension, such as a Svelte 5 rune module (`./cart.svelte.js`), names that file's module. `export { addToCart } from './cart.svelte.js'` now gives a dependency-graph edge; before, only an import with a binding did. A dotted spec without a script extension (`./Card.svelte`, `./data.json`) is still an asset.
 
 - Python: a method of the enclosing class used as a value through `self`, such as a GUI callback (`clicked.connect(self.on_save)`, `command=self.on_go`, `bind(on_press=self.pressed)`), records a `references` relation qualified by the class, the evidence a call `self.on_save()` gets. An inherited method, a plain field and another object's attribute still record nothing.

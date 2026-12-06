@@ -947,6 +947,11 @@ impl<'a> Walker<'a> {
                     frame.attribute_receiver(text(inner, self.source), text(attr, self.source))
                 })
             }
+            // `super().m()`: the class's base, never the class itself.
+            "call" if self.is_bare_super(object) => self
+                .frames
+                .last()
+                .and_then(receivers::Frame::super_receiver),
             _ => return false,
         };
         let target = match receiver {
@@ -965,6 +970,16 @@ impl<'a> Walker<'a> {
             ..target
         });
         true
+    }
+
+    /// Whether `call` is `super()` with no arguments, `super` being the
+    /// builtin.
+    fn is_bare_super(&self, call: Node) -> bool {
+        let function = call.child_by_field_name("function");
+        let arguments = call.child_by_field_name("arguments");
+        function.is_some_and(|f| f.kind() == "identifier" && text(f, self.source) == "super")
+            && arguments.is_some_and(|a| a.named_child_count() == 0)
+            && self.scope.is_builtin("super")
     }
 
     /// Evidence for the relation about to be pushed, when its target is
