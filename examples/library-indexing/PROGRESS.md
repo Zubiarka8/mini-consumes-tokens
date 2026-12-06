@@ -346,6 +346,18 @@ Sources: Astro [content collections](https://docs.astro.build/en/guides/content-
 
   None of these has a note. `getStaticPaths` keeps its `astro-page-convention` note.
 
+### PySide6 6.12.1 (advanced)
+
+Sources: Qt for Python [signals and slots](https://doc.qt.io/qtforpython-6/tutorials/basictutorial/signals_and_slots.html), [model/view programming](https://doc.qt.io/qtforpython-6/overviews/qtwidgets-model-view-programming.html), [`QAbstractListModel`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QAbstractListModel.html), [`QSortFilterProxyModel`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QSortFilterProxyModel.html), [`QThreadPool`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QThreadPool.html), [`QRunnable`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QRunnable.html), [`QAction`](https://doc.qt.io/qtforpython-6/PySide6/QtGui/QAction.html), [`QSettings`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QSettings.html) and [`Property`](https://doc.qt.io/qtforpython-6/PySide6/QtCore/Property.html). Version from PyPI (`PySide6` 6.12.1), 2026-12-06.
+
+- Slots connected through `self` and the `Property` getter are `references` to the class's method.
+- Another object's method as a slot (`self.model.replace_all`, `self.proxy.setFilterFixedString`) records nothing.
+- `Signal` fields have no reference from `.emit()` or `.connect()`.
+- Qt's virtual overrides (`rowCount`, `data`, `roleNames`, `filterAcceptsRow`, `closeEvent`) have no caller in the project. They are methods, so `find_dead_code` does not list them. It reports 0 candidates under `tracker/`.
+- `self.sourceModel().data(...)` is `ambiguous` by receiver to `TaskListModel.data`.
+- `super().closeEvent(event)` is `ambiguous` by receiver, and its only candidate is the class's own `closeEvent`. `super().m()` lists every project method named `m`, the caller's own included. The test does not pin it.
+- `find_calls` for `run` returns the calls of both `tracker/app.py:run` and `LoadTasksWorker.run`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
