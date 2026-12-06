@@ -227,7 +227,7 @@ Sources: Fastify [plugins](https://fastify.dev/docs/latest/Reference/Plugins/), 
 - Twelve `.ts`/`.mjs` files parse. `implements Repository` and type-only imports (`NewProduct`) resolve.
 - `fastify.products.insert(...)` is `ambiguous,receiver` between the class method and the interface method it implements.
 - Each `declare module 'fastify'` block is a local `FastifyInstance` interface. Its fields (`products`) are field symbols.
-- `@fastify/autoload` loads `plugins/` and `routes/` at runtime, so `src/app.ts` has no edges to them. They stay off the dead-code list only because default exports are not candidates.
+- `@fastify/autoload` loads `plugins/` and `routes/` at runtime, so `src/app.ts` has no edges to them. They stay off the dead-code list for other reasons. A route plugin `const` is referenced by its own `export default` row. A function passed to `fp(async function repository …)` is not a symbol (`find_symbol repository` returns the module).
 - `fastify.decorate('authenticate', …)` and `addHook('onRequest', fastify.authenticate)` record nothing for `authenticate`. `addSchema(productSchema)` keeps only the import row.
 - `export default products` (a route plugin) was `ambiguous` between the local `const products` and the `products` field of the augmented interface. A separate parser fix marks exported bindings as top-level names. This example does not assert that row.
 
