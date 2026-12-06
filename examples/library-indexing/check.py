@@ -39,6 +39,7 @@ CASES = {
     "flask": ("find_calls", {"function": "create_app"}, ",calls,Flask,"),
     "django": ("find_calls", {"function": "routes"}, ",calls,path,"),
     "express": ("find_calls", {"function": "createApp"}, ",calls,express,1,unresolved,"),
+    "fastify": ("find_calls", {"function": "buildApp"}, ",calls,Fastify,1,unresolved,"),
 }
 
 
@@ -61,6 +62,7 @@ HIERARCHIES = {
     }.items()},
     "cffi": ("main.py", "interop/declarations.py"),
     "express": ("src/app.js", "src/routes/products.js"),
+    "fastify": ("src/app.js", "src/plugins/catalog.js"),
 }
 
 
