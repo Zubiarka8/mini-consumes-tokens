@@ -1,5 +1,7 @@
 # Error history
 
+2026-12-06 ERR-013 (RESOLVED caller error, `examples/store-indexing-project`, HEAD `b8c59639`): `get_file_tree` in `batch` with `path: "crates/mct-lang-typescript"` returned `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The corrected path `crates/mct-lang-js-ts` returned the tree. The first lookup yielded no tree; no server change. Index timestamp: `1796592290`.
+
 2026-12-02 (`feat/symbol-kinds-gaps`, base `7f5720be`): the `mini-consumes-tokens` MCP server disconnected mid-session and failed to reconnect; no project MCP tool was available. Cause not established.
 
 2026-12-02, ERR-034 (RESOLVED, `test/indexing-coverage`): the indexing coverage fixture for Objective-C needed `NS_ENUM`. The parser now rewrites a one-line `typedef NS_ENUM(T, Name)` or `NS_OPTIONS` header to `enum Name : T` of the same byte length before parsing, so positions stay exact. The pinning test now checks the enum and its constants are indexed.

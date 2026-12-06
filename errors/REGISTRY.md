@@ -1,5 +1,7 @@
 # Error registry
 
+ERR-013 caller-path observation, 2026-12-06 (`examples/store-indexing-project`, HEAD `b8c59639`): `batch` called `get_file_tree` with `path: "crates/mct-lang-typescript"`, returning `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The initial tree was unavailable because the caller guessed the crate name incorrectly. Retrying with `crates/mct-lang-js-ts` succeeded. Index timestamp: `1796592290`; it also reported 20 expected malformed fixtures and one CSS parse failure. No server defect; ERR-013 remains RESOLVED.
+
 ## Observation on 2026-12-02 (`feat/symbol-kinds-gaps`)
 
 On branch `feat/symbol-kinds-gaps` (base `7f5720be`), the `mini-consumes-tokens` MCP server disconnected during the session and then failed to reconnect: Claude Code reported it as configured but not connected, and none of its tools were available. Work continued with Cargo tests and direct tree-sitter dumps. Cause not established. Next: reconnect the server and run `get_indexing_status`.

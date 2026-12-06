@@ -225,4 +225,6 @@ Open these when the task needs them.
 | [mcp-tools-reference.md](docs/07-agents/mcp-tools-reference.md) | Full tool table with parameters, Markdown literal search, tool discovery |
 | [mcp-troubleshooting.md](docs/07-agents/mcp-troubleshooting.md) | Missing tools and `CONNECTION_CLOSED` |
 | [Development methodologies](docs/08-methodologies/README.md) | Which methodologies a task needs (TDD, SDD, BDD, ATDD, contracts, risk, DDD and more) and how to combine them; start with the [selection guide](docs/08-methodologies/selection-guide.md) |
+| [Parser testing guides](docs/02-crates/parsers/testing/README.md) | Reusable test planning for languages, libraries and frameworks |
+| [Store test project blueprint](docs/02-crates/parsers/testing/store-project.md) | Shared project context and hierarchy for implementations in different languages |
 | [specs/](specs/README.md) | Shared requirements for adding a language (by category), a library or framework, or a dead-code change, and the change-spec templates |
