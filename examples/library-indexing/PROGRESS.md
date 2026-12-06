@@ -524,6 +524,15 @@ Sources: cffi 1.17.1 docs for [the main modes of usage](https://cffi.readthedocs
 - Negative cases: `ffi.new`, `ffi.cast`, `ffi.sizeof`, `ffi.string`, `lib.qsort`, `C.getenv`/`C.strlen`, `ffibuilder.compile` and the import from the generated `native._sorter` are unresolved.
 - Limitation: nothing in the source references the callbacks (`lib.compare_ints` is an attribute), so `find_dead_code` lists them as possible cffi entry points.
 
+### packaging 24.2 (advanced)
+
+Sources: packaging 24.2 docs for [versions](https://packaging.pypa.io/en/24.2/version.html), [specifiers](https://packaging.pypa.io/en/24.2/specifiers.html), [requirements](https://packaging.pypa.io/en/24.2/requirements.html), [markers](https://packaging.pypa.io/en/24.2/markers.html) and [utilities](https://packaging.pypa.io/en/24.2/utils.html). Version from PyPI (`packaging` 24.2), 2026-12-06.
+
+- `check` calls `parse_requirements`, `parse_pins`, `pins_from_wheels`, `verdict`, `status_line` and `summary` across modules (resolved).
+- Negative cases: `Requirement`, `marker.evaluate`, `default_environment`, `canonicalize_name`, `Version`, `parse_wheel_filename`, `SpecifierSet`, `InvalidVersion` are unresolved.
+- Limitation: `from lockcheck.check import check` (a function named like its module) gives an `ambiguous` import row with two candidates; the call resolves to the function.
+- No dead-code candidates under `lockcheck/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
