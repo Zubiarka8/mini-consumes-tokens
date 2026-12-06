@@ -449,6 +449,16 @@ Sources: [EJS documentation](https://ejs.co/#docs) (options, includes, custom de
 - Limitations: imported functions used as values (`orders.map(orderTotal)`, `app.locals.formatDate`) only have `imports` rows; calls inside `.ejs` views are not indexed.
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### Pug 3.0.4 (advanced)
+
+Sources: Pug [API reference](https://pugjs.org/api/reference.html) and language docs for [inheritance](https://pugjs.org/language/inheritance.html), [includes](https://pugjs.org/language/includes.html), [mixins](https://pugjs.org/language/mixins.html), [filters](https://pugjs.org/language/filters.html), [iteration](https://pugjs.org/language/iteration.html) and [case](https://pugjs.org/language/case.html). Version from npm (`pug` 3.0.4), 2026-12-06.
+
+- `buildSite` calls `loadReport`, `summarize`, `compileReport` and `badgeClientSource` across modules (resolved).
+- A local filter (`money`) in the `filters` option object is a resolved `references` row.
+- Negative cases: `pug.compileFile`, `pug.compileFileClient` and the compiled function in a local (`renderReport`) are unresolved.
+- Limitation: `import { filters } from './filters.js'` is `ambiguous` between the module `filters` and the exported const; filters and mixins used in `.pug` are not linked.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

@@ -66,6 +66,7 @@ CASES = {
     "modernizr-advanced": ("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"),
     "handlebars-advanced": ("find_references", {"symbol": "isOverdue"}, ",ifOverdue,calls,isOverdue,1,resolved,declared,"),
     "ejs-advanced": ("find_references", {"symbol": "escapeCsv"}, ",render,references,escapeCsv,1,resolved,declared,"),
+    "pug-advanced": ("find_references", {"symbol": "money"}, ",filters,references,money,1,resolved,declared,"),
 }
 
 
@@ -115,6 +116,7 @@ HIERARCHIES = {
     "modernizr-advanced": ("src/ui/gallery.js", "src/features/runtime.js"),
     "handlebars-advanced": ("src/index.js", "src/engine.js"),
     "ejs-advanced": ("src/routes/orders.js", "src/mail/render.js"),
+    "pug-advanced": ("src/build/site.js", "src/build/compile.js"),
 }
 
 

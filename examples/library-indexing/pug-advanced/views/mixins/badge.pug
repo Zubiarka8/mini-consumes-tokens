@@ -1,0 +1,4 @@
+mixin badge(ratio)
+  span.badge(class=ratio >= 50 ? 'good' : 'bad')&attributes(attributes)= `${ratio}%`
+    if block
+      block
