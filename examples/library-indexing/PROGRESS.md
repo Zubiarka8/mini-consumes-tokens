@@ -301,6 +301,25 @@ Sources: Angular [signals](https://angular.dev/guide/signals), [dependency injec
 - `loadComponent: () => import('./admin/admin.component.ts').then((m) => m.AdminComponent)` is a graph edge, but `m.AdminComponent` names nothing. `AdminComponent` is the only dead-code candidate, and it has no possible-entry-point note.
 - A method called only from a template (`cart.add($event)`, in a `templateUrl` file and an inline template) has no reference.
 
+### SvelteKit 3.5.0 + Svelte 5.60.2 (advanced)
+
+Sources: SvelteKit [migrating to v3](https://svelte.dev/docs/kit/migrating-to-sveltekit-3), [routing](https://svelte.dev/docs/kit/routing), [loading data](https://svelte.dev/docs/kit/load), [form actions](https://svelte.dev/docs/kit/form-actions), [hooks](https://svelte.dev/docs/kit/hooks), [errors](https://svelte.dev/docs/kit/errors) and [`#lib`](https://svelte.dev/docs/kit/$lib). Svelte [`$state`](https://svelte.dev/docs/svelte/$state), [`$derived`](https://svelte.dev/docs/svelte/$derived), [`$props`](https://svelte.dev/docs/svelte/$props), [snippets](https://svelte.dev/docs/svelte/snippet), [`.svelte.js` files](https://svelte.dev/docs/svelte/svelte-js-files) and [context](https://svelte.dev/docs/svelte/context). Versions from the npm registry, 2026-12-06. Reference: [sveltejs/realworld](https://github.com/sveltejs/realworld).
+
+- SvelteKit 3 changes that the fixture follows:
+  - `svelte.config.js` is gone (config goes in `sveltekit({ … })`);
+  - `$lib` became `#lib` in `package.json` `imports`;
+  - `json()` is deprecated;
+  - hook types live in `@sveltejs/kit/hooks`.
+- `#lib/…` imports in `.js` route modules resolve `declared`, and they are graph edges.
+- `sequence(authenticate, securityHeaders)` records `references` rows to the local handles.
+- A call inside a form action (`actions = { review: async (…) => … }`) is owned by the module (`+page.server`), not by the action.
+- The five `.svelte` files are not parsed (category `other`). So the `.svelte.js` context helpers `setCart`/`getCart` and the `Cart#add` method have no references. The `Stars` component is unknown.
+- Seven dead-code candidates have no possible-entry-point note:
+  - `load` in each server route;
+  - the `GET` handler;
+  - `handleError`;
+  - the two context helpers.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

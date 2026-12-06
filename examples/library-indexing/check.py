@@ -53,6 +53,7 @@ CASES = {
     "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
     "vue-advanced": ("find_references", {"symbol": "QuantityInput"}, ",ProductView,renders,QuantityInput,1,resolved,name,"),
     "angular-advanced": ("find_references", {"symbol": "withProduct"}, ",add,calls,withProduct,1,resolved,declared,"),
+    "svelte-advanced": ("find_references", {"symbol": "findProduct"}, ",load,calls,findProduct,1,resolved,declared,"),
 }
 
 
@@ -89,6 +90,7 @@ HIERARCHIES = {
     "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
     "vue-advanced": ("src/views/ProductView.vue", "src/state/cart.ts"),
     "angular-advanced": ("src/app/core/cart.store.ts", "src/app/core/cart-math.ts"),
+    "svelte-advanced": ("src/routes/products/[id]/+page.server.js", "src/lib/server/db.js"),
 }
 
 
