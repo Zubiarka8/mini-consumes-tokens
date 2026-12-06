@@ -141,6 +141,17 @@ Each example is application-owned source with a fixed external dependency versio
 - The example parses and `find_calls routes` records `path`: `app.py,7,13,python,routes,calls,path,1,unresolved,,0,`.
 - This is a focused application-source check; it does not establish full framework coverage.
 
+## Express 5.3.0
+
+Sources: [routing](https://expressjs.com/en/guide/routing.html) (5.x docs: verb methods, `app.route()`, `express.Router()` mounted with `app.use('/prefix', router)`, middleware with `next`) and [error handling](https://expressjs.com/en/guide/error-handling.html) (four-argument error middleware). Version from the npm registry, 2026-12-06.
+
+- All nine source files parse; `get_indexing_status` reports one manifest with one declared dependency.
+- `find_calls createApp` records `express()` as `src/app.js,7,15,…,calls,express,1,unresolved` and each `app.use`/`app.get` as an unresolved member call.
+- `get_dependency_graph src/app.js` follows the router and middleware imports two levels deep and lists `Router` and `express` as external imports.
+- Route registration is not modeled; a handler is linked only as an ordinary value. `app.get('/health', health)` with `health` in the same file is `createApp,references,health,…,resolved`. `productsRouter.get('/', indexProducts)` with an imported handler adds nothing: the import row in `src/routes/products.js` is its only reference. A scratch probe gave the same split for a module-level `router.get`. No route path or HTTP method is stored.
+- Handlers stay out of `find_dead_code` because their import or value reference counts as a use, not because the route is known.
+- A named import whose module file has the same name (`requireApiKey` from `requireApiKey.js`) also yields an `ambiguous` import row naming the module and the function, the same observation as React's `CounterLabel`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

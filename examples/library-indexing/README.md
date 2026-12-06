@@ -1,7 +1,8 @@
 # Library indexing examples
 
-These 27 application-owned projects exercise the implemented JavaScript,
-TypeScript and Python library modules. Each project has its own hierarchy,
+These application-owned projects exercise the implemented JavaScript,
+TypeScript and Python library modules, and audit frameworks that have no
+library-specific extraction yet. Each project has its own hierarchy,
 README and tests. The examples include web frameworks, utilities, HTTP clients,
 cryptography, storage and graphical applications.
 
