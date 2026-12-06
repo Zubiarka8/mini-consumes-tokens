@@ -411,6 +411,16 @@ Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gs
 - Limitation: an effect registered by name (`fadeUp`) is not a symbol, so `tl.fadeUp(...)` and `gsap.effects.fadeUp(...)` are unresolved.
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### Underscore 1.13.7 (advanced)
+
+Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
+
+- `main` calls `shelves`, `byIsbn`, `byAuthor`, `clearance`, `renderShelf` and `bindSearch` across modules (resolved). `bookRow(...)`, a compiled template in a `const`, resolves.
+- `partial(discounted, 0.3)` and `_.partial(matches, ...)` are resolved `references` rows.
+- Negative cases: `_.chain`, `_.map`, `_.pluck` are external; chained steps and named Underscore imports (`indexBy`, `groupBy`) are unresolved.
+- Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
