@@ -57,6 +57,7 @@ CASES = {
     "nuxt-advanced": ("find_references", {"symbol": "requireAdmin"}, "index.post,calls,requireAdmin,1,resolved,name,"),
     "astro-advanced": ("find_references", {"symbol": "listReviews"}, ",Reviews,calls,listReviews,1,resolved,declared,"),
     "pyside6-advanced": ("find_references", {"symbol": "add_from_input"}, ",__init__,references,add_from_input,1,resolved,declared,"),
+    "pygame-advanced": ("find_references", {"symbol": "score_for"}, ",update,calls,score_for,1,resolved,declared,"),
 }
 
 
@@ -97,6 +98,7 @@ HIERARCHIES = {
     "nuxt-advanced": ("tests/validate.test.mjs", "shared/utils/validate.ts"),
     "astro-advanced": ("src/components/Reviews.astro", "src/lib/reviews.ts"),
     "pyside6-advanced": ("tracker/worker.py", "tracker/store.py"),
+    "pygame-advanced": ("dodger/scenes.py", "dodger/scoring.py"),
 }
 
 
