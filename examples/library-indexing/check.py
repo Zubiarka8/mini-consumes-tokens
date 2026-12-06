@@ -54,6 +54,7 @@ CASES = {
     "vue-advanced": ("find_references", {"symbol": "QuantityInput"}, ",ProductView,renders,QuantityInput,1,resolved,name,"),
     "angular-advanced": ("find_references", {"symbol": "withProduct"}, ",add,calls,withProduct,1,resolved,declared,"),
     "svelte-advanced": ("find_references", {"symbol": "findProduct"}, ",load,calls,findProduct,1,resolved,declared,"),
+    "nuxt-advanced": ("find_references", {"symbol": "requireAdmin"}, "index.post,calls,requireAdmin,1,resolved,name,"),
 }
 
 
@@ -91,6 +92,7 @@ HIERARCHIES = {
     "vue-advanced": ("src/views/ProductView.vue", "src/state/cart.ts"),
     "angular-advanced": ("src/app/core/cart.store.ts", "src/app/core/cart-math.ts"),
     "svelte-advanced": ("src/routes/products/[id]/+page.server.js", "src/lib/server/db.js"),
+    "nuxt-advanced": ("tests/validate.test.mjs", "shared/utils/validate.ts"),
 }
 
 
