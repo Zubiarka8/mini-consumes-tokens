@@ -34,12 +34,17 @@ impl Walker<'_> {
             if value.kind() == "call_expression" {
                 self.visit(value, owner, type_name, depth + 1);
             } else if let Some(name_node) = rightmost_name(value) {
+                let relation = self.relations.len();
                 self.push_relation(
                     owner,
                     RelationKind::References,
                     text(name_node, self.source).to_string(),
                     location(value),
                 );
+                // `export default name` names a binding, never a member.
+                if value.kind() == "identifier" {
+                    self.mark_top_level(relation);
+                }
             } else {
                 self.visit(value, owner, type_name, depth + 1);
             }
@@ -54,12 +59,14 @@ impl Walker<'_> {
                     }
                     if let Some(name_node) = spec.child_by_field_name("name") {
                         if name_node.kind() != "default" {
+                            let relation = self.relations.len();
                             self.push_relation(
                                 owner,
                                 RelationKind::References,
                                 text(name_node, self.source).to_string(),
                                 location(spec),
                             );
+                            self.mark_top_level(relation);
                         }
                     }
                 }
