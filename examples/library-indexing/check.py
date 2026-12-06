@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Index each example and check one representative query per library."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parent
+
+# Expected snippets are from the compact TOON output. They assert a target and,
+# where relevant, its resolution; the accompanying progress record states scope.
+CASES = {
+    "react": ("find_references", {"symbol": "CounterLabel"}, ",renders,CounterLabel,1,resolved,"),
+    "angular": ("get_dependency_graph", {"module": "src/counter.component.ts"}, "src/counter.component.html"),
+    "vue": ("find_references", {"symbol": "increment"}, ",references,increment,1,resolved,"),
+    "jquery": ("find_references", {"symbol": "markSelected"}, ",calls,markSelected,1,ambiguous,"),
+    "lodash": ("find_calls", {"function": "summarize"}, ",calls,map,1,external,"),
+    "underscore": ("find_calls", {"function": "summarize"}, ",calls,map,1,external,"),
+    "gsap": ("find_calls", {"function": "animateCard"}, ",calls,to,1,external,"),
+    "modernizr": ("find_calls", {"function": "registerFeatures"}, ",calls,addTest,1,external,"),
+    "astro": ("find_references", {"symbol": "Greeting"}, ",renders,Greeting,1,resolved,"),
+    "nextjs": ("find_dead_code", {"path": "app"}, "possible entry point (next.js, app-router-file-convention)"),
+    "cffi": ("find_dead_code", {"path": "app.py"}, "possible entry point (cffi, def-extern-callback)"),
+    "boto3": ("find_calls", {"function": "build_client"}, ",calls,client,"),
+    "packaging": ("find_calls", {"function": "parse_version"}, ",calls,Version,"),
+    "typing_extensions": ("find_calls", {"function": "make_item"}, ",calls,Item,"),
+    "certifi": ("find_calls", {"function": "ca_bundle"}, ",calls,where,"),
+    "idna": ("find_calls", {"function": "encode_host"}, ",calls,encode,"),
+    "urllib3": ("find_calls", {"function": "make_pool"}, ",calls,PoolManager,"),
+    "charset_normalizer": ("find_calls", {"function": "detect"}, ",calls,from_bytes,"),
+    "requests": ("find_calls", {"function": "create_session"}, ",calls,Session,"),
+    "cryptography": ("find_calls", {"function": "cipher"}, ",calls,Fernet,"),
+    "pyside6": ("find_calls", {"function": "create_app"}, ",calls,QApplication,"),
+    "customtkinter": ("find_calls", {"function": "create_window"}, ",calls,CTk,"),
+    "kivy": ("find_calls", {"function": "create_button"}, ",calls,Button,"),
+    "pygame": ("find_calls", {"function": "start"}, ",calls,init,"),
+    "dearpygui": ("find_calls", {"function": "create_interface"}, ",calls,add_button,"),
+    "flask": ("find_calls", {"function": "create_app"}, ",calls,Flask,"),
+    "django": ("find_calls", {"function": "routes"}, ",calls,path,"),
+}
+
+
+# Each check must traverse a real import between files in the expanded project.
+HIERARCHIES = {
+    "react": ("src/main.jsx", "src/App.jsx"),
+    "vue": ("src/main.js", "src/App.vue"),
+    "angular": ("src/main.ts", "src/app/app.component.ts"),
+    "astro": ("src/pages/products.astro", "src/components/ProductCard.astro"),
+    "nextjs": ("app/products/page.tsx", "components/ProductCard.tsx"),
+    **{name: ("src/main.js", "src/app.js") for name in ("jquery", "lodash", "underscore", "gsap", "modernizr")},
+    "django": ("products/views.py", "products/services.py"),
+    "flask": ("wsgi.py", "app.py"),
+    **{name: ("main.py", f"{package}/service.py") for name, package in {
+        "boto3": "storage", "packaging": "versions", "typing_extensions": "catalog",
+        "certifi": "certificates", "idna": "domains", "urllib3": "transport",
+        "charset_normalizer": "encoding", "requests": "http_client",
+        "cryptography": "security", "pyside6": "desktop", "customtkinter": "desktop",
+        "kivy": "mobile", "pygame": "game", "dearpygui": "interface",
+    }.items()},
+    "cffi": ("main.py", "interop/declarations.py"),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path, help="Path to the mct-cli binary")
+    args = parser.parse_args()
+    cli = args.cli.resolve()
+    failures = []
+    for name, (tool, arguments, expected) in CASES.items():
+        command = [str(cli), "--root", str(ROOT / name)]
+        try:
+            subprocess.run(command + ["init"], check=True, capture_output=True, text=True)
+            result = subprocess.run(
+                command + ["call", "--tool", tool, "--args", json.dumps(arguments)],
+                check=True, capture_output=True, text=True,
+            )
+            if expected not in result.stdout:
+                raise ValueError(f"missing {expected!r} in {result.stdout}")
+            source, target = HIERARCHIES[name]
+            graph = subprocess.run(
+                command + ["call", "--tool", "get_dependency_graph", "--args", json.dumps({"module": source})],
+                check=True, capture_output=True, text=True,
+            )
+            edge = f"{source},{target},1"
+            if edge not in graph.stdout:
+                raise ValueError(f"missing import edge {edge!r} in {graph.stdout}")
+        except (OSError, subprocess.CalledProcessError, ValueError) as error:
+            failures.append(name)
+            print(f"FAIL {name}: {error}")
+        else:
+            print(f"PASS {name}")
+    return bool(failures)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,7 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { listProducts } from '../services/products';
+const products = listProducts();
+---
+<Layout title="Products">{products.map(product => <ProductCard product={product} />)}</Layout>
