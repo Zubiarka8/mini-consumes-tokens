@@ -332,6 +332,20 @@ Sources: Nuxt [server directory](https://nuxt.com/docs/guide/directory-structure
 - Negative case: `$fetch.create(...)` in a plugin resolves by unique name to the unrelated `create` function in `pages/admin.vue`. That is a false link.
 - Convention files (`server/api`, middleware, plugins) export anonymous defaults, so the only dead-code candidate is the `onRequest` fetch hook (an `object-literal-callback` possible entry point).
 
+### Astro 7.4.14 (advanced)
+
+Sources: Astro [content collections](https://docs.astro.build/en/guides/content-collections/), [`astro:content`](https://docs.astro.build/en/reference/modules/astro-content/), [actions](https://docs.astro.build/en/guides/actions/), [middleware](https://docs.astro.build/en/guides/middleware/), [endpoints](https://docs.astro.build/en/guides/endpoints/), [server islands](https://docs.astro.build/en/guides/server-islands/), [on-demand rendering](https://docs.astro.build/en/guides/on-demand-rendering/) and [routing](https://docs.astro.build/en/guides/routing/). Versions from the npm registry (`astro` 7.4.14, `@astrojs/node` 11.1.15), 2026-12-06.
+
+- Components, layouts and the `server:defer` island render by `name` from their imports. The page's dependency graph reaches `src/lib` through the components.
+- A call inside an action `handler` is owned by the actions module. `actions.addReview` in a page names nothing.
+- Middleware built with `defineMiddleware(...)` and stored in a `const` gets no row from `sequence(authenticate, securityHeaders)`. SvelteKit's function-declaration handles do get `references` rows.
+- Content collections (`collections`, `reference('categories')`, `getEntry`) are not modeled.
+- Five dead-code candidates:
+  - three `interface Props` declarations that Astro reads implicitly;
+  - the `App.Locals` augmentation in `src/env.d.ts`.
+
+  None of these has a note. `getStaticPaths` keeps its `astro-page-convention` note.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
