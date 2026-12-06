@@ -401,6 +401,16 @@ Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/adva
 - Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### GSAP 3.12.5 (advanced)
+
+Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gsap.registerEffect`](https://gsap.com/docs/v3/GSAP/gsap.registerEffect()), [`gsap.context`](https://gsap.com/docs/v3/GSAP/gsap.context()), [`gsap.matchMedia`](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()) and [ScrollTrigger](https://gsap.com/docs/v3/Plugins/ScrollTrigger/). Version from npm (`gsap` 3.12.5), 2026-12-06.
+
+- `mountPage` calls `registerEffects`, `heroTimeline` and `revealSections` inside `gsap.context`/`matchMedia` callbacks (resolved). Helpers in timeline options (`staggerFor`, `durationFor`) resolve.
+- An `onComplete: markDone` callback is a resolved `references` row.
+- Negative cases: `gsap.timeline`, `gsap.context`, `gsap.matchMedia` and `gsap.registerEffect` are external; timeline methods (`.from`, `.to`), `gsap.utils.toArray` and `ScrollTrigger.create` are unresolved.
+- Limitation: an effect registered by name (`fadeUp`) is not a symbol, so `tl.fadeUp(...)` and `gsap.effects.fadeUp(...)` are unresolved.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
