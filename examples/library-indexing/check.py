@@ -76,6 +76,7 @@ CASES = {
     "cffi-advanced": ("find_references", {"symbol": "descending"}, ",compare_ints_desc,calls,descending,1,resolved,declared,"),
     "packaging-advanced": ("find_references", {"symbol": "pins_from_wheels"}, ",check,calls,pins_from_wheels,1,resolved,declared,"),
     "typing_extensions-advanced": ("find_references", {"symbol": "OrderPlaced"}, ",is_placed,references,OrderPlaced,1,resolved,declared,"),
+    "idna-advanced": ("find_references", {"symbol": "HostError"}, ",safe_hosts,references,HostError,1,resolved,declared,"),
 }
 
 
@@ -135,6 +136,7 @@ HIERARCHIES = {
     "cffi-advanced": ("native/sorter.py", "native/compare.py"),
     "packaging-advanced": ("lockcheck/check.py", "lockcheck/pins.py"),
     "typing_extensions-advanced": ("events/dispatch.py", "events/handlers.py"),
+    "idna-advanced": ("hosts/normalize.py", "hosts/convert.py"),
 }
 
 

@@ -543,6 +543,15 @@ Sources: [typing_extensions documentation](https://typing-extensions.readthedocs
 - Limitations: `Self` returns are not followed (`renamed(...).describe()` keeps two candidates); structural `Protocol` matches get no hierarchy row.
 - No dead-code candidates under `events/`.
 
+### idna 3.10 (advanced)
+
+Sources: [idna 3.10 documentation on PyPI](https://pypi.org/project/idna/3.10/) (usage, codec module, UTS 46 mapping, transitional processing, exceptions). Version from PyPI (`idna` 3.10), 2026-12-06.
+
+- Normalizing calls `split_host`, `to_ascii`, `to_unicode` and `join_host` across modules (resolved); `HostError` caught in another module is a resolved `references` row.
+- Negative cases: `idna.encode`, `idna.decode`, `alabel`, `ulabel` and the `idna.codec` import are unresolved.
+- Limitation: `except idna.IDNAError` (dotted) records no row; the `"idna2008"` codec name links nothing.
+- No dead-code candidates under `hosts/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
