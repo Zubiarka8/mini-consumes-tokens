@@ -1,0 +1,13 @@
+{
+  "name": "mct-fastify-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "fastify": "5.12.8",
+    "fastify-plugin": "6.0.1"
+  }
+}

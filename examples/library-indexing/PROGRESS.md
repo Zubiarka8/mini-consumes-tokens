@@ -152,6 +152,16 @@ Sources: [routing](https://expressjs.com/en/guide/routing.html) (5.x docs: verb 
 - Handlers stay out of `find_dead_code` because their import or value reference counts as a use, not because the route is known.
 - A named import whose module file has the same name (`requireApiKey` from `requireApiKey.js`) also yields an `ambiguous` import row naming the module and the function, the same observation as React's `CounterLabel`.
 
+## Fastify 5.12.8
+
+Sources: [routes](https://fastify.dev/docs/latest/Reference/Routes/) (shorthand methods, `fastify.route({ method, url, schema, handler })`), [plugins](https://fastify.dev/docs/latest/Reference/Plugins/) (`register` with `prefix`, async plugin signature), [encapsulation](https://fastify.dev/docs/latest/Reference/Encapsulation/) (`fastify-plugin` lifts a plugin out of its scope) and [hooks](https://fastify.dev/docs/latest/Reference/Hooks/) (async `onRequest`). `fastify-plugin` 6.0.1, whose README documents `{ fastify: '5.x' }`. Versions from the npm registry, 2026-12-06.
+
+- All ten source files parse; `get_indexing_status` reports one manifest with two declared dependencies.
+- `Fastify()` is an unresolved call; `addHook`, `register` and `get` on the instance are unresolved member calls.
+- `fp(catalogPlugin, …)` is `references catalogPlugin` because the plugin is declared in the same file.
+- Imported values passed to Fastify add nothing beyond their import rows: handlers in `fastify.get`, `fastify.post` and `route({ handler })`, hooks in `addHook`, and schemas in `schema`. No route path, method, prefix or hook name is stored.
+- A decorator is not modeled: `this.catalog.find(…)` in a handler is an unresolved `find` call, not linked to `createCatalog`'s `find`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
