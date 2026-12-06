@@ -44,6 +44,7 @@ CASES = {
     "nuxt": ("find_references", {"symbol": "listProducts"}, "products.get,calls,listProducts,1,resolved,name,"),
     "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
     "ejs": ("find_references", {"symbol": "render"}, ",products,calls,render,1,unresolved,"),
+    "pug": ("find_references", {"symbol": "compileFile"}, ",receipt,calls,compileFile,1,unresolved,"),
 }
 
 
@@ -71,6 +72,7 @@ HIERARCHIES = {
     "nuxt": ("tests/catalog.test.mjs", "server/utils/catalog.ts"),
     "handlebars": ("src/render.js", "src/helpers.js"),
     "ejs": ("src/routes/products.js", "src/services/catalog.js"),
+    "pug": ("src/routes/orders.js", "src/mail/receipt.js"),
 }
 
 

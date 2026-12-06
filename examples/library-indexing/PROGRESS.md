@@ -198,6 +198,14 @@ Sources: [EJS docs](https://ejs.co/#docs) (`<%= %>` escaped output, `<%- %>` une
 - `res.render('products/index', …)` is an `unresolved` call. The view name is a string, so there is no edge from the router to the `.ejs` file. `include('../partials/…')` inside views is not recorded.
 - `app.locals.formatPrice = formatPrice` exposes the formatter to every view but adds no reference. Only the import row from `src/app.js` keeps it off the dead-code list.
 
+## Pug 3.0.4
+
+Sources: [getting started](https://pugjs.org/api/getting-started.html) and [API reference](https://pugjs.org/api/reference.html) (`compileFile`, `cache`), [Express integration](https://pugjs.org/api/express.html), and the language pages for [includes](https://pugjs.org/language/includes.html), [inheritance](https://pugjs.org/language/inheritance.html) (`extends`/`block`), [mixins](https://pugjs.org/language/mixins.html) and [iteration](https://pugjs.org/language/iteration.html). Versions from the npm registry (pug 3.0.4, express 5.3.0), 2026-12-06.
+
+- The six `.js` files and the test parse. The orders route resolves `buildReceipt`, and the compiled template function (`renderReceipt`) resolves to its local declaration. The six `.pug` views are only catalogued (`unknown: unregistered extension .pug`).
+- `pug.compileFile` and `res.render` are `unresolved` calls, not `external`, and add no edge to a view file. `extends`, `include`, `block` and `+productCard` mixin calls are not recorded.
+- `formatPrice` reaches templates through `app.locals` and as a template local (`renderReceipt({ formatPrice })`). Neither adds a reference: only the imports are recorded.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

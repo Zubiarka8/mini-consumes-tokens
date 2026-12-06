@@ -1,0 +1,9 @@
+mixin productCard(product)
+  article.product-card
+    h2
+      a(href=`/products/${product.id}`)= product.name
+    p.price= formatPrice(product.priceCents)
+    if product.stock > 0
+      p.stock In stock: #{product.stock}
+    else
+      p.stock.out Out of stock
