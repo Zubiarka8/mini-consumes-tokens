@@ -439,6 +439,16 @@ Sources: [Handlebars guide](https://handlebarsjs.com/guide/) ([block helpers](ht
 - Limitations: a helper registered by value (`ifOverdue`) only has its `imports` row; helper and partial names in `.hbs` templates are not linked.
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### EJS 7.0.2 (advanced)
+
+Sources: [EJS documentation](https://ejs.co/#docs) (options, includes, custom delimiters, caching, custom file loader) and the Express [template engine guide](https://expressjs.com/en/guide/using-template-engines.html). Versions from npm (`ejs` 7.0.2, `express` 5.3.0), 2026-12-06.
+
+- Route handlers call `listOrders`, `findOrder`, `receiptHtml` and the compiled `ordersCsv` (resolved); `receiptHtml` calls `orderTotal` (resolved).
+- A local `escape` option (`escapeCsv`) and a local `ejs.fileLoader` (`loadTemplate`) are resolved `references` rows.
+- Negative cases: `ejs.renderFile`, `ejs.compile`, `res.render`, `Router` and `app.set` are unresolved.
+- Limitations: imported functions used as values (`orders.map(orderTotal)`, `app.locals.formatDate`) only have `imports` rows; calls inside `.ejs` views are not indexed.
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
