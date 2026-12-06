@@ -369,6 +369,17 @@ Sources: pygame [sprite module](https://www.pygame.org/docs/ref/sprite.html), [s
 - `super().__init__(...)` lists every project `__init__` (7 candidates). The test does not pin it, because the `super()` fix changes it.
 - No dead-code candidates under `dodger/`: methods are not listed, and every class is called.
 
+### Requests 2.32.3 (advanced)
+
+Sources: Requests [advanced usage](https://requests.readthedocs.io/en/latest/user/advanced/) (sessions, transport adapters, custom authentication, event hooks, streaming downloads, link headers, timeouts), [API reference](https://requests.readthedocs.io/en/latest/api/) and urllib3 [`Retry`](https://urllib3.readthedocs.io/en/stable/reference/urllib3.util.html#urllib3.util.Retry). Version from PyPI (`requests` 2.32.3), 2026-12-06.
+
+- `GitHubClient.repo` and `GitHubClient.issues` call `self._get(...)`, which resolves to the method in the same class.
+- Helpers resolve across modules: `parse_issue`, `next_url` and `error_for` have resolved `calls` rows to their declarations.
+- `build_session` calls `TokenAuth` and `TimeoutAdapter` (resolved). The response hook `log_response` is appended as a value, so it has a resolved `references` row.
+- Negative cases: `self.session.get(...)`, `response.raise_for_status()` and `response.iter_content(...)` are Requests methods, so they are unresolved. `type_hierarchy` stops at `HTTPAdapter` and `AuthBase` (unresolved).
+- `super().send(...)` in `TimeoutAdapter` is ambiguous today. The test does not pin it, because the `super()` fix changes it.
+- No dead-code candidates under `ghclient/`.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
