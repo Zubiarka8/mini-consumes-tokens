@@ -145,3 +145,27 @@ fn the_parser_marks_only_names_without_a_receiver() {
     assert!(marked.contains(&("Repo", true)), "{marked:?}");
     assert!(marked.contains(&("Repo", false)), "{marked:?}");
 }
+
+/// `export default name` and `export { name }` name a binding of the file,
+/// never a field of an interface elsewhere (a Fastify plugin exported by
+/// default next to a `declare module 'fastify'` augmentation).
+#[test]
+fn an_exported_binding_never_resolves_to_an_interface_field() {
+    let (index, root) = indexed(&[
+        (
+            "augment.ts",
+            "export interface FastifyInstance {\n  products: string;\n  helper: number;\n}\n",
+        ),
+        (
+            "plugin.ts",
+            "const products = async () => {};\n\
+             function helper() {}\n\
+             export { helper };\n\
+             export default products;\n",
+        ),
+    ]);
+    let one = |at: &str| vec![(Resolution::Resolved, vec![at.to_string()])];
+    assert_eq!(hits(&index, "helper", "plugin.ts", 3), one("plugin.ts:2"));
+    assert_eq!(hits(&index, "products", "plugin.ts", 4), one("plugin.ts:1"));
+    std::fs::remove_dir_all(root).ok();
+}
