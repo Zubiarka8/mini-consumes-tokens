@@ -390,6 +390,17 @@ Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, imp
 - Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### jQuery 3.7.1 (advanced)
+
+Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/advanced-plugin-concepts/) (public defaults, `$.extend`), [event delegation](https://learn.jquery.com/events/event-delegation/), [`jQuery.ajax`](https://api.jquery.com/jQuery.ajax/), [`jQuery.getJSON`](https://api.jquery.com/jQuery.getJSON/), [`jQuery.Deferred`](https://api.jquery.com/jQuery.Deferred/) and [`jQuery.fn.extend`](https://api.jquery.com/jQuery.fn.extend/). Version from npm (`jquery` 3.7.1), 2026-12-06.
+
+- `$.fn.stepper = function` is a method of `jQuery.fn`; `$(...).stepper(...)` is an `ambiguous` call by receiver to it.
+- A delegated handler (`.on('change', 'input.qty', onQuantityChange)`) and a `.then(normalizeCart)` callback are resolved `references` rows.
+- `bindCart`, `onQuantityChange` and `renderItems` resolve their calls to the service and format modules.
+- Limitation: a method added with `$.fn.extend({ highlight() {} })` is a plain function, and `$input.highlight()` is unresolved.
+- Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
+- No dead-code candidates under `src/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
