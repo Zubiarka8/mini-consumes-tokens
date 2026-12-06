@@ -206,6 +206,20 @@ Sources: [getting started](https://pugjs.org/api/getting-started.html) and [API 
 - `pug.compileFile` and `res.render` are `unresolved` calls, not `external`, and add no edge to a view file. `extends`, `include`, `block` and `+productCard` mixin calls are not recorded.
 - `formatPrice` reaches templates through `app.locals` and as a template local (`renderReceipt({ formatPrice })`). Neither adds a reference: only the imports are recorded.
 
+## Advanced projects
+
+Second-round fixtures named `<library>-advanced`. They keep the basic fixture and its tests unchanged and add the structure a production app grows into. Official guides set the practices. Repositories linked as references were read for layout only; no code was copied.
+
+### Express 5.3.0 (advanced)
+
+Sources: Express [routing](https://expressjs.com/en/guide/routing.html) (`router.route`, `router.param`, `Router({ mergeParams })`), [error handling](https://expressjs.com/en/guide/error-handling.html) (four-argument handlers, `res.headersSent`), [performance best practices](https://expressjs.com/en/advanced/best-practice-performance.html), [graceful shutdown](https://expressjs.com/en/advanced/healthcheck-graceful-shutdown.html) and the [5.x migration guide](https://expressjs.com/en/guide/migrating-5.html). Layout references: [route-separation](https://github.com/expressjs/express/tree/master/examples/route-separation) and [params](https://github.com/expressjs/express/tree/master/examples/params) examples, [Node.js best practices](https://github.com/goldbergyoni/nodebestpractices) (component layering, error classes).
+
+- Fourteen `.js` files across the composition root, router factories, middleware, the error hierarchy, the domain services and a repository class. No dead-code candidates; no cycles.
+- `extends HttpError` and `super(...)` resolve to the base class. The error handler's `instanceof HttpError` is a `references` row to the imported class.
+- A class method called on an injected repository (`repository.insert`) links as `ambiguous,receiver` to `InMemoryProductRepository`.
+- Methods of the object a service factory returns (`get`, `list`, `forProduct`) are function symbols. Calls through the injected object (`products.get(id)`, `reviews.forProduct(...)`) stay `unresolved`, even when the name is unique.
+- `return function validate(...)` inside the middleware factory is not a symbol. `find_symbol validate` returns only the `validate.js` module.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
