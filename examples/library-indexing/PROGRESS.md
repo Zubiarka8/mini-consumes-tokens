@@ -421,6 +421,15 @@ Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`t
 - Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
 - No dead-code candidates under `src/`; no circular dependencies.
 
+### Modernizr 3.13.1 (advanced)
+
+Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds and `modernizr-config.json`, `Modernizr.addTest`, `Modernizr.on`, `Modernizr.mq`, `Modernizr.prefixed`, `Modernizr.atRule`, `Modernizr.hasEvent`). Version from npm (`modernizr` 3.13.1), 2026-12-06.
+
+- `mountGallery` calls `registerCustomTests`, `currentLayout`, `transformProperty`, `canAnimate` and `whenImagesReady` across modules (resolved). Helpers inside `addTest` arguments and the `Modernizr.on` callback resolve.
+- Negative cases: `modernizr.build` and the global `Modernizr.prefixed` are external; methods of an injected `Modernizr` are unresolved and never link to the project's own `prefixed`.
+- Limitation: a detect added by name (`popover`) is not a symbol.
+- No dead-code candidates under `src/` or `build/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.

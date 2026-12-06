@@ -63,6 +63,7 @@ CASES = {
     "jquery-advanced": ("find_references", {"symbol": "stepper"}, ",main,calls,stepper,1,ambiguous,receiver,"),
     "gsap-advanced": ("find_references", {"symbol": "markDone"}, ",heroTimeline,references,markDone,1,resolved,declared,"),
     "underscore-advanced": ("find_references", {"symbol": "discounted"}, ",shelf,references,discounted,1,resolved,declared,"),
+    "modernizr-advanced": ("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"),
 }
 
 
@@ -109,6 +110,7 @@ HIERARCHIES = {
     "jquery-advanced": ("src/ui/cart.js", "src/services/cart-api.js"),
     "gsap-advanced": ("src/ui/page.js", "src/animations/hero.js"),
     "underscore-advanced": ("src/main.js", "src/catalog/shelf.js"),
+    "modernizr-advanced": ("src/ui/gallery.js", "src/features/runtime.js"),
 }
 
 
