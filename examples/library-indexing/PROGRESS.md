@@ -561,6 +561,15 @@ Sources: [certifi documentation on PyPI](https://pypi.org/project/certifi/2024.8
 - Limitations: standard-library TLS calls are unresolved, not external; nothing links the `cafile=` value to certifi's bundle (no data flow).
 - No dead-code candidates under `tlscheck/`; no circular dependencies.
 
+### charset-normalizer 3.4.0 (advanced)
+
+Sources: charset-normalizer 3.4.0 docs for [basic usage](https://charset-normalizer.readthedocs.io/en/3.4.0/user/getstarted.html), [advanced search](https://charset-normalizer.readthedocs.io/en/3.4.0/user/advanced_search.html) and the [API reference](https://charset-normalizer.readthedocs.io/en/3.4.0/api.html). Version from PyPI (`charset-normalizer` 3.4.0), 2026-12-06.
+
+- `convert_file` calls `guess_file`, `target_name` and `describe`; `best_guess` calls `acceptable` (resolved); `UndecodableError` caught in another module is a resolved `references` row.
+- Negative cases: `from_bytes`, `from_path`, `is_binary`, `best()` and `output()` are unresolved.
+- Limitation: match attributes (`encoding`, `chaos`, `coherence`) are reads and record no row.
+- No dead-code candidates under `decoder/`; no circular dependencies.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
