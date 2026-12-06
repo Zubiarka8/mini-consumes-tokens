@@ -38,6 +38,7 @@ CASES = {
     "dearpygui": ("find_calls", {"function": "create_interface"}, ",calls,add_button,"),
     "flask": ("find_calls", {"function": "create_app"}, ",calls,Flask,"),
     "django": ("find_calls", {"function": "routes"}, ",calls,path,"),
+    "express": ("find_calls", {"function": "createApp"}, ",calls,express,1,unresolved,"),
 }
 
 
@@ -59,6 +60,7 @@ HIERARCHIES = {
         "kivy": "mobile", "pygame": "game", "dearpygui": "interface",
     }.items()},
     "cffi": ("main.py", "interop/declarations.py"),
+    "express": ("src/app.js", "src/routes/products.js"),
 }
 
 
