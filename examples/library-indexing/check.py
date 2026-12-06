@@ -45,6 +45,7 @@ CASES = {
     "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
     "ejs": ("find_references", {"symbol": "render"}, ",products,calls,render,1,unresolved,"),
     "pug": ("find_references", {"symbol": "compileFile"}, ",receipt,calls,compileFile,1,unresolved,"),
+    "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
 }
 
 
@@ -73,6 +74,7 @@ HIERARCHIES = {
     "handlebars": ("src/render.js", "src/helpers.js"),
     "ejs": ("src/routes/products.js", "src/services/catalog.js"),
     "pug": ("src/routes/orders.js", "src/mail/receipt.js"),
+    "express-advanced": ("src/app.js", "src/domain/products/service.js"),
 }
 
 
