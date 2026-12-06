@@ -283,12 +283,13 @@ fn module_import_target(from_file: &str, spec: &str) -> Option<(String, Relation
             },
         ));
     }
-    let stem = EMITTED_EXTENSIONS
+    let emitted = EMITTED_EXTENSIONS
         .iter()
-        .find_map(|e| file.strip_suffix(*e))
-        .unwrap_or(file);
-    // Another extension (`.json`, `.svg`) is an asset, not a module.
-    if stem.is_empty() || stem.contains('.') {
+        .find_map(|e| file.strip_suffix(*e));
+    let stem = emitted.unwrap_or(file);
+    // Another extension (`.json`, `.svg`) is an asset, not a module. After a
+    // script extension a dot is part of the stem (`cart.svelte.js`).
+    if stem.is_empty() || (emitted.is_none() && stem.contains('.')) {
         return None;
     }
     // The extension is unknown (`./util` may be `util.ts` or `util.js`), so
