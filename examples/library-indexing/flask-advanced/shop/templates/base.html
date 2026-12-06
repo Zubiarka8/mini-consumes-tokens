@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{% block title %}{% endblock %} - Shop</title>
+  </head>
+  <body>
+    <nav>
+      <a href="{{ url_for('catalog.index') }}">Shop</a>
+      {% if g.user %}
+        <span>{{ g.user['username'] }}</span>
+        <form action="{{ url_for('auth.logout') }}" method="post"><button>Log out</button></form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+      {% endif %}
+    </nav>
+    {% for message in get_flashed_messages() %}
+      <p class="flash">{{ message }}</p>
+    {% endfor %}
+    <main>{% block content %}{% endblock %}</main>
+  </body>
+</html>

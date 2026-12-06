@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}New product{% endblock %}
+{% block content %}
+  <form method="post">
+    <label>Name <input name="name" required /></label>
+    <label>Price (cents) <input name="price_cents" type="number" min="0" required /></label>
+    <button>Create</button>
+  </form>
+{% endblock %}

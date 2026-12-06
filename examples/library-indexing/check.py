@@ -47,6 +47,7 @@ CASES = {
     "pug": ("find_references", {"symbol": "compileFile"}, ",receipt,calls,compileFile,1,unresolved,"),
     "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
     "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
+    "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),
 }
 
 
@@ -77,6 +78,7 @@ HIERARCHIES = {
     "pug": ("src/routes/orders.js", "src/mail/receipt.js"),
     "express-advanced": ("src/app.js", "src/domain/products/service.js"),
     "fastify-advanced": ("src/plugins/repository.ts", "src/domain/product-repository.ts"),
+    "flask-advanced": ("shop/catalog.py", "shop/auth.py"),
 }
 
 

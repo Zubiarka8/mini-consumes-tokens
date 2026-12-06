@@ -231,6 +231,17 @@ Sources: Fastify [plugins](https://fastify.dev/docs/latest/Reference/Plugins/), 
 - `fastify.decorate('authenticate', …)` and `addHook('onRequest', fastify.authenticate)` record nothing for `authenticate`. `addSchema(productSchema)` keeps only the import row.
 - `export default products` (a route plugin) was `ambiguous` between the local `const products` and the `products` field of the augmented interface. A separate parser fix marks exported bindings as top-level names. This example does not assert that row.
 
+### Flask 3.1.3 (advanced)
+
+Sources: Flask [application factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/), [blueprints](https://flask.palletsprojects.com/en/stable/blueprints/), [configuration](https://flask.palletsprojects.com/en/stable/config/) (`from_prefixed_env`), the tutorial's [database](https://flask.palletsprojects.com/en/stable/tutorial/database/) (`g`, `teardown_appcontext`, `click` command) and [views](https://flask.palletsprojects.com/en/stable/tutorial/views/) (`before_app_request`, `login_required` with `functools.wraps`), [class-based views](https://flask.palletsprojects.com/en/stable/views/) (`MethodView`, `as_view`, `init_every_request`), [error handling](https://flask.palletsprojects.com/en/stable/errorhandling/) and the [CLI](https://flask.palletsprojects.com/en/stable/cli/). Version from PyPI, 2026-12-06. Layout reference: the [Flask tutorial example](https://github.com/pallets/flask/tree/main/examples/tutorial).
+
+- Ten `.py` files and six Jinja templates parse. Factory calls into sibling modules resolve: `db.init_app` and `api.register_api` by `name`, the imported `register_error_handlers` by `declared`.
+- Functions passed to Flask hooks by value (`teardown_appcontext(close_db)`, `cli.add_command(init_db_command)`, `register_error_handler(HTTPException, handle_http_error)`) are `references` to the local definition.
+- The bare decorator `@login_required` is a `references` row. `@bp.before_app_request` records nothing, so `load_logged_in_user` is a dead-code candidate.
+- `ProductApi.as_view(...)` records an unresolved `as_view` call and no reference to `ProductApi`, so the `MethodView` class is a dead-code candidate. Its `get`/`post` verbs are not entry points.
+- `@bp.route`/`@bp.get`/`@bp.post` handlers are HTTP entry points. The blueprint's `url_prefix` is not applied (`POST /login`, not `/auth/login`).
+- `indexing_test_helper.py` gained `index_project`, the counterpart of the JS helper's `indexProject`, so Python tests can assert several tools on one index.
+
 ## Project hierarchy expansion
 
 - React: added Vite entry, app, components, pages, hook, service, styles and assets. `ProductCard` rendering resolves across files.
