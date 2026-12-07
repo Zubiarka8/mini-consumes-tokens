@@ -8,7 +8,7 @@ to implement every case.
   errors and multi-file examples.
 - [Library test plan](library-test-plan.md): library conventions, framework
   behavior and projects that exercise them.
-- [Store project blueprint](store-project.md): a reusable application context
+- [Store project blueprint](../../../../code-tests/projects/store/README.md): a reusable application context
   and hierarchy for equivalent test projects in different languages.
 
 Start with the applicable [capability specifications](../../../../specs/README.md)

@@ -2,9 +2,12 @@
 
 This document describes a reusable test project for MCT. Implement the same
 online-store scenario in different languages to exercise indexing on a
-multi-file application. The existing [Python project](../../../../code-tests/python/store/README.md)
+multi-file application. The existing [Python project](../../python/store/README.md)
 is a concrete example; this blueprint does not claim that other language
 implementations exist or have equivalent coverage.
+
+See the [code-tests overview](../../README.md) for the full top-level layout
+and where to find or add implementations.
 
 ## Context
 
@@ -161,6 +164,6 @@ expected index to make a failing comparison pass; review changes to it.
    and limitations. Update existing coverage records when required by the
    repository rules.
 
-The [language test plan](language-test-plan.md) helps select cases. For a
-library-specific version, also consult the [library test plan](library-test-plan.md)
+The [language test plan](../../../docs/02-crates/parsers/testing/language-test-plan.md) helps select cases. For a
+library-specific version, also consult the [library test plan](../../../docs/02-crates/parsers/testing/library-test-plan.md)
 and record what the library contributes beyond the core store scenario.
