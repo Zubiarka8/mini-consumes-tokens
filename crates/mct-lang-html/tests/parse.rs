@@ -26,6 +26,17 @@ fn extracts_element_with_id() {
 }
 
 #[test]
+fn void_element_does_not_span_the_next_line() {
+    let parsed = parse("<main>\n  <input id=\"search\">\n  <ul id=\"products\"></ul>\n</main>\n");
+    let input = parsed.symbols.iter().find(|s| s.name == "search").unwrap();
+    assert_eq!((input.location.line, input.location.end_line), (2, Some(2)));
+    assert_eq!(
+        input.location.byte_len as usize,
+        "<input id=\"search\">".len()
+    );
+}
+
+#[test]
 fn element_without_id_is_not_indexed() {
     let parsed = parse("<div class=\"nav\"></div>");
     assert!(parsed.symbols.iter().all(|s| s.kind != SymbolKind::Element));

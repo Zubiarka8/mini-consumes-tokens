@@ -10,6 +10,11 @@ code-tests/
 ├── projects/                # Shared, language-independent project designs
 │   └── store/
 │       └── README.md        # Store context, hierarchy and indexing cases
+├── html/store/             # Store page and markup indexing cases
+├── css/store/              # Styles and selector indexing cases
+├── javascript/store/       # Plain JavaScript store, UI and behavior tests
+├── typescript/store/       # Equivalent typed store and behavior tests
+├── check-web-index.py      # Representative web fixture index checks
 ├── go/
 │   └── store/               # Go implementation of the store project
 │       ├── cmd/             # Command-line entry point
@@ -60,3 +65,7 @@ existing corpus fixtures stay in their language crate.
 
 See the [parser testing guides](../docs/02-crates/parsers/testing/README.md)
 and the [store project blueprint](projects/store/README.md).
+
+The [HTML](html/store/README.md), [CSS](css/store/README.md),
+[JavaScript](javascript/store/README.md), and [TypeScript](typescript/store/README.md)
+fixtures form a small web example with equivalent JavaScript and TypeScript logic.
