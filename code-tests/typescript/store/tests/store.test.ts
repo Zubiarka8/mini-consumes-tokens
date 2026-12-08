@@ -23,7 +23,11 @@ test("search, checkout, cancel and return", () => {
 });
 
 test("declined payment leaves stock unchanged", () => {
-  class Declined extends PaymentGateway { charge() { return false; } }
+  class Declined extends PaymentGateway {
+    charge() {
+      return false;
+    }
+  }
   const catalog = new Catalog();
   assert.throws(() => new Store(catalog, new Declined()).checkout("book", 1));
   assert.equal(catalog.find("book").stock, 3);

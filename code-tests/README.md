@@ -69,3 +69,7 @@ and the [store project blueprint](projects/store/README.md).
 The [HTML](html/store/README.md), [CSS](css/store/README.md),
 [JavaScript](javascript/store/README.md), and [TypeScript](typescript/store/README.md)
 fixtures form a small web example with equivalent JavaScript and TypeScript logic.
+
+To format these web fixtures, run `npm ci` followed by `npm run format` from
+`code-tests/`. Run `npm run format:check` to check formatting without changes.
+Prettier is a development tool; the examples have no runtime dependencies.

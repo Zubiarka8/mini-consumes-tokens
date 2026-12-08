@@ -1,0 +1,11 @@
+{
+  "name": "store-web-fixtures",
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"html/store/**/*.html\" \"css/store/**/*.css\" \"javascript/store/**/*.{js,ts}\" \"typescript/store/**/*.{js,ts}\"",
+    "format:check": "prettier --check \"html/store/**/*.html\" \"css/store/**/*.css\" \"javascript/store/**/*.{js,ts}\" \"typescript/store/**/*.{js,ts}\""
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
+  }
+}

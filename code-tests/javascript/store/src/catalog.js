@@ -4,7 +4,15 @@ export const products = [
 ];
 
 export class Catalog {
-  constructor(items = products) { this.items = items.map(item => ({ ...item })); }
-  search(query) { return this.items.filter(item => item.name.toLowerCase().includes(query.toLowerCase())); }
-  find(id) { return this.items.find(item => item.id === id); }
+  constructor(items = products) {
+    this.items = items.map((item) => ({ ...item }));
+  }
+  search(query) {
+    return this.items.filter((item) =>
+      item.name.toLowerCase().includes(query.toLowerCase()),
+    );
+  }
+  find(id) {
+    return this.items.find((item) => item.id === id);
+  }
 }

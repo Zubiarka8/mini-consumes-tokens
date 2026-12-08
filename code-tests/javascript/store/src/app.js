@@ -23,5 +23,7 @@ function renderProducts(query = "") {
   }
 }
 
-document.querySelector("#search").addEventListener("input", event => renderProducts(event.target.value));
+document
+  .querySelector("#search")
+  .addEventListener("input", (event) => renderProducts(event.target.value));
 renderProducts();
