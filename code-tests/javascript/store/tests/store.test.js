@@ -32,3 +32,19 @@ test("declined payment leaves stock unchanged", () => {
   assert.throws(() => new Store(catalog, new Declined()).checkout("book", 1));
   assert.equal(catalog.find("book").stock, 3);
 });
+
+test("declined refunds preserve the order and stock", () => {
+  class DeclinedRefund extends PaymentGateway {
+    refund() {
+      return false;
+    }
+  }
+  const catalog = new Catalog();
+  const store = new Store(catalog, new DeclinedRefund());
+  const order = store.checkout("book", 1);
+  assert.throws(() => store.cancel(order), /Refund declined/);
+  assert.throws(() => store.returnOrder(order), /Refund declined/);
+  assert.equal(order.status, "paid");
+  assert.equal(catalog.find("book").stock, 2);
+  assert.equal(store.revenue(), 12);
+});
