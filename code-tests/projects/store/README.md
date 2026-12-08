@@ -2,9 +2,9 @@
 
 This document describes a reusable test project for MCT. Implement the same
 online-store scenario in different languages to exercise indexing on a
-multi-file application. The existing [Python project](../../python/store/README.md)
-is a concrete example; this blueprint does not claim that other language
-implementations exist or have equivalent coverage.
+multi-file application. The [Python](../../python/store/README.md) and
+[PHP](../../php/store/README.md) and [Laravel](../../php/laravel/store/README.md)
+projects are concrete examples with different scopes and coverage.
 
 See the [code-tests overview](../../README.md) for the full top-level layout
 and where to find or add implementations.
@@ -121,6 +121,10 @@ support or guarantees of cross-language parity.
 | Case | Example in the project | What to check |
 | --- | --- | --- |
 | Declarations | Product type, checkout function, repository method, constants. | Correct name, kind, file and representative source range. |
+| Variables and scope | A module/global variable, a local variable and a class property. | Identify each declaration and its scope where supported; include access to global state and avoid confusing local names with globals. |
+| Functions and methods | A function and methods with typed and optional parameters. | Name, ownership, parameter names, declared types and defaults where exposed. |
+| Returns | Methods returning a scalar, an object, a nullable value and no value. | Check declared return types separately from return expressions; do not assume runtime values are inferred. |
+| Classes and inheritance | A base class, subclass, interface and implementation. | Identify declarations and distinguish extends from implements, including cross-file and external parents. |
 | Imports and ownership | Checkout imports an inventory service from another module. | The import and relevant symbol ownership are associated with the right files. |
 | Calls and references | Checkout calls pricing and inventory; cancellation releases a reservation. | Expected caller and target appear; record unresolved or ambiguous targets. |
 | Type relationships | A storage implementation implements a repository abstraction. | The applicable inheritance or implementation relation is present. |

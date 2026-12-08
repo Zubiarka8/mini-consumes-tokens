@@ -116,6 +116,8 @@ ERR-013 recurrence, 2026-11-01: `get_file_skeleton` was called with `path: "crat
 
 ERR-014 recurrence, 2026-11-01: `get_tool_schema(name: "select_tools")` returned ``no tool named `select_tools` — call discover_tool_categories for the full list``. Discovery in this session does not list the opt-in tool; the caller requested a schema for an unavailable tool. Other advertised tool schemas succeeded. Checkout and index snapshot as in the ERR-013 observation above. No server defect established; ERR-014 remains RESOLVED as a caller mistake.
 
+ERR-014 recurrence, 2026-12-08: in each PHP store index, `batch` called `find_calls` with `symbol: "discountedPrice"` instead of `function`, returning ``invalid args for `find_calls`: missing field `function` ``. The initial call lookup failed; the schema requires `function`, and retries succeeded in both indexes. Checkout `e9511f38` with local changes; index timestamp 1796759423, PHP 16 files / 150 symbols, Laravel 17 files / 103 symbols. Caller error, no server defect; status remains RESOLVED.
+
 
 ## Issue #207 improvement validation (2026-10-15)
 
