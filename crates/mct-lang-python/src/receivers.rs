@@ -168,6 +168,9 @@ pub(crate) struct ClassScope {
     pub(crate) name: String,
     pub(crate) methods: HashSet<String>,
     attributes: HashMap<String, Receiver>,
+    /// What `super()` names in a method: `object` (a builtin) with no base,
+    /// the base with exactly one written as a name, `None` otherwise.
+    base: Option<Receiver>,
 }
 
 impl ClassScope {
@@ -248,7 +251,33 @@ impl ClassScope {
             name,
             methods,
             attributes,
+            base: base_of(class, source, scope),
         }
+    }
+}
+
+/// The receiver of `super()` in a method of `class`: `object` when the
+/// class lists no base, its base when it lists exactly one by name (`Base`,
+/// `QtCore.QObject`), and `None` for several bases or any other expression.
+/// A keyword (`metaclass=…`) is not a base.
+fn base_of(class: Node, source: &str, scope: &ModuleScope) -> Option<Receiver> {
+    let mut bases = Vec::new();
+    if let Some(list) = class.child_by_field_name("superclasses") {
+        let mut cursor = list.walk();
+        for base in list.named_children(&mut cursor) {
+            match base.kind() {
+                "keyword_argument" | "comment" => {}
+                "identifier" => bases.push(text(base, source)),
+                "attribute" => bases.push(text(base.child_by_field_name("attribute")?, source)),
+                _ => return None,
+            }
+        }
+    }
+    match bases.as_slice() {
+        [] => Some(Receiver::Builtin),
+        [base] if scope.is_builtin(base) => Some(Receiver::Builtin),
+        [base] => Some(Receiver::Class((*base).to_string())),
+        _ => None,
     }
 }
 
@@ -317,6 +346,7 @@ fn self_annotations(method: Node, ctx: &Ctx, annotate: &mut impl FnMut(&str, Opt
 #[derive(Default)]
 pub(crate) struct Frame {
     class: Option<(String, HashSet<String>, HashMap<String, Receiver>)>,
+    base: Option<Receiver>,
     self_name: Option<String>,
     bindings: HashMap<String, Option<Receiver>>,
     opaque: bool,
@@ -361,7 +391,18 @@ impl Frame {
             frame.collect(body, &ctx, 0);
         }
         frame.class = class.map(|c| (c.name.clone(), c.methods.clone(), c.attributes.clone()));
+        frame.base = class.and_then(|c| c.base.clone());
         frame
+    }
+
+    /// The receiver of a bare `super()` call in this method: the class's
+    /// base. `None` outside a method with a receiver, or when this function
+    /// binds `super` itself.
+    pub(crate) fn super_receiver(&self) -> Option<Receiver> {
+        if self.opaque || self.self_name.is_none() || self.bindings.contains_key("super") {
+            return None;
+        }
+        self.base.clone()
     }
 
     /// The proven receiver of `object.method()`, an identifier `object`.
