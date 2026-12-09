@@ -4,12 +4,14 @@ Requires `mct-cli` on PATH and an index built with
 `mct-cli --root . init --force --no-obsidian`. The output formats parsed here
 (TOON tables) were checked against mct-cli 0.3.2; nothing is assumed beyond them.
 
-Usage: python3 scripts/compare_with_mct.py [--json]
+Usage: python3 scripts/compare_with_mct.py
 """
 
 from __future__ import annotations
 
+import ast
 import json
+import pprint
 import subprocess
 import sys
 from pathlib import Path
@@ -60,7 +62,7 @@ def parse_tables(text: str) -> dict[str, list[dict[str, str]]]:
 
 
 def check_symbols(report: dict) -> None:
-    index = json.loads((EXPECTED / "symbols.json").read_text())
+    index = ast.literal_eval((EXPECTED / "symbols.txt").read_text())
     text = call("list_symbols", {"path": "src/store", "limit": 20000})
     got = parse_tables(text).get("symbols", [])
     actual: dict[tuple[str, str, int], str] = {}
@@ -140,7 +142,7 @@ def check_symbols(report: dict) -> None:
 
 
 def check_inheritance(report: dict) -> None:
-    cases = json.loads((EXPECTED / "cases.json").read_text())
+    cases = ast.literal_eval((EXPECTED / "cases.txt").read_text())
     wrong, unresolved, ok = [], [], 0
     for case in cases["inheritance"]:
         name = case["class"].rsplit(".", 1)[1]
@@ -161,7 +163,7 @@ def check_inheritance(report: dict) -> None:
 
 
 def check_calls(report: dict) -> None:
-    cases = json.loads((EXPECTED / "cases.json").read_text())
+    cases = ast.literal_eval((EXPECTED / "cases.txt").read_text())
     results = []
     for case in cases["cross_file_calls"]:
         caller_name = case["caller"].rsplit(".", 1)[1]
@@ -181,7 +183,7 @@ def check_calls(report: dict) -> None:
 
 
 def check_dead_and_duplicates(report: dict) -> None:
-    cases = json.loads((EXPECTED / "cases.json").read_text())
+    cases = ast.literal_eval((EXPECTED / "cases.txt").read_text())
     text = call("find_dead_code", {"path": "src/store/edge_cases"})
     dead = {r["name"] for r in parse_tables(text).get("candidates", [])}
     want = {q.rsplit(".", 1)[1] for q in cases["dead_code"]}
@@ -212,7 +214,7 @@ def main() -> int:
             step(report)
         except Exception as error:  # report, do not hide
             report[step.__name__] = {"error": str(error)}
-    print(json.dumps(report, indent=2))
+    pprint.pprint(report, width=120, sort_dicts=False, compact=True)
     return 0
 
 
