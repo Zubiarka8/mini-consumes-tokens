@@ -1,5 +1,7 @@
 # Error history
 
+2026-12-06 ERR-013 (RESOLVED caller error, `examples/store-indexing-project`, HEAD `b8c59639`): `get_file_tree` in `batch` with `path: "crates/mct-lang-typescript"` returned `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The corrected path `crates/mct-lang-js-ts` returned the tree. The first lookup yielded no tree; no server change. Index timestamp: `1796592290`.
+
 2026-12-02 (`feat/symbol-kinds-gaps`, base `7f5720be`): the `mini-consumes-tokens` MCP server disconnected mid-session and failed to reconnect; no project MCP tool was available. Cause not established.
 
 2026-12-02, ERR-034 (RESOLVED, `test/indexing-coverage`): the indexing coverage fixture for Objective-C needed `NS_ENUM`. The parser now rewrites a one-line `typedef NS_ENUM(T, Name)` or `NS_OPTIONS` header to `enum Name : T` of the same byte length before parsing, so positions stay exact. The pinning test now checks the enum and its constants are indexed.
@@ -347,3 +349,5 @@ The stdio server built from `8054f015` exited before initialization with `table 
 2026-12-05 ERR-014 (RESOLVED caller error, `audit/library-indexing`, base `e4d5b13c`): `get_dependency_graph` was called with `path` rather than `module`, yielding ``invalid args for `get_dependency_graph`: missing field `module` ``. The schema-guided retry returned the Angular example's HTML and CSS edges. No server change.
 
 2026-12-06 ERR-014 (RESOLVED caller error, `examples/express-indexing`): `find_callers` called with `symbol` returned ``missing field `function` ``. `find_references` answered the question. No server change.
+
+2026-12-08 ERR-014 (RESOLVED caller error, `examples/store-indexing-project`, HEAD `e9511f38` with local changes): `batch` invoked `find_calls` with `symbol: "discountedPrice"` in both PHP project indexes and returned ``invalid args for `find_calls`: missing field `function` ``. The failed lookups succeeded with `function` after checking the schema. Both index timestamps were 1796759423; PHP had 16 files / 150 symbols and Laravel 17 files / 103 symbols. No server change.

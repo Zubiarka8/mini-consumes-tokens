@@ -1,5 +1,7 @@
 # Error registry
 
+ERR-013 caller-path observation, 2026-12-06 (`examples/store-indexing-project`, HEAD `b8c59639`): `batch` called `get_file_tree` with `path: "crates/mct-lang-typescript"`, returning `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The initial tree was unavailable because the caller guessed the crate name incorrectly. Retrying with `crates/mct-lang-js-ts` succeeded. Index timestamp: `1796592290`; it also reported 20 expected malformed fixtures and one CSS parse failure. No server defect; ERR-013 remains RESOLVED.
+
 ## Observation on 2026-12-02 (`feat/symbol-kinds-gaps`)
 
 On branch `feat/symbol-kinds-gaps` (base `7f5720be`), the `mini-consumes-tokens` MCP server disconnected during the session and then failed to reconnect: Claude Code reported it as configured but not connected, and none of its tools were available. Work continued with Cargo tests and direct tree-sitter dumps. Cause not established. Next: reconnect the server and run `get_indexing_status`.
@@ -113,6 +115,8 @@ Paths are relative to the project root. Message for every entry: `syntax error`.
 ERR-013 recurrence, 2026-11-01: `get_file_skeleton` was called with `path: "crates/mct-mcp-server/src/context_budget.rs"`; the tool returned `` `crates/mct-mcp-server/src/context_budget.rs` was not found under the indexed project root ``. The file is under `crates/mct-index/src/context_budget.rs`; the corrected call succeeded. Caller path mistake, not a server defect. Checkout `dc683c3`, dirty tree; `get_indexing_status` reported timestamp `1793545149`, 1,216 files and 20 parse diagnostics, including existing malformed fixtures and CSS build outputs. The status is a snapshot and is not a new parser verification. ERR-013 remains RESOLVED.
 
 ERR-014 recurrence, 2026-11-01: `get_tool_schema(name: "select_tools")` returned ``no tool named `select_tools` — call discover_tool_categories for the full list``. Discovery in this session does not list the opt-in tool; the caller requested a schema for an unavailable tool. Other advertised tool schemas succeeded. Checkout and index snapshot as in the ERR-013 observation above. No server defect established; ERR-014 remains RESOLVED as a caller mistake.
+
+ERR-014 recurrence, 2026-12-08: in each PHP store index, `batch` called `find_calls` with `symbol: "discountedPrice"` instead of `function`, returning ``invalid args for `find_calls`: missing field `function` ``. The initial call lookup failed; the schema requires `function`, and retries succeeded in both indexes. Checkout `e9511f38` with local changes; index timestamp 1796759423, PHP 16 files / 150 symbols, Laravel 17 files / 103 symbols. Caller error, no server defect; status remains RESOLVED.
 
 
 ## Issue #207 improvement validation (2026-10-15)

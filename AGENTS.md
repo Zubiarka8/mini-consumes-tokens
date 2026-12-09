@@ -198,6 +198,7 @@ Follow the [implementation map](docs/01-architecture/library-support.md).
 - Put library-specific extraction and focused parser regressions under `crates/mct-lang-<language>/src/libraries/<name>/`, with English names. Keep common grammar and traversal shared.
 - A test-only library module uses `#[cfg(test)]` and documents its real scope. A folder's existence does not mean production support.
 - Keep corpus fixtures, snapshots and index integration under `tests/`, and keep their paths during organizational refactors.
+- Put shared project blueprints under `code-tests/projects/<project>/` and standalone implementations under `code-tests/<language>/<project>/`, or `code-tests/<language>/<library>/<project>/` for library-specific projects. See [code-tests/README.md](code-tests/README.md).
 - Update the framework coverage and corpus records when behavior changes. Language support alone is not complete framework support.
 
 ### Cross-cutting changes
@@ -225,4 +226,6 @@ Open these when the task needs them.
 | [mcp-tools-reference.md](docs/07-agents/mcp-tools-reference.md) | Full tool table with parameters, Markdown literal search, tool discovery |
 | [mcp-troubleshooting.md](docs/07-agents/mcp-troubleshooting.md) | Missing tools and `CONNECTION_CLOSED` |
 | [Development methodologies](docs/08-methodologies/README.md) | Which methodologies a task needs (TDD, SDD, BDD, ATDD, contracts, risk, DDD and more) and how to combine them; start with the [selection guide](docs/08-methodologies/selection-guide.md) |
+| [Parser testing guides](docs/02-crates/parsers/testing/README.md) | Reusable test planning for languages, libraries and frameworks |
+| [Store test project blueprint](code-tests/projects/store/README.md) | Shared project context and hierarchy for implementations in different languages |
 | [specs/](specs/README.md) | Shared requirements for adding a language (by category), a library or framework, or a dead-code change, and the change-spec templates |
