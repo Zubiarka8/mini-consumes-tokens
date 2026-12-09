@@ -10,6 +10,15 @@ code-tests/
 ├── projects/                # Shared, language-independent project designs
 │   └── store/
 │       └── README.md        # Store context, hierarchy and indexing cases
+├── go/
+│   └── store/               # Go implementation of the store project
+│       ├── cmd/             # Command-line entry point
+│       ├── catalog/         # Catalog and repository
+│       ├── inventory/       # Stock tracking
+│       ├── orders/          # Checkout and tests
+│       ├── payment/         # Simulated payments
+│       ├── edge_cases/      # Go indexing examples
+│       └── expected-index/  # Indexing targets
 ├── php/
 │   ├── store/               # PHP implementation of the store project
 │   │   ├── README.md        # Setup, scope and indexing cases
@@ -39,7 +48,8 @@ code-tests/
 
 Find the [store blueprint](projects/store/README.md) and its existing
 [Python implementation](python/store/README.md) and
-[PHP implementation](php/store/README.md) and
+[PHP implementation](php/store/README.md),
+[Go implementation](go/store/README.md) and
 [Laravel implementation](php/laravel/store/README.md) here. A new general-language
 implementation belongs at `code-tests/<language>/<project>/`; a
 library-specific one can use `code-tests/<language>/<library>/<project>/`,

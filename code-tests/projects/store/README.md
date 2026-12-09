@@ -3,7 +3,7 @@
 This document describes a reusable test project for MCT. Implement the same
 online-store scenario in different languages to exercise indexing on a
 multi-file application. The [Python](../../python/store/README.md) and
-[PHP](../../php/store/README.md) and [Laravel](../../php/laravel/store/README.md)
+[PHP](../../php/store/README.md), [Go](../../go/store/README.md), and [Laravel](../../php/laravel/store/README.md)
 projects are concrete examples with different scopes and coverage.
 
 See the [code-tests overview](../../README.md) for the full top-level layout
