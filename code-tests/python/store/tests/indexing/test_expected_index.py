@@ -1,19 +1,19 @@
 """The expected index describes the real source."""
 
 import ast
-import json
+import pprint
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SYMBOLS = json.loads((ROOT / "expected-index" / "symbols.json").read_text(encoding="utf-8"))
-CASES = json.loads((ROOT / "expected-index" / "cases.json").read_text(encoding="utf-8"))
+SYMBOLS = ast.literal_eval((ROOT / "expected-index" / "symbols.txt").read_text(encoding="utf-8"))
+CASES = ast.literal_eval((ROOT / "expected-index" / "cases.txt").read_text(encoding="utf-8"))
 ALL = [symbol for entry in SYMBOLS["files"].values() for symbol in entry["symbols"]]
 BY_QUALIFIED = {symbol["qualified_name"]: symbol for symbol in ALL}
 
 
 def symbol(qualified: str) -> dict:
-    assert qualified in BY_QUALIFIED, f"missing from symbols.json: {qualified}"
+    assert qualified in BY_QUALIFIED, f"missing from symbols.txt: {qualified}"
     return BY_QUALIFIED[qualified]
 
 
@@ -25,8 +25,8 @@ class StalenessTests(unittest.TestCase):
                                                       ROOT / "scripts" / "build_expected_index.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        expected = json.dumps(module.build(), indent=1, sort_keys=False) + "\n"
-        actual = (ROOT / "expected-index" / "symbols.json").read_text(encoding="utf-8")
+        expected = pprint.pformat(module.build(), width=120, sort_dicts=False, compact=True) + "\n"
+        actual = (ROOT / "expected-index" / "symbols.txt").read_text(encoding="utf-8")
         self.assertEqual(actual, expected, "run scripts/build_expected_index.py")
 
     def test_every_source_file_is_listed(self) -> None:
