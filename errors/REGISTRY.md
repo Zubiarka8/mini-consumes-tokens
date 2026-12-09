@@ -260,3 +260,22 @@ ERR-014 recurrence, 2026-11-28 (RESOLVED caller error, `feat/python-boto3`, base
 ERR-014 recurrence, 2026-12-05 (RESOLVED caller error, `audit/library-indexing`, base `e4d5b13c`): on the Angular example, `get_dependency_graph` with `path: "src/counter.component.ts"` returned ``invalid args for `get_dependency_graph`: missing field `module` ``. The initial query returned no graph. After checking the schema, `module: "src/counter.component.ts"` succeeded and returned the HTML and CSS edges. The example index timestamp was 1796481877 (three files, seven symbols, no parse diagnostics). No server defect.
 
 ERR-014 recurrence, 2026-12-06 (RESOLVED caller error, `examples/express-indexing`, base `019851ff`): on the Express example, local `mct-cli call --tool find_callers` was called with `symbol` instead of `function`; exact diagnostic: ``invalid args for `find_callers`: missing field `function` ``. The question (does route registration reference `indexProducts`?) was answered by `find_references` with `symbol`, which returned only the import. No server defect.
+
+## Python store indexing observations (2026-12-08)
+
+The following documented limitations were reproduced with MCT CLI 0.3.2 and
+`code-tests/python/store/scripts/compare_with_mct.py` on checkout `698a71ce`.
+The store index timestamp was `1796760015` (123 files, 3,340 symbols). First and
+last observation here: 2026-12-08. These are fixture-specific observations.
+
+| ID | Status | Scope and impact | Evidence and next action |
+| --- | --- | --- | --- |
+| ERR-035 | KNOWN_LIMITATION | Python `list_symbols` exposes parameters as `variable`, without distinguishing them from locals. Parameter kinds and annotations are not exposed by that listing. | All 726 compared parameters were found. Check detailed symbol output separately for annotations, return types and receivers before deciding whether more metadata is missing. |
+| ERR-036 | KNOWN_LIMITATION | Python property getter and setter are represented as one field, so the setter has no independent symbol row. | `Temperature.celsius` getter at line 43 and setter at line 47 in `src/store/edge_cases/constructs.py` map to one field spanning both. Determine whether consumers need separate accessors. |
+| ERR-037 | KNOWN_LIMITATION | Cross-file `refund` call is ambiguous, so the payment target is not uniquely identified. | `find_callers(function: "refund")` found four candidates for `ReturnService.refund` calling through `self._payments`; investigate receiver-type resolution. |
+| ERR-038 | KNOWN_LIMITATION | `find_dead_code` did not report the fixture constant `UNUSED_LIMIT`; candidate searches are heuristic. | Recheck `edge_cases/dead_code.py` and establish whether module constants are in the intended scope. |
+| ERR-039 | KNOWN_LIMITATION | Path-filtered `find_duplicate_code` reported duplicate functions and methods but not their containing classes. | Recheck `edge_cases/duplicates.py` with `min_lines=2`, `min_tokens=5`; establish whether classes are in the intended scope. |
+
+The external base `ABC` was unresolved; external definitions are outside this
+fixture, so that result alone is not classified as an indexing failure. The
+comparison did not check return annotations or `self`/`cls` coverage.

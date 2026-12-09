@@ -351,3 +351,24 @@ The stdio server built from `8054f015` exited before initialization with `table 
 2026-12-06 ERR-014 (RESOLVED caller error, `examples/express-indexing`): `find_callers` called with `symbol` returned ``missing field `function` ``. `find_references` answered the question. No server change.
 
 2026-12-08 ERR-014 (RESOLVED caller error, `examples/store-indexing-project`, HEAD `e9511f38` with local changes): `batch` invoked `find_calls` with `symbol: "discountedPrice"` in both PHP project indexes and returned ``invalid args for `find_calls`: missing field `function` ``. The failed lookups succeeded with `function` after checking the schema. Both index timestamps were 1796759423; PHP had 16 files / 150 symbols and Laravel 17 files / 103 symbols. No server change.
+
+## 2026-12-08 — Python store indexing comparison
+
+On checkout `698a71ce`, MCT CLI 0.3.2 forced a reindex of
+`code-tests/python/store`: 123 files, 3,340 symbols and index timestamp
+`1796760015`. The expected-index freshness check and all 13 indexing tests
+passed. `scripts/compare_with_mct.py` found all 1,221 expected declared symbols
+and all 726 compared parameters, and matched 10 checked inheritance relations.
+
+- ERR-035: parameter and local rows share the `variable` kind; receiver and
+  return-type coverage was not established by this comparison.
+- ERR-036: the `Temperature.celsius` getter and setter share one field row.
+- ERR-037: `ReturnService.refund` to `PaymentService.refund` is ambiguous among
+  four candidates; the other three checked cross-file calls resolved.
+- ERR-038: `UNUSED_LIMIT` was not reported by `find_dead_code`.
+- ERR-039: lowered-threshold, path-filtered duplicate detection returned the
+  functions and methods but not the two enclosing classes. Candidate searches
+  are heuristic.
+
+`ABC` was unresolved as an external base; this alone does not establish a
+defect. Runtime inference and untested tools remain outside this comparison.
