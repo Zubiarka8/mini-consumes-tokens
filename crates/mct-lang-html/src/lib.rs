@@ -252,10 +252,16 @@ impl<'a> Walker<'a> {
 
         let (new_owner, new_parent) = match attr("id").filter(|(id, _)| !id.is_empty()) {
             Some((id, id_node)) => {
+                // The HTML grammar can attach trailing whitespace to void elements.
+                let element_text = text(element, self.source).trim_end();
+                let mut span = location(element);
+                span.byte_len = element_text.len() as u32;
+                span.end_line =
+                    Some(span.line + element_text.bytes().filter(|b| *b == b'\n').count() as u32);
                 let sym_id = self.push_symbol(
                     id.to_string(),
                     SymbolKind::Element,
-                    location(element),
+                    span,
                     parent_name.map(str::to_string),
                 );
                 self.push_relation(

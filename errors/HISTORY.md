@@ -372,3 +372,11 @@ and all 726 compared parameters, and matched 10 checked inheritance relations.
 
 `ABC` was unresolved as an external base; this alone does not establish a
 defect. Runtime inference and untested tools remain outside this comparison.
+
+2026-12-08 ERR-014 (RESOLVED caller error, `docs/python-indexing-history`, base `c9c7846a` with local changes): `find_calls` used `symbol: "checkout"` and returned ``invalid args for `find_calls`: missing field `function` ``. After checking the schema, the `function` retry succeeded. The `code-tests` index contained 178 files and 3,871 symbols at timestamp 1796761459. No server defect.
+
+2026-12-08 ERR-040 (KNOWN_LIMITATION): MCT CLI 0.3.2 reported the JavaScript store checkout's `find` as ambiguous with one candidate and `charge` as ambiguous between the gateway and a test subclass. The isolated TypeScript store resolved both; the combined index produced ambiguity across the parallel implementations. Built-in `push` was unresolved in both. Investigate receiver and import-aware resolution.
+
+2026-12-08 web indexing recheck, checkout `c9c7846a` with local fixtures, MCT CLI 0.3.2: forced reindex of `code-tests` yielded 184 files and 3,903 symbols, timestamp `1796761829`; isolated JavaScript and TypeScript stores yielded 53 and 69 symbols respectively. Representative web checks passed. ERR-040 also affects JavaScript `close` → `refund` (one ambiguous candidate); TypeScript resolves it. ERR-041 opened: JavaScript `app.js` import edges disappear in the combined root but are present in its isolated project. ERR-042 opened: the HTML void `input` symbol's end line extends into the following element. HTML-to-CSS and HTML-to-JavaScript edges and isolated JS/TS app imports were present. These observations do not establish exhaustive coverage.
+
+2026-12-08 ERR-042 RESOLVED in the web-store branch: added a failing HTML parser regression, trimmed trailing whitespace from element spans, and updated the corpus snapshot. The rebuilt CLI forced a reindex of `code-tests` (184 files, 3,903 symbols, timestamp `1796762261`); `list_symbols` then returned `search` at 14–14 and `products` at 15–15. The HTML parser suite passed. ERR-041 remains open: the rebuilt CLI still returns no JavaScript `app.js` edges in the combined index.
