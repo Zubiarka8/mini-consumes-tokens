@@ -5,21 +5,21 @@ decorators, parameters and return annotations as written. Nothing is inferred
 from running the code, so runtime types never appear here.
 
 Usage:
-    python3 scripts/build_expected_index.py            # rewrite expected-index/symbols.json
+    python3 scripts/build_expected_index.py            # rewrite expected-index/symbols.txt
     python3 scripts/build_expected_index.py --check    # exit 1 if the file is stale
 """
 
 from __future__ import annotations
 
 import ast
-import json
+import pprint
 import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "src"
-OUTPUT = ROOT / "expected-index" / "symbols.json"
+OUTPUT = ROOT / "expected-index" / "symbols.txt"
 
 
 def unparse(node: ast.AST | None) -> str | None:
@@ -188,13 +188,13 @@ def build() -> dict[str, Any]:
 
 
 def main(argv: list[str]) -> int:
-    text = json.dumps(build(), indent=1, sort_keys=False) + "\n"
+    text = pprint.pformat(build(), width=120, sort_dicts=False, compact=True) + "\n"
     if "--check" in argv:
         current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
         if current != text:
-            print("expected-index/symbols.json is stale; rerun scripts/build_expected_index.py")
+            print("expected-index/symbols.txt is stale; rerun scripts/build_expected_index.py")
             return 1
-        print("expected-index/symbols.json is up to date")
+        print("expected-index/symbols.txt is up to date")
         return 0
     OUTPUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
