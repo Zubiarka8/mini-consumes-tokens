@@ -108,14 +108,14 @@ dependencies = [
 
 [[package]]
 name = "mct-core"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "mct-lang-md"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "mct-core",
  "mct-tree-sitter",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "mct-tree-sitter"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "mct-core",
  "tree-sitter",
@@ -307,7 +307,9 @@ checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
 
 [[package]]
 name = "tree-sitter-md"
-version = "0.5.3"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8ed661bfe3c264961425f77cd89ad2998bf5d629e71ce8bab1e5d7e940d6246e"
 dependencies = [
  "cc",
  "tree-sitter-language",

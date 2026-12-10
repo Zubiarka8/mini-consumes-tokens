@@ -114,14 +114,14 @@ dependencies = [
 
 [[package]]
 name = "mct-core"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "mct-lang-dart"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "mct-core",
  "mct-tree-sitter",
@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "mct-tree-sitter"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "mct-core",
  "tree-sitter",

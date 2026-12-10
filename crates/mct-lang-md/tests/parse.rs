@@ -655,8 +655,8 @@ fn a_nul_byte_is_a_syntax_error_not_a_panic() {
     mct_corpus::assert_syntax_error_reported(&MarkdownParser, "broken.md", "text\0\n");
 }
 
-// Memory-safety regressions in the vendored tree-sitter-md block scanner
-// (see the root Cargo.toml). A plain parse cannot prove memory safety; the
+// Memory-safety regressions in the tree-sitter-md block scanner
+// A plain parse cannot prove memory safety; the
 // fuzz smoke job replays fuzz/regressions/parse-md under AddressSanitizer.
 
 #[test]
@@ -682,7 +682,7 @@ fn a_digit_before_a_non_ascii_character_parses() {
 }
 
 #[test]
-fn block_quotes_nested_past_the_scanner_state_limit_are_an_error_not_an_overflow() {
+fn block_quotes_nested_past_the_scanner_state_limit_do_not_overflow() {
     // Each open block serializes to 4 bytes after a 5-byte header, so 254
     // fit tree-sitter's 1024-byte buffer and 255 overflowed it.
     let nested = |depth: usize| {
@@ -692,10 +692,7 @@ fn block_quotes_nested_past_the_scanner_state_limit_are_an_error_not_an_overflow
         })
     };
     assert!(nested(254).is_ok());
-    assert!(matches!(
-        nested(255),
-        Err(mct_core::ParseError::Syntax { .. })
-    ));
+    assert!(nested(255).is_ok());
     let fuzz_input: &[u8] =
         include_bytes!("../fuzz/regressions/parse-md/serialize-overflow-deep-block-quote");
     assert!(MarkdownParser
@@ -703,5 +700,5 @@ fn block_quotes_nested_past_the_scanner_state_limit_are_an_error_not_an_overflow
             relative_path: "deep.md".to_string(),
             contents: std::str::from_utf8(fuzz_input).unwrap().to_string(),
         })
-        .is_err());
+        .is_ok());
 }

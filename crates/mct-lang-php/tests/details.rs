@@ -410,6 +410,7 @@ class Profile {
 }
 
 #[test]
+#[ignore = "tree-sitter-php 0.25.2 does not support final promoted properties"]
 fn php_85_final_promoted_properties_keep_their_details() {
     let source = r#"<?php
 class Profile {
@@ -477,6 +478,15 @@ class Profile {
         "string"
     );
     mct_core::TokenSource::tokenize(&mct_lang_php::PhpTokenSource, file, source).unwrap();
+}
+
+#[test]
+fn final_promoted_properties_report_a_syntax_error() {
+    mct_corpus::assert_syntax_error_reported(
+        &PhpParser,
+        "Profile.php",
+        "<?php class Profile { public function __construct(final string $name) {} }",
+    );
 }
 
 #[test]
