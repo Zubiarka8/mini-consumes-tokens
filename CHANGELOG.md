@@ -7,7 +7,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+This release expands and improves core functionality across the file catalog, duplicate review, agent integration and dashboard. It adds searchable classification for 209 file formats, per-file duplicate decisions, skill registration for five coding agents and partial-block search in the dashboard. Parser, dependency resolution and query-cache improvements also make analysis more accurate and results more reliable.
+
+### Known limitations
+
+- PHP 8.5 `final` promoted constructor parameters are rejected by the published PHP grammar. Other promoted parameters remain supported.
+- Markdown block quotes nested beyond the scanner state limit now parse with limited stored nesting state instead of reporting a syntax error.
+
+### Upgrading from 0.3.2
+
+- The index advances to schema migration 36. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. Run `mct-cli --root <project> reindex --force` to refresh it.
+- Review decisions use format version 4 once a per-file decision is recorded.
+
 ### Added
+
+#### Languages and frameworks
+
+- Language indexing now supports C, Objective-C, Swift, Ruby, Dart, Solidity, R and Godot GDScript (#628).
+
+- Vue single-file components and Astro files are indexed; Astro client scripts and framework convention exports are recognized. Next.js Pages Router and root files are treated as entry points, and Angular component templates and styles are connected to their components (#664, #679, #680, #685).
+
+- JavaScript analysis recognizes jQuery plugins and treats calls to Lodash, Underscore, GSAP and Modernizr as external where applicable (#681–#684).
+
+- Parsers record function parameters as variables of their function and qualified names as symbol aliases. C, Objective-C and Swift also provide token sources for duplicate detection (#704, #707, #708).
+
+#### Library indexing examples
+
+- Added application-owned indexing examples and focused checks for React, Angular, Vue, Astro, Next.js, Nuxt, SvelteKit, Express, Fastify, Django and Flask, plus Handlebars, EJS and Pug templates (#729, #730–#746, #748–#749, #759–#762).
+
+- Added examples for jQuery, Lodash, Underscore, GSAP and Modernizr; Python examples cover Requests, urllib3, boto3, cryptography, cffi, packaging, typing-extensions, certifi, idna, charset-normalizer, PySide6, pygame, Kivy, CustomTkinter and Dear PyGui (#750–#758, #763–#774).
+
+- The example suite checks representative library relations and cross-file imports. Its results describe those cases only: some relations remain unresolved, some tests use mocks or stubs, and the suite does not establish exhaustive library support or test graphical rendering and browser builds. See `examples/library-indexing/PROGRESS.md` for observations and limits.
+
+#### Analysis and dependencies
+
+- MCP analysis: `type_hierarchy` follows parent and child types, `find_tests` finds tests covering a symbol or path, `find_path` finds the shortest call path between two symbols, and context packs can include multiple symbols. Diff impact analysis maps Git changes to definitions, callers and tests.
+
+- `mct-cli compare-index` compares two indexes by identity rather than database row ID.
+
+- Dependency analysis reads Python `pyproject.toml` and `Pipfile` declarations, as well as Maven, Gradle, vcpkg, Conan and Apple dependency manifests.
+
+- HTTP analysis links supported client requests and other HTTP uses to declared routes, including integrations for Rust, Java, Kotlin, C#, Go, Python, JavaScript, HTML, Bash, Lua and C++ (#561).
+
+- Production files no longer resolve a name into a fixture solely by name. Analysis also explains why affected files are considered tests and why an ambiguous relation remains unresolved.
+
+#### Local dashboard and Obsidian
+
+- Local dashboard: redesigned the interface, findings lists and duplicate comparison, with a first-visit overview, clearer navigation and settings, responsive layouts, improved contrast, touch targets and reduced-motion support (#728, #720–#727). Dependencies are now available from Files.
+
+- Local dashboard: browse and filter findings, review dead code and duplicate groups, copy AI-ready evidence or entire finding lists, and configure page size. Source views and duplicate comparisons show the relevant code; the dashboard also supports editing ignore rules and opening paths in the file explorer.
+
+- Local dashboard: Obsidian notes have a searchable reader and graph, filters by type, folder and relation, and support for deeply nested notes. The graph searches as you type; notes and graph rendering have been improved for larger vaults (#699, #700).
+
+- Local web server: uses a remembered per-project localhost port, follows reindexing without restarting and supports configurable idle timeouts and live updates. Settings are persisted in `.mct-index/web-settings.json`.
+
+- Generated Obsidian notes mirror the source tree, with disambiguation for naming collisions (#698, ADR-054).
+
+#### Indexing, storage and integrations
+
+- Full reindexing parses files on bounded worker threads while keeping a single SQLite writer. `MCT_INDEX_WORKERS` controls the worker count; setting it to `1` uses sequential parsing (#635).
+
+- `mct-cli clean` reports index storage by default. With `--yes`, it checkpoints and compacts the database; optional flags cover generated Obsidian files or the index. Review decisions are retained unless explicitly included.
+
+- A local incident log under `.mct-index/errors/` records indexing failures, failed MCP operations and dashboard conflicts for diagnosis (#579).
 
 - Python: a function decorated with cffi's `@ffi.def_extern()` (the Python side of an `extern "Python"` callback) stays a `find_dead_code` candidate with a `possible entry point (cffi, def-extern-callback)` note, since C code calls it and no Python source names it (ADR-027).
 
@@ -20,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: the Duplicates page can search for repeated blocks inside functions, the search of `mct-cli duplicates --partial-blocks`. It runs when you ask for it, in the background, and lists each block with its file, line range and function; a location opens the file at those lines. The panel says when the list is partial because a budget ran out or because the index is incomplete.
 
 ### Fixed
+
+- Local dashboard and server: keep unsaved review drafts when a revision refreshes, reject reviews of stale findings and avoid displaying source lines from files changed since indexing. Findings load from a consistent index generation (#604).
+
+- Local web server and notes: serve connections concurrently and reload snapshots in the background; reuse unchanged notes and graph layouts, reduce graph payloads and pause graph work while the browser tab is hidden. These changes improve responsiveness for larger vaults.
 
 - Python: `super().m()` in a method calls `m` on the class's base, so it is qualified by that base. With one project base it resolves to the base's method or the nearest ancestor's. With an imported base it has no project candidate, and with no base it is external (`object`). Before, it listed every project method named `m`, the caller's own included (`super().closeEvent(event)` in a Qt window was `ambiguous` with the window's own `closeEvent` as its only candidate). Several bases, `super(C, self)` and a file that binds `super` keep the old name evidence.
 

@@ -12,7 +12,7 @@ categories = ["development-tools", "parser-implementations"]
 mct-core.workspace = true
 mct-tree-sitter.workspace = true
 tree-sitter.workspace = true
-tree-sitter-md = "0.5.3"
+tree-sitter-md = "0.5.4"
 
 [dev-dependencies]
 mct-corpus.workspace = true

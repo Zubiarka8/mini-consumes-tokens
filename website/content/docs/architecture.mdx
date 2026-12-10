@@ -103,10 +103,10 @@ mini-consumes-tokens/
 │   └── mct-eval/                 quality evaluation (internal)
 ├── docs/                         design records, checklists, plans
 └── vendor/
-    └── tree-sitter-md/           patched Markdown grammar
+    └── tree-sitter-md/           historical patched Markdown grammar
 ```
 
-Third-party libraries (`tree-sitter-python`, `rusqlite`, `rmcp`…) are **not** in the repository. Each crate's `Cargo.toml` names them, and Cargo downloads them from crates.io into `~/.cargo/registry/` (`%USERPROFILE%\.cargo\registry\` on Windows) on the first build. The exact versions in use are pinned in `Cargo.lock`. The only library kept in the repository is `vendor/tree-sitter-md/`.
+Third-party libraries (`tree-sitter-python`, `rusqlite`, `rmcp`…) are **not** in the repository. Each crate's `Cargo.toml` names them, and Cargo downloads them from crates.io into `~/.cargo/registry/` (`%USERPROFILE%\.cargo\registry\` on Windows) on the first build. The exact versions in use are pinned in `Cargo.lock`. Historical vendored Markdown and PHP grammars remain in `vendor/`; builds use the published crates.
 
 ### Third-party libraries the project uses
 
@@ -126,7 +126,7 @@ Dependencies are declared in two places:
 
 `fastembed` is only built with the `semantic` feature (`cargo install --path crates/mct-mcp-server --features semantic`). Without it, `hybrid_search_like` searches by words only, and quoted exact-phrase searches still work. See [Semantic search](/docs/options#semantic-search).
 
-`vendor/tree-sitter-md/` is a patched copy of the Markdown grammar, with two memory-safety fixes not yet released upstream. The root `Cargo.toml` swaps it in through `[patch.crates-io]`; remove it once an upstream release contains both fixes.
+The published `tree-sitter-md` 0.5.4 grammar includes fixes for the scanner issues previously patched in `vendor/tree-sitter-md/`.
 
 ### Code that understands your project's libraries
 

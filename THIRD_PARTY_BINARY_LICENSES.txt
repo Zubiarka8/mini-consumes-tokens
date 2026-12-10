@@ -193,8 +193,8 @@ tree-sitter-javascript 0.25.0 (MIT): https://crates.io/crates/tree-sitter-javasc
 tree-sitter-kotlin-ng 1.1.0 (MIT): https://crates.io/crates/tree-sitter-kotlin-ng/1.1.0
 tree-sitter-language 0.1.8 (MIT): https://crates.io/crates/tree-sitter-language/0.1.8
 tree-sitter-lua 0.5.0 (MIT): https://crates.io/crates/tree-sitter-lua/0.5.0
-tree-sitter-md 0.5.3 (MIT): vendor/tree-sitter-md (vendored in this repository)
-tree-sitter-php 0.25.2 (MIT): vendor/tree-sitter-php (vendored in this repository)
+tree-sitter-md 0.5.4 (MIT): crates.io
+tree-sitter-php 0.25.2 (MIT): crates.io
 tree-sitter-powershell 0.26.4 (MIT): https://crates.io/crates/tree-sitter-powershell/0.26.4
 tree-sitter-python 0.25.0 (MIT): https://crates.io/crates/tree-sitter-python/0.25.0
 tree-sitter-rust 0.24.2 (MIT): https://crates.io/crates/tree-sitter-rust/0.24.2
@@ -16062,7 +16062,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-tree-sitter-md 0.5.3 (MIT) [LICENSE]
+tree-sitter-md 0.5.4 (MIT) [LICENSE]
 ========================================================================
 MIT License
 

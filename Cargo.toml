@@ -40,7 +40,7 @@ members = [
 exclude = ["vendor/tree-sitter-md", "vendor/tree-sitter-php"]
 
 [workspace.package]
-version = "0.3.2"
+version = "0.4.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/zubiarka8/mini-consumes-tokens"
@@ -49,50 +49,38 @@ repository = "https://github.com/zubiarka8/mini-consumes-tokens"
 # `version` alongside `path` is required for `cargo publish`: crates.io
 # resolves published dependents by version, path is only used for local
 # workspace builds and is stripped from the packaged Cargo.toml.
-mct-core = { path = "crates/mct-core", version = "0.3.2" }
-mct-index = { path = "crates/mct-index", version = "0.3.2" }
-mct-languages = { path = "crates/mct-languages", version = "0.3.2" }
-mct-lang-rust = { path = "crates/mct-lang-rust", version = "0.3.2" }
-mct-lang-python = { path = "crates/mct-lang-python", version = "0.3.2" }
-mct-lang-java = { path = "crates/mct-lang-java", version = "0.3.2" }
-mct-lang-csharp = { path = "crates/mct-lang-csharp", version = "0.3.2" }
-mct-lang-js-ts = { path = "crates/mct-lang-js-ts", version = "0.3.2" }
-mct-lang-cpp = { path = "crates/mct-lang-cpp", version = "0.3.2" }
-mct-lang-go = { path = "crates/mct-lang-go", version = "0.3.2" }
-mct-lang-html = { path = "crates/mct-lang-html", version = "0.3.2" }
-mct-lang-css = { path = "crates/mct-lang-css", version = "0.3.2" }
-mct-lang-xml = { path = "crates/mct-lang-xml", version = "0.3.2" }
-mct-lang-xaml = { path = "crates/mct-lang-xaml", version = "0.3.2" }
-mct-lang-bash = { path = "crates/mct-lang-bash", version = "0.3.2" }
-mct-lang-powershell = { path = "crates/mct-lang-powershell", version = "0.3.2" }
-mct-lang-php = { path = "crates/mct-lang-php", version = "0.3.2" }
-mct-obsidian = { path = "crates/mct-obsidian", version = "0.3.2" }
-mct-lang-md = { path = "crates/mct-lang-md", version = "0.3.2" }
-mct-lang-kotlin = { path = "crates/mct-lang-kotlin", version = "0.3.2" }
-mct-lang-lua = { path = "crates/mct-lang-lua", version = "0.3.2" }
-mct-lang-gdscript = { path = "crates/mct-lang-gdscript", version = "0.3.2" }
-mct-lang-c = { path = "crates/mct-lang-c", version = "0.3.2" }
-mct-lang-objc = { path = "crates/mct-lang-objc", version = "0.3.2" }
-mct-lang-swift = { path = "crates/mct-lang-swift", version = "0.3.2" }
-mct-lang-ruby = { path = "crates/mct-lang-ruby", version = "0.3.2" }
-mct-lang-dart = { path = "crates/mct-lang-dart", version = "0.3.2" }
-mct-lang-solidity = { path = "crates/mct-lang-solidity", version = "0.3.2" }
-mct-lang-r = { path = "crates/mct-lang-r", version = "0.3.2" }
+mct-core = { path = "crates/mct-core", version = "0.4.0" }
+mct-index = { path = "crates/mct-index", version = "0.4.0" }
+mct-languages = { path = "crates/mct-languages", version = "0.4.0" }
+mct-lang-rust = { path = "crates/mct-lang-rust", version = "0.4.0" }
+mct-lang-python = { path = "crates/mct-lang-python", version = "0.4.0" }
+mct-lang-java = { path = "crates/mct-lang-java", version = "0.4.0" }
+mct-lang-csharp = { path = "crates/mct-lang-csharp", version = "0.4.0" }
+mct-lang-js-ts = { path = "crates/mct-lang-js-ts", version = "0.4.0" }
+mct-lang-cpp = { path = "crates/mct-lang-cpp", version = "0.4.0" }
+mct-lang-go = { path = "crates/mct-lang-go", version = "0.4.0" }
+mct-lang-html = { path = "crates/mct-lang-html", version = "0.4.0" }
+mct-lang-css = { path = "crates/mct-lang-css", version = "0.4.0" }
+mct-lang-xml = { path = "crates/mct-lang-xml", version = "0.4.0" }
+mct-lang-xaml = { path = "crates/mct-lang-xaml", version = "0.4.0" }
+mct-lang-bash = { path = "crates/mct-lang-bash", version = "0.4.0" }
+mct-lang-powershell = { path = "crates/mct-lang-powershell", version = "0.4.0" }
+mct-lang-php = { path = "crates/mct-lang-php", version = "0.4.0" }
+mct-obsidian = { path = "crates/mct-obsidian", version = "0.4.0" }
+mct-lang-md = { path = "crates/mct-lang-md", version = "0.4.0" }
+mct-lang-kotlin = { path = "crates/mct-lang-kotlin", version = "0.4.0" }
+mct-lang-lua = { path = "crates/mct-lang-lua", version = "0.4.0" }
+mct-lang-gdscript = { path = "crates/mct-lang-gdscript", version = "0.4.0" }
+mct-lang-c = { path = "crates/mct-lang-c", version = "0.4.0" }
+mct-lang-objc = { path = "crates/mct-lang-objc", version = "0.4.0" }
+mct-lang-swift = { path = "crates/mct-lang-swift", version = "0.4.0" }
+mct-lang-ruby = { path = "crates/mct-lang-ruby", version = "0.4.0" }
+mct-lang-dart = { path = "crates/mct-lang-dart", version = "0.4.0" }
+mct-lang-solidity = { path = "crates/mct-lang-solidity", version = "0.4.0" }
+mct-lang-r = { path = "crates/mct-lang-r", version = "0.4.0" }
 # Test-only (publish = false): path-only, so `cargo publish` strips it from
 # the dev-dependencies of every crate that uses it.
 mct-corpus = { path = "crates/mct-corpus" }
-mct-tree-sitter = { path = "crates/mct-tree-sitter", version = "0.3.2" }
+mct-tree-sitter = { path = "crates/mct-tree-sitter", version = "0.4.0" }
 thiserror = "2"
 tree-sitter = "0.25"
-
-# tree-sitter-md 0.5.3, the latest release, has two memory-safety bugs in its
-# block scanner reachable from ordinary Markdown: an unbounded `serialize`
-# that overflows tree-sitter's 1024-byte buffer on deep nesting (upstream
-# issue #243) and `isdigit` called with full code points (upstream #252).
-# Neither is fixed upstream. `vendor/tree-sitter-md` is the unmodified crate
-# plus those two fixes (see its git history). `cargo publish` ignores this
-# patch: drop it once an upstream release carries both fixes, and do not
-# publish mct-lang-md before then. Every fuzz workspace that builds
-# mct-lang-md repeats this patch.
-[patch.crates-io]
-tree-sitter-md = { path = "vendor/tree-sitter-md" }

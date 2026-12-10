@@ -108,14 +108,14 @@ dependencies = [
 
 [[package]]
 name = "mct-core"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "mct-lang-php"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "mct-core",
  "mct-tree-sitter",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "mct-tree-sitter"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "mct-core",
  "tree-sitter",
@@ -308,6 +308,8 @@ checksum = "ca0d1bf6fdd806e43ae5198f82f527056d359def39e54e67a0f478ac09dac081"
 [[package]]
 name = "tree-sitter-php"
 version = "0.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5be68f5b75fc311f7bef753d164d7bb891e5b63cb036c27899ca86c1d0a57c0a"
 dependencies = [
  "cc",
  "tree-sitter-language",

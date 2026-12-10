@@ -8,8 +8,8 @@ manual. A release has two independent channels:
    `.github/workflows/release.yml` when a `v*` tag is pushed. This is what
    `install.sh` / `install.ps1` download.
 2. **crates.io** — manual, from a maintainer's machine, never from CI.
-   **Currently blocked** (see § 4). Do not run `cargo publish` for any crate
-   until that section says otherwise.
+   Follow the checks and dependency order in § 4. Publishing requires the
+   owner’s explicit approval.
 
 A tag on its own is not a release: `v0.1.0` exists, but its workflow runs
 were cancelled and no GitHub Release (and no downloadable archive) exists for
@@ -70,9 +70,7 @@ Windows) with `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md` and
 `CHANGELOG.md`, wraps the two musl builds as `.deb` and `.rpm` packages
 (`packaging/nfpm.yaml`, named `…-linux-<arch>.deb`/`.rpm`), and attaches all
 twelve files to a new GitHub Release at that tag.
-The binaries are built without the optional `semantic` feature. They are
-built from this repository, so they include the patched Markdown and PHP parsers in
-[`vendor/tree-sitter-md`](vendor/tree-sitter-md) and [`vendor/tree-sitter-php`](vendor/tree-sitter-php).
+The binaries are built without the optional `semantic` feature. They use the registry releases of the Markdown and PHP grammars.
 
 Watch the run. If any platform job fails, nothing is published; fix it and
 push a new patch tag (`v0.2.1`) rather than force-moving a pushed tag.
@@ -81,34 +79,17 @@ After it finishes, confirm the release has eight archives and four Linux package
 `curl -sSL https://raw.githubusercontent.com/Zubiarka8/mini-consumes-tokens/main/install.sh | bash`
 installs the new tag on at least one machine.
 
-## 4. crates.io — blocked
+## 4. crates.io
 
-The root `Cargo.toml` patches `tree-sitter-md` with `vendor/tree-sitter-md`:
-the latest upstream release (0.5.3) has two memory-safety bugs in its block
-scanner that ordinary Markdown can reach (upstream issue #243, buffer
-overflow in `serialize`; and `isdigit` called with full code points).
-`cargo publish` ignores `[patch]`, so a published `mct-lang-md` — and
-therefore the published `mct-cli` and `mct-mcp-server`, which depend on it —
-would build against the unpatched upstream crate.
+The release uses `tree-sitter-md` 0.5.4, which bounds scanner state and
+removes the unsafe `isdigit` call, and `tree-sitter-php` 0.25.2. The PHP
+registry grammar rejects PHP 8.5 `final` promoted constructor parameters;
+the corresponding extraction test remains ignored until upstream supports it.
+Markdown documents with more than 254 nested block quotes now parse instead
+of returning a syntax error; the upstream scanner limits its saved state.
 
-Until a `tree-sitter-md` release on crates.io contains both fixes (or the
-owner chooses another publishable, reviewed dependency), do **not** publish
-`mct-lang-md`, `mct-languages`, `mct-cli` or `mct-mcp-server`, and do not use `--no-verify` or
-remove the patch to get around it. Publishing only the crates that do not
-depend on `mct-lang-md` is possible but gives users nothing installable, so
-the whole crates.io channel waits.
-
-`mct-lang-php` uses a path dependency on the vendored `tree-sitter-php`
-grammar for PHP 8.5 final property promotion. Cargo packaging resolves that
-dependency from the registry by version. Before publishing `mct-lang-php`,
-switch to an upstream release that supports final property promotion.
-
-When the blocks are lifted:
-
-1. Replace the Markdown patch with the fixed upstream version, delete
-   `vendor/tree-sitter-md` and the matching `[patch.crates-io]` entries in
-   every `crates/*/fuzz/Cargo.toml`, and switch `mct-lang-php` to the fixed
-   upstream PHP grammar. Rerun the full checks and the Markdown fuzz target.
+1. Run the full checks, including the Markdown fuzz regressions under
+   AddressSanitizer, before publishing.
 2. Log in once with `cargo login` (token from https://crates.io/settings/tokens;
    this repository has no crates.io secret, so publishing stays local).
 3. `cargo publish --dry-run -p <crate>` for each crate, then publish in
@@ -120,12 +101,12 @@ When the blocks are lifted:
    cargo publish -p mct-tree-sitter
    # Any order — they depend only on mct-core (and mct-tree-sitter):
    cargo publish -p mct-index
-   cargo publish -p mct-lang-rust      # … and every other mct-lang-* crate
-   cargo publish -p mct-languages      # after all 17 mct-lang-* crates
-                                       # (mct-lang-md included)
-   # Depend on everything above:
-   cargo publish -p mct-mcp-server
-   cargo publish -p mct-cli
+   cargo publish -p mct-obsidian       # after mct-index
+   cargo publish -p mct-lang-rust      # … and other mct-lang-* crates except objc
+   cargo publish -p mct-lang-objc      # after mct-lang-c
+   cargo publish -p mct-languages      # after all mct-lang-* crates
+   cargo publish -p mct-mcp-server    # after mct-languages and mct-obsidian
+   cargo publish -p mct-cli           # after mct-mcp-server
    ```
 
    `mct-eval` and `mct-corpus` are `publish = false`.
