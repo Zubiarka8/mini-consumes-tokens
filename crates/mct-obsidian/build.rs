@@ -10,11 +10,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 fn main() {
-    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo"));
-    println!(
-        "cargo:rustc-env=MCT_OBSIDIAN_RENDERER={}",
-        renderer_digest(&manifest).unwrap_or_default()
-    );
+    // Cargo always sets the variable; without it no identity can be trusted.
+    let identity = std::env::var_os("CARGO_MANIFEST_DIR")
+        .and_then(|manifest| renderer_digest(&PathBuf::from(manifest)))
+        .unwrap_or_default();
+    println!("cargo:rustc-env=MCT_OBSIDIAN_RENDERER={identity}");
 }
 
 fn renderer_digest(manifest: &Path) -> Option<String> {
