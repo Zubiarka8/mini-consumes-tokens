@@ -897,7 +897,11 @@ fn an_index_from_before_the_catalog_fills_it_on_a_normal_reindex() {
     }
     // Rewind to schema 35, as a binary from before migration 36 left it.
     let conn = rusqlite::Connection::open(&db).unwrap();
-    conn.execute_batch("DROP TABLE path_catalog;").unwrap();
+    conn.execute_batch(
+        "DROP TABLE path_catalog;
+         DROP INDEX idx_symbols_name_file; CREATE INDEX idx_symbols_name ON symbols(name);",
+    )
+    .unwrap();
     conn.pragma_update(None, "user_version", 35).unwrap();
     drop(conn);
 
