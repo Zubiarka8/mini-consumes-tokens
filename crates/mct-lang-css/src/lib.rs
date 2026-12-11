@@ -160,18 +160,22 @@ fn blank_strings_of_statement_at_rule(line: &mut [u8]) -> bool {
 /// (`var(--tw-ordinal,)`), which CSS Custom Properties Level 1 makes valid ("a
 /// bare comma, with nothing following it, must be treated as valid in var()")
 /// and Tailwind 4 emits. An `ERROR` that is one comma directly inside the
-/// arguments of a `var()` call, before its closing `)`, becomes a space: a
-/// same-offset substitution, and a full reparse must accept the entire file.
+/// arguments of a `var()` call, with only whitespace or comments before its
+/// closing `)`, becomes a space: a same-offset substitution, and a full
+/// reparse must accept the entire file.
 fn blank_empty_var_fallbacks(node: Node, source: &[u8], blanked: &mut [u8], depth: u32) -> bool {
     if depth >= MAX_TRAVERSAL_DEPTH {
         return false;
     }
     let start = node.start_byte();
     if node.kind() == "ERROR" && node.end_byte() == start + 1 && source.get(start) == Some(&b',') {
-        let closes = source[start + 1..]
-            .iter()
-            .find(|b| !b.is_ascii_whitespace())
-            == Some(&b')');
+        // The parser's own siblings, so a comment (`var(--a,/* c */)`) counts
+        // as nothing, as it does in CSS.
+        let mut next = node.next_sibling();
+        while next.is_some_and(|sibling| sibling.kind() == "comment") {
+            next = next.and_then(|sibling| sibling.next_sibling());
+        }
+        let closes = next.is_some_and(|sibling| sibling.kind() == ")");
         let in_var = node
             .parent()
             .filter(|arguments| arguments.kind() == "arguments")

@@ -39,9 +39,27 @@ fn an_empty_var_fallback_parses() {
 }
 
 #[test]
+fn a_comment_only_var_fallback_parses_at_the_same_offsets() {
+    let parsed = parse(
+        "a{color:var(--x,/* comment */)}\n.b{color:var(--y, /* c */ )}\n.c{color:var(--z,/*c*/red)}\n",
+    )
+    .unwrap();
+    for (name, line) in [("a", 1), (".b", 2), (".c", 3)] {
+        let rule = parsed
+            .symbols
+            .iter()
+            .find(|s| s.name == name && s.kind == SymbolKind::Rule)
+            .unwrap_or_else(|| panic!("{name} missing"));
+        assert_eq!(rule.location.line, line, "{name}");
+    }
+}
+
+#[test]
 fn an_empty_argument_of_another_function_is_still_rejected() {
     assert!(parse(".a{color:rgb(1,)}\n").is_err());
     assert!(parse(".a{width:calc(1px,)}\n").is_err());
     assert!(parse(".a{color:var(--x,,)}\n").is_err());
     assert!(parse(".a{color:var(--x,)\n").is_err());
+    assert!(parse(".a{color:var(--x,/* c */,)}\n").is_err());
+    assert!(parse(".a{color:rgb(1,/* c */)}\n").is_err());
 }
