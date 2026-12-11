@@ -1977,6 +1977,29 @@ fn socket_get(port: u16, path: &str) -> String {
 }
 
 #[test]
+fn a_request_during_the_startup_load_gets_a_prompt_503_then_the_site_answers() {
+    let root = project();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    // Accepting starts before the snapshot exists, as in `run` before `Site::load`.
+    let (queue, ready) = super::accept_in_background(listener, port).unwrap();
+    let started = std::time::Instant::now();
+    let response = socket_get(port, "/api/meta");
+    assert!(response.starts_with("HTTP/1.1 503"), "{response}");
+    assert!(Server::body(&response).contains("loading"), "{response}");
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "a request during the load took {:?}",
+        started.elapsed()
+    );
+    let site = Site::load(&root.path().canonicalize().unwrap(), true).unwrap();
+    ready.store(true, std::sync::atomic::Ordering::SeqCst);
+    std::thread::spawn(move || super::answer_jobs(queue, site, &super::idle::Activity::new()));
+    let response = socket_get(port, "/api/meta");
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+}
+
+#[test]
 fn an_idle_connection_does_not_delay_other_requests() {
     let root = project();
     let port = serve_in_background(root.path());
