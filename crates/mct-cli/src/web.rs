@@ -640,7 +640,16 @@ pub(super) fn run(
     // Bind first: a conflicting port must not regenerate anything.
     let listener = port::bind(root, port, port::PREFERRED_PORT)?;
     let port = listener.local_addr()?.port();
+    // Accept right away: on a large index the load takes minutes, and a
+    // listening socket that never answers looks hung. Until it ends,
+    // requests get a prompt 503.
+    let (queue, ready) = accept_in_background(listener, port)?;
+    eprintln!(
+        "web: {} answers 503 until the index snapshot is loaded…",
+        dashboard_url(port)
+    );
     let site = Site::load(root, no_obsidian)?;
+    ready.store(true, std::sync::atomic::Ordering::SeqCst);
     println!("Local project web: {}", dashboard_url(port));
     // Kept for the server's lifetime: dropping it would stop the watch.
     let _autoreindex = autoreindex::start(root, no_obsidian);
@@ -663,7 +672,7 @@ pub(super) fn run(
         // back a reindex cut short, as after Ctrl-C.
         std::process::exit(0);
     });
-    serve(listener, port, site, &activity)?;
+    answer_jobs(queue, site, &activity);
     Ok(())
 }
 
@@ -682,24 +691,47 @@ struct Job {
 /// is slow to send or to read (a preconnect, a stalled tab) delays nobody but
 /// itself. Complete requests are answered one at a time by this thread, the
 /// only owner of `site`: snapshot reloads and review decisions stay serial.
+#[cfg(test)]
 fn serve(
     listener: std::net::TcpListener,
     port: u16,
-    mut site: Site,
+    site: Site,
     activity: &idle::Activity,
 ) -> std::io::Result<()> {
+    let (queue, ready) = accept_in_background(listener, port)?;
+    ready.store(true, std::sync::atomic::Ordering::SeqCst);
+    answer_jobs(queue, site, activity);
+    Ok(())
+}
+
+/// Accepts on `listener` from a thread of its own. Requests get a 503 until
+/// the returned flag is set, then queue for [`answer_jobs`].
+fn accept_in_background(
+    listener: std::net::TcpListener,
+    port: u16,
+) -> std::io::Result<(
+    std::sync::mpsc::Receiver<Job>,
+    std::sync::Arc<std::sync::atomic::AtomicBool>,
+)> {
     let (jobs, queue) = std::sync::mpsc::channel::<Job>();
+    let ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let open = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let accepting = ready.clone();
     std::thread::Builder::new()
         .name("web-accept".into())
         .spawn(move || {
             for connection in listener.incoming() {
                 match connection {
-                    Ok(stream) => accept(stream, port, &jobs, &open),
+                    Ok(stream) => accept(stream, port, &jobs, &open, &accepting),
                     Err(error) => eprintln!("warning: local web connection failed: {error}"),
                 }
             }
         })?;
+    Ok((queue, ready))
+}
+
+/// Answers queued requests one at a time on this thread, the only owner of `site`.
+fn answer_jobs(queue: std::sync::mpsc::Receiver<Job>, mut site: Site, activity: &idle::Activity) {
     let mut pending = None;
     let mut writes = 0;
     for job in queue {
@@ -715,7 +747,6 @@ fn serve(
         // The connection may have gone; its thread then writes nothing.
         let _ = job.reply.send(job.request.answer(&mut site, activity));
     }
-    Ok(())
 }
 
 /// One of the `MAX_OPEN_CONNECTIONS` slots, given back when dropped, so a
@@ -747,6 +778,7 @@ fn accept(
     port: u16,
     jobs: &std::sync::mpsc::Sender<Job>,
     open: &std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    ready: &std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) {
     let Some(slot) = OpenSlot::claim(open, MAX_OPEN_CONNECTIONS) else {
         // Best effort, never blocking the accept loop for long.
@@ -755,9 +787,10 @@ fn accept(
         return;
     };
     let jobs = jobs.clone();
+    let ready = ready.clone();
     let spawned = std::thread::Builder::new().spawn(move || {
         let _slot = slot;
-        if let Err(error) = answer_connection(&mut stream, port, &jobs) {
+        if let Err(error) = answer_connection(&mut stream, port, &jobs, &ready) {
             eprintln!("warning: local web request failed: {error}");
         }
     });
@@ -773,10 +806,17 @@ fn answer_connection(
     stream: &mut std::net::TcpStream,
     port: u16,
     jobs: &std::sync::mpsc::Sender<Job>,
+    ready: &std::sync::atomic::AtomicBool,
 ) -> std::io::Result<()> {
     http::Connection::write_timeout(stream, http::REQUEST_TIMEOUT)?;
     let (incoming, head) = http::read_request(stream, port)?;
     let response = match incoming {
+        Ok(_) if !ready.load(std::sync::atomic::Ordering::SeqCst) => response::Response {
+            status: 503,
+            content_type: "text/plain; charset=utf-8",
+            body: "The dashboard is still loading the index snapshot; reload in a few seconds.\n"
+                .into(),
+        },
         Ok(request) => {
             let (reply, answer) = std::sync::mpsc::channel();
             if jobs.send(Job { request, reply }).is_err() {
