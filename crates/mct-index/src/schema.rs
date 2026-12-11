@@ -16,6 +16,32 @@ macro_rules! shadowed_module_predicate {
 /// later migration that keeps the view and adds a rule repeats it.
 macro_rules! candidates_view_33_head {
     () => {
+        concat!(
+            candidates_view_head_start!(),
+            r#"s.id IN (SELECT symbol_id FROM ts_alias_candidates
+                                     WHERE relation_id = r.id))"#,
+            candidates_view_head_rest!(),
+        )
+    };
+}
+
+/// Migration 38's head: the alias check looks up the one candidate instead
+/// of listing every alias target for each same-named symbol, which SQLite
+/// re-ran per candidate (1.9 s for one `@/lib/source` import).
+macro_rules! candidates_view_38_head {
+    () => {
+        concat!(
+            candidates_view_head_start!(),
+            r#"EXISTS (SELECT 1 FROM ts_alias_candidates tac
+                                     WHERE tac.relation_id = r.id AND tac.symbol_id = s.id))"#,
+            candidates_view_head_rest!(),
+        )
+    };
+}
+
+/// [`candidates_view_33_head`] up to its alias membership check.
+macro_rules! candidates_view_head_start {
+    () => {
         r#"CREATE VIEW relation_candidates AS
                 SELECT r.id AS relation_id, s.id AS symbol_id
                 FROM relations r
@@ -35,8 +61,14 @@ macro_rules! candidates_view_33_head {
                 CROSS JOIN files sf ON sf.id = s.file_id
                 WHERE r.targets_parsed = 1
                   AND (((substr(r.module, 1, 2) = '@/' OR substr(r.module, 1, 1) = '#')
-                        AND s.id IN (SELECT symbol_id FROM ts_alias_candidates
-                                     WHERE relation_id = r.id))
+                        AND "#
+    };
+}
+
+/// [`candidates_view_33_head`] after its alias membership check.
+macro_rules! candidates_view_head_rest {
+    () => {
+        r#"
                   OR (r.to_name IN (SELECT s.name
                                     UNION ALL
                                     SELECT alias FROM symbol_aliases
@@ -2914,6 +2946,18 @@ pub fn migrations() -> Migrations<'static> {
         M::up(concat!(
             "DROP VIEW relation_candidates;\n",
             candidates_view_33_head!(),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";",
+        )),
+        // 38: the same candidates, found faster: a TS/JS `@/`/`#` alias
+        // import checks its alias target per candidate instead of listing
+        // them all again for each same-named symbol. Nothing is reparsed.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_38_head!(),
             fixture_role_predicate!(),
             local_scope_predicate!(),
             candidates_view_33_tail!(),

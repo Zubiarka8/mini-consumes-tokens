@@ -362,4 +362,61 @@ mod tests {
             "direct_file_imports took {steps} SQLite VM steps for {dirs} directories"
         );
     }
+
+    #[test]
+    fn an_alias_import_checks_each_same_named_module_once() {
+        let others = 300;
+        let index = Index::open_in_memory(&std::env::temp_dir(), ExcludeSet::default()).unwrap();
+        let conn = &index.conn;
+        conn.execute_batch(
+            "INSERT INTO ts_configs (manifest_path, directory) VALUES ('tsconfig.json', '');
+             INSERT INTO ts_paths (manifest_path, position, pattern, target)
+             VALUES ('tsconfig.json', 0, '@/*', 'src/*');",
+        )
+        .unwrap();
+        let add_module = |path: &str, name: &str| -> i64 {
+            conn.execute(
+                "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+                 VALUES (?1, 'javascript_typescript', '', 0)",
+                params![path],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO symbols (file_id, name, kind, line, column, byte_len)
+                 VALUES (?1, ?2, 'module', 1, 1, 1)",
+                params![conn.last_insert_rowid(), name],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        let importer = add_module("app.ts", "app");
+        add_module("src/lib/source.ts", "source");
+        for k in 0..others {
+            add_module(&format!("other/k{k}/source.ts"), "source");
+        }
+        conn.execute(
+            "INSERT INTO relations (from_symbol_id, kind, to_name, module, target_kind,
+                                    line, column, byte_len, targets_parsed)
+             VALUES (?1, 'imports', 'source', '@/lib/source', 'module', 1, 1, 1, 1)",
+            params![importer],
+        )
+        .unwrap();
+
+        let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
+        assert_eq!(
+            edges,
+            vec![DependencyEdge {
+                from: "app.ts".into(),
+                to: "src/lib/source.ts".into(),
+                depth: 1,
+            }]
+        );
+        // Listing every alias target again for each same-named module took
+        // 9,788,626 steps here; checking the one candidate takes about
+        // 162,000. The bound leaves room for SQLite upgrades.
+        assert!(
+            steps <= 1_000_000,
+            "alias import took {steps} SQLite VM steps for {others} same-named modules"
+        );
+    }
 }
