@@ -541,6 +541,13 @@ impl Index {
             .map_err(|e| IndexError::Coordination(e.to_string()))
     }
 
+    /// The project's ignore rules as [`Self::navigation_snapshot`] would apply
+    /// them now, reloaded the same way: unreadable rules are an error.
+    pub fn current_exclusions(&self) -> Result<Vec<String>> {
+        self.exclude.try_reload()?;
+        Ok(self.exclude.extra_patterns())
+    }
+
     /// Returns the last atomically published reindex generation. Existing
     /// indexes without the key are generation zero until their next run.
     pub fn published_generation(&self) -> Result<u64> {
@@ -785,6 +792,7 @@ impl Index {
     /// Bulk navigation metadata from one read transaction. The number of
     /// queries is independent of the number of files and directories.
     /// Current exclusions also hide stale rows before the next reindex.
+    /// [`Self::current_exclusions`] names the rules it applies.
     pub fn navigation_snapshot(&self) -> Result<NavigationSnapshot> {
         self.exclude.try_reload()?;
         // A caller may already have pinned a wider read operation with

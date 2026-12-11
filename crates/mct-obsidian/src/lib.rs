@@ -273,8 +273,29 @@ fn add_map_pages(
 /// the ones whose file left the index, and writes the manifest last. Waits
 /// for another publication to the same vault, up to a bound. Call
 /// [`vault_dir`] for the conventional `out`.
+///
+/// An index generation the vault was already published from is not rendered
+/// again: building the notes costs seconds on a large project.
 pub fn write_vault(index: &Index, out: &Path) -> Result<VaultReport> {
-    manifest::publish(out, &build_notes(index)?)
+    let generation = index.published_generation()?;
+    if generation == 0 {
+        // A legacy index has no generation to compare against.
+        return manifest::publish(out, &build_notes(index)?);
+    }
+    // Taken before the notes are built, so the notes are never older than
+    // the stamp. `last_indexed_at` tells a recreated index apart, the rules
+    // hash an ignore edit not yet reindexed (the notes hide what it excludes),
+    // and the writer version re-renders after an upgrade. shortcut: a dev
+    // build with a changed renderer and no MCT_BUILD_REVISION keeps the old
+    // notes until the index changes; bump the version or reindex to refresh.
+    let rules = manifest::hash_note(&index.current_exclusions()?.join("\n"));
+    let stamp = format!(
+        "generation={generation}\nindexed_at={}\nrules={rules}\nwriter={}+{}\n",
+        index.status()?.last_indexed_at.unwrap_or(0),
+        env!("CARGO_PKG_VERSION"),
+        option_env!("MCT_BUILD_REVISION").unwrap_or("dev"),
+    );
+    manifest::publish_stamped(out, &stamp, || build_notes(index))
 }
 
 /// Held by the post-reindex hook while it publishes the vault. A process that
