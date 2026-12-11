@@ -156,6 +156,45 @@ fn blank_strings_of_statement_at_rule(line: &mut [u8]) -> bool {
     changed
 }
 
+/// Repair only the pinned grammar's rejection of an empty `var()` fallback
+/// (`var(--tw-ordinal,)`), which CSS Custom Properties Level 1 makes valid ("a
+/// bare comma, with nothing following it, must be treated as valid in var()")
+/// and Tailwind 4 emits. An `ERROR` that is one comma directly inside the
+/// arguments of a `var()` call, before its closing `)`, becomes a space: a
+/// same-offset substitution, and a full reparse must accept the entire file.
+fn blank_empty_var_fallbacks(node: Node, source: &[u8], blanked: &mut [u8], depth: u32) -> bool {
+    if depth >= MAX_TRAVERSAL_DEPTH {
+        return false;
+    }
+    let start = node.start_byte();
+    if node.kind() == "ERROR" && node.end_byte() == start + 1 && source.get(start) == Some(&b',') {
+        let closes = source[start + 1..]
+            .iter()
+            .find(|b| !b.is_ascii_whitespace())
+            == Some(&b')');
+        let in_var = node
+            .parent()
+            .filter(|arguments| arguments.kind() == "arguments")
+            .and_then(|arguments| arguments.parent())
+            .filter(|call| call.kind() == "call_expression")
+            .and_then(|call| call.child(0))
+            .is_some_and(|name| {
+                name.kind() == "function_name"
+                    && source[name.start_byte()..name.end_byte()].eq_ignore_ascii_case(b"var")
+            });
+        if closes && in_var {
+            blanked[start] = b' ';
+            return true;
+        }
+    }
+    let mut changed = false;
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        changed |= blank_empty_var_fallbacks(child, source, blanked, depth + 1);
+    }
+    changed
+}
+
 impl LanguageParser for CssParser {
     fn language_id(&self) -> &'static str {
         "css"
@@ -187,7 +226,14 @@ impl LanguageParser for CssParser {
 
         if tree.root_node().has_error() {
             let mut blanked = file.contents.as_bytes().to_vec();
-            if blank_at_rule_strings(tree.root_node(), &mut blanked, 0) {
+            let mut changed = blank_at_rule_strings(tree.root_node(), &mut blanked, 0);
+            changed |= blank_empty_var_fallbacks(
+                tree.root_node(),
+                file.contents.as_bytes(),
+                &mut blanked,
+                0,
+            );
+            if changed {
                 if let Some(reparsed) = parser.parse(&blanked, None) {
                     if !reparsed.root_node().has_error() {
                         tree = reparsed;
