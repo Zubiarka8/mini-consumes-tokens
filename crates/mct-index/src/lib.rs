@@ -171,6 +171,52 @@ impl IndexReadSnapshot<'_> {
     }
 }
 
+/// A read transaction pinned by [`Index::publication_snapshot`], with the
+/// ignore rules loaded for it.
+pub struct PublicationSnapshot<'a> {
+    index: &'a Index,
+    _transaction: rusqlite::Transaction<'a>,
+    /// Zero for an index no reindex has published yet.
+    pub generation: u64,
+    /// Unique to the publication that committed these rows; `None` for an
+    /// index last published by a version that did not record it.
+    pub publication: Option<String>,
+    /// The project's patterns in force, in rule order.
+    pub exclusions: Vec<String>,
+    rules_generation: u64,
+}
+
+impl PublicationSnapshot<'_> {
+    /// [`Index::navigation_snapshot`] from the pinned transaction and the
+    /// loaded rules, without reloading them.
+    pub fn navigation(&self) -> Result<NavigationSnapshot> {
+        self.index.navigation_rows()
+    }
+
+    /// False when another holder of the shared rules reloaded different ones
+    /// since the snapshot, so [`Self::navigation`] may not match
+    /// [`Self::exclusions`].
+    pub fn rules_unchanged(&self) -> bool {
+        self.index.exclude.generation() == self.rules_generation
+    }
+}
+
+/// 128 random bits from the standard library's per-process hash keys.
+pub(crate) fn random_publication_id() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let half = || {
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_nanos()),
+        );
+        hasher.write_u32(std::process::id());
+        hasher.finish()
+    };
+    format!("{:016x}{:016x}", half(), half())
+}
+
 pub(crate) fn parse_published_generation(value: Option<String>) -> Result<u64> {
     match value {
         None => Ok(0),
@@ -541,11 +587,33 @@ impl Index {
             .map_err(|e| IndexError::Coordination(e.to_string()))
     }
 
-    /// The project's ignore rules as [`Self::navigation_snapshot`] would apply
-    /// them now, reloaded the same way: unreadable rules are an error.
-    pub fn current_exclusions(&self) -> Result<Vec<String>> {
+    /// Reloads the ignore rules once (unreadable rules are an error) and pins
+    /// one read transaction, so the publication it names, the rules and
+    /// [`PublicationSnapshot::navigation`] all describe the same inputs.
+    pub fn publication_snapshot(&self) -> Result<PublicationSnapshot<'_>> {
         self.exclude.try_reload()?;
-        Ok(self.exclude.extra_patterns())
+        let rules_generation = self.exclude.generation();
+        let exclusions = self.exclude.extra_patterns();
+        let transaction = self.conn.unchecked_transaction()?;
+        let read = |key: &str| {
+            transaction
+                .query_row(
+                    "SELECT value FROM index_meta WHERE key = ?1",
+                    [key],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()
+        };
+        let generation = parse_published_generation(read("published_generation")?)?;
+        let publication = read("publication_id")?;
+        Ok(PublicationSnapshot {
+            index: self,
+            _transaction: transaction,
+            generation,
+            publication,
+            exclusions,
+            rules_generation,
+        })
     }
 
     /// Returns the last atomically published reindex generation. Existing
@@ -792,9 +860,12 @@ impl Index {
     /// Bulk navigation metadata from one read transaction. The number of
     /// queries is independent of the number of files and directories.
     /// Current exclusions also hide stale rows before the next reindex.
-    /// [`Self::current_exclusions`] names the rules it applies.
     pub fn navigation_snapshot(&self) -> Result<NavigationSnapshot> {
         self.exclude.try_reload()?;
+        self.navigation_rows()
+    }
+
+    fn navigation_rows(&self) -> Result<NavigationSnapshot> {
         // A caller may already have pinned a wider read operation with
         // `read_snapshot`. Reuse that transaction instead of attempting a
         // nested BEGIN; standalone callers still get this method's original

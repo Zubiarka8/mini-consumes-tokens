@@ -7,12 +7,14 @@
 
 mod layout;
 mod manifest;
+#[cfg(test)]
+mod publication_tests;
 mod render;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use mct_index::{Index, IndexError, SymbolListEntry};
+use mct_index::{Index, IndexError, NavigationSnapshot, SymbolListEntry};
 
 pub use manifest::{hash_note, Manifest, MANIFEST_FILE};
 pub use render::{render_file_note, render_index, render_map, FileEntry, INDEX_NOTE};
@@ -74,8 +76,7 @@ pub fn vault_dir(root: &Path) -> PathBuf {
 }
 
 /// Every note's text, keyed by its path inside the vault.
-fn build_notes(index: &Index) -> Result<BTreeMap<String, String>> {
-    let snapshot = index.navigation_snapshot()?;
+fn build_notes(snapshot: NavigationSnapshot) -> Result<BTreeMap<String, String>> {
     let files: Vec<_> = snapshot
         .files
         .into_iter()
@@ -274,29 +275,38 @@ fn add_map_pages(
 /// for another publication to the same vault, up to a bound. Call
 /// [`vault_dir`] for the conventional `out`.
 ///
-/// An index generation the vault was already published from is not rendered
-/// again: building the notes costs seconds on a large project.
+/// A publication the vault already holds is not rendered again: building the
+/// notes costs seconds on a large project.
 pub fn write_vault(index: &Index, out: &Path) -> Result<VaultReport> {
-    let generation = index.published_generation()?;
-    if generation == 0 {
-        // A legacy index has no generation to compare against.
-        return manifest::publish(out, &build_notes(index)?);
+    // Inputs are read only under the writer lock, so a publisher that waited
+    // for it renders what is current, not what was current when it arrived.
+    let vault = manifest::lock(out)?;
+    let pinned = index.publication_snapshot()?;
+    let key = vault_key(pinned.publication.as_deref(), &pinned.exclusions);
+    if let Some(report) = key.as_deref().and_then(|key| vault.unchanged(key)) {
+        return Ok(report);
     }
-    // Taken before the notes are built, so the notes are never older than
-    // the stamp. `last_indexed_at` tells a recreated index apart, the rules
-    // hash an ignore edit not yet reindexed (the notes hide what it excludes),
-    // and the writer version re-renders after an upgrade. shortcut: a dev
-    // build with a changed renderer and no MCT_BUILD_REVISION keeps the old
-    // notes until the index changes; bump the version or reindex to refresh.
-    let rules = manifest::hash_note(&index.current_exclusions()?.join("\n"));
-    let stamp = format!(
-        "generation={generation}\nindexed_at={}\nrules={rules}\nwriter={}+{}\n",
-        index.status()?.last_indexed_at.unwrap_or(0),
-        env!("CARGO_PKG_VERSION"),
-        option_env!("MCT_BUILD_REVISION").unwrap_or("dev"),
-    );
-    manifest::publish_stamped(out, &stamp, || build_notes(index))
+    let notes = build_notes(pinned.navigation()?)?;
+    // Rules swapped by another thread mid-render: publish, but do not stamp.
+    let key = key.filter(|_| pinned.rules_unchanged());
+    drop(pinned);
+    vault.publish(&notes, key.as_deref())
 }
+
+/// What the notes are a function of: the exact publication of the rows, the
+/// ignore rules that hide some of them and the renderer. `None` (an index
+/// published before ids existed) always renders.
+fn vault_key(publication: Option<&str>, exclusions: &[String]) -> Option<String> {
+    Some(format!(
+        "publication={}\nrules={}\nrenderer={RENDERER}\n",
+        publication?,
+        manifest::hash_note(&exclusions.join("\n")),
+    ))
+}
+
+/// Digest of the sources the notes are rendered from, set by build.rs, so a
+/// rebuilt binary with the same version still renders again.
+const RENDERER: &str = env!("MCT_OBSIDIAN_RENDERER");
 
 /// Held by the post-reindex hook while it publishes the vault. A process that
 /// is about to exit takes it first, so it does not stop in the middle of a

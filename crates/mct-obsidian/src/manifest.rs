@@ -267,51 +267,97 @@ impl Drop for WriterLock {
 /// last: after an interruption it still describes the previous notes, and
 /// the next publication accepts a note that already holds its new text.
 /// Concurrent writers, in this process or another, wait for each other.
+#[cfg(test)]
 pub fn publish(out: &Path, notes: &BTreeMap<String, String>) -> Result<VaultReport> {
-    publish_with(out, notes, &|from, to| fs::rename(from, to), LOCK_WAIT)
+    lock(out)?.publish(notes, None)
 }
 
-/// [`publish`] of the notes `build` returns, skipped without calling it when
-/// the file beside the vault already holds `stamp` and every note the manifest
-/// lists is on disk unchanged. Under the writer lock the stamp is removed
-/// before anything is written and written back last, so an interrupted or
-/// failed publication never leaves a matching stamp behind.
-pub fn publish_stamped(
-    out: &Path,
-    stamp: &str,
-    build: impl FnOnce() -> Result<BTreeMap<String, String>>,
-) -> Result<VaultReport> {
+/// A vault held under its writer lock, for a caller that must read its inputs
+/// only once no other publisher can write.
+pub struct LockedVault<'a> {
+    out: &'a Path,
+    stamp_path: PathBuf,
+    _lock: WriterLock,
+}
+
+/// Waits for the vault's writer lock, up to [`LOCK_WAIT`].
+pub fn lock(out: &Path) -> Result<LockedVault<'_>> {
+    let lock = lock_vault(out, LOCK_WAIT)?;
     let stamp_path = sibling(out, ".generation")?;
-    let rename = |from: &Path, to: &Path| fs::rename(from, to);
-    let _lock = lock_vault(out, LOCK_WAIT)?;
     check_ancestors(&stamp_path)?;
-    if is_real_file(&stamp_path) && fs::read_to_string(&stamp_path).is_ok_and(|s| s == stamp) {
-        if let Some(notes) = intact(out) {
-            return Ok(VaultReport {
-                notes_written: 0,
-                notes_unchanged: notes,
-                notes_removed: 0,
-            });
-        }
-    }
-    match fs::remove_file(&stamp_path) {
-        Ok(()) => (),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
-        Err(e) => return Err(io_error(&stamp_path, e)),
-    }
-    let report = publish_locked(out, &build()?, &rename)?;
-    replace_file(&stamp_path, stamp, &rename)?;
-    Ok(report)
+    Ok(LockedVault {
+        out,
+        stamp_path,
+        _lock: lock,
+    })
 }
 
-/// The number of notes when the manifest parses, every note it lists holds
+impl LockedVault<'_> {
+    /// A report of zero writes when the last publication stamped `key` and
+    /// the vault still holds exactly what it committed: the manifest's bytes
+    /// match the digest in the stamp and every note its hash. `None` sends
+    /// the caller to [`Self::publish`], which recovers or reports the rest.
+    pub fn unchanged(&self, key: &str) -> Option<VaultReport> {
+        let stamp = fs::read_to_string(&self.stamp_path).ok()?;
+        let manifest = fs::read_to_string(self.out.join(MANIFEST_FILE)).ok()?;
+        if !is_real_file(&self.stamp_path) || stamp != stamped(key, &manifest) {
+            return None;
+        }
+        intact(self.out, &manifest).map(|notes| VaultReport {
+            notes_written: 0,
+            notes_unchanged: notes,
+            notes_removed: 0,
+        })
+    }
+
+    /// [`publish`] under the held lock. The stamp is removed before anything
+    /// is written, so a failed or unstamped publication never leaves a
+    /// matching one, and with `key` it is written last, over the manifest
+    /// this publication committed.
+    pub fn publish(
+        &self,
+        notes: &BTreeMap<String, String>,
+        key: Option<&str>,
+    ) -> Result<VaultReport> {
+        self.publish_with(notes, key, &|from, to| fs::rename(from, to))
+    }
+
+    fn publish_with(
+        &self,
+        notes: &BTreeMap<String, String>,
+        key: Option<&str>,
+        rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    ) -> Result<VaultReport> {
+        match fs::remove_file(&self.stamp_path) {
+            Ok(()) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(io_error(&self.stamp_path, e)),
+        }
+        let report = publish_locked(self.out, notes, rename)?;
+        if let Some(key) = key {
+            let manifest_path = self.out.join(MANIFEST_FILE);
+            let manifest =
+                fs::read_to_string(&manifest_path).map_err(|e| io_error(&manifest_path, e))?;
+            replace_file(&self.stamp_path, &stamped(key, &manifest), rename)?;
+        }
+        Ok(report)
+    }
+}
+
+/// Ties a stamp to the exact manifest it was written over: an older vault
+/// restored in place, or a manifest edited by hand, no longer matches.
+fn stamped(key: &str, manifest: &str) -> String {
+    format!("{key}manifest={}\n", hash_note(manifest))
+}
+
+/// The number of notes when `manifest` parses, every note it lists holds
 /// its recorded hash and the tree has no symlink or special file;
 /// `None` sends the caller to a full publication, which reports what is wrong.
-fn intact(out: &Path) -> Option<usize> {
+fn intact(out: &Path, manifest: &str) -> Option<usize> {
     if !is_real_dir(out) {
         return None;
     }
-    let manifest = Manifest::load(out)?;
+    let manifest = Manifest::parse(manifest)?;
     for (path, hash) in &manifest.notes {
         let file = safe_join(out, path)?;
         check_ancestors(&file).ok()?;
@@ -324,6 +370,7 @@ fn intact(out: &Path) -> Option<usize> {
     Some(manifest.notes.len())
 }
 
+#[cfg(test)]
 fn publish_with(
     out: &Path,
     notes: &BTreeMap<String, String>,
@@ -812,6 +859,67 @@ mod tests {
         assert_eq!(report.notes_written, 1);
         assert_eq!([inode("b.md"), inode("c.md"), inode("user.md")], before);
         assert_eq!(fs::read_to_string(out.join("a.md")).unwrap(), "a2");
+    }
+
+    fn publish_stamped(
+        out: &Path,
+        key: &str,
+        build: impl FnOnce() -> Result<BTreeMap<String, String>>,
+    ) -> Result<VaultReport> {
+        let vault = lock(out)?;
+        if let Some(report) = vault.unchanged(key) {
+            return Ok(report);
+        }
+        vault.publish(&build()?, Some(key))
+    }
+
+    #[test]
+    fn a_restored_older_vault_or_a_trimmed_manifest_is_published_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().canonicalize().unwrap().join("vault");
+        let old = dir.path().join("old");
+        publish_stamped(&out, "k1", || Ok(notes(&[("a.md", "a1")]))).unwrap();
+        fs::create_dir(&old).unwrap();
+        for name in ["a.md", MANIFEST_FILE] {
+            fs::copy(out.join(name), old.join(name)).unwrap();
+        }
+        let current = || Ok(notes(&[("a.md", "a2"), ("b.md", "b")]));
+        publish_stamped(&out, "k2", current).unwrap();
+        fs::write(out.join("user.md"), "mine").unwrap();
+
+        // The older vault is coherent with its own manifest, not the stamp.
+        for name in ["a.md", MANIFEST_FILE] {
+            fs::copy(old.join(name), out.join(name)).unwrap();
+        }
+        assert_eq!(
+            publish_stamped(&out, "k2", current).unwrap().notes_written,
+            1
+        );
+        assert_eq!(fs::read_to_string(out.join("a.md")).unwrap(), "a2");
+
+        // A generated note deleted together with its manifest row.
+        fs::remove_file(out.join("b.md")).unwrap();
+        let mut trimmed = Manifest::load(&out).unwrap();
+        trimmed.notes.remove("b.md");
+        fs::write(out.join(MANIFEST_FILE), trimmed.render()).unwrap();
+        assert_eq!(
+            publish_stamped(&out, "k2", current).unwrap().notes_written,
+            1
+        );
+        assert_eq!(fs::read_to_string(out.join("b.md")).unwrap(), "b");
+        assert_eq!(fs::read_to_string(out.join("user.md")).unwrap(), "mine");
+        let report = publish_stamped(&out, "k2", || panic!("must not build")).unwrap();
+        assert_eq!(report.notes_unchanged, 2);
+    }
+
+    #[test]
+    fn an_unstamped_publication_clears_the_stamp() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().canonicalize().unwrap().join("vault");
+        publish_stamped(&out, "k1", || Ok(notes(&[("a.md", "a")]))).unwrap();
+        assert!(sibling(&out, ".generation").unwrap().is_file());
+        publish(&out, &notes(&[("a.md", "a")])).unwrap();
+        assert!(!sibling(&out, ".generation").unwrap().exists());
     }
 
     #[test]

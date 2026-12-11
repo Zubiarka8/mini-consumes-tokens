@@ -2855,6 +2855,14 @@ fn touch_last_indexed_at(index: &mut Index, full_reconciliation: bool) -> Result
          ON CONFLICT(key) DO UPDATE SET value = CAST(index_meta.value AS INTEGER) + 1",
         [],
     )?;
+    // Generations count per database: two copies of one backup can each
+    // publish different rows under the same number and second. A random id
+    // committed with them tells such publications apart.
+    index.conn.execute(
+        "INSERT INTO index_meta (key, value) VALUES ('publication_id', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![crate::random_publication_id()],
+    )?;
     if full_reconciliation {
         index.conn.execute(
             "INSERT INTO index_meta (key, value) VALUES ('last_full_reconciled_at', ?1)
