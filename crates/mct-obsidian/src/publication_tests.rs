@@ -118,8 +118,64 @@ fn a_publisher_waiting_for_the_lock_renders_the_rules_and_rows_current_when_it_g
 }
 
 #[test]
+fn a_generation_published_without_its_id_renders_again() {
+    let (_dir, root, dbs) = setup();
+    let db = dbs.join("index.sqlite3");
+    fs::write(root.join("lib.rs"), "pub fn first() {}\n").unwrap();
+    reindex(&mut open(&root, &db));
+    let out = vault_dir(&root);
+    write_vault(&open(&root, &db), &out).unwrap();
+    let stale = meta(&db, "publication_id");
+    assert!(stale.starts_with(&format!("{}:", meta(&db, "published_generation"))));
+
+    // An older writer publishes new rows and a new generation, but leaves
+    // the id it does not know about.
+    fs::write(root.join("lib.rs"), "pub fn second() {}\n").unwrap();
+    reindex(&mut open(&root, &db));
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute(
+            "UPDATE index_meta SET value = ?1 WHERE key = 'publication_id'",
+            [&stale],
+        )
+        .unwrap();
+    assert!(write_vault(&open(&root, &db), &out).unwrap().notes_written > 0);
+    assert!(vault_text(&out).contains("second"));
+
+    // Malformed or missing ids render too, and never stamp a reusable vault.
+    for id in [Some("garbage"), None] {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        match id {
+            Some(id) => conn
+                .execute(
+                    "UPDATE index_meta SET value = ?1 WHERE key = 'publication_id'",
+                    [id],
+                )
+                .unwrap(),
+            None => conn
+                .execute("DELETE FROM index_meta WHERE key = 'publication_id'", [])
+                .unwrap(),
+        };
+        write_vault(&open(&root, &db), &out).unwrap();
+        assert!(!stamp_exists(&out));
+    }
+}
+
+fn stamp_exists(out: &Path) -> bool {
+    let name = format!("{}.generation", out.file_name().unwrap().to_string_lossy());
+    out.with_file_name(name).exists()
+}
+
+#[test]
 fn the_renderer_identity_is_a_digest_of_its_sources() {
     let renderer = crate::RENDERER;
-    assert_eq!(renderer.len(), 64);
-    assert!(renderer.bytes().all(|b| b.is_ascii_hexdigit()));
+    let sibling = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mct-index/Cargo.toml");
+    if sibling.is_file() {
+        assert_eq!(renderer.len(), 64);
+        assert!(renderer.bytes().all(|b| b.is_ascii_hexdigit()));
+    } else {
+        // A packaged crate has no trustworthy identity: never stamp.
+        assert!(renderer.is_empty());
+        assert!(crate::vault_key(Some("1:x"), &[]).is_none());
+    }
 }

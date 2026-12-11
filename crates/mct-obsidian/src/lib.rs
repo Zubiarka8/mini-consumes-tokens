@@ -297,6 +297,10 @@ pub fn write_vault(index: &Index, out: &Path) -> Result<VaultReport> {
 /// ignore rules that hide some of them and the renderer. `None` (an index
 /// published before ids existed) always renders.
 fn vault_key(publication: Option<&str>, exclusions: &[String]) -> Option<String> {
+    if RENDERER.is_empty() {
+        // Built outside the workspace: no trustworthy renderer identity.
+        return None;
+    }
     Some(format!(
         "publication={}\nrules={}\nrenderer={RENDERER}\n",
         publication?,
@@ -305,7 +309,8 @@ fn vault_key(publication: Option<&str>, exclusions: &[String]) -> Option<String>
 }
 
 /// Digest of the sources the notes are rendered from, set by build.rs, so a
-/// rebuilt binary with the same version still renders again.
+/// rebuilt binary with the same version still renders again. Empty when
+/// built from a packaged crate.
 const RENDERER: &str = env!("MCT_OBSIDIAN_RENDERER");
 
 /// Held by the post-reindex hook while it publishes the vault. A process that

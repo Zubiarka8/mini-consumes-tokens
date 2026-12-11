@@ -2857,9 +2857,13 @@ fn touch_last_indexed_at(index: &mut Index, full_reconciliation: bool) -> Result
     )?;
     // Generations count per database: two copies of one backup can each
     // publish different rows under the same number and second. A random id
-    // committed with them tells such publications apart.
+    // committed with them tells such publications apart. It names the
+    // generation it was written with, so a writer that bumps the generation
+    // without knowing the id (an older build) leaves it visibly stale.
     index.conn.execute(
-        "INSERT INTO index_meta (key, value) VALUES ('publication_id', ?1)
+        "INSERT INTO index_meta (key, value)
+         SELECT 'publication_id', value || ':' || ?1 FROM index_meta
+         WHERE key = 'published_generation'
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         params![crate::random_publication_id()],
     )?;

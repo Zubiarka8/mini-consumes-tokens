@@ -178,8 +178,9 @@ pub struct PublicationSnapshot<'a> {
     _transaction: rusqlite::Transaction<'a>,
     /// Zero for an index no reindex has published yet.
     pub generation: u64,
-    /// Unique to the publication that committed these rows; `None` for an
-    /// index last published by a version that did not record it.
+    /// Unique to the publication that committed these rows; `None` when the
+    /// last publication did not record one for this generation (a version
+    /// without ids), or the stored id is malformed.
     pub publication: Option<String>,
     /// The project's patterns in force, in rule order.
     pub exclusions: Vec<String>,
@@ -605,7 +606,12 @@ impl Index {
                 .optional()
         };
         let generation = parse_published_generation(read("published_generation")?)?;
-        let publication = read("publication_id")?;
+        // Only an id written with this very generation identifies it.
+        let publication = read("publication_id")?.filter(|id| {
+            id.split_once(':').is_some_and(|(written, random)| {
+                written == generation.to_string() && !random.is_empty()
+            })
+        });
         Ok(PublicationSnapshot {
             index: self,
             _transaction: transaction,

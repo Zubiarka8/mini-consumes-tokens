@@ -300,7 +300,7 @@ impl LockedVault<'_> {
     pub fn unchanged(&self, key: &str) -> Option<VaultReport> {
         let stamp = fs::read_to_string(&self.stamp_path).ok()?;
         let manifest = fs::read_to_string(self.out.join(MANIFEST_FILE)).ok()?;
-        if !is_real_file(&self.stamp_path) || stamp != stamped(key, &manifest) {
+        if !is_real_file(&self.stamp_path) || stamp != stamped(key, &hash_note(&manifest)) {
             return None;
         }
         intact(self.out, &manifest).map(|notes| VaultReport {
@@ -333,11 +333,10 @@ impl LockedVault<'_> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(io_error(&self.stamp_path, e)),
         }
-        let report = publish_locked(self.out, notes, rename)?;
+        let (report, manifest) = publish_locked(self.out, notes, rename)?;
         if let Some(key) = key {
-            let manifest_path = self.out.join(MANIFEST_FILE);
-            let manifest =
-                fs::read_to_string(&manifest_path).map_err(|e| io_error(&manifest_path, e))?;
+            // The digest of what this publication committed, never a re-read:
+            // a vault restored meanwhile must not be stamped as current.
             replace_file(&self.stamp_path, &stamped(key, &manifest), rename)?;
         }
         Ok(report)
@@ -346,8 +345,8 @@ impl LockedVault<'_> {
 
 /// Ties a stamp to the exact manifest it was written over: an older vault
 /// restored in place, or a manifest edited by hand, no longer matches.
-fn stamped(key: &str, manifest: &str) -> String {
-    format!("{key}manifest={}\n", hash_note(manifest))
+fn stamped(key: &str, manifest_digest: &str) -> String {
+    format!("{key}manifest={manifest_digest}\n")
 }
 
 /// The number of notes when `manifest` parses, every note it lists holds
@@ -378,7 +377,7 @@ fn publish_with(
     wait: Duration,
 ) -> Result<VaultReport> {
     let _lock = lock_vault(out, wait)?;
-    publish_locked(out, notes, rename)
+    publish_locked(out, notes, rename).map(|(report, _)| report)
 }
 
 fn lock_vault(out: &Path, wait: Duration) -> Result<WriterLock> {
@@ -394,17 +393,22 @@ fn lock_vault(out: &Path, wait: Duration) -> Result<WriterLock> {
     WriterLock::acquire(out, wait)
 }
 
+/// Also returns the digest of the manifest this publication committed: the
+/// bytes it wrote, or the ones it read when nothing changed.
 fn publish_locked(
     out: &Path,
     notes: &BTreeMap<String, String>,
     rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
-) -> Result<VaultReport> {
+) -> Result<(VaultReport, String)> {
     let manifest_path = out.join(MANIFEST_FILE);
     check_ancestors(&manifest_path)?;
-    let old = match fs::read_to_string(&manifest_path) {
-        Ok(text) => Manifest::parse(&text)
-            .ok_or_else(|| VaultError::Manifest(manifest_path.display().to_string()))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Manifest::default(),
+    let (old, old_text) = match fs::read_to_string(&manifest_path) {
+        Ok(text) => (
+            Manifest::parse(&text)
+                .ok_or_else(|| VaultError::Manifest(manifest_path.display().to_string()))?,
+            text,
+        ),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Manifest::default(), String::new()),
         Err(e) => return Err(io_error(&manifest_path, e)),
     };
     let hashes: BTreeMap<String, String> = notes
@@ -461,11 +465,12 @@ fn publish_locked(
         .filter(|(p, _)| !current.contains(p.as_str()))
         .collect();
     if changed.is_empty() && removed.is_empty() && old.notes == hashes && manifest_path.is_file() {
-        return Ok(VaultReport {
+        let report = VaultReport {
             notes_written: 0,
             notes_unchanged: notes.len(),
             notes_removed: 0,
-        });
+        };
+        return Ok((report, hash_note(&old_text)));
     }
     fs::create_dir_all(out).map_err(|e| io_error(out, e))?;
     for (path, text) in &changed {
@@ -486,8 +491,9 @@ fn publish_locked(
         notes_unchanged: notes.len() - changed.len(),
         notes_removed: removed.len(),
     };
-    replace_file(&manifest_path, &Manifest { notes: hashes }.render(), rename)?;
-    Ok(report)
+    let manifest = Manifest { notes: hashes }.render();
+    replace_file(&manifest_path, &manifest, rename)?;
+    Ok((report, hash_note(&manifest)))
 }
 
 /// Writes `text` beside `dest` and renames it over `dest`.
@@ -910,6 +916,39 @@ mod tests {
         assert_eq!(fs::read_to_string(out.join("user.md")).unwrap(), "mine");
         let report = publish_stamped(&out, "k2", || panic!("must not build")).unwrap();
         assert_eq!(report.notes_unchanged, 2);
+    }
+
+    #[test]
+    fn a_vault_restored_before_the_stamp_is_written_is_not_blessed() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().canonicalize().unwrap().join("vault");
+        let old = dir.path().join("old");
+        publish_stamped(&out, "k1", || Ok(notes(&[("a.md", "a1")]))).unwrap();
+        fs::create_dir(&old).unwrap();
+        for name in ["a.md", MANIFEST_FILE] {
+            fs::copy(out.join(name), old.join(name)).unwrap();
+        }
+        // The coherent older vault comes back right after the new manifest
+        // is committed, before the stamp is written.
+        let restore = |from: &Path, to: &Path| {
+            fs::rename(from, to)?;
+            if to.ends_with(MANIFEST_FILE) {
+                for name in ["a.md", MANIFEST_FILE] {
+                    fs::copy(old.join(name), out.join(name))?;
+                }
+            }
+            Ok(())
+        };
+        let current = notes(&[("a.md", "a2")]);
+        let vault = lock(&out).unwrap();
+        vault.publish_with(&current, Some("k2"), &restore).unwrap();
+        assert!(vault.unchanged("k2").is_none());
+        assert_eq!(
+            vault.publish(&current, Some("k2")).unwrap().notes_written,
+            1
+        );
+        assert_eq!(fs::read_to_string(out.join("a.md")).unwrap(), "a2");
+        assert!(vault.unchanged("k2").is_some());
     }
 
     #[test]
