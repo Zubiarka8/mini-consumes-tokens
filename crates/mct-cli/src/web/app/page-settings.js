@@ -1,5 +1,5 @@
 // 10 · Settings: theme, local server facts, backend capability matrix, local data
-import { h, store, applyTheme, toast, confirmDialog, dateTime, saveSettings, hrefTo } from "./core.js";
+import { h, store, applyTheme, toast, confirmDialog, dateTime, hrefTo } from "./core.js";
 import { power, MINUTES, MAX_MINUTES } from "./power.js";
 import { persist } from "./server-settings.js";
 import { icon, pageHead, badge, note } from "./components.js";
@@ -35,6 +35,8 @@ const label = (minutes) =>
     : minutes % 60 === 0 && minutes >= 60
       ? t("power.hours", { n: minutes / 60 })
       : t("power.minutes", { n: minutes });
+
+const saveFailed = (error) => toast(`${t("power.stopFailed")} ${error.message}`, "err");
 
 /** A list of ready-made times plus "Custom" (a number of minutes), on one line. A sentence under it
  *  says what the current choice does. */
@@ -128,7 +130,7 @@ export function render({ root, meta }) {
             onchange: () => {
               store.set("theme", id);
               applyTheme(id);
-              persist({ theme: id });
+              persist({ theme: id }).catch(saveFailed);
             },
           }),
           t(label),
@@ -145,9 +147,15 @@ export function render({ root, meta }) {
           class: "select",
           // The file first: the page reloads as soon as the language changes.
           onchange: async (event) => {
-            const lang = event.target.value;
-            await persist({ lang });
-            setLang(lang);
+            const select = event.target;
+            const lang = select.value;
+            try {
+              await persist({ lang });
+              setLang(lang);
+            } catch (error) {
+              select.value = getLang();
+              saveFailed(error);
+            }
           },
         },
         LANGUAGES.map(([id, label]) => h("option", { value: id, selected: id === getLang() }, label)),
@@ -176,10 +184,7 @@ export function render({ root, meta }) {
           id: "power-stop",
           summary: stopSummary,
           onChange: (minutes) =>
-            saveSettings({ stop: minutes }).then(
-              () => toast(t("power.stopSaved"), "ok"),
-              () => toast(t("power.stopFailed"), "error"),
-            ),
+            persist({ stop: minutes }).then(() => toast(t("power.stopSaved"), "ok"), saveFailed),
         }),
       ),
       h(
@@ -191,10 +196,8 @@ export function render({ root, meta }) {
           name: "pause",
           id: "power-pause",
           summary: pauseSummary,
-          onChange: (minutes) => {
-            persist({ pause: minutes });
-            toast(t("power.pauseSaved"), "ok");
-          },
+          onChange: (minutes) =>
+            persist({ pause: minutes }).then(() => toast(t("power.pauseSaved"), "ok"), saveFailed),
         }),
       ),
       h(
@@ -206,10 +209,8 @@ export function render({ root, meta }) {
           name: "mcp",
           id: "power-mcp",
           summary: mcpSummary,
-          onChange: (minutes) => {
-            persist({ mcp: minutes });
-            toast(t("power.mcpSaved"), "ok");
-          },
+          onChange: (minutes) =>
+            persist({ mcp: minutes }).then(() => toast(t("power.mcpSaved"), "ok"), saveFailed),
         }),
       ),
     ),
