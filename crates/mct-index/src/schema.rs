@@ -2979,7 +2979,7 @@ pub fn migrations() -> Migrations<'static> {
         // 39: the parent-type module check looks the parent up by name
         // only (`+` keeps SQLite off the file index). Unreleased, and
         // superseded by 40: a parent name shared by many files made it
-        // slower than the file scan it replaced (ADR-057).
+        // slower than the file scan it replaced.
         M::up(concat!(
             "DROP VIEW relation_candidates;\n",
             candidates_view_38_head!("+pt.file_id"),
@@ -2991,7 +2991,7 @@ pub fn migrations() -> Migrations<'static> {
         )),
         // 40: the candidates view of 38 again, with `symbols(name, file_id)`
         // in place of `symbols(name)`, so the parent-type check finds the
-        // parent by both name and file (ADR-057). The new index still serves
+        // parent by both name and file. The new index still serves
         // every lookup by name alone. Nothing is reparsed.
         M::up(concat!(
             "DROP VIEW relation_candidates;\n",
