@@ -365,8 +365,9 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // (ADR-051, #628), 34 reparses Rust for declared tests (#630), 35
     // records each file's role (#634), 36 adds the path catalog
     // (ADR-052, #629), 37 scopes a function's locals to it, and 38
-    // speeds up the alias check of the candidates view (item 30).
-    assert_eq!(before, 38);
+    // speeds up the alias check of the candidates view (item 30), and 39
+    // looks up a candidate's parent type by name (item 31).
+    assert_eq!(before, 39);
     drop(conn);
 
     let mut index = Index::open(&dir, &db, ExcludeSet::default()).unwrap();

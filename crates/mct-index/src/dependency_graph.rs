@@ -419,4 +419,64 @@ mod tests {
             "alias import took {steps} SQLite VM steps for {others} same-named modules"
         );
     }
+
+    #[test]
+    fn a_module_import_looks_up_each_candidate_parent_by_name() {
+        let (files, fillers) = (40, 300);
+        let index = Index::open_in_memory(&std::env::temp_dir(), ExcludeSet::default()).unwrap();
+        let conn = &index.conn;
+        let add_file = |path: &str| -> i64 {
+            conn.execute(
+                "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+                 VALUES (?1, 'alpha', '', 0)",
+                params![path],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        let add_symbol = |file: i64, name: &str, parent: Option<&str>| -> i64 {
+            conn.execute(
+                "INSERT INTO symbols (file_id, name, kind, parent, line, column, byte_len)
+                 VALUES (?1, ?2, 'function', ?3, 1, 1, 1)",
+                params![file, name, parent],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        let importer = add_symbol(add_file("app.x"), "app", None);
+        add_symbol(add_file("m/run.x"), "run", None);
+        // Large files outside module `m`, each declaring a `run` method of a
+        // type `T` whose own parent is not `m`.
+        for k in 0..files {
+            let file = add_file(&format!("other/k{k}.x"));
+            add_symbol(file, "T", Some("x"));
+            add_symbol(file, "run", Some("T"));
+            for f in 0..fillers {
+                add_symbol(file, &format!("filler_{f}"), None);
+            }
+        }
+        conn.execute(
+            "INSERT INTO relations (from_symbol_id, kind, to_name, module, line, column, byte_len, targets_parsed)
+             VALUES (?1, 'imports', 'run', 'm', 1, 1, 1, 1)",
+            params![importer],
+        )
+        .unwrap();
+
+        let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
+        assert_eq!(
+            edges,
+            vec![DependencyEdge {
+                from: "app.x".into(),
+                to: "m/run.x".into(),
+                depth: 1,
+            }]
+        );
+        // Scanning every symbol of each candidate's file for the parent type
+        // took 77,506 steps here; looking the parent up by name takes
+        // about 14,600. The bound leaves room for SQLite upgrades.
+        assert!(
+            steps <= 35_000,
+            "module import took {steps} SQLite VM steps for {files} files of {fillers} symbols"
+        );
+    }
 }
