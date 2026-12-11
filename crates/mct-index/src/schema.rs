@@ -69,8 +69,8 @@ macro_rules! candidates_view_head_start {
 }
 
 /// [`candidates_view_33_head`] after its alias membership check.
-/// `$pt_file` is the parent-type check's file column: migration 39 passes
-/// `+pt.file_id`, earlier migrations keep `pt.file_id`.
+/// `$pt_file` is the parent-type check's file column: only migration 39
+/// passes `+pt.file_id`; the others keep `pt.file_id`.
 macro_rules! candidates_view_head_rest {
     () => {
         candidates_view_head_rest!("pt.file_id")
@@ -2976,11 +2976,10 @@ pub fn migrations() -> Migrations<'static> {
             shadowed_module_predicate!(),
             ";",
         )),
-        // 39: the same candidates again, found faster: the parent-type
-        // module check looks the parent up by name, not by scanning every
-        // symbol of the candidate's file (`+` keeps SQLite off the file
-        // index). The dashboard's file import edges took 11 s, now about
-        // 1 s, on a 3,000-file project. Nothing is reparsed.
+        // 39: the parent-type module check looks the parent up by name
+        // only (`+` keeps SQLite off the file index). Unreleased, and
+        // superseded by 40: a parent name shared by many files made it
+        // slower than the file scan it replaced (ADR-057).
         M::up(concat!(
             "DROP VIEW relation_candidates;\n",
             candidates_view_38_head!("+pt.file_id"),
@@ -2989,6 +2988,21 @@ pub fn migrations() -> Migrations<'static> {
             candidates_view_33_tail!(),
             shadowed_module_predicate!(),
             ";",
+        )),
+        // 40: the candidates view of 38 again, with `symbols(name, file_id)`
+        // in place of `symbols(name)`, so the parent-type check finds the
+        // parent by both name and file (ADR-057). The new index still serves
+        // every lookup by name alone. Nothing is reparsed.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_38_head!(),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";\n",
+            "DROP INDEX idx_symbols_name;\n",
+            "CREATE INDEX idx_symbols_name_file ON symbols(name, file_id);",
         )),
     ])
 }
