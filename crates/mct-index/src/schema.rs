@@ -16,6 +16,35 @@ macro_rules! shadowed_module_predicate {
 /// later migration that keeps the view and adds a rule repeats it.
 macro_rules! candidates_view_33_head {
     () => {
+        concat!(
+            candidates_view_head_start!(),
+            r#"s.id IN (SELECT symbol_id FROM ts_alias_candidates
+                                     WHERE relation_id = r.id))"#,
+            candidates_view_head_rest!(),
+        )
+    };
+}
+
+/// Migration 38's head: the alias check looks up the one candidate instead
+/// of listing every alias target for each same-named symbol, which SQLite
+/// re-ran per candidate (1.9 s for one `@/lib/source` import).
+macro_rules! candidates_view_38_head {
+    () => {
+        candidates_view_38_head!("pt.file_id")
+    };
+    ($pt_file:literal) => {
+        concat!(
+            candidates_view_head_start!(),
+            r#"EXISTS (SELECT 1 FROM ts_alias_candidates tac
+                                     WHERE tac.relation_id = r.id AND tac.symbol_id = s.id))"#,
+            candidates_view_head_rest!($pt_file),
+        )
+    };
+}
+
+/// [`candidates_view_33_head`] up to its alias membership check.
+macro_rules! candidates_view_head_start {
+    () => {
         r#"CREATE VIEW relation_candidates AS
                 SELECT r.id AS relation_id, s.id AS symbol_id
                 FROM relations r
@@ -35,8 +64,20 @@ macro_rules! candidates_view_33_head {
                 CROSS JOIN files sf ON sf.id = s.file_id
                 WHERE r.targets_parsed = 1
                   AND (((substr(r.module, 1, 2) = '@/' OR substr(r.module, 1, 1) = '#')
-                        AND s.id IN (SELECT symbol_id FROM ts_alias_candidates
-                                     WHERE relation_id = r.id))
+                        AND "#
+    };
+}
+
+/// [`candidates_view_33_head`] after its alias membership check.
+/// `$pt_file` is the parent-type check's file column: only migration 39
+/// passes `+pt.file_id`; the others keep `pt.file_id`.
+macro_rules! candidates_view_head_rest {
+    () => {
+        candidates_view_head_rest!("pt.file_id")
+    };
+    ($pt_file:literal) => {
+        concat!(
+        r#"
                   OR (r.to_name IN (SELECT s.name
                                     UNION ALL
                                     SELECT alias FROM symbol_aliases
@@ -101,7 +142,9 @@ macro_rules! candidates_view_33_head {
                   AND (r.module IS NULL
                        OR s.parent = r.module
                        OR EXISTS (SELECT 1 FROM symbols pt
-                                  WHERE pt.file_id = s.file_id AND pt.name = s.parent
+                                  WHERE "#,
+        $pt_file,
+        r#" = s.file_id AND pt.name = s.parent
                                     AND pt.parent = r.module)
                        OR instr('/' || replace(sf.relative_path, '-', '_'), '/' || r.module || '/') > 0
                        OR instr('/' || replace(sf.relative_path, '-', '_'), '/' || r.module || '.') > 0
@@ -150,6 +193,7 @@ macro_rules! candidates_view_33_head {
                   AND (r.not_field = 0 OR s.kind <> 'field')
                   AND (r.top_level = 0 OR s.kind NOT IN ('method', 'field'))
 "#
+        )
     };
 }
 
@@ -2919,6 +2963,46 @@ pub fn migrations() -> Migrations<'static> {
             candidates_view_33_tail!(),
             shadowed_module_predicate!(),
             ";",
+        )),
+        // 38: the same candidates, found faster: a TS/JS `@/`/`#` alias
+        // import checks its alias target per candidate instead of listing
+        // them all again for each same-named symbol. Nothing is reparsed.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_38_head!(),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";",
+        )),
+        // 39: the parent-type module check looks the parent up by name
+        // only (`+` keeps SQLite off the file index). Unreleased, and
+        // superseded by 40: a parent name shared by many files made it
+        // slower than the file scan it replaced.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_38_head!("+pt.file_id"),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";",
+        )),
+        // 40: the candidates view of 38 again, with `symbols(name, file_id)`
+        // in place of `symbols(name)`, so the parent-type check finds the
+        // parent by both name and file. The new index still serves
+        // every lookup by name alone. Nothing is reparsed.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_38_head!(),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";\n",
+            "DROP INDEX idx_symbols_name;\n",
+            "CREATE INDEX idx_symbols_name_file ON symbols(name, file_id);",
         )),
     ])
 }
