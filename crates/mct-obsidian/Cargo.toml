@@ -16,6 +16,12 @@ hmac-sha256 = "1.1.15"
 thiserror.workspace = true
 tempfile = "3.27.0"
 
+[build-dependencies]
+# Digest of the renderer sources (build.rs); the same crate as above.
+hmac-sha256 = "1.1.15"
+
 [dev-dependencies]
 serde_json = "1.0.151"
+# Forces two index copies to the same generation and second; mct-index's own.
+rusqlite = { version = "0.41.0", features = ["bundled"] }
 mct-languages.workspace = true
