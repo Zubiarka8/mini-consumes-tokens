@@ -35,6 +35,9 @@ pub(super) enum Search {
     Failed(String),
 }
 
+/// What the page is told when a search fails; the cause stays in the server log.
+const GENERIC_FAILURE: &str = "the search failed; see the server log";
+
 /// A finished search and the diagnostics of the analysis it ran in.
 pub(super) struct Finished {
     report: PartialBlockReport,
@@ -178,7 +181,10 @@ impl Site {
                 });
             *self.partial_blocks.borrow_mut() = match spawned {
                 Ok(_) => Search::Running(result),
-                Err(error) => Search::Failed(format!("cannot start the search thread: {error}")),
+                Err(error) => {
+                    eprintln!("warning: cannot start the partial-block search thread: {error}");
+                    Search::Failed(GENERIC_FAILURE.into())
+                }
             };
         }
         Response::json(&self.partial_blocks(&Params::new()))
@@ -230,9 +236,12 @@ impl Site {
             Some(Ok(_)) => Search::Outdated,
             Some(Err(error)) => {
                 eprintln!("warning: the partial-block search failed: {error:#}");
-                Search::Failed(format!("{error:#}"))
+                Search::Failed(GENERIC_FAILURE.into())
             }
-            None => Search::Failed("the search thread stopped".into()),
+            None => {
+                eprintln!("warning: the partial-block search thread stopped");
+                Search::Failed(GENERIC_FAILURE.into())
+            }
         }
     }
 }
