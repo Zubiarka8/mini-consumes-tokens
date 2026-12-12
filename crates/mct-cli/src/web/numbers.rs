@@ -111,25 +111,36 @@ fn read(path: &Path) -> Result<Stored, String> {
 
 /// Replaces the file through a temporary file and a rename, so a reader never sees half of it.
 fn write(path: &Path, rules: &str, rows: &[Row]) -> std::io::Result<()> {
-    let temporary = path.with_extension("tsv.tmp");
-    let mut file = fs::File::create(&temporary)?;
-    writeln!(file, "{HEADER}")?;
-    writeln!(file, "{RULES_PREFIX}{rules}")?;
-    for row in rows {
-        write!(
-            file,
-            "{}\t{}\t{}",
-            row.kind.value(),
-            row.number,
-            row.identity
-        )?;
-        if row.kept {
-            write!(file, "\t{KEPT}")?;
+    // Per process, so two dashboards on one project never write the same file.
+    let temporary = path.with_extension(format!("tsv.{}.tmp", std::process::id()));
+    let result = (|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&temporary)?;
+        writeln!(file, "{HEADER}")?;
+        writeln!(file, "{RULES_PREFIX}{rules}")?;
+        for row in rows {
+            write!(
+                file,
+                "{}\t{}\t{}",
+                row.kind.value(),
+                row.number,
+                row.identity
+            )?;
+            if row.kept {
+                write!(file, "\t{KEPT}")?;
+            }
+            writeln!(file)?;
         }
-        writeln!(file)?;
+        file.sync_all()?;
+        fs::rename(&temporary, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
     }
-    file.sync_all()?;
-    fs::rename(&temporary, path)
+    result
 }
 
 /// A stable fingerprint (64-bit FNV-1a) of the project's effective exclusion
@@ -292,6 +303,7 @@ impl Numbers {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
 
     fn finding(kind: Kind, n: u8) -> FindingKeys {
@@ -358,5 +370,31 @@ mod tests {
             "an unreviewed gone finding is released"
         );
         assert_eq!(number(&dup), Some(1), "each kind counts on its own");
+    }
+
+    #[test]
+    fn writing_never_touches_another_writers_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        // Another dashboard process is in the middle of its own write.
+        let other = dir.path().join("finding-numbers.tsv.tmp");
+        fs::write(&other, "half written by another process").unwrap();
+        write(&path, "rules", &[]).unwrap();
+        assert_eq!(
+            fs::read_to_string(&other).unwrap(),
+            "half written by another process"
+        );
+        assert!(fs::read_to_string(&path).unwrap().starts_with(HEADER));
+    }
+
+    #[test]
+    fn a_failed_write_leaves_no_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        // A directory in the way makes the final rename fail.
+        fs::create_dir(&path).unwrap();
+        assert!(write(&path, "rules", &[]).is_err());
+        let leftovers: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(leftovers.len(), 1, "only the directory remains");
     }
 }
