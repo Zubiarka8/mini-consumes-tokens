@@ -994,9 +994,13 @@ fn relation_selection(
     if let Some(start) = start {
         // This is the SQL equivalent of traversal::reaches_start: unknown
         // and external relations stay; proven unrelated targets do not.
-        sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id)");
-        if !start.is_empty() {
-            sql.push_str(&format!(" OR EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id AND c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?{})))", bound.len() + 1));
+        // One pass over a relation's candidates decides it (NULL: none,
+        // 1: one is in `start`, 0: none is), and evaluating the view is the
+        // cost of this filter.
+        if start.is_empty() {
+            sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id))");
+        } else {
+            sql.push_str(&format!(" AND (r.external = 1 OR COALESCE((SELECT MAX(c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?{}))) FROM relation_candidates c WHERE c.relation_id = r.id), 1) = 1)", bound.len() + 1));
             let ids = start
                 .iter()
                 .map(ToString::to_string)
@@ -1004,7 +1008,6 @@ fn relation_selection(
                 .join(",");
             bound.push(Box::new(format!("[{ids}]")));
         }
-        sql.push(')');
     }
     (sql, bound)
 }
@@ -1556,7 +1559,7 @@ mod referenced_symbols_tests {
     /// Homonyms across files, relations with and without a qualifier, member
     /// accesses, an alias, a self call and a relation that stays unparsed, so
     /// each way a name resolves or fails to resolve is present.
-    fn fixture() -> (tempfile::TempDir, Index) {
+    pub(super) fn fixture() -> (tempfile::TempDir, Index) {
         let dir = tempfile::tempdir().unwrap();
         let index = Index::open_in_memory(dir.path(), ExcludeSet::default()).unwrap();
         let c = &index.conn;
@@ -1641,5 +1644,103 @@ mod referenced_symbols_tests {
         let got = referenced_symbols(&index.conn, &kinds).unwrap();
         assert_eq!(got.names, want.names);
         assert_eq!(got.symbols, want.symbols);
+    }
+}
+
+#[cfg(test)]
+mod relation_page_tests {
+    // Test code: a panic here means a broken test precondition.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use rusqlite::Connection;
+
+    use super::referenced_symbols_tests::fixture;
+    use super::{
+        direct_relation_page, query_relation_rows, BoundValues, RelationDirection, ResolvedScope,
+        RELATION_SELECT,
+    };
+
+    /// `direct_relation_page` as it was before the start filter read the
+    /// candidates once per relation and the page shared the filter's pass: the
+    /// reference the rewrite must equal. Returns the total and the page.
+    fn reference(
+        conn: &Connection,
+        direction: RelationDirection,
+        name: &str,
+        start: Option<&[i64]>,
+        window: (usize, usize),
+    ) -> (usize, String) {
+        let mut sql = format!("{RELATION_SELECT}{}", direction.predicate());
+        let mut bound: BoundValues = vec![Box::new(name.to_string())];
+        if let Some(start) = start {
+            sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id)");
+            if !start.is_empty() {
+                sql.push_str(" OR EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id AND c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?2)))");
+                let ids: Vec<String> = start.iter().map(ToString::to_string).collect();
+                bound.push(Box::new(format!("[{}]", ids.join(","))));
+            }
+            sql.push(')');
+        }
+        let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
+        let total: i64 = conn
+            .query_row(
+                &format!("SELECT COUNT(*) FROM ({sql})"),
+                params.as_slice(),
+                |r| r.get(0),
+            )
+            .unwrap();
+        let hits = query_relation_rows(conn, sql, bound, Some(window.0), window.1).unwrap();
+        (total as usize, format!("{hits:?}"))
+    }
+
+    #[test]
+    fn a_relation_page_equals_the_one_the_two_pass_query_gave() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let starts: [Option<&[i64]>; 5] = [
+            None,
+            Some(&[]),
+            Some(&[1]),
+            Some(&[2, 8]),
+            Some(&[1, 2, 7, 8, 13, 14]),
+        ];
+        let mut compared = 0;
+        for direction in [
+            RelationDirection::References,
+            RelationDirection::Callers,
+            RelationDirection::Calls,
+        ] {
+            for name in ["new", "same", "only", "uniq", "aliased", "twin", "missing"] {
+                for start in starts {
+                    for window in [(50, 0), (1, 0), (2, 1), (3, 10)] {
+                        let (total, hits) = reference(conn, direction, name, start, window);
+                        let page = direct_relation_page(
+                            conn,
+                            direction,
+                            name,
+                            ResolvedScope::default(),
+                            start,
+                            window.0,
+                            window.1,
+                        )
+                        .unwrap();
+                        assert_eq!(
+                            page.total,
+                            Some(total),
+                            "{direction:?} {name} {start:?} {window:?}"
+                        );
+                        assert_eq!(page.offset, window.1);
+                        assert_eq!(page.has_more, window.1 + page.hits.len() < total);
+                        assert_eq!(
+                            format!("{:?}", page.hits),
+                            hits,
+                            "{direction:?} {name} {start:?} {window:?}"
+                        );
+                        compared += usize::from(total > 0);
+                    }
+                }
+            }
+        }
+        assert!(compared > 20, "the fixture must exercise real pages");
     }
 }
