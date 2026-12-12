@@ -3140,12 +3140,16 @@ impl MctServer {
         // Every file read at most once, shared by the definitions' source and
         // the related symbols' signatures. A file that vanished since the
         // last reindex just contributes no source rather than failing.
-        let mut sources: std::collections::HashMap<String, Option<String>> =
+        let mut sources: std::collections::HashMap<String, Option<std::rc::Rc<String>>> =
             std::collections::HashMap::new();
-        let mut source_of = |relative_path: &str| -> Option<String> {
+        let mut source_of = |relative_path: &str| -> Option<std::rc::Rc<String>> {
             sources
                 .entry(relative_path.to_string())
-                .or_insert_with(|| read_source_file(&index, relative_path).ok())
+                .or_insert_with(|| {
+                    read_source_file(&index, relative_path)
+                        .ok()
+                        .map(std::rc::Rc::new)
+                })
                 .clone()
         };
 
