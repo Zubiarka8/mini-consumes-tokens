@@ -152,15 +152,13 @@ pub(super) enum Unavailable {
     Changed,
 }
 
-/// Reads `start..=end` (1-based) of an indexed file. Only paths present in the
-/// snapshot are readable, symlinks leaving the project are refused, and the
-/// file must still hash to what the index saw.
-pub(super) fn read_indexed_lines(
-    site: &Site,
-    path: &str,
-    start: usize,
-    end: usize,
-) -> Result<(Vec<String>, bool), Unavailable> {
+#[cfg(test)]
+thread_local!(pub(in crate::web) static FILE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// The text of an indexed file. Only paths present in the snapshot are
+/// readable, symlinks leaving the project are refused, and the file must
+/// still hash to what the index saw.
+pub(super) fn read_indexed_text(site: &Site, path: &str) -> Result<String, Unavailable> {
     let position = site
         .navigation
         .files
@@ -171,13 +169,19 @@ pub(super) fn read_indexed_lines(
     if !canonical.starts_with(&site.root) {
         return Err(Unavailable::Missing);
     }
+    #[cfg(test)]
+    FILE_READS.with(|reads| reads.set(reads.get() + 1));
     let bytes = mct_index::read_repository_file(&canonical).map_err(|_| Unavailable::Missing)?;
     let hash =
         git2::Oid::hash_object(git2::ObjectType::Blob, &bytes).map_err(|_| Unavailable::Missing)?;
     if hash.to_string() != site.navigation.files[position].content_hash {
         return Err(Unavailable::Changed);
     }
-    let content = String::from_utf8_lossy(&bytes);
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Lines `start..=end` (1-based) of `content`, and whether more follow a full window.
+pub(super) fn slice_lines(content: &str, start: usize, end: usize) -> (Vec<String>, bool) {
     let start = start.max(1);
     let end = end
         .max(start)
@@ -189,7 +193,17 @@ pub(super) fn read_indexed_lines(
         .take(end - start + 1)
         .map(str::to_string)
         .collect();
-    Ok((lines, end < total && end - start + 1 == MAX_SOURCE_LINES))
+    (lines, end < total && end - start + 1 == MAX_SOURCE_LINES)
+}
+
+/// Reads `start..=end` (1-based) of an indexed file.
+pub(super) fn read_indexed_lines(
+    site: &Site,
+    path: &str,
+    start: usize,
+    end: usize,
+) -> Result<(Vec<String>, bool), Unavailable> {
+    Ok(slice_lines(&read_indexed_text(site, path)?, start, end))
 }
 
 /// [`read_indexed_lines`] for callers that treat a changed file like a missing one.
