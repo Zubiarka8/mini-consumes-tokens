@@ -757,8 +757,8 @@ fn answer_jobs(queue: std::sync::mpsc::Receiver<Job>, mut site: Site, activity: 
         // sees the new snapshot.
         site.follow_reindex_in_background(&mut pending, writes);
         writes += u64::from(job.request.is_post());
-        // The connection may have gone; its thread then writes nothing.
         // A panic in one handler must not end the process that serves every tab.
+        let (route, started) = (job.request.route(), Instant::now());
         let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             job.request.answer(&mut site, activity)
         }))
@@ -766,6 +766,15 @@ fn answer_jobs(queue: std::sync::mpsc::Receiver<Job>, mut site: Site, activity: 
             site.record_incident("web request", "panic", "a request handler panicked");
             response::Response::error(500)
         });
+        // Request-handling failures only; the cause of a handler error stays here.
+        if response.status >= 500 {
+            eprintln!(
+                "warning: {route} answered {} in {} ms",
+                response.status,
+                started.elapsed().as_millis()
+            );
+        }
+        // The connection may have gone; its thread then writes nothing.
         let _ = job.reply.send(response);
     }
 }
