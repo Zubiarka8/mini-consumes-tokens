@@ -137,6 +137,12 @@ fn bfs_budget(depth: u32, limit: usize, offset: usize) -> usize {
 /// at every level (§C3 of `investigacion.md`).
 const STATEMENT_CACHE_CAPACITY: usize = 64;
 
+/// SQLite's default page cache is 2 MB, so the random rowid lookups of the
+/// candidate queries on a large index go to `pread` again and again. A
+/// negative `cache_size` is in KiB; pages are only allocated as they are read.
+/// `mmap_size` and `temp_store` were measured and added nothing on top.
+const PAGE_CACHE_KIB: i64 = 64 * 1024;
+
 /// A callback run against the freshly updated index after a successful
 /// reindex. Its failure never fails the reindex; it becomes a
 /// [`ReindexReport::warnings`] entry.
@@ -289,6 +295,7 @@ impl Index {
             return Err(IndexError::IncompatibleReadOnlySchema);
         }
         conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
+        conn.pragma_update(None, "cache_size", -PAGE_CACHE_KIB)?;
         search::register_functions(&conn)?;
         Ok(Self {
             conn,
@@ -327,6 +334,7 @@ impl Index {
         )
         .map_err(|e| IndexError::Coordination(e.to_string()))?;
         conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
+        conn.pragma_update(None, "cache_size", -PAGE_CACHE_KIB)?;
         search::register_functions(&conn)?;
         Ok(Self {
             conn,
@@ -1612,5 +1620,29 @@ mod generation_metadata_tests {
         );
         assert!(parse_published_generation(Some("-1".into())).is_err());
         assert!(parse_published_generation(Some("broken".into())).is_err());
+    }
+}
+
+#[cfg(test)]
+mod page_cache_tests {
+    use super::{ExcludeSet, Index, PAGE_CACHE_KIB};
+
+    fn cache_size(index: &Index) -> i64 {
+        index
+            .conn
+            .query_row("PRAGMA cache_size", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn file_backed_connections_get_the_large_page_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("index.sqlite3");
+        let index = Index::open(dir.path(), &db, ExcludeSet::default()).unwrap();
+        assert_eq!(cache_size(&index), -PAGE_CACHE_KIB);
+        drop(index);
+        let read_only =
+            Index::open_existing_read_only(dir.path(), &db, ExcludeSet::default()).unwrap();
+        assert_eq!(cache_size(&read_only), -PAGE_CACHE_KIB);
     }
 }
