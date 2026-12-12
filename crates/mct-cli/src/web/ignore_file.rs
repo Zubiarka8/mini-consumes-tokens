@@ -151,7 +151,7 @@ impl Site {
         let Ok(Value::Object(fields)) = serde_json::from_str(body) else {
             return Response::failure(400, "invalid JSON body");
         };
-        if fields.get("csrf").and_then(Value::as_str) != Some(self.csrf.as_str()) {
+        if !super::csrf_matches(fields.get("csrf").and_then(Value::as_str), &self.csrf) {
             return Response::error(403);
         }
         if fields
