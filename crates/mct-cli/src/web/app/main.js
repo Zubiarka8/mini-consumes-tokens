@@ -505,8 +505,12 @@ const typing = () => document.activeElement?.matches?.("textarea, input:not([typ
 // Live updates stop while the tab is hidden or nobody has touched the page for the `pause` time
 // (Settings), and the check itself is passive: it never keeps the server alive. Only a person's
 // input, at most once a minute, counts as use (see `idle.rs`).
+// The interval, the tab coming back and a person's input can fire together: one check at a time,
+// or a landed reindex would redraw the page twice.
+let checking = false;
 async function followStatus(use = false) {
-  if (!booted || document.hidden || (!use && livePaused())) return;
+  if (!booted || checking || document.hidden || (!use && livePaused())) return;
+  checking = true;
   try {
     const before = ctx.meta?.generated;
     ctx.meta = await api("meta", use ? {} : { passive: 1 });
@@ -520,6 +524,8 @@ async function followStatus(use = false) {
     }
   } catch {
     // The header keeps what it showed; the next check tries again.
+  } finally {
+    checking = false;
   }
 }
 setInterval(() => followStatus(), STATUS_EVERY_MS);
