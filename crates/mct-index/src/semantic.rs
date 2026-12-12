@@ -663,24 +663,30 @@ pub fn semantic_search(
     limit: usize,
 ) -> Result<Vec<SemanticHit>> {
     let ranked = semantic_ranking(conn, query_vector, model, scope, limit)?;
-    let mut sources: HashMap<String, String> = HashMap::new();
+    let mut sources: HashMap<&str, String> = HashMap::new();
+    for (_, hit) in &ranked {
+        sources
+            .entry(hit.relative_path.as_str())
+            .or_insert_with(|| read_context_source(root, &hit.relative_path).unwrap_or_default());
+    }
+    // Split each file once, not once per hit.
+    let split: HashMap<&str, Vec<&str>> = sources
+        .iter()
+        .map(|(path, source)| (*path, source.lines().collect()))
+        .collect();
     Ok(ranked
-        .into_iter()
+        .iter()
         .map(|(similarity, hit)| {
-            let source = sources.entry(hit.relative_path.clone()).or_insert_with(|| {
-                read_context_source(root, &hit.relative_path).unwrap_or_default()
-            });
-            let lines: Vec<&str> = source.lines().collect();
             // A `module` (a file's synthetic whole-file symbol) has no
             // declaration line: its first line belongs to something else.
             let signature = if hit.kind == "module" {
                 None
             } else {
-                signature_at(&lines, hit.line, hit.end_line)
+                signature_at(&split[hit.relative_path.as_str()], hit.line, hit.end_line)
             };
             SemanticHit {
-                similarity,
-                hit,
+                similarity: *similarity,
+                hit: hit.clone(),
                 signature,
             }
         })
