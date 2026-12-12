@@ -632,11 +632,13 @@ pub(crate) fn list_duplicate_candidates(
 /// The last two columns are the candidate count and, for exactly one
 /// candidate, its id — correlated lookups into `relation_candidates`, so a
 /// relation's resolution is always computed against the current symbols.
+/// Columns 10 and 11 are placeholders: the candidate count and first id come
+/// from [`candidate_facts`], one evaluation of the view per hit instead of one
+/// per fact, and only for the hits that are returned.
 const RELATION_COLUMNS: &str =
     "SELECT r.kind, caller.name, r.to_name, f.language, f.relative_path, r.line, r.column,
             r.id, r.from_symbol_id, r.external,
-            (SELECT COUNT(*) FROM relation_candidates c WHERE c.relation_id = r.id),
-            (SELECT MIN(c.symbol_id) FROM relation_candidates c WHERE c.relation_id = r.id),
+            0, NULL,
             r.member,
             (r.qualifier IS NOT NULL OR r.target_path IS NOT NULL
              OR r.module IS NOT NULL OR r.target_module IS NOT NULL),
@@ -1186,59 +1188,68 @@ fn query_relation_rows(
     let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
     let rows = stmt
         .query_map(params.as_slice(), |row| {
-            let external: bool = row.get(9)?;
-            let count: i64 = row.get(10)?;
-            let only: Option<i64> = row.get(11)?;
-            let member: bool = row.get(12)?;
-            let declared: bool = row.get(13)?;
-            let shared_use: bool = row.get(14)?;
-            let (resolution, evidence) = classify(external, count, member, declared, shared_use);
-            let target_id = only.filter(|_| resolution == Resolution::Resolved);
-            Ok(RelationHit {
-                kind: row.get(0)?,
-                from_symbol: row.get(1)?,
-                to_name: row.get(2)?,
-                language: row.get(3)?,
-                relative_path: row.get(4)?,
-                line: row.get(5)?,
-                column: row.get(6)?,
-                depth: 1,
-                relation_id: row.get(7)?,
-                from_symbol_id: row.get(8)?,
-                resolution,
-                evidence,
-                target_id,
-                candidate_count: count.max(0) as usize,
-                candidates: Vec::new(),
-                test: None,
-            })
+            let flags = (
+                row.get::<_, bool>(9)?,
+                row.get::<_, bool>(12)?,
+                row.get::<_, bool>(13)?,
+                row.get::<_, bool>(14)?,
+            );
+            Ok((
+                RelationHit {
+                    kind: row.get(0)?,
+                    from_symbol: row.get(1)?,
+                    to_name: row.get(2)?,
+                    language: row.get(3)?,
+                    relative_path: row.get(4)?,
+                    line: row.get(5)?,
+                    column: row.get(6)?,
+                    depth: 1,
+                    relation_id: row.get(7)?,
+                    from_symbol_id: row.get(8)?,
+                    ..RelationHit::default()
+                },
+                flags,
+            ))
         })?
-        .collect::<rusqlite::Result<Vec<RelationHit>>>()?;
-    let mut rows = rows;
-    let mut preview = conn.prepare_cached(
-        "SELECT f.relative_path, s.line, s.parent
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut candidates = conn.prepare_cached(
+        "SELECT c.symbol_id, f.relative_path, s.line, s.parent
          FROM relation_candidates c
          JOIN symbols s ON s.id = c.symbol_id
          JOIN files f ON f.id = s.file_id
          WHERE c.relation_id = ?1
-         ORDER BY f.relative_path, s.line
-         LIMIT ?2",
+         ORDER BY f.relative_path, s.line",
     )?;
-    for hit in rows.iter_mut().filter(|h| h.candidate_count > 0) {
-        hit.candidates = preview
-            .query_map(
-                rusqlite::params![hit.relation_id, SHOWN_CANDIDATES as i64],
-                |row| {
-                    Ok(CandidateRef {
-                        relative_path: row.get(0)?,
-                        line: row.get(1)?,
-                        parent: row.get(2)?,
-                    })
+    let mut out = Vec::with_capacity(rows.len());
+    for (mut hit, (external, member, declared, shared_use)) in rows {
+        let mut count = 0i64;
+        let mut only: Option<i64> = None;
+        let found = candidates.query_map([hit.relation_id], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                CandidateRef {
+                    relative_path: row.get(1)?,
+                    line: row.get(2)?,
+                    parent: row.get(3)?,
                 },
-            )?
-            .collect::<rusqlite::Result<_>>()?;
+            ))
+        })?;
+        for candidate in found {
+            let (id, shown) = candidate?;
+            count += 1;
+            only = Some(only.map_or(id, |min| min.min(id)));
+            if hit.candidates.len() < SHOWN_CANDIDATES {
+                hit.candidates.push(shown);
+            }
+        }
+        let (resolution, evidence) = classify(external, count, member, declared, shared_use);
+        hit.target_id = only.filter(|_| resolution == Resolution::Resolved);
+        hit.resolution = resolution;
+        hit.evidence = evidence;
+        hit.candidate_count = count.max(0) as usize;
+        out.push(hit);
     }
-    Ok(rows)
+    Ok(out)
 }
 
 /// Calls made by the one symbol row `symbol_id` — the identity-based hop of
@@ -1765,6 +1776,7 @@ mod relation_page_tests {
         relations_reaching_symbols, BoundValues, RelationDirection, ResolvedScope,
         RELATION_COLUMNS, RELATION_FROM,
     };
+    use super::{find_references_scoped, relation_candidates, Resolution, SHOWN_CANDIDATES};
 
     /// `direct_relation_page` as it was before the start filter read the
     /// candidates once per relation and the page shared the filter's pass: the
@@ -1952,5 +1964,41 @@ mod relation_page_tests {
             }
         }
         assert!(reached > 10, "the fixture must exercise real hits");
+    }
+
+    #[test]
+    fn a_hits_candidate_facts_are_those_of_its_relation_candidates() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let mut with_candidates = 0;
+        for name in [
+            "new", "same", "only", "uniq", "aliased", "twin", "solo", "pair",
+        ] {
+            for hit in find_references_scoped(conn, name, ResolvedScope::default()).unwrap() {
+                let all = relation_candidates(conn, hit.relation_id).unwrap();
+                assert_eq!(hit.candidate_count, all.len(), "{name} {}", hit.relation_id);
+                let shown: Vec<_> = all
+                    .iter()
+                    .take(SHOWN_CANDIDATES)
+                    .map(|c| (c.relative_path.clone(), c.line, c.parent.clone()))
+                    .collect();
+                let got: Vec<_> = hit
+                    .candidates
+                    .iter()
+                    .map(|c| (c.relative_path.clone(), c.line, c.parent.clone()))
+                    .collect();
+                assert_eq!(got, shown, "{name} {}", hit.relation_id);
+                if hit.resolution == Resolution::Resolved {
+                    assert_eq!(hit.target_id, all.iter().map(|c| c.id).min());
+                } else {
+                    assert_eq!(hit.target_id, None);
+                }
+                with_candidates += usize::from(!all.is_empty());
+            }
+        }
+        assert!(
+            with_candidates > 5,
+            "the fixture must exercise real candidates"
+        );
     }
 }
