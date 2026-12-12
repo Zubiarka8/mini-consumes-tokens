@@ -1292,6 +1292,15 @@ pub fn dependencies_of_symbol(conn: &Connection, symbol_id: i64) -> Result<Vec<R
     )
 }
 
+/// `r` may denote the symbol row `?1`: the cheap name tests narrow the
+/// relations, the view decides.
+const REACHING_SYMBOL: &str = "(r.to_name IN (SELECT name FROM symbols WHERE id = ?1
+                                          UNION ALL
+                                          SELECT alias FROM symbol_aliases WHERE symbol_id = ?1)
+     OR r.id IN (SELECT relation_id FROM ts_alias_candidates WHERE symbol_id = ?1))
+     AND EXISTS (SELECT 1 FROM relation_candidates c
+                 WHERE c.relation_id = r.id AND c.symbol_id = ?1)";
+
 /// Relations that may denote the one symbol row `symbol_id` — resolved to it,
 /// or ambiguous with it among the candidates — optionally only `calls`. A
 /// relation resolved to another definition, or from a language that can't
@@ -1303,12 +1312,15 @@ pub(crate) fn relations_reaching_symbol(
     scope: ResolvedScope<'_>,
     limit: Option<usize>,
 ) -> Result<Vec<RelationHit>> {
+    // A candidate shares its relation's name, one of its aliases, or comes from
+    // a TypeScript path alias, so the first test narrows the relations to a
+    // few; `symbol_id = ?1` alone would evaluate the view for every relation.
     let predicate = if calls_only {
-        "r.kind = 'calls' AND r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        "r.kind = 'calls' AND ".to_string() + REACHING_SYMBOL
     } else {
-        "r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        REACHING_SYMBOL.to_string()
     };
-    query_relations_page(conn, predicate, symbol_id, scope, limit, 0)
+    query_relations_page(conn, &predicate, symbol_id, scope, limit, 0)
 }
 
 /// Every call made by the one symbol row `symbol_id` — and, unless
@@ -1676,8 +1688,8 @@ mod relation_page_tests {
 
     use super::referenced_symbols_tests::fixture;
     use super::{
-        direct_relation_page, query_relation_rows, BoundValues, RelationDirection, ResolvedScope,
-        RELATION_COLUMNS, RELATION_FROM,
+        direct_relation_page, query_relation_rows, relation_selection, relations_reaching_symbol,
+        BoundValues, RelationDirection, ResolvedScope, RELATION_COLUMNS, RELATION_FROM,
     };
 
     /// `direct_relation_page` as it was before the start filter read the
@@ -1762,5 +1774,60 @@ mod relation_page_tests {
             }
         }
         assert!(compared > 20, "the fixture must exercise real pages");
+    }
+
+    /// `relations_reaching_symbol` as it was, filtering the whole candidate
+    /// view by symbol: the reference the pinned lookup must equal.
+    fn reaching_reference(
+        conn: &Connection,
+        symbol_id: i64,
+        calls_only: bool,
+        limit: Option<usize>,
+    ) -> String {
+        let predicate = if calls_only {
+            "r.kind = 'calls' AND r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        } else {
+            "r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        };
+        let (sql, bound) = relation_selection(
+            RELATION_COLUMNS,
+            predicate,
+            symbol_id,
+            ResolvedScope::default(),
+            None,
+        );
+        format!(
+            "{:?}",
+            query_relation_rows(conn, sql, bound, limit, 0).unwrap()
+        )
+    }
+
+    #[test]
+    fn the_relations_reaching_a_symbol_equal_the_whole_view_filter() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let mut reached = 0;
+        for symbol_id in (1..=24).chain([101, 102, 999]) {
+            for calls_only in [true, false] {
+                for limit in [None, Some(1), Some(50)] {
+                    let want = reaching_reference(conn, symbol_id, calls_only, limit);
+                    let got = relations_reaching_symbol(
+                        conn,
+                        symbol_id,
+                        calls_only,
+                        ResolvedScope::default(),
+                        limit,
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        format!("{got:?}"),
+                        want,
+                        "{symbol_id} {calls_only} {limit:?}"
+                    );
+                    reached += usize::from(!got.is_empty());
+                }
+            }
+        }
+        assert!(reached > 10, "the fixture must exercise real hits");
     }
 }
