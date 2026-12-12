@@ -102,9 +102,11 @@ pub(super) fn route(site: &Site, route: &str, params: &Params) -> Option<Respons
     {
         let mut latency = site.latency.borrow_mut();
         let samples = latency.entry(label).or_default();
-        if samples.len() < MAX_SAMPLES {
-            samples.push(micros);
+        // Keep the newest samples: a long-open tab must not freeze the figures.
+        if samples.len() >= MAX_SAMPLES {
+            samples.remove(0);
         }
+        samples.push(micros);
     }
     Some(match value {
         Ok(value) => Response::json(&value),

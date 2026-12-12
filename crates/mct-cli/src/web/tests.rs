@@ -2242,3 +2242,25 @@ fn notes_of_deeply_nested_sources_are_listed_with_their_source() {
         .unwrap_or_else(|| panic!("no note for the deep source: {notes}"));
     assert!(note["path"].as_str().unwrap().starts_with("files/d1/d2/"));
 }
+
+#[test]
+fn latency_keeps_the_newest_samples_once_a_route_has_many() {
+    let root = project();
+    let server = Server::start(root.path(), true);
+    server
+        .site
+        .borrow()
+        .latency
+        .borrow_mut()
+        .insert("meta", vec![u64::MAX; 500]);
+    server.json("api/meta");
+    let site = server.site.borrow();
+    let latency = site.latency.borrow();
+    let samples = &latency["meta"];
+    assert_eq!(samples.len(), 500);
+    assert_ne!(
+        *samples.last().unwrap(),
+        u64::MAX,
+        "the newest call is recorded"
+    );
+}
