@@ -827,6 +827,49 @@ impl ReferencedSymbols {
     }
 }
 
+/// The homonym names (more than one symbol, at least one of `kinds`) whose
+/// every non-external relation resolves to exactly one symbol.
+///
+/// Looking up one relation's candidates costs milliseconds on a large index,
+/// and a name stops being resolved at its first relation that is a member
+/// access or has no single candidate. So the relations of a name are tried
+/// unqualified first (a bare name with homonyms has two candidates at once)
+/// and the check ends at the first failure, instead of running the lookups of
+/// the whole index. The order never changes which names are resolved.
+fn resolved_homonyms(conn: &Connection, kinds: &[&str]) -> Result<Vec<String>> {
+    let kinds_sql = vec!["?"; kinds.len()].join(", ");
+    // `kinds_sql` holds only `?` placeholders, one per kind; the kinds bind.
+    let mut names_stmt = conn.prepare(&format!(
+        "SELECT name FROM symbols GROUP BY name
+         HAVING COUNT(*) > 1 AND SUM(kind IN ({kinds_sql})) > 0"
+    ))?;
+    let names = names_stmt
+        .query_map(rusqlite::params_from_iter(kinds), |row| {
+            row.get::<_, String>(0)
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut relations = conn.prepare(
+        "SELECT id, member FROM relations
+         WHERE to_name = ?1 AND external = 0
+         ORDER BY qualifier IS NOT NULL, id",
+    )?;
+    let mut candidates = conn.prepare(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM relation_candidates WHERE relation_id = ?1 LIMIT 2)",
+    )?;
+    let mut resolved = Vec::new();
+    'names: for name in names {
+        let mut rows = relations.query([&name])?;
+        while let Some(row) = rows.next()? {
+            let (id, member): (i64, i64) = (row.get(0)?, row.get(1)?);
+            if member == 1 || candidates.query_row([id], |r| r.get::<_, i64>(0))? != 1 {
+                continue 'names;
+            }
+        }
+        resolved.push(name);
+    }
+    Ok(resolved)
+}
+
 /// Every reference that is not a function calling itself — what
 /// `find_dead_code` needs to tell "used" from "unused" for symbols of
 /// `kinds`.
@@ -856,24 +899,12 @@ impl ReferencedSymbols {
 ///   is not resolved to a single symbol — that relation keeps every homonym
 ///   alive — and per resolved target only when none is.
 ///
-/// `resolved_names` is `MATERIALIZED`: both halves of the `UNION` read it,
-/// and inlined it would run its candidate lookups once per half.
+/// `resolved_names` is `MATERIALIZED`: both halves of the `UNION` read it.
+/// It is computed by [`resolved_homonyms`], which keeps the expensive
+/// candidate lookups to the few relations that can decide a name.
 pub fn referenced_symbols(conn: &Connection, kinds: &[&str]) -> Result<ReferencedSymbols> {
-    let kinds_sql = vec!["?"; kinds.len()].join(", ");
-    let sql = format!(
-        "WITH homonyms AS (
-             SELECT name FROM symbols GROUP BY name
-             HAVING COUNT(*) > 1 AND SUM(kind IN ({kinds_sql})) > 0
-         ),
-         resolved_names AS MATERIALIZED (
-             SELECT h.name FROM homonyms h
-             WHERE NOT EXISTS (
-                 SELECT 1 FROM relations r
-                 WHERE r.to_name = h.name AND r.external = 0
-                   AND (r.member = 1
-                        OR (SELECT COUNT(*) FROM (SELECT 1 FROM relation_candidates c
-                                                  WHERE c.relation_id = r.id LIMIT 2)) <> 1))
-         )
+    let resolved = serde_json::Value::from(resolved_homonyms(conn, kinds)?).to_string();
+    let sql = "WITH resolved_names AS MATERIALIZED (SELECT value AS name FROM json_each(?1))
          SELECT r.to_name, NULL, NULL, NULL
          FROM relations r
          JOIN symbols caller ON caller.id = r.from_symbol_id
@@ -892,11 +923,9 @@ pub fn referenced_symbols(conn: &Connection, kinds: &[&str]) -> Result<Reference
            AND (r.to_name IN (SELECT name FROM resolved_names)
                 OR (r.target_path IS NOT NULL
                     AND r.to_name IN (SELECT alias FROM symbol_aliases)))
-           AND NOT (r.kind = 'calls' AND s.id = r.from_symbol_id)"
-    );
-    // `sql` interpolates only `?` placeholders, one per kind; the kinds bind.
-    let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = stmt.query_map(rusqlite::params_from_iter(kinds), |row| {
+           AND NOT (r.kind = 'calls' AND s.id = r.from_symbol_id)";
+    let mut stmt = conn.prepare_cached(sql)?;
+    let rows = stmt.query_map([resolved], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, Option<String>>(1)?,
@@ -1449,4 +1478,165 @@ pub fn stored_signatures(
 pub fn symbol_detail_count(conn: &Connection) -> Result<usize> {
     let n: i64 = conn.query_row("SELECT COUNT(*) FROM symbol_details", [], |r| r.get(0))?;
     Ok(usize::try_from(n).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod referenced_symbols_tests {
+    use rusqlite::Connection;
+
+    use super::{referenced_symbols, ReferencedSymbols};
+    use crate::{ExcludeSet, Index};
+
+    /// `referenced_symbols` as it was before the candidate checks were
+    /// ordered cheapest-first: the reference the rewrite must equal.
+    fn reference(conn: &Connection, kinds: &[&str]) -> ReferencedSymbols {
+        let kinds_sql = vec!["?"; kinds.len()].join(", ");
+        let sql = format!(
+            "WITH homonyms AS (
+                 SELECT name FROM symbols GROUP BY name
+                 HAVING COUNT(*) > 1 AND SUM(kind IN ({kinds_sql})) > 0
+             ),
+             resolved_names AS MATERIALIZED (
+                 SELECT h.name FROM homonyms h
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM relations r
+                     WHERE r.to_name = h.name AND r.external = 0
+                       AND (r.member = 1
+                            OR (SELECT COUNT(*) FROM (SELECT 1 FROM relation_candidates c
+                                                      WHERE c.relation_id = r.id LIMIT 2)) <> 1))
+             )
+             SELECT r.to_name, NULL, NULL, NULL
+             FROM relations r
+             JOIN symbols caller ON caller.id = r.from_symbol_id
+             WHERE r.external = 0
+               AND r.to_name NOT IN (SELECT name FROM resolved_names)
+               AND (r.kind <> 'calls'
+                    OR r.to_name <> caller.name
+                    OR (SELECT COUNT(*) FROM symbols s WHERE s.name = r.to_name) > 1)
+             UNION
+             SELECT r.to_name, f.relative_path, s.line, s.name
+             FROM relations r
+             JOIN relation_candidates c ON c.relation_id = r.id
+             JOIN symbols s ON s.id = c.symbol_id
+             JOIN files f ON f.id = s.file_id
+             WHERE r.external = 0
+               AND (r.to_name IN (SELECT name FROM resolved_names)
+                    OR (r.target_path IS NOT NULL
+                        AND r.to_name IN (SELECT alias FROM symbol_aliases)))
+               AND NOT (r.kind = 'calls' AND s.id = r.from_symbol_id)"
+        );
+        let mut stmt = conn.prepare(&sql).unwrap();
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(kinds), |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            })
+            .unwrap();
+        let mut out = ReferencedSymbols::default();
+        for row in rows {
+            match row.unwrap() {
+                (_, Some(path), Some(line), Some(name)) => {
+                    out.symbols.insert((path, line as u32, name));
+                }
+                (to_name, ..) => {
+                    out.names.insert(to_name);
+                }
+            }
+        }
+        out
+    }
+
+    /// Homonyms across files, relations with and without a qualifier, member
+    /// accesses, an alias, a self call and a relation that stays unparsed, so
+    /// each way a name resolves or fails to resolve is present.
+    fn fixture() -> (tempfile::TempDir, Index) {
+        let dir = tempfile::tempdir().unwrap();
+        let index = Index::open_in_memory(dir.path(), ExcludeSet::default()).unwrap();
+        let c = &index.conn;
+        for f in 1..=4 {
+            c.execute(
+                "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 VALUES (?1, ?2, 'rust', 'h', 0)",
+                rusqlite::params![f, format!("src/f{f}.rs")],
+            )
+            .unwrap();
+        }
+        let mut id = 0;
+        for f in 1..=4 {
+            for (name, kind, parent) in [
+                ("new", "function", Some("A")),
+                ("new", "function", Some("B")),
+                ("only", "function", None),
+                ("same", "function", None),
+                ("pair", "struct", None),
+                (if f < 3 { "twin" } else { "solo" }, "function", None),
+            ] {
+                id += 1;
+                c.execute(
+                    "INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, 1)",
+                    rusqlite::params![id, f, name, kind, parent, id],
+                )
+                .unwrap();
+            }
+        }
+        // A name whose every relation resolves to exactly one of its symbols.
+        for (id, file, parent) in [(101, 1, "P"), (102, 2, "Q")] {
+            c.execute(
+                "INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len)
+                 VALUES (?1, ?2, 'uniq', 'function', ?3, ?1, 1, 1)",
+                rusqlite::params![id, file, parent],
+            )
+            .unwrap();
+        }
+        c.execute(
+            "INSERT INTO symbol_aliases (symbol_id, alias) VALUES (3, 'aliased')",
+            [],
+        )
+        .unwrap();
+        // (from symbol, kind, to_name, qualifier, member, targets_parsed)
+        let relations = [
+            (1, "calls", "new", Some("A"), 0, 1),
+            (7, "calls", "new", Some("B"), 0, 1),
+            (13, "calls", "new", None, 0, 1),
+            (2, "calls", "only", None, 0, 1),
+            (3, "calls", "same", Some("A"), 0, 1),
+            (9, "calls", "same", Some("A"), 1, 1),
+            (4, "calls", "same", None, 0, 0),
+            (4, "calls", "same", None, 0, 1),
+            (5, "references", "pair", None, 0, 1),
+            (6, "calls", "twin", Some("A"), 0, 1),
+            (12, "calls", "twin", Some("C"), 0, 1),
+            (6, "calls", "solo", None, 0, 1),
+            (3, "calls", "aliased", None, 0, 1),
+            (3, "calls", "only", None, 0, 1),
+            (2, "calls", "uniq", Some("P"), 0, 1),
+            (3, "calls", "uniq", Some("Q"), 0, 1),
+        ];
+        for (n, (from, kind, to, qualifier, member, parsed)) in relations.into_iter().enumerate() {
+            c.execute(
+                "INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len,
+                                       qualifier, member, targets_parsed)
+                 VALUES (?1, ?2, ?3, ?4, 1, 1, ?5, ?6, ?7)",
+                rusqlite::params![from, kind, to, n as i64 + 1, qualifier, member, parsed],
+            )
+            .unwrap();
+        }
+        (dir, index)
+    }
+
+    #[test]
+    fn ordering_the_candidate_checks_leaves_the_referenced_set_unchanged() {
+        let (_dir, index) = fixture();
+        let kinds = ["function", "struct"];
+        let want = reference(&index.conn, &kinds);
+        assert!(!want.names.is_empty() && !want.symbols.is_empty());
+        let got = referenced_symbols(&index.conn, &kinds).unwrap();
+        assert_eq!(got.names, want.names);
+        assert_eq!(got.symbols, want.symbols);
+    }
 }
