@@ -2282,3 +2282,14 @@ fn meta_reuses_the_index_state_between_close_polls() {
     }
     assert_eq!(server.json("api/meta")["indexing"]["staleFiles"], 0);
 }
+
+#[test]
+fn case_insensitive_match_handles_ascii_and_unicode() {
+    use super::api::contains_ci;
+    assert!(contains_ci("ParseConfig", "parseconfig"));
+    assert!(contains_ci("src/Web/API.rs", "web/api"));
+    assert!(contains_ci("anything", ""));
+    assert!(!contains_ci("parse", "parser"));
+    assert!(contains_ci("ÁRBOL_Grande", "árbol_g"));
+    assert!(!contains_ci("árbol", "arbol"));
+}
