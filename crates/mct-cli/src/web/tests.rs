@@ -298,6 +298,17 @@ fn a_truncated_dependency_graph_still_shows_every_file_in_a_cycle() {
 }
 
 #[test]
+fn source_range_at_the_end_of_the_number_line_does_not_overflow() {
+    let root = project();
+    let server = Server::start(root.path(), true);
+    let max = usize::MAX;
+    let source = server.json(&format!("api/source?path=src%2Fa.rs&start={max}"));
+    assert_eq!(source["lines"].as_array().unwrap().len(), 0);
+    let source = server.json(&format!("api/source?path=src%2Fa.rs&start={max}&end={max}"));
+    assert_eq!(source["lines"].as_array().unwrap().len(), 0);
+}
+
+#[test]
 fn source_previews_only_read_indexed_files_inside_the_project() {
     let root = project();
     fs::write(root.path().join("secret.txt"), "TOP SECRET\n").unwrap();
