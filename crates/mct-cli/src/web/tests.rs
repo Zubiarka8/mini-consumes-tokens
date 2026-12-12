@@ -2312,3 +2312,24 @@ fn csrf_tokens_match_only_when_equal() {
         assert!(!super::csrf_matches(given, "abc"));
     }
 }
+
+#[test]
+fn duplicate_detail_reads_each_file_once_per_request() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("src")).unwrap();
+    let body = "(value: i64) -> i64 {\n let mut total = value;\n total += 1;\n total *= 2;\n total -= 4;\n if total > 12 { total -= 3; }\n total += 8;\n total\n}\n";
+    // Both copies live in one file, so a read per member would read it twice.
+    fs::write(
+        root.path().join("src/a.rs"),
+        format!("pub fn alpha{body}\npub fn beta{body}"),
+    )
+    .unwrap();
+    index(root.path());
+    let server = Server::start(root.path(), true);
+    let key = server.site.borrow().review_keys[0].clone();
+    super::api::code::FILE_READS.with(|reads| reads.set(0));
+    let finding = server.json(&format!("api/finding?key={key}"));
+    assert_eq!(finding["members"].as_array().unwrap().len(), 2);
+    assert!(finding["members"][1]["code"].is_array());
+    assert_eq!(super::api::code::FILE_READS.with(|reads| reads.get()), 1);
+}
