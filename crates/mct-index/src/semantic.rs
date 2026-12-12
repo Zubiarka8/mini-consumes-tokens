@@ -916,15 +916,20 @@ pub fn hybrid_search(
     }
 
     let query_lower = phrase.unwrap_or(query).trim().to_lowercase();
-    let is_exact = |h: &HybridHit| h.hit.name.to_lowercase() == query_lower;
-    fused.retain(|h| h.score > 0.0 || is_exact(h));
-    fused.sort_by(|a, b| {
-        is_exact(b)
-            .cmp(&is_exact(a))
+    // Lowercase each name once, not on every comparison of the sort.
+    let mut keyed: Vec<(bool, HybridHit)> = fused
+        .into_iter()
+        .map(|h| (h.hit.name.to_lowercase() == query_lower, h))
+        .filter(|(exact, h)| h.score > 0.0 || *exact)
+        .collect();
+    keyed.sort_by(|(exact_a, a), (exact_b, b)| {
+        exact_b
+            .cmp(exact_a)
             .then_with(|| b.score.total_cmp(&a.score))
             .then_with(|| a.hit.relative_path.cmp(&b.hit.relative_path))
             .then_with(|| a.hit.line.cmp(&b.hit.line))
     });
+    let fused = keyed.into_iter().map(|(_, h)| h).collect();
     Ok(fused)
 }
 
