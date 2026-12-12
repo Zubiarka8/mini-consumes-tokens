@@ -1573,8 +1573,9 @@ const LEADING_COMMENT_MARKERS: &[&str] = &["//", "/*", "*", "#", "@", "--", "<!-
 /// stopping at the first blank or code line. Language-agnostic on purpose —
 /// this crate never branches on a language id.
 pub fn leading_comment_start(source: &str, line: u32) -> u32 {
-    let lines: Vec<&str> = source.lines().collect();
     let line = line.max(1) as usize;
+    // Only the lines above the definition can be comments.
+    let lines: Vec<&str> = source.lines().take(line - 1).collect();
     let mut start = line;
     while start > 1 && line - start < MAX_LEADING_COMMENT_LINES {
         let above = lines.get(start - 2).map_or("", |l| l.trim());
