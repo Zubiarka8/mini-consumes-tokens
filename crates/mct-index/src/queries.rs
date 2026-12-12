@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -1323,6 +1323,79 @@ pub(crate) fn relations_reaching_symbol(
     query_relations_page(conn, &predicate, symbol_id, scope, limit, 0)
 }
 
+/// [`relations_reaching_symbol`] for each of `ids` in turn, concatenated and
+/// cut at `budget` hits (`None` = all): a relation reaching several of them is
+/// listed under each. The candidate view is evaluated once per relation instead
+/// of once per symbol, which is what a common name's dozens of definitions cost.
+pub(crate) fn relations_reaching_symbols(
+    conn: &Connection,
+    ids: &[i64],
+    calls_only: bool,
+    budget: Option<usize>,
+) -> Result<Vec<RelationHit>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids_json = serde_json::to_string(ids).unwrap_or_default();
+    let in_ids = "(SELECT CAST(value AS INTEGER) FROM json_each(?1))";
+    let sql = format!(
+        "SELECT c.symbol_id, c.relation_id
+         FROM relations r JOIN relation_candidates c ON c.relation_id = r.id
+         WHERE {}(r.to_name IN (SELECT name FROM symbols WHERE id IN {in_ids}
+                                UNION ALL
+                                SELECT alias FROM symbol_aliases WHERE symbol_id IN {in_ids})
+                  OR r.id IN (SELECT relation_id FROM ts_alias_candidates
+                              WHERE symbol_id IN {in_ids}))
+           AND c.symbol_id IN {in_ids}",
+        if calls_only {
+            "r.kind = 'calls' AND "
+        } else {
+            ""
+        }
+    );
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let mut by_symbol: HashMap<i64, BTreeSet<i64>> = HashMap::new();
+    for pair in stmt.query_map([&ids_json], |row| Ok((row.get(0)?, row.get(1)?)))? {
+        let (symbol, relation): (i64, i64) = pair?;
+        by_symbol.entry(symbol).or_default().insert(relation);
+    }
+    let related: Vec<i64> = by_symbol
+        .values()
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let sql = format!("{RELATION_COLUMNS}{RELATION_FROM}r.id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))");
+    let rows: BoundValues = vec![Box::new(
+        serde_json::to_string(&related).unwrap_or_default(),
+    )];
+    // In the usual order: a symbol's hits keep the relative order of these rows.
+    let hits = query_relation_rows(conn, sql, rows, None, 0)?;
+    let rank: HashMap<i64, usize> = hits
+        .iter()
+        .enumerate()
+        .map(|(i, h)| (h.relation_id, i))
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        let Some(relations) = by_symbol.get(id) else {
+            continue;
+        };
+        let mut mine: Vec<usize> = relations
+            .iter()
+            .filter_map(|r| rank.get(r).copied())
+            .collect();
+        mine.sort_unstable();
+        out.extend(mine.into_iter().map(|i| hits[i].clone()));
+        if budget.is_some_and(|b| out.len() >= b) {
+            out.truncate(budget.unwrap_or(usize::MAX));
+            break;
+        }
+    }
+    Ok(out)
+}
+
 /// Every call made by the one symbol row `symbol_id` — and, unless
 /// `calls_only`, every reference — the forward hop of [`crate::path_search`].
 pub(crate) fn relations_from_symbol(
@@ -1689,7 +1762,8 @@ mod relation_page_tests {
     use super::referenced_symbols_tests::fixture;
     use super::{
         direct_relation_page, query_relation_rows, relation_selection, relations_reaching_symbol,
-        BoundValues, RelationDirection, ResolvedScope, RELATION_COLUMNS, RELATION_FROM,
+        relations_reaching_symbols, BoundValues, RelationDirection, ResolvedScope,
+        RELATION_COLUMNS, RELATION_FROM,
     };
 
     /// `direct_relation_page` as it was before the start filter read the
@@ -1824,6 +1898,55 @@ mod relation_page_tests {
                         want,
                         "{symbol_id} {calls_only} {limit:?}"
                     );
+                    reached += usize::from(!got.is_empty());
+                }
+            }
+        }
+        assert!(reached > 10, "the fixture must exercise real hits");
+    }
+
+    /// The first hop of `find_referrers_of` as it was: one lookup per start
+    /// symbol, each asked for what is left of the budget.
+    fn per_symbol_first_hop(
+        conn: &Connection,
+        ids: &[i64],
+        calls_only: bool,
+        budget: usize,
+    ) -> String {
+        let mut hits = Vec::new();
+        for &id in ids {
+            let want = (budget != usize::MAX).then(|| budget - hits.len());
+            hits.extend(
+                relations_reaching_symbol(conn, id, calls_only, ResolvedScope::default(), want)
+                    .unwrap(),
+            );
+            if hits.len() >= budget {
+                break;
+            }
+        }
+        format!("{hits:?}")
+    }
+
+    #[test]
+    fn one_pass_over_the_start_symbols_gives_the_per_symbol_first_hop() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let sets: [&[i64]; 6] = [
+            &[1],
+            &[1, 7, 13, 19],
+            &[19, 13, 7, 1],
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+            &[101, 102, 999, 3, 3],
+            &[],
+        ];
+        let mut reached = 0;
+        for ids in sets {
+            for calls_only in [true, false] {
+                for budget in [1, 2, 5, 1000, usize::MAX] {
+                    let want = per_symbol_first_hop(conn, ids, calls_only, budget);
+                    let cap = (budget != usize::MAX).then_some(budget);
+                    let got = relations_reaching_symbols(conn, ids, calls_only, cap).unwrap();
+                    assert_eq!(format!("{got:?}"), want, "{ids:?} {calls_only} {budget}");
                     reached += usize::from(!got.is_empty());
                 }
             }
