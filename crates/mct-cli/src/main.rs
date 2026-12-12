@@ -1042,7 +1042,15 @@ const GITIGNORE_INDEX_ENTRY: &str = ".mct-index/";
 /// without reimplementing gitignore semantics for a single well-known path.
 fn gitignore_init(root: &Path) -> anyhow::Result<()> {
     let path = root.join(".gitignore");
-    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    // Only a missing file starts empty: any other failure (not UTF-8, no
+    // permission) must stop here, or the write below would replace the rules.
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            return Err(anyhow::Error::new(error).context(format!("reading {}", path.display())))
+        }
+    };
 
     if existing
         .lines()
@@ -1899,6 +1907,21 @@ mod tests {
             first, second,
             "a second run should not duplicate the directive"
         );
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gitignore_init_leaves_an_unreadable_gitignore_untouched() {
+        let dir = temp_project_dir("git-exclusions-init-non-utf8");
+        // A Latin-1 comment: not valid UTF-8, but a perfectly good .gitignore.
+        let original = b"# caf\xe9\nnode_modules/\n";
+        fs::write(dir.join(".gitignore"), original).expect("seed existing gitignore");
+
+        assert!(gitignore_init(&dir).is_err(), "must refuse, not overwrite");
+
+        let after = fs::read(dir.join(".gitignore")).expect("file should exist");
+        assert_eq!(after, original, "the user's rules must survive");
 
         fs::remove_dir_all(&dir).ok();
     }
