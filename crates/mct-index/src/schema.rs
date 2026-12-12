@@ -3004,6 +3004,11 @@ pub fn migrations() -> Migrations<'static> {
             "DROP INDEX idx_symbols_name;\n",
             "CREATE INDEX idx_symbols_name_file ON symbols(name, file_id);",
         )),
+        // 41: a syntax-error issue remembers the hash of the content that
+        // failed, since the file keeps no `files` row to hold it. An
+        // unchanged broken file is then not parsed again on every reindex.
+        // Old issues get a NULL hash and are parsed once more.
+        M::up("ALTER TABLE index_issues ADD COLUMN content_hash TEXT;"),
     ])
 }
 

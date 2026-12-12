@@ -726,6 +726,28 @@ fn index_source(
         )
         .optional()?;
 
+    // A broken file has no row, but its issue holds the hash that failed.
+    if existing.is_none() && !force {
+        let failed: Option<String> = index
+            .conn
+            .query_row(
+                "SELECT detail FROM index_issues
+                 WHERE relative_path = ?1 AND issue_kind = 'syntax_error'
+                   AND content_hash = ?2",
+                params![relative_path, content_hash],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(detail) = failed {
+            report.issues.push(UnsupportedFile {
+                relative_path: relative_path.clone(),
+                kind: UnsupportedKind::SyntaxError,
+                detail,
+            });
+            return Ok(Seen::Source(relative_path));
+        }
+    }
+
     if let Some((hash, stale_issue)) = &existing {
         if !force && *hash == content_hash {
             if *stale_issue {
@@ -895,6 +917,13 @@ fn write_job(index: &mut Index, report: &mut ReindexReport, parsed: ParsedJob) -
                 params![relative_path],
             )?;
             record_syntax_issue(index, &relative_path, &detail, Some(line))?;
+            // Lets the next reindex skip this content (see `index_file`).
+            index.conn.execute(
+                "UPDATE index_issues SET content_hash = ?2
+                 WHERE relative_path = ?1 AND issue_kind = 'syntax_error'
+                   AND content_hash IS NOT ?2",
+                params![relative_path, content_hash],
+            )?;
             report.issues.push(UnsupportedFile {
                 relative_path: relative_path.clone(),
                 kind: UnsupportedKind::SyntaxError,
