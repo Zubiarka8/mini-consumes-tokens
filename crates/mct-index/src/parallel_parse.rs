@@ -42,6 +42,38 @@ pub(crate) fn workers() -> usize {
         })
 }
 
+/// `items` mapped by `f` on up to `workers` threads, results in the order of
+/// `items`: what a serial `map` returns, for work that is independent per item.
+pub(crate) fn map_ordered<T: Sync, R: Send>(
+    items: &[T],
+    workers: usize,
+    f: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    let workers = workers.min(items.len());
+    if workers <= 1 {
+        return items.iter().map(f).collect();
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::Mutex::new(Vec::with_capacity(items.len()));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(item) = items.get(i) else { break };
+                let result = f(item);
+                done.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((i, result));
+            });
+        }
+    });
+    let mut done = done
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    done.sort_unstable_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
 type Panic = Box<dyn Any + Send>;
 
 /// The writer's ends: jobs out, results (or a worker's panic) back.
@@ -342,5 +374,26 @@ mod tests {
             |pipeline| pipeline.push(1, &mut write),
         )
         .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod map_ordered_tests {
+    use super::map_ordered;
+
+    #[test]
+    fn results_follow_the_order_of_the_items_whatever_the_worker_count() {
+        let items: Vec<u64> = (0..500).collect();
+        // Uneven work, so threads finish out of order.
+        let work = |n: &u64| (0..(n % 7) * 2000).fold(*n, |acc, i| acc.wrapping_add(i));
+        let serial: Vec<u64> = items.iter().map(work).collect();
+        for workers in [1, 2, 8, 64] {
+            assert_eq!(
+                map_ordered(&items, workers, work),
+                serial,
+                "{workers} workers"
+            );
+        }
+        assert!(map_ordered(&[] as &[u64], 4, work).is_empty());
     }
 }
