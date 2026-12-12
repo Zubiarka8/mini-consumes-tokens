@@ -1625,6 +1625,9 @@ mod generation_metadata_tests {
 
 #[cfg(test)]
 mod page_cache_tests {
+    // Test code: a panic here means a broken test precondition.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
     use super::{ExcludeSet, Index, PAGE_CACHE_KIB};
 
     fn cache_size(index: &Index) -> i64 {

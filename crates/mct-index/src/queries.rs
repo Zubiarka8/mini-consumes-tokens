@@ -1482,6 +1482,9 @@ pub fn symbol_detail_count(conn: &Connection) -> Result<usize> {
 
 #[cfg(test)]
 mod referenced_symbols_tests {
+    // Test code: a panic here means a broken test precondition.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
     use rusqlite::Connection;
 
     use super::{referenced_symbols, ReferencedSymbols};
