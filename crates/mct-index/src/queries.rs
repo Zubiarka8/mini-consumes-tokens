@@ -816,9 +816,10 @@ pub struct ReferencedSymbols {
     /// with one of these names counts as referenced, because the relation
     /// may reach any of them.
     pub names: HashSet<String>,
-    /// `(relative_path, line, name)` of each symbol a relation resolved to.
-    /// That relation counts for this symbol only, never for a homonym.
-    pub symbols: HashSet<(String, u32, String)>,
+    /// `relative_path -> line -> names` of each symbol a relation resolved
+    /// to. That relation counts for this symbol only, never for a homonym.
+    /// Nested so a lookup borrows its keys instead of allocating a tuple.
+    pub symbols: HashMap<String, HashMap<u32, HashSet<String>>>,
 }
 
 impl ReferencedSymbols {
@@ -828,7 +829,9 @@ impl ReferencedSymbols {
         self.names.contains(name)
             || self
                 .symbols
-                .contains(&(relative_path.to_string(), line, name.to_string()))
+                .get(relative_path)
+                .and_then(|lines| lines.get(&line))
+                .is_some_and(|names| names.contains(name))
     }
 }
 
@@ -943,7 +946,12 @@ pub fn referenced_symbols(conn: &Connection, kinds: &[&str]) -> Result<Reference
         match row? {
             (_, Some(path), Some(line), Some(name)) => {
                 let line = u32::try_from(line).unwrap_or(u32::MAX);
-                out.symbols.insert((path, line, name));
+                out.symbols
+                    .entry(path)
+                    .or_default()
+                    .entry(line)
+                    .or_default()
+                    .insert(name);
             }
             (to_name, ..) => {
                 out.names.insert(to_name);
