@@ -52,6 +52,7 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
     if wants("symbols") {
         let mut seen = BTreeSet::new();
         let mut items = Vec::new();
+        let mut total = 0;
         let hits = if browsing {
             Vec::new()
         } else {
@@ -93,13 +94,18 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
             if !seen.insert((path.to_string(), name.to_string(), line)) {
                 continue;
             }
+            total += 1;
+            // Only the page shown is rendered; the rest is just counted.
+            if items.len() >= limit {
+                continue;
+            }
             let id = symbol_id(site, path, name, line);
             let refs = site.references.get(name).copied().unwrap_or(0);
             items.push(json!({ "type": "symbol", "title": name, "kind": kind, "language": language, "path": path,
                 "line": line, "snippet": parent.map_or_else(|| kind.to_string(), |p| format!("{kind} en {p}")),
                 "symbolId": id, "refs": refs }));
         }
-        groups.insert("symbols".into(), group(items.len(), items, limit));
+        groups.insert("symbols".into(), group(total, items, limit));
     }
     if wants("files") || wants("dependencies") {
         let items: Vec<Value> = site
