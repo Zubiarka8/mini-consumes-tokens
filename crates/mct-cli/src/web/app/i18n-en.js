@@ -157,6 +157,8 @@ export const en = {
     "Index state according to the last recorded indexing run and the files modified since. This panel does not run the indexer.",
   "notice.title": "Notifications",
   "notice.none": "No notices.",
+  "notice.serverStopped":
+    "The dashboard server does not answer. It stops after a while without use: run “mct-cli web” again and reload this page.",
   "notice.stale": "{n} files changed after the last indexing run. Run “mct-cli reindex”.",
   "notice.readFailures": "{n} files could not be read in the last indexing run.",
   "notice.syntaxErrors": "{n} files have syntax errors and were only partially indexed.",
