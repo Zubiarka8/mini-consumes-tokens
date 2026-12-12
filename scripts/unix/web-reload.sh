@@ -12,9 +12,9 @@
 #   scripts/unix/web-reload.sh --stop        # stop the server it started, and exit
 #
 # Builds with CARGO_TARGET_DIR=<checkout>/target (parallel sessions do not
-# share a build) and RUSTUP_TOOLCHAIN=1.96.0 unless already set. Only an
-# `mct-cli` process listening on the port is stopped; anything else there is
-# an error. The server runs in the background with --idle-timeout 0; its
+# share a build) and RUSTUP_TOOLCHAIN=1.96.0 unless already set. Only this
+# checkout's `mct-cli --root <checkout>` on the port is stopped; anything else
+# there is an error. The server runs in the background with --idle-timeout 0; its
 # output is in target/script-logs/web-reload-server.log.
 #
 # Exit status: 0 when the served page matches the source, 1 when a build
@@ -40,15 +40,15 @@ BUILD_LOG="$LOG_DIR/web-reload-build.log"
 SERVER_LOG="$LOG_DIR/web-reload-server.log"
 URL="http://localhost:$port"
 
-# 1. Stop the mct-cli on the port, and nothing else.
+# 1. Stop this project's mct-cli on the port, and nothing else.
 stop_server() {
   local pids pid command
   pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
   for pid in $pids; do
     command="$(ps -o command= -p "$pid" 2>/dev/null || true)"
     case "$command" in
-      *mct-cli*) kill "$pid" ;;
-      *) die "port $port is used by another program: $command" ;;
+      *mct-cli\ --root\ "$ROOT"\ *) kill "$pid" ;;
+      *) die "port $port is used by something other than this project's dashboard: $command" ;;
     esac
   done
   for _ in $(seq 1 50); do
