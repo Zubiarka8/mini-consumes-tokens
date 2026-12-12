@@ -1,7 +1,7 @@
 //! Header status, dashboard summary and measured statistics.
 
 use std::collections::BTreeMap;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::{json, Value};
 
@@ -69,7 +69,19 @@ fn stale_files(site: &Site, indexed_at: Option<i64>) -> Option<usize> {
     )
 }
 
-pub(super) fn meta(site: &Site) -> Value {
+/// How long `meta` reuses the index state. Each fresh one stats every indexed
+/// file and queries the index, and every open tab polls `meta`; a reloaded
+/// snapshot starts without it.
+const INDEXING_TTL: Duration = Duration::from_secs(30);
+
+/// The `indexing` part of `meta`, recomputed at most once per `INDEXING_TTL`.
+fn indexing(site: &Site) -> Value {
+    let mut cached = site.indexing.borrow_mut();
+    if let Some((at, value)) = &*cached {
+        if at.elapsed() < INDEXING_TTL {
+            return value.clone();
+        }
+    }
     let status = site.index.status().ok();
     let indexed_at = status.as_ref().and_then(|status| status.last_indexed_at);
     let stale = stale_files(site, indexed_at);
@@ -81,6 +93,20 @@ pub(super) fn meta(site: &Site) -> Value {
         (_, _, Some(count)) if count > 0 => "stale",
         _ => "ready",
     };
+    let value = json!({
+        "state": state,
+        "lastIndexedAt": indexed_at,
+        "staleFiles": stale,
+        "syntaxErrors": status.as_ref().map(|s| s.syntax_errors.len()),
+        "readFailures": status.as_ref().map(|s| s.read_failures.len()),
+        "syntaxIssues": status.as_ref().map(|s| issue_rows(site, &s.syntax_errors)),
+        "readIssues": status.as_ref().map(|s| issue_rows(site, &s.read_failures)),
+    });
+    *cached = Some((Instant::now(), value.clone()));
+    value
+}
+
+pub(super) fn meta(site: &Site) -> Value {
     json!({
         "project": site.project,
         "generated": site.generated,
@@ -90,15 +116,7 @@ pub(super) fn meta(site: &Site) -> Value {
         // review actions are disabled until a person fixes the file.
         "reviewsReadOnly": site.reviews.read_only_reason(),
         "reviewsFile": format!(".mct-index/{}", mct_index::reviews::CANONICAL_FILE),
-        "indexing": {
-            "state": state,
-            "lastIndexedAt": indexed_at,
-            "staleFiles": stale,
-            "syntaxErrors": status.as_ref().map(|s| s.syntax_errors.len()),
-            "readFailures": status.as_ref().map(|s| s.read_failures.len()),
-            "syntaxIssues": status.as_ref().map(|s| issue_rows(site, &s.syntax_errors)),
-            "readIssues": status.as_ref().map(|s| issue_rows(site, &s.read_failures)),
-        },
+        "indexing": indexing(site),
         "vault": { "notes": site.vault.notes.len(), "truncated": site.vault.truncated, "skipped": site.vault.skipped },
         // What the backend can really do. `false`/`null` entries are shown as
         // unavailable by the UI instead of being faked.

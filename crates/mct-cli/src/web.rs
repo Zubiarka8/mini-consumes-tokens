@@ -113,8 +113,10 @@ struct Site {
     /// Measured server-side latency of every API route, in microseconds.
     latency: RefCell<BTreeMap<&'static str, Vec<u64>>>,
     /// The on-demand partial-block search of this snapshot; a reloaded
-    /// snapshot starts without one.
+    /// snapshot starts without one unless one is still running.
     partial_blocks: RefCell<partial_blocks::Search>,
+    /// The `indexing` part of `api/meta` and when it was computed.
+    indexing: RefCell<Option<(std::time::Instant, serde_json::Value)>>,
     project: String,
     generated: u64,
     warning: Option<String>,
@@ -301,6 +303,7 @@ impl Site {
             timings,
             latency: RefCell::default(),
             partial_blocks: RefCell::default(),
+            indexing: RefCell::default(),
             project,
             generated: now_unix(),
             warning,
@@ -411,10 +414,18 @@ impl Site {
     }
 
     /// Takes `fresh` as the snapshot, keeping the CSRF token and the latency
-    /// samples of the open session.
+    /// samples of the open session. A running partial-block search is kept
+    /// too: its thread cannot be stopped, so a new one must not start beside
+    /// it, and its result is then reported as outdated.
     fn adopt(&mut self, mut fresh: Site) {
         fresh.csrf = std::mem::take(&mut self.csrf);
         fresh.latency = std::mem::take(&mut self.latency);
+        if matches!(
+            *self.partial_blocks.get_mut(),
+            partial_blocks::Search::Running(_)
+        ) {
+            fresh.partial_blocks = std::mem::take(&mut self.partial_blocks);
+        }
         *self = fresh;
     }
 

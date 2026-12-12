@@ -44,7 +44,18 @@ pub(super) fn csv<'a>(params: &'a Params, key: &str) -> Vec<&'a str> {
 }
 
 pub(super) fn contains_ci(haystack: &str, needle: &str) -> bool {
-    needle.is_empty() || haystack.to_lowercase().contains(&needle.to_lowercase())
+    if needle.is_empty() {
+        return true;
+    }
+    // Filters call this for every symbol of the index: compare ASCII text in
+    // place instead of lowercasing two copies per call.
+    if haystack.is_ascii() && needle.is_ascii() {
+        return haystack
+            .as_bytes()
+            .windows(needle.len())
+            .any(|window| window.eq_ignore_ascii_case(needle.as_bytes()));
+    }
+    haystack.to_lowercase().contains(&needle.to_lowercase())
 }
 
 pub(super) fn extension(path: &str) -> &str {
@@ -102,9 +113,11 @@ pub(super) fn route(site: &Site, route: &str, params: &Params) -> Option<Respons
     {
         let mut latency = site.latency.borrow_mut();
         let samples = latency.entry(label).or_default();
-        if samples.len() < MAX_SAMPLES {
-            samples.push(micros);
+        // Keep the newest samples: a long-open tab must not freeze the figures.
+        if samples.len() >= MAX_SAMPLES {
+            samples.remove(0);
         }
+        samples.push(micros);
     }
     Some(match value {
         Ok(value) => Response::json(&value),

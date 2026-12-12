@@ -280,3 +280,17 @@ fn starting_a_search_needs_the_same_origin_and_the_page_token() {
         );
     }
 }
+
+#[test]
+fn a_reload_keeps_following_a_running_search_so_a_second_one_cannot_start() {
+    let root = blocks_project(&[("src/blocks.rs", BLOCKS_RS)]);
+    let server = Server::start(root.path(), true);
+    let (send, result) = std::sync::mpsc::channel();
+    *server.site.borrow().partial_blocks.borrow_mut() = Search::Running(result);
+    fs::write(root.path().join("src/more.rs"), NEAR_RS).unwrap();
+    index(root.path());
+    // The reloaded snapshot still waits for the old thread instead of offering
+    // a new search that would run next to it.
+    assert_eq!(server.json("api/partial-blocks")["status"], "running");
+    drop(send);
+}

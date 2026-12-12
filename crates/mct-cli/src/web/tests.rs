@@ -2242,3 +2242,54 @@ fn notes_of_deeply_nested_sources_are_listed_with_their_source() {
         .unwrap_or_else(|| panic!("no note for the deep source: {notes}"));
     assert!(note["path"].as_str().unwrap().starts_with("files/d1/d2/"));
 }
+
+#[test]
+fn latency_keeps_the_newest_samples_once_a_route_has_many() {
+    let root = project();
+    let server = Server::start(root.path(), true);
+    server
+        .site
+        .borrow()
+        .latency
+        .borrow_mut()
+        .insert("meta", vec![u64::MAX; 500]);
+    server.json("api/meta");
+    let site = server.site.borrow();
+    let latency = site.latency.borrow();
+    let samples = &latency["meta"];
+    assert_eq!(samples.len(), 500);
+    assert_ne!(
+        *samples.last().unwrap(),
+        u64::MAX,
+        "the newest call is recorded"
+    );
+}
+
+#[test]
+fn meta_reuses_the_index_state_between_close_polls() {
+    let root = project();
+    let server = Server::start(root.path(), true);
+    assert_eq!(server.json("api/meta")["indexing"]["staleFiles"], 0);
+    // A later edit shows up once the short cache expires or the snapshot reloads,
+    // not on every poll: each one would stat every indexed file.
+    let future = std::time::SystemTime::now() + Duration::from_secs(3600);
+    for entry in fs::read_dir(root.path().join("src")).unwrap() {
+        let file = fs::File::options()
+            .write(true)
+            .open(entry.unwrap().path())
+            .unwrap();
+        file.set_modified(future).unwrap();
+    }
+    assert_eq!(server.json("api/meta")["indexing"]["staleFiles"], 0);
+}
+
+#[test]
+fn case_insensitive_match_handles_ascii_and_unicode() {
+    use super::api::contains_ci;
+    assert!(contains_ci("ParseConfig", "parseconfig"));
+    assert!(contains_ci("src/Web/API.rs", "web/api"));
+    assert!(contains_ci("anything", ""));
+    assert!(!contains_ci("parse", "parser"));
+    assert!(contains_ci("ÁRBOL_Grande", "árbol_g"));
+    assert!(!contains_ci("árbol", "arbol"));
+}

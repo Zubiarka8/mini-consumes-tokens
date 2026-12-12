@@ -505,11 +505,18 @@ const typing = () => document.activeElement?.matches?.("textarea, input:not([typ
 // Live updates stop while the tab is hidden or nobody has touched the page for the `pause` time
 // (Settings), and the check itself is passive: it never keeps the server alive. Only a person's
 // input, at most once a minute, counts as use (see `idle.rs`).
+// The interval, the tab coming back and a person's input can fire together: one check at a time,
+// or a landed reindex would redraw the page twice.
+let checking = false;
+// Consecutive failed checks: the server stops after its idle limit, and passive checks never count as use.
+let failedChecks = 0;
 async function followStatus(use = false) {
-  if (!booted || document.hidden || (!use && livePaused())) return;
+  if (!booted || checking || document.hidden || (!use && livePaused())) return;
+  checking = true;
   try {
     const before = ctx.meta?.generated;
     ctx.meta = await api("meta", use ? {} : { passive: 1 });
+    failedChecks = 0;
     setCsrf(ctx.meta.csrf);
     notices = computeNotices(ctx.meta, ctx.summary);
     applyStatus();
@@ -519,7 +526,14 @@ async function followStatus(use = false) {
       await boot(true);
     }
   } catch {
-    // The header keeps what it showed; the next check tries again.
+    // The header keeps what it showed and the next check tries again. Two failures in a row
+    // most likely mean the server has stopped: say so instead of showing an index that looks live.
+    if (++failedChecks === 2) {
+      notices = [{ tone: "bad", text: t("notice.serverStopped") }, ...notices];
+      applyStatus();
+    }
+  } finally {
+    checking = false;
   }
 }
 setInterval(() => followStatus(), STATUS_EVERY_MS);
