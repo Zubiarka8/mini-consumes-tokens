@@ -2264,3 +2264,21 @@ fn latency_keeps_the_newest_samples_once_a_route_has_many() {
         "the newest call is recorded"
     );
 }
+
+#[test]
+fn meta_reuses_the_index_state_between_close_polls() {
+    let root = project();
+    let server = Server::start(root.path(), true);
+    assert_eq!(server.json("api/meta")["indexing"]["staleFiles"], 0);
+    // A later edit shows up once the short cache expires or the snapshot reloads,
+    // not on every poll: each one would stat every indexed file.
+    let future = std::time::SystemTime::now() + Duration::from_secs(3600);
+    for entry in fs::read_dir(root.path().join("src")).unwrap() {
+        let file = fs::File::options()
+            .write(true)
+            .open(entry.unwrap().path())
+            .unwrap();
+        file.set_modified(future).unwrap();
+    }
+    assert_eq!(server.json("api/meta")["indexing"]["staleFiles"], 0);
+}

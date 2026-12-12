@@ -115,6 +115,8 @@ struct Site {
     /// The on-demand partial-block search of this snapshot; a reloaded
     /// snapshot starts without one unless one is still running.
     partial_blocks: RefCell<partial_blocks::Search>,
+    /// The `indexing` part of `api/meta` and when it was computed.
+    indexing: RefCell<Option<(std::time::Instant, serde_json::Value)>>,
     project: String,
     generated: u64,
     warning: Option<String>,
@@ -301,6 +303,7 @@ impl Site {
             timings,
             latency: RefCell::default(),
             partial_blocks: RefCell::default(),
+            indexing: RefCell::default(),
             project,
             generated: now_unix(),
             warning,
