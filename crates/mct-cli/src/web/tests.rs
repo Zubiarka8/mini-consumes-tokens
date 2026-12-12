@@ -2304,3 +2304,11 @@ fn case_insensitive_match_handles_ascii_and_unicode() {
     assert!(contains_ci("ÁRBOL_Grande", "árbol_g"));
     assert!(!contains_ci("árbol", "arbol"));
 }
+
+#[test]
+fn csrf_tokens_match_only_when_equal() {
+    assert!(super::csrf_matches(Some("abc"), "abc"));
+    for given in [None, Some(""), Some("abd"), Some("ab"), Some("abcd")] {
+        assert!(!super::csrf_matches(given, "abc"));
+    }
+}

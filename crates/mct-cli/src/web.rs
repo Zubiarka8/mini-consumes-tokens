@@ -459,7 +459,7 @@ impl Site {
         let Ok(serde_json::Value::Object(fields)) = serde_json::from_str(body) else {
             return response::Response::failure(400, "invalid JSON body");
         };
-        if fields.get("csrf").and_then(|v| v.as_str()) != Some(self.csrf.as_str()) {
+        if !csrf_matches(fields.get("csrf").and_then(|v| v.as_str()), &self.csrf) {
             return response::Response::error(403);
         }
         if fields
@@ -768,6 +768,19 @@ fn answer_jobs(queue: std::sync::mpsc::Receiver<Job>, mut site: Site, activity: 
         });
         let _ = job.reply.send(response);
     }
+}
+
+/// Compares a posted CSRF token with the real one without stopping at the first
+/// differing byte.
+fn csrf_matches(given: Option<&str>, expected: &str) -> bool {
+    given.is_some_and(|given| {
+        given.len() == expected.len()
+            && given
+                .bytes()
+                .zip(expected.bytes())
+                .fold(0, |diff, (a, b)| diff | (a ^ b))
+                == 0
+    })
 }
 
 /// One of the `MAX_OPEN_CONNECTIONS` slots, given back when dropped, so a
