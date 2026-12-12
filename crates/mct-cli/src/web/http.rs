@@ -88,6 +88,12 @@ pub(super) struct Complete {
 }
 
 impl Complete {
+    /// Method and path without the query string, for the server log.
+    pub(super) fn route(&self) -> String {
+        let path = self.target.split('?').next().unwrap_or_default();
+        format!("{} {path}", if self.post { "POST" } else { "GET" })
+    }
+
     /// A decision or `.mctignore` edit, which may change saved state.
     pub(super) fn is_post(&self) -> bool {
         self.post && !matches!(self.target.as_str(), "api/settings" | "api/partial-blocks")

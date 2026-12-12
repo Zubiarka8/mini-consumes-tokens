@@ -4,7 +4,7 @@
 //! review file or the generated vault. Capabilities the backend does not have
 //! are reported as `null`/`false` so the UI can say so instead of inventing data.
 
-mod code;
+pub(in crate::web) mod code;
 mod discovery;
 mod findings;
 mod notes;
