@@ -689,6 +689,8 @@ pub(super) fn run(
 
 /// Connections read at the same time; more are refused with 503.
 const MAX_OPEN_CONNECTIONS: usize = 64;
+/// How long a connection waits for the site thread before answering 503 busy.
+const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// One complete request, waiting for the thread that owns the site.
 struct Job {
@@ -841,8 +843,10 @@ fn answer_connection(
             if jobs.send(Job { request, reply }).is_err() {
                 return Ok(());
             }
-            match answer.recv() {
+            // A stalled handler must not hold this connection slot forever.
+            match answer.recv_timeout(ANSWER_TIMEOUT) {
                 Ok(response) => response,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => response::Response::error(503),
                 Err(_) => return Ok(()),
             }
         }
