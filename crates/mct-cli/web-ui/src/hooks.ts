@@ -47,20 +47,31 @@ export function useSource(
   key: string,
 ): Loaded<Source> | null {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<Loaded<Source>>({ status: "loading" });
+  // Tagged with the request it answers, so a render for new `params` never
+  // shows the previous fragment while the effect below is still to run.
+  const [answer, setAnswer] = useState<{
+    wanted: string;
+    state: Loaded<Source>;
+  }>();
   const wanted = params ? `${params.path}:${params.start}:${params.end}` : null;
   useEffect(() => {
     if (!params) return;
     let live = true;
-    setState({ status: "loading" });
+    const request = wanted as string;
+    setAnswer({ wanted: request, state: { status: "loading" } });
     bridge.source(params, key).then(
-      (data) => live && setState({ status: "ready", data }),
+      (data) =>
+        live &&
+        setAnswer({ wanted: request, state: { status: "ready", data } }),
       (error: Error) => {
         if (!live || error?.name === "AbortError") return;
-        setState({
-          status: "failed",
-          message: error.message,
-          retry: () => setAttempt((n) => n + 1),
+        setAnswer({
+          wanted: request,
+          state: {
+            status: "failed",
+            message: error.message,
+            retry: () => setAttempt((n) => n + 1),
+          },
         });
       },
     );
@@ -70,7 +81,8 @@ export function useSource(
     };
     // `wanted` names the request; `params` is a new object on every render.
   }, [wanted, attempt, key, bridge]);
-  return params ? state : null;
+  if (!params) return null;
+  return answer?.wanted === wanted ? answer.state : { status: "loading" };
 }
 
 /** Best-effort storage for panel sizes: private windows may block it. */
