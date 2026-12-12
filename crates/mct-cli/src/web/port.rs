@@ -31,9 +31,21 @@ fn saved(root: &Path) -> Option<u16> {
 /// Replaces the file in one rename so a concurrent start never reads half a number.
 fn save(root: &Path, port: u16) -> std::io::Result<()> {
     let file = port_file(root);
-    let temporary = file.with_extension("tmp");
-    fs::write(&temporary, format!("{port}\n"))?;
-    fs::rename(&temporary, file)
+    // One name per process, so two starts never write the same temporary file.
+    let temporary = file.with_extension(format!("{}.tmp", std::process::id()));
+    let result = (|| {
+        let mut out = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        std::io::Write::write_all(&mut out, format!("{port}\n").as_bytes())?;
+        out.sync_all()?;
+        fs::rename(&temporary, &file)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
 }
 
 fn bind_loopback(port: u16) -> std::io::Result<TcpListener> {
