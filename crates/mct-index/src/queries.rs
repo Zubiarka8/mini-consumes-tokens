@@ -632,7 +632,7 @@ pub(crate) fn list_duplicate_candidates(
 /// The last two columns are the candidate count and, for exactly one
 /// candidate, its id — correlated lookups into `relation_candidates`, so a
 /// relation's resolution is always computed against the current symbols.
-const RELATION_SELECT: &str =
+const RELATION_COLUMNS: &str =
     "SELECT r.kind, caller.name, r.to_name, f.language, f.relative_path, r.line, r.column,
             r.id, r.from_symbol_id, r.external,
             (SELECT COUNT(*) FROM relation_candidates c WHERE c.relation_id = r.id),
@@ -643,7 +643,10 @@ const RELATION_SELECT: &str =
             r.join_kind IS NOT NULL AND (SELECT COUNT(*) FROM relations o
                                          WHERE o.join_kind = r.join_kind
                                            AND o.from_symbol_id = r.from_symbol_id
-                                           AND o.line = r.line AND o.column = r.column) > 1
+                                           AND o.line = r.line AND o.column = r.column) > 1";
+
+/// What the relation queries read from and the start of their `WHERE`.
+const RELATION_FROM: &str = "
          FROM relations r
          JOIN symbols caller ON caller.id = r.from_symbol_id
          JOIN files f ON f.id = caller.file_id
@@ -977,18 +980,18 @@ fn query_relations_page(
     limit: Option<usize>,
     offset: usize,
 ) -> Result<Vec<RelationHit>> {
-    let (sql, bound) = relation_selection(predicate, param, scope, None);
+    let (sql, bound) = relation_selection(RELATION_COLUMNS, predicate, param, scope, None);
     query_relation_rows(conn, sql, bound, limit, offset)
 }
 
 fn relation_selection(
+    columns: &str,
     predicate: &str,
     param: impl rusqlite::ToSql + 'static,
     scope: ResolvedScope<'_>,
     start: Option<&[i64]>,
 ) -> (String, BoundValues) {
-    let mut sql = String::from(RELATION_SELECT);
-    sql.push_str(predicate);
+    let mut sql = format!("{columns}{RELATION_FROM}{predicate}");
     let mut bound: BoundValues = vec![Box::new(param)];
     push_scope(&mut sql, &mut bound, scope);
     if let Some(start) = start {
@@ -1021,15 +1024,32 @@ pub(crate) fn direct_relation_page(
     limit: usize,
     offset: usize,
 ) -> Result<RelationPage> {
-    let (sql, bound) = relation_selection(direction.predicate(), name.to_string(), scope, start);
+    // The filter evaluates the candidate view for every relation of the name,
+    // which is what a page costs. The ids of all matches come from one pass,
+    // so the total and the page share it; only the page's rows are read in full.
+    let (mut sql, bound) = relation_selection(
+        "SELECT r.id",
+        direction.predicate(),
+        name.to_string(),
+        scope,
+        start,
+    );
+    sql.push_str(" ORDER BY f.relative_path, r.line, r.column, r.id");
     let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
-    let total: i64 = conn.query_row(
-        &format!("SELECT COUNT(*) FROM ({sql})"),
-        params.as_slice(),
-        |row| row.get(0),
-    )?;
-    let total = usize::try_from(total).unwrap_or(usize::MAX);
-    let hits = query_relation_rows(conn, sql, bound, Some(limit), offset)?;
+    let ids = conn
+        .prepare_cached(&sql)?
+        .query_map(params.as_slice(), |row| row.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let total = ids.len();
+    let page: Vec<i64> = ids.into_iter().skip(offset).take(limit).collect();
+    let hits = if page.is_empty() {
+        Vec::new()
+    } else {
+        let mut sql = format!("{RELATION_COLUMNS}{RELATION_FROM}");
+        sql.push_str("r.id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))");
+        let ids: BoundValues = vec![Box::new(serde_json::to_string(&page).unwrap_or_default())];
+        query_relation_rows(conn, sql, ids, None, 0)?
+    };
     Ok(RelationPage {
         has_more: offset.saturating_add(hits.len()) < total,
         hits,
@@ -1657,7 +1677,7 @@ mod relation_page_tests {
     use super::referenced_symbols_tests::fixture;
     use super::{
         direct_relation_page, query_relation_rows, BoundValues, RelationDirection, ResolvedScope,
-        RELATION_SELECT,
+        RELATION_COLUMNS, RELATION_FROM,
     };
 
     /// `direct_relation_page` as it was before the start filter read the
@@ -1670,7 +1690,7 @@ mod relation_page_tests {
         start: Option<&[i64]>,
         window: (usize, usize),
     ) -> (usize, String) {
-        let mut sql = format!("{RELATION_SELECT}{}", direction.predicate());
+        let mut sql = format!("{RELATION_COLUMNS}{RELATION_FROM}{}", direction.predicate());
         let mut bound: BoundValues = vec![Box::new(name.to_string())];
         if let Some(start) = start {
             sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id)");
