@@ -2032,8 +2032,13 @@ fn an_idle_connection_does_not_delay_other_requests() {
 fn settle(site: &mut Site, pending: &mut Option<super::PendingReload>, writes: u64) {
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
+        let idle = pending.is_none();
+        let paused = site
+            .reload_started
+            .is_some_and(|started| started.elapsed() < super::RELOAD_PAUSE);
         site.follow_reindex_in_background(pending, writes);
-        if pending.is_none() {
+        // A reload held back by the pause is still owed.
+        if pending.is_none() && !(idle && paused && site.stale().is_some()) {
             return;
         }
         assert!(
@@ -2332,4 +2337,24 @@ fn duplicate_detail_reads_each_file_once_per_request() {
     assert_eq!(finding["members"].as_array().unwrap().len(), 2);
     assert!(finding["members"][1]["code"].is_array());
     assert_eq!(super::api::code::FILE_READS.with(|reads| reads.get()), 1);
+}
+
+#[test]
+fn background_reloads_do_not_start_back_to_back() {
+    let root = project();
+    let mut site = Site::load(root.path(), true).unwrap();
+    fs::write(root.path().join("src/c.rs"), "pub fn gamma() {}\n").unwrap();
+    index(root.path());
+    let mut pending = None;
+    settle(&mut site, &mut pending, 0);
+    assert!(site.navigation.symbols.iter().any(|s| s.name == "gamma"));
+
+    // A second publish right after the first reload started waits for the pause.
+    fs::write(root.path().join("src/d.rs"), "pub fn delta() {}\n").unwrap();
+    index(root.path());
+    site.follow_reindex_in_background(&mut pending, 0);
+    assert!(pending.is_none(), "a reload started inside the pause");
+    std::thread::sleep(super::RELOAD_PAUSE);
+    settle(&mut site, &mut pending, 0);
+    assert!(site.navigation.symbols.iter().any(|s| s.name == "delta"));
 }
