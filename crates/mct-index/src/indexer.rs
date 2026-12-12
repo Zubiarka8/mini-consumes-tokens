@@ -280,9 +280,28 @@ fn reindex_inner(
     report.published =
         publish_if_changed(index, changes_before, rules_changed, unreadable.is_empty())?;
     index.applied_exclusions = generation;
+    // After the publish check: writing the statistics must not count as a change.
+    analyze_if_missing(&index.conn)?;
     symbol_changes::finish(&index.conn, &mut report)?;
 
     Ok(report)
+}
+
+/// Gives the query planner its statistics once per index. Without them it
+/// rebuilds an automatic index over `symbols` on every evaluation of the
+/// `relation_candidates` view, which made `find_references` of a common name
+/// take tens of seconds. Later runs keep the first statistics: the table
+/// sizes they describe stay close enough for the plans to hold.
+fn analyze_if_missing(conn: &rusqlite::Connection) -> Result<()> {
+    let analyzed: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !analyzed {
+        conn.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE; PRAGMA analysis_limit = 0;")?;
+    }
+    Ok(())
 }
 
 /// Publishes a complete reindex run with one SQLite commit. A panic is caught
