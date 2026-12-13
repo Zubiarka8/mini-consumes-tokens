@@ -211,8 +211,11 @@ pub(crate) fn refresh_all(conn: &Connection) -> Result<()> {
 
 /// The rows of the table that differ from the view, as `(relation, symbol,
 /// side)` with `side` `"missing"` (in the view only) or `"extra"` (in the
-/// table only). Empty when they are equal. Evaluates the view, so it is slow
-/// on a large index: for tests.
+/// table only). Empty when they are equal. Also reports, as `(set, 0, side)`,
+/// a stored set no relation uses (`"unused_set"`), one with no member
+/// (`"empty_set"`), and, as `(set, other, "duplicate_set")`, two sets with the
+/// same members. Evaluates the view, so it is slow on a large index: for
+/// tests.
 pub(crate) fn differences_from_view(conn: &Connection) -> Result<Vec<(i64, i64, &'static str)>> {
     let mut out = Vec::new();
     for (side, sql) in [
@@ -225,6 +228,25 @@ pub(crate) fn differences_from_view(conn: &Connection) -> Result<Vec<(i64, i64, 
             "extra",
             "SELECT relation_id, symbol_id FROM relation_candidates
              EXCEPT SELECT relation_id, symbol_id FROM relation_candidates_view",
+        ),
+        (
+            "unused_set",
+            "SELECT id, 0 FROM candidate_sets
+             WHERE id NOT IN (SELECT set_id FROM relation_candidate_sets)",
+        ),
+        (
+            "empty_set",
+            "SELECT id, 0 FROM candidate_sets
+             WHERE id NOT IN (SELECT set_id FROM candidate_set_members)",
+        ),
+        (
+            "duplicate_set",
+            "SELECT MIN(set_id), MAX(set_id) FROM (
+                 SELECT set_id, group_concat(symbol_id) AS ids FROM (
+                     SELECT set_id, symbol_id FROM candidate_set_members
+                     ORDER BY set_id, symbol_id)
+                 GROUP BY set_id)
+             GROUP BY ids HAVING COUNT(*) > 1",
         ),
     ] {
         let mut stmt = conn.prepare(sql)?;
@@ -678,5 +700,39 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM candidate_sets", [], |r| r.get(0))
             .unwrap();
         assert_eq!(sets, 2);
+    }
+
+    /// A set that lost a member is not reused when a new symbol takes the
+    /// deleted symbol's id, and a set no relation uses any more is deleted.
+    #[test]
+    fn a_set_that_lost_a_member_is_dropped_and_an_unused_set_is_deleted() {
+        let conn = database();
+        conn.execute_batch(
+            "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at) VALUES
+                 (1, 'a.x', 'alpha', '', 0), (2, 'b.x', 'alpha', '', 0), (3, 'c.x', 'alpha', '', 0);
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len) VALUES
+                 (1, 1, 'caller', 'function', 1, 1, 1), (2, 2, 'get', 'function', 1, 1, 1),
+                 (3, 3, 'get', 'function', 1, 1, 1);
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed) VALUES (1, 1, 'calls', 'get', 1, 1, 1, 1);",
+        )
+        .unwrap();
+        // The deleted symbol's id comes back as another `get` in the same run.
+        fill_then_change(
+            &conn,
+            "DELETE FROM symbols WHERE id = 3;
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 VALUES (3, 3, 'get', 'method', 1, 1, 1);",
+        );
+        assert_eq!(candidates(&conn), vec![(1, 2), (1, 3)]);
+        let run = begin(&conn).unwrap();
+        conn.execute_batch("DELETE FROM symbols WHERE id = 1;")
+            .unwrap();
+        finish(&conn, run).unwrap();
+        assert_eq!(differences_from_view(&conn).unwrap(), vec![]);
+        let sets: i64 = conn
+            .query_row("SELECT COUNT(*) FROM candidate_sets", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(sets, 0);
     }
 }
