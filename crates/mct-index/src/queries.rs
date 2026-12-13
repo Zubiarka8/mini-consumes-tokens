@@ -1251,10 +1251,13 @@ pub(crate) fn relations_reaching_symbol(
     scope: ResolvedScope<'_>,
     limit: Option<usize>,
 ) -> Result<Vec<RelationHit>> {
+    // A candidate is spelled like its symbol (name or alias), so the
+    // `to_name` index narrows the relations before the view is evaluated;
+    // SQLite otherwise evaluates it over every relation for each lookup.
     let predicate = if calls_only {
-        "r.kind = 'calls' AND r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        "r.kind = 'calls' AND r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1 AND relation_id IN (SELECT id FROM relations WHERE to_name IN (SELECT name FROM symbols WHERE id = ?1 UNION ALL SELECT alias FROM symbol_aliases WHERE symbol_id = ?1)))"
     } else {
-        "r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        "r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1 AND relation_id IN (SELECT id FROM relations WHERE to_name IN (SELECT name FROM symbols WHERE id = ?1 UNION ALL SELECT alias FROM symbol_aliases WHERE symbol_id = ?1)))"
     };
     query_relations_page(conn, predicate, symbol_id, scope, limit, 0)
 }

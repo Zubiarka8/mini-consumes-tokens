@@ -176,3 +176,17 @@ fn limit_plus_offset_budget_stops_the_walk_early() {
     let hits = index.find_calls_bfs("a", 20, 1, 1).unwrap();
     assert_eq!(hits.len(), 2, "{hits:?}");
 }
+
+#[test]
+fn walking_back_from_symbol_ids_matches_the_name_based_walk() {
+    let index = cyclic_index();
+    let by_name = index.find_callers_bfs("a", 8, 50, 0).unwrap();
+    let id = index.find_symbol("a").unwrap()[0].id;
+    let by_id = index.find_callers_of_symbols(&[id], 8, 50).unwrap();
+    let key = |h: &mct_index::RelationHit| (h.from_symbol.clone(), h.depth);
+    assert_eq!(
+        by_name.iter().map(key).collect::<Vec<_>>(),
+        by_id.iter().map(key).collect::<Vec<_>>()
+    );
+    assert!(!by_id.is_empty());
+}
