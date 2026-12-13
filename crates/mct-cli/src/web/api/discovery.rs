@@ -1,6 +1,6 @@
 //! Keyword search across every indexed surface, and the module/file dependency graph.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::time::Instant;
 
 use mct_index::QueryScope;
@@ -50,7 +50,7 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
     let mut groups = serde_json::Map::new();
 
     if wants("symbols") {
-        let mut seen = BTreeSet::new();
+        let mut seen = HashSet::new();
         let mut items = Vec::new();
         let mut total = 0;
         let hits = if browsing {
@@ -91,7 +91,7 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
             if !language_ok(language) || !(kinds.is_empty() || kinds.contains(&kind)) {
                 continue;
             }
-            if !seen.insert((path.to_string(), name.to_string(), line)) {
+            if !seen.insert((path, name, line)) {
                 continue;
             }
             total += 1;
