@@ -357,7 +357,8 @@ fn an_index_from_before_the_table_gains_it_and_reparses_on_a_normal_reindex() {
          DROP TABLE join_points;
          DROP INDEX idx_relations_join;
          ALTER TABLE relations DROP COLUMN join_kind;
-         DROP VIEW relation_candidates;
+         DROP VIEW relation_candidates_view;
+         DROP TABLE relation_candidates_state; DROP TABLE relation_candidates;
          ALTER TABLE files DROP COLUMN role;
          DROP INDEX idx_symbols_name_file; CREATE INDEX idx_symbols_name ON symbols(name);
          DROP VIEW ts_alias_candidates;

@@ -40,18 +40,100 @@ macro_rules! candidates_view_38_head {
             candidates_view_head_rest!($pt_file),
         )
     };
+    ($pt_file:literal, $statement:literal, $same_name:expr, $ancestors:expr) => {
+        concat!(
+            candidates_view_head_start!($statement, $same_name),
+            r#"EXISTS (SELECT 1 FROM ts_alias_candidates tac
+                                     WHERE tac.relation_id = r.id AND tac.symbol_id = s.id))"#,
+            candidates_view_head_rest!($pt_file, $ancestors),
+        )
+    };
+}
+
+/// The names of a relation's qualifier's ancestors that may hold the
+/// candidate's parent: the qualifier's inheritance chain (at most 8 deep),
+/// minus the ones an own member of a nearer ancestor shadows. It depends only
+/// on the qualifier, the language and the relation's name, not on the
+/// candidate, but SQLite re-evaluates it for every candidate.
+macro_rules! ancestor_names {
+    () => {
+        r#"WITH RECURSIVE ancestors(name, depth) AS (
+                               SELECT r.qualifier, 0
+                               UNION
+                               SELECT ir.to_name, a.depth + 1
+                               FROM ancestors a
+                               JOIN symbols t ON t.name = a.name
+                               JOIN files tf ON tf.id = t.file_id
+                                            AND tf.language = sf.language
+                               JOIN relations ir ON ir.from_symbol_id = t.id
+                                                AND ir.kind IN ('extends', 'implements')
+                               WHERE a.depth < 8
+                           )
+                           SELECT a.name FROM ancestors a
+                           WHERE a.depth > 0
+                             AND NOT EXISTS (SELECT 1 FROM ancestors b
+                                             JOIN symbols own ON own.parent = b.name
+                                                             AND own.name = r.to_name
+                                             JOIN files ownf ON ownf.id = own.file_id
+                                                            AND ownf.language = sf.language
+                                             WHERE b.depth < a.depth)"#
+    };
+}
+
+/// The symbols a relation names directly: every one with its name.
+macro_rules! same_name_symbols {
+    () => {
+        "SELECT id FROM symbols WHERE name = r.to_name"
+    };
+}
+
+/// [`same_name_symbols`] cut to the ones that can pass the qualifier test, read
+/// from `temp.cs` (the scope's names, indexed by name and parent). Every
+/// symbol it leaves out fails that test later in the view, so the candidates
+/// stay the same; the view's cost is one test per relation and same-named
+/// symbol, which is tens of millions on a project with a common name.
+macro_rules! qualified_same_name_symbols {
+    () => {
+        "SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
+                    UNION ALL
+                    SELECT id FROM temp.cs WHERE name = r.to_name AND parent = r.qualifier
+                    UNION ALL
+                    SELECT id FROM temp.cs WHERE name = r.to_name
+                      AND parent >= r.qualifier || '<' AND parent < r.qualifier || '='
+                    UNION ALL
+                    SELECT id FROM temp.cs WHERE name = r.to_name
+                      AND parent IN (SELECT qa.name FROM temp.qa qa
+                                     WHERE qa.q = r.qualifier AND qa.n = r.to_name
+                                       AND qa.lang = COALESCE(r.target_language, cf.language))"
+    };
+}
+
+/// [`ancestor_names`] read from `temp.qa`, which the refresh fills once per
+/// distinct (qualifier, language, name) instead of once per candidate.
+macro_rules! stored_ancestor_names {
+    () => {
+        "SELECT qa.name FROM temp.qa qa
+                           WHERE qa.q = r.qualifier AND qa.lang = sf.language AND qa.n = r.to_name"
+    };
 }
 
 /// [`candidates_view_33_head`] up to its alias membership check.
 macro_rules! candidates_view_head_start {
     () => {
-        r#"CREATE VIEW relation_candidates AS
+        candidates_view_head_start!("CREATE VIEW relation_candidates AS", same_name_symbols!())
+    };
+    ($statement:literal, $same_name:expr) => {
+        concat!(
+            $statement,
+            r#"
                 SELECT r.id AS relation_id, s.id AS symbol_id
                 FROM relations r
                 JOIN symbols caller ON caller.id = r.from_symbol_id
                 JOIN files cf ON cf.id = caller.file_id
                 JOIN symbols s ON s.id IN (
-                    SELECT id FROM symbols WHERE name = r.to_name
+                    "#,
+            $same_name,
+            r#"
                     UNION ALL
                     SELECT symbol_id FROM symbol_aliases
                     WHERE alias = r.to_name
@@ -65,6 +147,7 @@ macro_rules! candidates_view_head_start {
                 WHERE r.targets_parsed = 1
                   AND (((substr(r.module, 1, 2) = '@/' OR substr(r.module, 1, 1) = '#')
                         AND "#
+        )
     };
 }
 
@@ -76,6 +159,9 @@ macro_rules! candidates_view_head_rest {
         candidates_view_head_rest!("pt.file_id")
     };
     ($pt_file:literal) => {
+        candidates_view_head_rest!($pt_file, ancestor_names!())
+    };
+    ($pt_file:literal, $ancestors:expr) => {
         concat!(
         r#"
                   OR (r.to_name IN (SELECT s.name
@@ -96,26 +182,9 @@ macro_rules! candidates_view_head_rest {
                                              AND own.parent = r.qualifier
                                              AND ownf.language = sf.language)
                            AND s.parent IN (
-                           WITH RECURSIVE ancestors(name, depth) AS (
-                               SELECT r.qualifier, 0
-                               UNION
-                               SELECT ir.to_name, a.depth + 1
-                               FROM ancestors a
-                               JOIN symbols t ON t.name = a.name
-                               JOIN files tf ON tf.id = t.file_id
-                                            AND tf.language = sf.language
-                               JOIN relations ir ON ir.from_symbol_id = t.id
-                                                AND ir.kind IN ('extends', 'implements')
-                               WHERE a.depth < 8
-                           )
-                           SELECT a.name FROM ancestors a
-                           WHERE a.depth > 0
-                             AND NOT EXISTS (SELECT 1 FROM ancestors b
-                                             JOIN symbols own ON own.parent = b.name
-                                                             AND own.name = r.to_name
-                                             JOIN files ownf ON ownf.id = own.file_id
-                                                            AND ownf.language = sf.language
-                                             WHERE b.depth < a.depth))))
+                           "#,
+        $ancestors,
+        r#")))
                   AND (r.target_path IS NULL
                        OR (r.include_spec IS NOT NULL
                            AND NOT EXISTS (SELECT 1 FROM files beside WHERE beside.relative_path = r.target_path)
@@ -3009,8 +3078,58 @@ pub fn migrations() -> Migrations<'static> {
         // unchanged broken file is then not parsed again on every reindex.
         // Old issues get a NULL hash and are parsed once more.
         M::up("ALTER TABLE index_issues ADD COLUMN content_hash TEXT;"),
+        // 42: `relation_candidates` becomes a stored table (ADR-056). The
+        // view moves to `relation_candidates_view` and stays as the oracle
+        // the table must equal. The table is filled by the next reindex
+        // (`ready` is absent from the state table until then), which keeps
+        // it in step with every later one.
+        M::up(concat!(
+            "DROP VIEW relation_candidates;\n",
+            candidates_view_38_head!(
+                "pt.file_id",
+                "CREATE VIEW relation_candidates_view AS",
+                same_name_symbols!(),
+                ancestor_names!()
+            ),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";\n",
+            r#"
+            CREATE TABLE relation_candidates (
+                relation_id INTEGER NOT NULL REFERENCES relations(id) ON DELETE CASCADE,
+                symbol_id   INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+                PRIMARY KEY (relation_id, symbol_id)
+            ) WITHOUT ROWID;
+            CREATE INDEX idx_relation_candidates_symbol ON relation_candidates(symbol_id);
+            CREATE TABLE relation_candidates_state (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            "#
+        )),
     ])
 }
+
+/// The statement that stores the candidates of the relations in
+/// `temp.cand_scope`: the `relation_candidates_view` of migration 42 with the
+/// two lookups it repeats per candidate read from temporary tables the
+/// refresh fills once ([`crate::candidates`]). `INSERT` is the only change to
+/// the view's rules; the oracle test compares the two.
+pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
+    candidates_view_38_head!(
+        "pt.file_id",
+        "INSERT OR IGNORE INTO relation_candidates (relation_id, symbol_id)",
+        qualified_same_name_symbols!(),
+        stored_ancestor_names!()
+    ),
+    fixture_role_predicate!(),
+    local_scope_predicate!(),
+    candidates_view_33_tail!(),
+    shadowed_module_predicate!(),
+    "\n AND r.id IN (SELECT id FROM temp.cand_scope)"
+);
 
 #[cfg(test)]
 mod module_shadow_tests;
@@ -3203,7 +3322,9 @@ mod tests {
         conn.execute_batch(seed)?;
         migrations().to_latest(&mut conn)?;
         let candidates: i64 =
-            conn.query_row("SELECT COUNT(*) FROM relation_candidates", [], |r| r.get(0))?;
+            conn.query_row("SELECT COUNT(*) FROM relation_candidates_view", [], |r| {
+                r.get(0)
+            })?;
         assert_eq!(candidates, expected_candidates);
         let hash: String = conn.query_row("SELECT content_hash FROM files", [], |r| r.get(0))?;
         assert_eq!(hash, "");

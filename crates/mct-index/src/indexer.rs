@@ -204,6 +204,7 @@ fn reindex_inner(
     let mut report = ReindexReport::default();
     let root = index.root.clone();
     symbol_changes::begin(&index.conn)?;
+    let candidates_run = crate::candidates::begin(&index.conn)?;
     let changes_before = index.conn.total_changes();
 
     let mut seen_paths = Vec::new();
@@ -273,6 +274,7 @@ fn reindex_inner(
     report.files_removed = remove_missing_files(index, &seen_paths, &unreadable)?;
     remove_missing_manifests(index, &seen_manifest_paths, &unreadable)?;
     crate::join_resolution::resolve(&index.conn)?;
+    crate::candidates::finish(&index.conn, candidates_run)?;
     // A change of rules publishes even when it moved no row: responses that
     // read the filesystem through the rules (the file tree) are cached by
     // generation too.
@@ -1111,6 +1113,7 @@ fn reindex_paths_inner(
     }
 
     symbol_changes::begin(&index.conn)?;
+    let candidates_run = crate::candidates::begin(&index.conn)?;
     let changes_before = index.conn.total_changes();
 
     for absolute in unique {
@@ -1210,6 +1213,7 @@ fn reindex_paths_inner(
         report.files_removed += remove_renamed_away(index, &created)?;
     }
     crate::join_resolution::resolve(&index.conn)?;
+    crate::candidates::finish(&index.conn, candidates_run)?;
     report.published = publish_if_changed(index, changes_before, false, false)?;
     symbol_changes::finish(&index.conn, &mut report)?;
     Ok(report)

@@ -899,6 +899,9 @@ fn an_index_from_before_the_catalog_fills_it_on_a_normal_reindex() {
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "DROP TABLE path_catalog;
+         DROP VIEW relation_candidates_view;
+         DROP TABLE relation_candidates_state; DROP TABLE relation_candidates;
+         CREATE VIEW relation_candidates AS SELECT NULL AS relation_id, NULL AS symbol_id;
          DROP INDEX idx_symbols_name_file; CREATE INDEX idx_symbols_name ON symbols(name);
          ALTER TABLE index_issues DROP COLUMN content_hash;",
     )

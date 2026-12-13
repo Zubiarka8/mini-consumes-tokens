@@ -338,6 +338,7 @@ mod tests {
                 .unwrap();
             }
         }
+        index.refresh_relation_candidates().unwrap();
         index
     }
 
@@ -421,6 +422,7 @@ mod tests {
             )
             .unwrap();
         }
+        index.refresh_relation_candidates().unwrap();
         let want = reference_edges(&index);
         assert!(want.contains(&("x/importer.x".into(), "x/target.x".into())));
         assert!(want.len() > 6, "{want:?}");
@@ -494,6 +496,7 @@ mod tests {
         )
         .unwrap();
 
+        index.refresh_relation_candidates().unwrap();
         let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
         assert_eq!(
             edges,
@@ -554,6 +557,7 @@ mod tests {
         )
         .unwrap();
 
+        index.refresh_relation_candidates().unwrap();
         let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
         assert_eq!(
             edges,
@@ -612,6 +616,7 @@ mod tests {
         )
         .unwrap();
 
+        index.refresh_relation_candidates().unwrap();
         let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
         assert_eq!(
             edges,

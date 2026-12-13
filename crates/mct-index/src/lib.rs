@@ -4,6 +4,7 @@
 //! language's grammar.
 
 mod assets;
+mod candidates;
 pub mod catalog;
 pub mod clean;
 mod context_budget;
@@ -1040,6 +1041,22 @@ impl Index {
         scope: QueryScope<'_>,
     ) -> Result<Vec<RelationHit>> {
         queries::find_dependencies_scoped(&self.conn, symbol, self.resolve_scope(scope))
+    }
+
+    /// The `(relation, symbol, side)` rows where the stored candidates differ
+    /// from `relation_candidates_view`, the oracle they must equal (empty when
+    /// they do). `side` is `"missing"` or `"extra"`. Evaluates the view: slow
+    /// on a large index, for tests and diagnosis.
+    #[doc(hidden)]
+    pub fn relation_candidate_differences(&self) -> Result<Vec<(i64, i64, &'static str)>> {
+        candidates::differences_from_view(&self.conn)
+    }
+
+    /// Recomputes every relation's stored candidates, for a test that wrote
+    /// rows by hand instead of through a reindex.
+    #[doc(hidden)]
+    pub fn refresh_relation_candidates(&self) -> Result<()> {
+        candidates::refresh_all(&self.conn)
     }
 
     /// The candidate definitions of one relation ([`RelationHit::relation_id`]):

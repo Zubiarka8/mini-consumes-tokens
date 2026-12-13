@@ -1785,6 +1785,7 @@ mod referenced_symbols_tests {
             )
             .unwrap();
         }
+        index.refresh_relation_candidates().unwrap();
         (dir, index)
     }
 
