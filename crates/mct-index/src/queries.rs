@@ -1017,6 +1017,33 @@ fn relation_selection(
     (sql, bound)
 }
 
+/// The start filter keeps a relation unless its candidates are all outside
+/// `start`. When `start` is every definition of `name`, a candidate found by
+/// name is always inside it, so the filter can only drop a relation reached
+/// through an alias of another name (a symbol alias or a TypeScript path
+/// alias). With none of those it keeps every row, and the candidate view need
+/// not be evaluated to learn that.
+fn start_keeps_every_relation(conn: &Connection, name: &str, start: &[i64]) -> Result<bool> {
+    let ids = serde_json::to_string(start).unwrap_or_default();
+    let (named, inside): (i64, i64) = conn.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(id IN (SELECT CAST(value AS INTEGER) FROM json_each(?2))), 0)
+         FROM symbols WHERE name = ?1",
+        rusqlite::params![name, ids],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if usize::try_from(named).ok() != Some(start.len()) || inside != named {
+        return Ok(false);
+    }
+    let aliased: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM symbol_aliases WHERE alias = ?1)
+             OR EXISTS (SELECT 1 FROM relations WHERE to_name = ?1
+                        AND (substr(module, 1, 2) = '@/' OR substr(module, 1, 1) = '#'))",
+        [name],
+        |row| row.get(0),
+    )?;
+    Ok(!aliased)
+}
+
 pub(crate) fn direct_relation_page(
     conn: &Connection,
     direction: RelationDirection,
@@ -1029,6 +1056,16 @@ pub(crate) fn direct_relation_page(
     // The filter evaluates the candidate view for every relation of the name,
     // which is what a page costs. The ids of all matches come from one pass,
     // so the total and the page share it; only the page's rows are read in full.
+    let start = match start {
+        // Only where the relation's own name is the one asked about.
+        Some(ids)
+            if !matches!(direction, RelationDirection::Calls)
+                && start_keeps_every_relation(conn, name, ids)? =>
+        {
+            None
+        }
+        other => other,
+    };
     let (mut sql, bound) = relation_selection(
         "SELECT r.id",
         direction.predicate(),
@@ -1829,7 +1866,15 @@ mod relation_page_tests {
             RelationDirection::Calls,
         ] {
             for name in ["new", "same", "only", "uniq", "aliased", "twin", "missing"] {
-                for start in starts {
+                let named: Vec<i64> = conn
+                    .prepare("SELECT id FROM symbols WHERE name = ?1 ORDER BY id")
+                    .unwrap()
+                    .query_map([name], |row| row.get(0))
+                    .unwrap()
+                    .collect::<rusqlite::Result<_>>()
+                    .unwrap();
+                let every = Some(named.as_slice());
+                for start in starts.into_iter().chain([every]) {
                     for window in [(50, 0), (1, 0), (2, 1), (3, 10)] {
                         let (total, hits) = reference(conn, direction, name, start, window);
                         let page = direct_relation_page(
