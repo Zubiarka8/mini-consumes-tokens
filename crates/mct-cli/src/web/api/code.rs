@@ -186,14 +186,17 @@ pub(super) fn slice_lines(content: &str, start: usize, end: usize) -> (Vec<Strin
     let end = end
         .max(start)
         .min(start.saturating_add(MAX_SOURCE_LINES - 1));
-    let total = content.lines().count();
-    let lines = content
-        .lines()
-        .skip(start - 1)
-        .take(end - start + 1)
+    let window = end - start + 1;
+    let mut remaining = content.lines().skip(start - 1);
+    let lines = remaining
+        .by_ref()
+        .take(window)
         .map(str::to_string)
         .collect();
-    (lines, end < total && end - start + 1 == MAX_SOURCE_LINES)
+    (
+        lines,
+        window == MAX_SOURCE_LINES && remaining.next().is_some(),
+    )
 }
 
 /// Reads `start..=end` (1-based) of an indexed file.

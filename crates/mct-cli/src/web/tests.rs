@@ -332,6 +332,31 @@ fn source_previews_only_read_indexed_files_inside_the_project() {
 }
 
 #[test]
+fn source_preview_is_truncated_only_when_a_full_window_has_more_lines() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("src")).unwrap();
+    let content: String = (1..=401).map(|line| format!("// line {line}\n")).collect();
+    fs::write(root.path().join("src/a.rs"), content).unwrap();
+    index(root.path());
+    let server = Server::start(root.path(), true);
+
+    for (start, end, len, truncated) in [
+        (1, 399, 399, false),
+        (1, 500, 400, true),
+        (2, 500, 400, false),
+    ] {
+        let response = server.json(&format!(
+            "api/source?path=src%2Fa.rs&start={start}&end={end}"
+        ));
+        let lines = response["lines"].as_array().unwrap();
+        assert_eq!(lines.len(), len);
+        assert_eq!(lines[0], format!("// line {start}"));
+        assert_eq!(lines[len - 1], format!("// line {}", start + len - 1));
+        assert_eq!(response["truncated"], truncated);
+    }
+}
+
+#[test]
 fn source_previews_refuse_a_file_changed_since_it_was_indexed() {
     let root = project();
     let server = Server::start(root.path(), true);
