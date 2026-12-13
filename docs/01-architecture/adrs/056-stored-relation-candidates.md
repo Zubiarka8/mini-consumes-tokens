@@ -26,8 +26,8 @@ Make the same rules cheaper to evaluate: hoist the inheritance chain, narrow the
 - Con: a view is evaluated per read. Even with the two costs above removed, every read of a common name still evaluates its relations (each `find_calls` of `new` would be 9,783 evaluations). SQLite cannot cache a correlated lookup across rows, so the hoisting needs temporary tables, which a view cannot create. Rewriting the rules by hand also risks changing which relations resolve.
 
 ### B. Store the candidates, keep them in step with reindex (chosen)
-A table `relation_candidates(relation_id, symbol_id)` holds exactly what the view returns. The view stays, renamed `relation_candidates_view`, as the specification the table must equal and as the oracle in tests. Callers keep reading `relation_candidates` unchanged.
-- Pro: reads become index lookups, a relation's candidates are one primary-key range, and "which relations may name this symbol" is the second index.
+The candidates are stored, as sets (see Decision). `relation_candidates(relation_id, symbol_id)` stays readable under its name, as a view over the stored sets, and returns exactly what the rules view returns. The rules view stays, renamed `relation_candidates_view`, as the specification the stored data must equal and as the oracle in tests. Callers keep reading `relation_candidates` unchanged.
+- Pro: reads become index lookups, a relation's candidates are one set, and "which relations may name this symbol" is the second index.
 - Con: extra state to keep consistent, disk, and extra work in a reindex. The design below bounds both.
 
 ### C. Store a resolved target per relation (`to_symbol_id`)
@@ -36,7 +36,14 @@ Rejected earlier (migration 7 dropped `to_symbol_id`): a backfilled-by-name targ
 ## Decision
 Option B.
 
-- **Migration 42** drops the view `relation_candidates`, recreates its text as `relation_candidates_view`, and creates `relation_candidates` (`WITHOUT ROWID`, primary key `(relation_id, symbol_id)`, `ON DELETE CASCADE` on both foreign keys), the index `idx_relation_candidates_symbol(symbol_id)` and `relation_candidates_state(key, value)`. The table starts empty; the first reindex fills it (`ready` is absent from the state table until then), so the migration itself is instant and needs no reparse. Until that reindex a migrated index reports every relation unresolved, as after migrations 35 and 37.
+- **Migration 42** drops the view `relation_candidates`, recreates its text as `relation_candidates_view`, and creates:
+  - `candidate_sets(id, hash UNIQUE)`: one row per distinct list of candidate symbols; `hash` is 16 bytes of SHA-256 over the sorted symbol ids.
+  - `candidate_set_members(set_id, symbol_id)` (`WITHOUT ROWID`, primary key `(set_id, symbol_id)`, index on `symbol_id`, `ON DELETE CASCADE` on both foreign keys).
+  - `relation_candidate_sets(relation_id PRIMARY KEY, set_id)` with an index on `set_id` and `ON DELETE CASCADE` on both foreign keys. A relation without candidates has no row.
+  - the view `relation_candidates` = `relation_candidate_sets JOIN candidate_set_members`, with the columns `relation_id` and `symbol_id` of the old view.
+  - `relation_candidates_state(key, value)`.
+
+  The tables start empty; the first reindex fills them (`ready` is absent from the state table until then), so the migration itself is instant and needs no reparse. Until that reindex a migrated index reports every relation unresolved, as after migrations 35 and 37. An earlier revision of this branch stored one `(relation, symbol)` row per candidate (6.29 M rows on `mid`); nothing was released, so migration 42 was amended instead of adding 43.
 - The view's SQL is written once, in `schema.rs`, as macro pieces. Migration 42's oracle view and the statement that fills the table are built from the same pieces. The fill statement differs in two places, both a different way to find the same rows (below), not different rules.
 - **Migration 41** (`index_issues.content_hash`, a syntax-error file is not parsed again while its content is unchanged) is unreleased and is part of this branch. 42 follows it; nothing in 42 depends on it, and they ship together.
 
@@ -60,29 +67,33 @@ Option B.
    | any row of `cargo_packages`, `cargo_renames`, `package_manifests`, `package_imports`, `include_dirs`, `web_roots`, `ts_configs`, `ts_paths`, `vite_aliases` | everything: their digest is stored in the state table and a different one rebuilds |
 
    The rules of the view that look at other symbols of the same file (shadowed module, local scope, parent type) need no entry of their own: a changed file replaces all of its symbols, so all of its names are in the run.
-4. The recomputed relations' old rows are deleted and the view's rows inserted. The rest of the table is untouched.
+4. The recomputed relations' mappings are deleted and recomputed (below). The rest of the data is untouched.
+
+Storing sets:
+- The fill evaluates the view's rules once per *group* of relations it cannot tell apart: same caller file and same values of every relation column the view reads; the relation's line counts only when the caller's file declares a variable (or an alias of one) with the relation's name, because only the local-scope rule reads it. Those columns are the whole input of the view besides other tables, so the relations of a group have the same candidates. A name defined hundreds of times is written in thousands of places, many of them alike (215,210 relations, 87,057 groups on this repository before the line rule).
+- A group's candidates are hashed. A hash that has no set gets a new set and its members; every relation of the group is mapped to the set.
+- Sets are never edited. A symbol deleted by the run removes its member rows by cascade; a temporary trigger records the sets that lost a member and they are deleted (and with them their mappings, which are recomputed because the same names reach the same relations). Without this, a set could be matched by hash after a deleted symbol's id was reused in the same run. A temporary trigger on the mappings records the sets a relation stopped using, and those with no relation left are deleted.
 
 The two differences of the fill statement from the view: the relation's same-named symbols are read from a temporary table indexed by `(name, parent)` and cut to the ones that can pass the qualifier test (the same symbols the view's first predicate lets through), and the qualifier's inheritance chain is read from a temporary table computed once per `(qualifier, language, name)` instead of per candidate. `relation_candidate_differences()` evaluates the real view and diffs it with the table; the tests below use it.
 
 ### Verification
 - `crates/mct-index/tests/relation_candidates_table.rs`: seeded random histories over a toy parser (three languages, files with symbols, parents, `extends`, qualified, path-pinned, module, include and web-app calls, `mod` symbols, Cargo manifests). Each step adds, edits, deletes or renames a file or edits a manifest, reindexes by full walk or by paths, and requires the table to equal the view. A targeted test covers an inheritance change that touches none of the relation's names. The default runs 40 histories of 25 steps; `MCT_CANDIDATE_SEEDS=150` runs more.
-- Unit tests in `candidates.rs` for the rules the toy parser cannot reach (include directories, Svelte config, ts alias imports).
+- The oracle also fails on a stored set no relation uses, an empty set, and two sets with the same members, after every step.
+- Unit tests in `candidates.rs` for the rules the toy parser cannot reach (include directories, Svelte config, ts alias imports), for relations that differ only by line, and for a deleted symbol's id coming back in the same run (removing the stale-set deletion makes it fail).
 
 ## Cost
-Measured against HEAD `c70c4310` and v0.4.0 `0cc39930`; the full tables are in the report that goes with this change. Summary (medians of 5, interleaved):
+Medians of 5, interleaved A/B, release builds, `--no-obsidian`, on a shared machine; vault files are byte-identical in all four binaries. The full tables and the equality evidence are in the report that goes with this change (`mct-0.4.1-candidate-sets-before-after.md`). "View" is `c70c4310` (no stored data), "one row per candidate" is `3a57836b`, "sets" is this design.
 
-| | v0.4.0 | HEAD | stored table |
-|---|---|---|---|
-| `init --no-obsidian`, mid (130 crates) | n/a | 7.3 s | 37.2 s |
-| `init` with vault, mid | n/a | 48.4 s | 38.0 s |
-| `init`, small / repo | 0.84 / 7.1 s | 0.70 / 5.9 s | 1.73 / 26.5 s |
-| 1-file reindex, mid | 101 s | 43.9 s | 0.74 s |
-| 1-file reindex, small / repo | 0.08 / 1.7 s | 0.08 / 1.1 s | 0.28 / 1.4 s |
-| reindex of a file defining very common names, mid | 102 s | 43.8 s | 15.2 s |
-| database size, mid / small / repo | 77 / 9.8 / 53 MB | same as v0.4.0 | 236 / 12.9 / 67 MB |
-| `find_path`, `find_tests`, `build_context_pack` on common names, mid | over 60 s | over 60 s | 2.1 s / 0.10 s / 0.53 s |
+| | v0.4.0 | view | one row per candidate | sets |
+|---|---|---|---|---|
+| `init`, mid (130 crates) | 8.9 s | 8.9 s | 40.8 s | 24.5 s |
+| `init`, repo / small | 6.5 / 0.41 s | 5.1 / 0.38 s | 25.3 / 0.82 s | 11.3 / 0.60 s |
+| database size, mid / repo / small | 74.9 / 52.7 / 5.3 MB | same | 225.7 / 66.7 / 7.2 MB | 84.5 / 57.9 / 5.9 MB |
+| 1-file reindex, mid / repo / small | 0.27 / 0.23 / 0.05 s | 0.30 / 0.24 / 0.04 s | 0.39 / 0.91 / 0.14 s | 0.47 / 0.64 / 0.09 s |
+| reindex of a file defining common names, mid / repo / small | 0.27 / 0.25 / 0.09 s | 0.30 / 0.24 / 0.09 s | 13.1 / 4.5 / 0.24 s | 6.2 / 1.9 / 0.19 s |
+| `find_path`, `find_tests`, `build_context_pack` on common names, mid | over 60 s | over 60 s / 3.0 s / over 60 s | 1.5 / 0.08 / 0.21 s | 1.8 / 0.10 / 0.27 s |
 
-The price is `init` without the vault (about 5x slower on mid) and database size (about 3x on mid). HEAD hides part of the init gap because its vault export evaluates the view (39 s on mid); the stored table makes that export 0.7 s. A reindex that touches a file defining many common names recomputes every relation named like those symbols, which is where the remaining reindex time goes.
+Factoring brought the database to 1.1x (mid) the size without stored data, down from 3.0x, and `init` to 2.8x on mid (4.6x before) and 2.2x on repo (5.0x before). It does not bring `init` or a common-name reindex back to the view's: evaluating the rules once per group of alike relations is still tens of millions of tests on `mid`, and a reindex of a file that defines a common name changes the ids of its symbols, so every relation to that name is recomputed. Queries stay where the one-row-per-candidate version had them (within about 25% on the slowest, `impact_analysis` and `find_path` on mid).
 
 ## Rollback
 The index is a cache that a reindex rebuilds. To go back to a binary without migration 42, delete `.mct-index/` (or run `mct-cli clean` for the index) and `init` again with the old binary. The migration is forward only, like the ones before it; there is no in-place downgrade. The view `relation_candidates_view` is the previous behaviour, so a code revert that reads the view instead of the table needs no data change beyond renaming the view back.
@@ -95,4 +106,5 @@ The index is a cache that a reindex rebuilds. To go back to a binary without mig
 
 ## Not done
 - Parallel filling of the table: SQLite has one writer.
+- Reindex that keeps unchanged symbols' ids and nets out unchanged candidates: the same-file rules (nesting, shadowing, local scope) make "unchanged" depend on the whole file, so it is not a small change. A file defining common names still recomputes every relation to them (6.2 s on mid).
 - Dropping the view once the oracle test is no longer wanted.
