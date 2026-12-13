@@ -32,6 +32,7 @@
 //! modules, local scopes, parent types) are covered because a changed file
 //! replaces all its symbols, so every one of its names is in the run.
 
+use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::schema::STORE_CANDIDATES_SQL;
@@ -76,6 +77,23 @@ const TRACKING: &str = "
     DROP TABLE IF EXISTS temp.cand_paths;
     DROP TABLE IF EXISTS temp.cand_files;
     DROP TABLE IF EXISTS temp.cand_flags;
+    DROP TABLE IF EXISTS temp.cand_stale;
+    DROP TABLE IF EXISTS temp.cand_orphans;
+    DROP TRIGGER IF EXISTS temp.cand_member_removed;
+    DROP TRIGGER IF EXISTS temp.cand_mapping_removed;
+    CREATE TEMP TABLE cand_stale (set_id INTEGER);
+    CREATE TEMP TABLE cand_orphans (set_id INTEGER);
+    -- A set that lost a member (its symbol was deleted) no longer matches its
+    -- hash; the relations that used it are recomputed, so it is dropped.
+    CREATE TEMP TRIGGER cand_member_removed AFTER DELETE ON main.candidate_set_members
+    BEGIN
+        INSERT INTO cand_stale VALUES (OLD.set_id);
+    END;
+    -- A set a relation stops using may be unused afterwards.
+    CREATE TEMP TRIGGER cand_mapping_removed AFTER DELETE ON main.relation_candidate_sets
+    BEGIN
+        INSERT INTO cand_orphans VALUES (OLD.set_id);
+    END;
     CREATE TEMP TABLE cand_names (name TEXT);
     CREATE TEMP TABLE cand_new_rel (id INTEGER);
     CREATE TEMP TABLE cand_inh (from_name TEXT, to_name TEXT);
@@ -151,6 +169,10 @@ const UNTRACK: &str = "
     DROP TABLE IF EXISTS temp.cand_flags;
     DROP TABLE IF EXISTS temp.cand_scope;
     DROP TABLE IF EXISTS temp.cand_desc;
+    DROP TRIGGER IF EXISTS temp.cand_member_removed;
+    DROP TRIGGER IF EXISTS temp.cand_mapping_removed;
+    DROP TABLE IF EXISTS temp.cand_stale;
+    DROP TABLE IF EXISTS temp.cand_orphans;
 ";
 
 /// Starts tracking the run's changes, unless the table has to be filled first.
@@ -174,6 +196,8 @@ pub(crate) fn finish(conn: &Connection, run: Run) -> Result<()> {
         set_state(conn, "ready", "1")?;
     } else if reached(conn)? {
         store(conn, false)?;
+    } else {
+        drop_unused_sets(conn)?;
     }
     conn.execute_batch(UNTRACK)?;
     Ok(())
@@ -337,14 +361,13 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
             "DROP TABLE IF EXISTS temp.cand_scope;
              CREATE TEMP TABLE cand_scope (id INTEGER PRIMARY KEY);
              INSERT INTO cand_scope SELECT id FROM main.relations;
-             DELETE FROM main.relation_candidates;
-             -- Rebuilt in key order after the fill: inserting millions of rows
-             -- into it one by one is most of the fill's time.
-             DROP INDEX IF EXISTS main.idx_relation_candidates_symbol;",
+             DELETE FROM main.relation_candidate_sets;
+             DELETE FROM main.candidate_sets;",
         )?;
     } else {
         conn.execute_batch(
-            "DELETE FROM main.relation_candidates
+            "DELETE FROM main.candidate_sets WHERE id IN (SELECT set_id FROM temp.cand_stale);
+             DELETE FROM main.relation_candidate_sets
              WHERE relation_id IN (SELECT id FROM temp.cand_scope);",
         )?;
     }
@@ -401,18 +424,111 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
                  SELECT 1 FROM cand_anc b
                  JOIN cand_own o ON o.name = c.n AND o.parent = b.name AND o.lang = c.lang
                  WHERE b.q = c.q AND b.lang = c.lang AND b.depth < a.depth);
-         CREATE INDEX temp.qa_key ON qa(q, n, lang);",
+         CREATE INDEX temp.qa_key ON qa(q, n, lang);
+         DROP TABLE IF EXISTS temp.cand_rc;
+         DROP TABLE IF EXISTS temp.cand_keys;
+         DROP TABLE IF EXISTS temp.cand_rep;
+         DROP TABLE IF EXISTS temp.cand_vars;
+         -- The view reads a relation's own columns and its caller's file, and
+         -- its line only to place it inside a function of that file, which
+         -- matters only when the file declares a variable of that name. So
+         -- relations that agree on all of those have the same candidates:
+         -- evaluate one per group. A name defined hundreds of times is
+         -- written in thousands of places, many of them alike.
+         CREATE TEMP TABLE cand_vars AS
+             SELECT file_id, name FROM main.symbols WHERE kind = 'variable'
+             UNION SELECT s.file_id, a.alias FROM main.symbol_aliases a
+                   JOIN main.symbols s ON s.id = a.symbol_id WHERE s.kind = 'variable';
+         CREATE INDEX temp.cand_vars_key ON cand_vars(file_id, name);
+         CREATE TEMP TABLE cand_rep AS
+             SELECT r.id AS id,
+                    MIN(r.id) OVER (PARTITION BY c.file_id, r.kind, r.to_name, r.qualifier,
+                        r.target_path, r.target_language, r.external, r.targets_parsed,
+                        r.module, r.member, r.target_kind, r.target_module, r.not_field,
+                        r.top_level, r.web_app, r.include_spec, r.package,
+                        CASE WHEN EXISTS (SELECT 1 FROM temp.cand_vars v
+                                          WHERE v.file_id = c.file_id AND v.name = r.to_name)
+                             THEN r.line ELSE 0 END) AS rep
+             FROM main.relations r JOIN main.symbols c ON c.id = r.from_symbol_id
+             WHERE r.id IN (SELECT id FROM temp.cand_scope);
+         CREATE INDEX temp.cand_rep_rep ON cand_rep(rep);
+         CREATE TEMP TABLE cand_rc (
+             relation_id INTEGER NOT NULL, symbol_id INTEGER NOT NULL,
+             PRIMARY KEY (relation_id, symbol_id)) WITHOUT ROWID;",
     )?;
     conn.execute_batch(STORE_CANDIDATES_SQL)?;
-    if all {
-        conn.execute_batch(
-            "CREATE INDEX main.idx_relation_candidates_symbol ON relation_candidates(symbol_id);",
-        )?;
-    }
+    store_sets(conn, all)?;
     conn.execute_batch(
-        "DROP TABLE temp.cs; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
+        "DROP TABLE temp.cand_rc; DROP TABLE temp.cand_keys; DROP TABLE temp.cand_rep; DROP TABLE temp.cand_vars;
+         DROP TABLE temp.cs; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
          DROP TABLE temp.cand_inh_edges; DROP TABLE temp.cand_anc; DROP TABLE temp.cand_own;
          DROP TABLE IF EXISTS temp.cand_desc; DROP TABLE temp.cand_scope;",
+    )?;
+    Ok(())
+}
+
+/// Stores `temp.cand_rc` as sets: one set per distinct list of symbols, and one
+/// `relation_candidate_sets` row per relation in it (`cand_rc` holds the
+/// representatives of `cand_rep`; every relation takes its representative's). A relation with no
+/// candidate has no row.
+fn store_sets(conn: &Connection, all: bool) -> Result<()> {
+    conn.create_scalar_function(
+        "mct_set_hash",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let ids: String = ctx.get(0)?;
+            Ok(hmac_sha256::Hash::hash(ids.as_bytes())[..16].to_vec())
+        },
+    )?;
+    // `cand_rc` is read in key order, so `group_concat` lists the ids sorted.
+    conn.execute_batch(
+        "CREATE TEMP TABLE cand_keys AS
+             SELECT relation_id, mct_set_hash(group_concat(symbol_id)) AS hash
+             FROM (SELECT relation_id, symbol_id FROM temp.cand_rc ORDER BY relation_id, symbol_id)
+             GROUP BY relation_id;
+         CREATE INDEX temp.cand_keys_hash ON cand_keys(hash);",
+    )?;
+    let before: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(id), 0) FROM main.candidate_sets",
+        [],
+        |r| r.get(0),
+    )?;
+    conn.execute_batch(
+        "INSERT OR IGNORE INTO main.candidate_sets (hash) SELECT DISTINCT hash FROM temp.cand_keys;",
+    )?;
+    // Members of the sets just created, read from one relation that has each.
+    conn.execute(
+        "INSERT INTO main.candidate_set_members (set_id, symbol_id)
+         SELECT s.id, rc.symbol_id
+         FROM main.candidate_sets s
+         JOIN (SELECT hash, MIN(relation_id) AS rep FROM temp.cand_keys GROUP BY hash) k
+              ON k.hash = s.hash
+         JOIN temp.cand_rc rc ON rc.relation_id = k.rep
+         WHERE s.id > ?1",
+        [before],
+    )?;
+    conn.execute_batch(
+        "INSERT INTO main.relation_candidate_sets (relation_id, set_id)
+         SELECT m.id, s.id FROM temp.cand_rep m
+         JOIN temp.cand_keys k ON k.relation_id = m.rep
+         JOIN main.candidate_sets s ON s.hash = k.hash;",
+    )?;
+    // A full refresh emptied the tables first, so nothing is left unused.
+    if all {
+        Ok(())
+    } else {
+        drop_unused_sets(conn)
+    }
+}
+
+/// Deletes the sets that relations stopped using during the run.
+fn drop_unused_sets(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "DELETE FROM main.candidate_sets
+         WHERE id IN (SELECT set_id FROM temp.cand_orphans)
+           AND NOT EXISTS (SELECT 1 FROM main.relation_candidate_sets
+                           WHERE set_id = candidate_sets.id);",
     )?;
     Ok(())
 }
@@ -424,7 +540,7 @@ mod tests {
 
     use rusqlite::Connection;
 
-    use super::{begin, differences_from_view, finish, Run};
+    use super::{begin, differences_from_view, finish, refresh_all, Run};
 
     fn database() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -532,5 +648,35 @@ mod tests {
                  VALUES ('pkg/Cargo.toml', 'pkg', 'pkg_name');",
         );
         assert_eq!(candidates(&conn), vec![(1, 2)]);
+    }
+    /// Relations that agree on every column but their line share one
+    /// evaluation, except where the line decides: a local variable is a
+    /// candidate only inside its function.
+    #[test]
+    fn alike_relations_share_candidates_unless_the_line_places_them_in_a_function() {
+        let conn = database();
+        conn.execute_batch(
+            "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at) VALUES
+                 (1, 'a.x', 'alpha', '', 0), (2, 'b.x', 'alpha', '', 0);
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len, end_line)
+                 VALUES (1, 1, 'f', 'function', 1, 1, 1, 5), (2, 1, 'g', 'function', 10, 1, 1, 20),
+                        (4, 2, 'get', 'function', 1, 1, 1, 1);
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len)
+                 VALUES (3, 1, 'v', 'variable', 'f', 2, 1, 1);
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed) VALUES
+                 (1, 1, 'calls', 'v', 2, 1, 1, 1), (2, 2, 'calls', 'v', 15, 1, 1, 1),
+                 (3, 1, 'calls', 'get', 2, 1, 1, 1), (4, 1, 'calls', 'get', 3, 1, 1, 1);",
+        )
+        .unwrap();
+        fill_then_change(&conn, "UPDATE files SET content_hash = 'x' WHERE id = 2;");
+        refresh_all(&conn).unwrap();
+        assert_eq!(differences_from_view(&conn).unwrap(), vec![]);
+        assert_eq!(candidates(&conn), vec![(1, 3), (3, 4), (4, 4)]);
+        // Relations 3 and 4 are alike and share one stored set.
+        let sets: i64 = conn
+            .query_row("SELECT COUNT(*) FROM candidate_sets", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(sets, 2);
     }
 }

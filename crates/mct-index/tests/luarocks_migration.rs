@@ -39,7 +39,9 @@ fn rewind_before_rockspec_items(database: &std::path::Path, latest: i64) {
              DROP TABLE join_points;
              DROP INDEX idx_relations_join; ALTER TABLE relations DROP COLUMN join_kind;
              DROP VIEW relation_candidates_view;
-             DROP TABLE relation_candidates_state; DROP TABLE relation_candidates;
+             DROP TABLE relation_candidates_state; DROP VIEW relation_candidates;
+             DROP TABLE relation_candidate_sets; DROP TABLE candidate_set_members;
+             DROP TABLE candidate_sets;
              ALTER TABLE files DROP COLUMN role;
              DROP INDEX idx_symbols_name_file; CREATE INDEX idx_symbols_name ON symbols(name);
              DROP VIEW ts_alias_candidates;

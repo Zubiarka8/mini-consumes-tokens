@@ -3097,12 +3097,29 @@ pub fn migrations() -> Migrations<'static> {
             shadowed_module_predicate!(),
             ";\n",
             r#"
-            CREATE TABLE relation_candidates (
-                relation_id INTEGER NOT NULL REFERENCES relations(id) ON DELETE CASCADE,
-                symbol_id   INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
-                PRIMARY KEY (relation_id, symbol_id)
+            -- A candidate set is stored once however many relations share it:
+            -- on a large project a few ten thousand distinct sets serve a few
+            -- hundred thousand relations. `hash` identifies a set by its
+            -- sorted symbol ids.
+            CREATE TABLE candidate_sets (
+                id   INTEGER PRIMARY KEY,
+                hash BLOB NOT NULL UNIQUE
+            );
+            CREATE TABLE candidate_set_members (
+                set_id    INTEGER NOT NULL REFERENCES candidate_sets(id) ON DELETE CASCADE,
+                symbol_id INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+                PRIMARY KEY (set_id, symbol_id)
             ) WITHOUT ROWID;
-            CREATE INDEX idx_relation_candidates_symbol ON relation_candidates(symbol_id);
+            CREATE INDEX idx_candidate_set_members_symbol ON candidate_set_members(symbol_id);
+            CREATE TABLE relation_candidate_sets (
+                relation_id INTEGER PRIMARY KEY REFERENCES relations(id) ON DELETE CASCADE,
+                set_id      INTEGER NOT NULL REFERENCES candidate_sets(id) ON DELETE CASCADE
+            );
+            CREATE INDEX idx_relation_candidate_sets_set ON relation_candidate_sets(set_id);
+            CREATE VIEW relation_candidates AS
+                SELECT rs.relation_id AS relation_id, m.symbol_id AS symbol_id
+                FROM relation_candidate_sets rs
+                JOIN candidate_set_members m ON m.set_id = rs.set_id;
             CREATE TABLE relation_candidates_state (
                 key   TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -3112,15 +3129,15 @@ pub fn migrations() -> Migrations<'static> {
     ])
 }
 
-/// The statement that stores the candidates of the relations in
-/// `temp.cand_scope`: the `relation_candidates_view` of migration 42 with the
+/// The statement that stores the candidates of the representative relations
+/// in `temp.cand_rep` (one per group of relations the view cannot tell apart): the `relation_candidates_view` of migration 42 with the
 /// two lookups it repeats per candidate read from temporary tables the
 /// refresh fills once ([`crate::candidates`]). `INSERT` is the only change to
 /// the view's rules; the oracle test compares the two.
 pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
     candidates_view_38_head!(
         "pt.file_id",
-        "INSERT OR IGNORE INTO relation_candidates (relation_id, symbol_id)",
+        "INSERT OR IGNORE INTO temp.cand_rc (relation_id, symbol_id)",
         qualified_same_name_symbols!(),
         stored_ancestor_names!()
     ),
@@ -3128,7 +3145,7 @@ pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
     local_scope_predicate!(),
     candidates_view_33_tail!(),
     shadowed_module_predicate!(),
-    "\n AND r.id IN (SELECT id FROM temp.cand_scope)"
+    "\n AND r.id IN (SELECT rep FROM temp.cand_rep)"
 );
 
 #[cfg(test)]
