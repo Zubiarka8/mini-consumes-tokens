@@ -82,7 +82,7 @@ fn indexing(site: &Site) -> Value {
             return value.clone();
         }
     }
-    let status = site.index.status().ok();
+    let status = site.index.indexing_diagnostics().ok();
     let indexed_at = status.as_ref().and_then(|status| status.last_indexed_at);
     let stale = stale_files(site, indexed_at);
     // The web server is read-only and never runs the indexer, so the only
@@ -157,7 +157,7 @@ fn finding_label(site: &Site, key: &str) -> Value {
 }
 
 pub(super) fn summary(site: &Site) -> Value {
-    let status = site.index.status().ok();
+    let status = site.index.indexing_diagnostics().ok();
     let mut languages: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     for file in &site.navigation.files {
         languages.entry(&file.language).or_default().0 += 1;

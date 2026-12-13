@@ -2877,29 +2877,14 @@ fn touch_last_indexed_at(index: &mut Index, full_reconciliation: bool) -> Result
     Ok(())
 }
 
-pub fn status(index: &Index) -> Result<IndexStatus> {
-    let mut stmt = index.conn.prepare(
-        "SELECT f.language, COUNT(DISTINCT f.id), COUNT(s.id)
-         FROM files f LEFT JOIN symbols s ON s.file_id = f.id
-         GROUP BY f.language ORDER BY f.language",
-    )?;
-    let languages: Vec<LanguageCoverage> = stmt
-        .query_map([], |row| {
-            Ok(LanguageCoverage {
-                language: row.get(0)?,
-                file_count: row.get::<_, i64>(1)? as usize,
-                symbol_count: row.get::<_, i64>(2)? as usize,
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    drop(stmt);
+/// Index details used to report freshness and failures on the dashboard.
+pub struct IndexingDiagnostics {
+    pub last_indexed_at: Option<i64>,
+    pub syntax_errors: Vec<UnsupportedFile>,
+    pub read_failures: Vec<UnsupportedFile>,
+}
 
-    let total_files: i64 = index
-        .conn
-        .query_row("SELECT COUNT(*) FROM files", [], |row| row.get(0))?;
-    let total_symbols: i64 = index
-        .conn
-        .query_row("SELECT COUNT(*) FROM symbols", [], |row| row.get(0))?;
+pub fn indexing_diagnostics(index: &Index) -> Result<IndexingDiagnostics> {
     let last_indexed_at: Option<String> = index
         .conn
         .query_row(
@@ -2908,30 +2893,6 @@ pub fn status(index: &Index) -> Result<IndexStatus> {
             |row| row.get(0),
         )
         .optional()?;
-    let published_generation: Option<String> = index
-        .conn
-        .query_row(
-            "SELECT value FROM index_meta WHERE key = 'published_generation'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let last_full_reconciled_at: Option<String> = index
-        .conn
-        .query_row(
-            "SELECT value FROM index_meta WHERE key = 'last_full_reconciled_at'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-
-    let mut stmt = index.conn.prepare(
-        "SELECT DISTINCT detail FROM index_issues WHERE issue_kind = 'unsupported_language'",
-    )?;
-    let unsupported_languages: Vec<String> = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    drop(stmt);
 
     let mut stmt = index.conn.prepare(
         "SELECT relative_path, detail FROM index_issues WHERE issue_kind = 'syntax_error'",
@@ -2960,7 +2921,63 @@ pub fn status(index: &Index) -> Result<IndexStatus> {
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
+
+    Ok(IndexingDiagnostics {
+        last_indexed_at: last_indexed_at.and_then(|v| v.parse().ok()),
+        syntax_errors,
+        read_failures,
+    })
+}
+
+pub fn status(index: &Index) -> Result<IndexStatus> {
+    let mut stmt = index.conn.prepare(
+        "SELECT f.language, COUNT(DISTINCT f.id), COUNT(s.id)
+         FROM files f LEFT JOIN symbols s ON s.file_id = f.id
+         GROUP BY f.language ORDER BY f.language",
+    )?;
+    let languages: Vec<LanguageCoverage> = stmt
+        .query_map([], |row| {
+            Ok(LanguageCoverage {
+                language: row.get(0)?,
+                file_count: row.get::<_, i64>(1)? as usize,
+                symbol_count: row.get::<_, i64>(2)? as usize,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
     drop(stmt);
+
+    let total_files: i64 = index
+        .conn
+        .query_row("SELECT COUNT(*) FROM files", [], |row| row.get(0))?;
+    let total_symbols: i64 = index
+        .conn
+        .query_row("SELECT COUNT(*) FROM symbols", [], |row| row.get(0))?;
+    let published_generation: Option<String> = index
+        .conn
+        .query_row(
+            "SELECT value FROM index_meta WHERE key = 'published_generation'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let last_full_reconciled_at: Option<String> = index
+        .conn
+        .query_row(
+            "SELECT value FROM index_meta WHERE key = 'last_full_reconciled_at'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+
+    let mut stmt = index.conn.prepare(
+        "SELECT DISTINCT detail FROM index_issues WHERE issue_kind = 'unsupported_language'",
+    )?;
+    let unsupported_languages: Vec<String> = stmt
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    drop(stmt);
+
+    let indexing = indexing_diagnostics(index)?;
 
     let mut stmt = index.conn.prepare(
         "SELECT manifest_path, language, name, version FROM dependencies
@@ -3064,16 +3081,16 @@ pub fn status(index: &Index) -> Result<IndexStatus> {
         case_mismatches,
         total_files: total_files as usize,
         total_symbols: total_symbols as usize,
-        last_indexed_at: last_indexed_at.and_then(|v| v.parse().ok()),
+        last_indexed_at: indexing.last_indexed_at,
         last_verified_at: index.last_verified_at,
         published_generation: crate::parse_published_generation(published_generation)?,
         last_full_reconciled_at: last_full_reconciled_at
             .and_then(|v| v.parse().ok())
             .max(index.last_full_verified_at),
         unsupported_languages,
-        syntax_errors,
+        syntax_errors: indexing.syntax_errors,
         file_roles,
-        read_failures,
+        read_failures: indexing.read_failures,
         dependencies,
     })
 }
