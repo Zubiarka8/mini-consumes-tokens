@@ -469,11 +469,14 @@ fn fingerprint(
     files: &HashMap<String, String>,
     hits: &[SymbolHit],
 ) -> Result<Digest, Rejection> {
-    let mut paths: Vec<&str> = hits.iter().map(|h| h.relative_path.as_str()).collect();
-    paths.sort_unstable();
-    paths.dedup();
+    let mut places: Vec<(&str, u32, u32)> = hits
+        .iter()
+        .map(|h| (h.relative_path.as_str(), h.line, h.column))
+        .collect();
+    places.sort_unstable();
+    places.dedup();
     let rows = index
-        .symbols_in_files(&paths)
+        .symbols_at(&places)
         .map_err(|_| Rejection::RepositoryMismatch)?;
     let current: HashMap<_, &SymbolHit> = rows.iter().map(|r| (identity(r), r)).collect();
     let mut h = Hasher::new();

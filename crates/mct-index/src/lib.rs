@@ -850,6 +850,12 @@ impl Index {
         queries::symbols_in_files(&self.conn, paths)
     }
 
+    /// The symbols declared at each `(relative_path, line, column)` of
+    /// `places`, ordered by path then line, like [`Index::symbols_in_files`].
+    pub fn symbols_at(&self, places: &[(&str, u32, u32)]) -> Result<Vec<SymbolHit>> {
+        queries::symbols_at(&self.conn, places)
+    }
+
     /// Every indexed file's `(relative_path, content_hash)`, sorted by path —
     /// the index's view of the repository state. `mct-mcp-server`'s query
     /// cache fingerprints it to tell whether a cached result was computed

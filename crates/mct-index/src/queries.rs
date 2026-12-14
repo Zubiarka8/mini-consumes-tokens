@@ -405,6 +405,29 @@ pub fn symbols_in_files(conn: &Connection, paths: &[&str]) -> Result<Vec<SymbolH
     Ok(rows)
 }
 
+/// The symbols declared at each `(relative_path, line, column)` of `places`,
+/// in the order [`symbols_in_files`] lists them: the rows a caller checking
+/// known hits needs, without every other symbol of their files.
+pub fn symbols_at(conn: &Connection, places: &[(&str, u32, u32)]) -> Result<Vec<SymbolHit>> {
+    let places = serde_json::to_string(places).unwrap_or_else(|_| "[]".to_string());
+    // Materialized: read in the outer position of the join, `json_each` is
+    // parsed again for every row it is joined to.
+    let mut stmt = conn.prepare_cached(
+        "WITH w(path, line, col) AS MATERIALIZED (
+             SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+             FROM json_each(?1))
+         SELECT s.name, s.kind, f.language, f.relative_path, s.line, s.column, s.parent, s.end_line, s.level, s.id
+         FROM w
+         JOIN files f ON f.relative_path = w.path
+         JOIN symbols s ON s.file_id = f.id AND s.line = w.line AND s.column = w.col
+         ORDER BY f.relative_path, s.line",
+    )?;
+    let rows = stmt
+        .query_map([places], symbol_hit)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
 /// How [`find_symbol_matching`] compares `name` against indexed symbol names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SymbolMatchMode {

@@ -453,6 +453,33 @@ fn list_symbols_on_a_dot_prefixed_directory_returns_its_symbols() {
 }
 
 #[test]
+fn symbols_at_returns_the_rows_of_those_places_in_symbols_in_files_order() {
+    let (_dir, index) = scoped_index();
+    let all = index.list_symbols(".", None, None).unwrap();
+    let paths: Vec<&str> = all.iter().map(|e| e.relative_path.as_str()).collect();
+    let every = index.symbols_in_files(&paths).unwrap();
+    let places: Vec<(&str, u32, u32)> = every
+        .iter()
+        .step_by(2)
+        .map(|h| (h.relative_path.as_str(), h.line, h.column))
+        .collect();
+    let wanted: Vec<_> = every
+        .iter()
+        .filter(|h| places.contains(&(h.relative_path.as_str(), h.line, h.column)))
+        .map(|h| h.id)
+        .collect();
+    let got: Vec<_> = index
+        .symbols_at(&places)
+        .unwrap()
+        .iter()
+        .map(|h| h.id)
+        .collect();
+    assert!(!wanted.is_empty());
+    assert_eq!(got, wanted);
+    assert!(index.symbols_at(&[("nope.fake", 1, 1)]).unwrap().is_empty());
+}
+
+#[test]
 fn list_symbols_page_is_the_counted_prefix_of_the_full_listing() {
     let (_dir, index) = scoped_index();
     for path in [".", ".hidden-pkg", "nope"] {
