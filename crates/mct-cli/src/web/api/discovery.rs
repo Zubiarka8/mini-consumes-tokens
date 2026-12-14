@@ -1,6 +1,6 @@
 //! Keyword search across every indexed surface, and the module/file dependency graph.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::time::Instant;
 
 use mct_index::QueryScope;
@@ -50,8 +50,9 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
     let mut groups = serde_json::Map::new();
 
     if wants("symbols") {
-        let mut seen = BTreeSet::new();
+        let mut seen = HashSet::new();
         let mut items = Vec::new();
+        let mut total = 0;
         let hits = if browsing {
             Vec::new()
         } else {
@@ -90,7 +91,12 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
             if !language_ok(language) || !(kinds.is_empty() || kinds.contains(&kind)) {
                 continue;
             }
-            if !seen.insert((path.to_string(), name.to_string(), line)) {
+            if !seen.insert((path, name, line)) {
+                continue;
+            }
+            total += 1;
+            // Only the page shown is rendered; the rest is just counted.
+            if items.len() >= limit {
                 continue;
             }
             let id = symbol_id(site, path, name, line);
@@ -99,7 +105,7 @@ pub(super) fn search(site: &Site, params: &Params) -> Value {
                 "line": line, "snippet": parent.map_or_else(|| kind.to_string(), |p| format!("{kind} en {p}")),
                 "symbolId": id, "refs": refs }));
         }
-        groups.insert("symbols".into(), group(items.len(), items, limit));
+        groups.insert("symbols".into(), group(total, items, limit));
     }
     if wants("files") || wants("dependencies") {
         let items: Vec<Value> = site

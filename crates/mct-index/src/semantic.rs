@@ -663,24 +663,30 @@ pub fn semantic_search(
     limit: usize,
 ) -> Result<Vec<SemanticHit>> {
     let ranked = semantic_ranking(conn, query_vector, model, scope, limit)?;
-    let mut sources: HashMap<String, String> = HashMap::new();
+    let mut sources: HashMap<&str, String> = HashMap::new();
+    for (_, hit) in &ranked {
+        sources
+            .entry(hit.relative_path.as_str())
+            .or_insert_with(|| read_context_source(root, &hit.relative_path).unwrap_or_default());
+    }
+    // Split each file once, not once per hit.
+    let split: HashMap<&str, Vec<&str>> = sources
+        .iter()
+        .map(|(path, source)| (*path, source.lines().collect()))
+        .collect();
     Ok(ranked
-        .into_iter()
+        .iter()
         .map(|(similarity, hit)| {
-            let source = sources.entry(hit.relative_path.clone()).or_insert_with(|| {
-                read_context_source(root, &hit.relative_path).unwrap_or_default()
-            });
-            let lines: Vec<&str> = source.lines().collect();
             // A `module` (a file's synthetic whole-file symbol) has no
             // declaration line: its first line belongs to something else.
             let signature = if hit.kind == "module" {
                 None
             } else {
-                signature_at(&lines, hit.line, hit.end_line)
+                signature_at(&split[hit.relative_path.as_str()], hit.line, hit.end_line)
             };
             SemanticHit {
-                similarity,
-                hit,
+                similarity: *similarity,
+                hit: hit.clone(),
                 signature,
             }
         })
@@ -910,15 +916,20 @@ pub fn hybrid_search(
     }
 
     let query_lower = phrase.unwrap_or(query).trim().to_lowercase();
-    let is_exact = |h: &HybridHit| h.hit.name.to_lowercase() == query_lower;
-    fused.retain(|h| h.score > 0.0 || is_exact(h));
-    fused.sort_by(|a, b| {
-        is_exact(b)
-            .cmp(&is_exact(a))
+    // Lowercase each name once, not on every comparison of the sort.
+    let mut keyed: Vec<(bool, HybridHit)> = fused
+        .into_iter()
+        .map(|h| (h.hit.name.to_lowercase() == query_lower, h))
+        .filter(|(exact, h)| h.score > 0.0 || *exact)
+        .collect();
+    keyed.sort_by(|(exact_a, a), (exact_b, b)| {
+        exact_b
+            .cmp(exact_a)
             .then_with(|| b.score.total_cmp(&a.score))
             .then_with(|| a.hit.relative_path.cmp(&b.hit.relative_path))
             .then_with(|| a.hit.line.cmp(&b.hit.line))
     });
+    let fused = keyed.into_iter().map(|(_, h)| h).collect();
     Ok(fused)
 }
 

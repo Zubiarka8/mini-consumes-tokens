@@ -262,6 +262,24 @@ fn dashboard_serves_static_app_and_a_read_only_json_api() {
 }
 
 #[test]
+fn browsing_symbols_counts_every_one_but_lists_only_one_page() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("src")).unwrap();
+    let many: String = (0..120).map(|n| format!("pub fn f{n}() {{}}\n")).collect();
+    fs::write(root.path().join("src/many.rs"), many).unwrap();
+    index(root.path());
+    let server = Server::start(root.path(), true);
+    let symbols = &server.json("api/search?q=")["groups"]["symbols"];
+    // The 120 functions plus the file's own module symbol.
+    let total = symbols["total"].as_u64().unwrap();
+    assert!(total >= 120, "{total}");
+    assert_eq!(symbols["items"].as_array().unwrap().len(), 50);
+    let scoped = &server.json("api/search?q=&scope=symbols")["groups"]["symbols"];
+    assert_eq!(scoped["total"].as_u64().unwrap(), total);
+    assert_eq!(scoped["items"].as_array().unwrap().len() as u64, total);
+}
+
+#[test]
 fn a_truncated_dependency_graph_still_shows_every_file_in_a_cycle() {
     let root = tempfile::tempdir().unwrap();
     // 160 files that import three hubs outrank a two-file cycle by degree, so a
