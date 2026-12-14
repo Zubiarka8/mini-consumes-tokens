@@ -34,6 +34,7 @@ jobs:
   plan:
     name: CI plan (observation)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       level: ${{ steps.plan.outputs.level }}
       full: ${{ steps.plan.outputs.full }}
@@ -58,6 +59,7 @@ jobs:
   ci-scripts:
     name: CI scripts and workflows
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: CI planner tests
@@ -80,6 +82,7 @@ jobs:
   fmt:
     name: rustfmt
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -98,6 +101,7 @@ jobs:
   web-bundles:
     name: web bundles are fresh + web tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -151,6 +155,7 @@ jobs:
   build-test:
     name: build + test + clippy (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -227,6 +232,7 @@ jobs:
   cargo-audit:
     name: cargo-audit (dependency vulnerabilities)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-10-16
@@ -271,6 +277,7 @@ jobs:
     if: always()
     needs: [plan, ci-scripts, fmt, web-bundles, build-test, cargo-audit]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Every required job succeeded
