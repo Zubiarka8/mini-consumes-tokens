@@ -1707,7 +1707,12 @@ mod referenced_symbols_tests {
         for row in rows {
             match row.unwrap() {
                 (_, Some(path), Some(line), Some(name)) => {
-                    out.symbols.insert((path, line as u32, name));
+                    out.symbols
+                        .entry(path)
+                        .or_default()
+                        .entry(line as u32)
+                        .or_default()
+                        .insert(name);
                 }
                 (to_name, ..) => {
                     out.names.insert(to_name);
