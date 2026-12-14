@@ -112,6 +112,9 @@ struct Site {
     timings: Timings,
     /// Measured server-side latency of every API route, in microseconds.
     latency: RefCell<BTreeMap<&'static str, Vec<u64>>>,
+    /// When the last background reload started, so reloads cannot follow each
+    /// other without a pause.
+    reload_started: Option<Instant>,
     /// The on-demand partial-block search of this snapshot; a reloaded
     /// snapshot starts without one unless one is still running.
     partial_blocks: RefCell<partial_blocks::Search>,
@@ -302,6 +305,7 @@ impl Site {
             dead_by_symbol,
             timings,
             latency: RefCell::default(),
+            reload_started: None,
             partial_blocks: RefCell::default(),
             indexing: RefCell::default(),
             project,
@@ -385,7 +389,16 @@ impl Site {
                 }
             }
         }
+        // A busy watcher or a run of saved decisions must not rebuild the whole
+        // snapshot back to back; the change is picked up by a later request.
+        if self
+            .reload_started
+            .is_some_and(|started| started.elapsed() < RELOAD_PAUSE)
+        {
+            return;
+        }
         if let Some(failed) = self.stale() {
+            self.reload_started = Some(Instant::now());
             let (send, result) = std::sync::mpsc::channel();
             // As in `reload`: the reindexer already published the vault.
             let root = self.root.clone();
@@ -420,6 +433,7 @@ impl Site {
     fn adopt(&mut self, mut fresh: Site) {
         fresh.csrf = std::mem::take(&mut self.csrf);
         fresh.latency = std::mem::take(&mut self.latency);
+        fresh.reload_started = self.reload_started;
         if matches!(
             *self.partial_blocks.get_mut(),
             partial_blocks::Search::Running(_)
@@ -688,6 +702,8 @@ pub(super) fn run(
 }
 
 /// Connections read at the same time; more are refused with 503.
+/// The least time between the starts of two background snapshot reloads.
+const RELOAD_PAUSE: std::time::Duration = std::time::Duration::from_secs(1);
 const MAX_OPEN_CONNECTIONS: usize = 64;
 /// How long a connection waits for the site thread before answering 503 busy.
 const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
@@ -757,8 +773,8 @@ fn answer_jobs(queue: std::sync::mpsc::Receiver<Job>, mut site: Site, activity: 
         // sees the new snapshot.
         site.follow_reindex_in_background(&mut pending, writes);
         writes += u64::from(job.request.is_post());
-        // The connection may have gone; its thread then writes nothing.
         // A panic in one handler must not end the process that serves every tab.
+        let (route, started) = (job.request.route(), Instant::now());
         let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             job.request.answer(&mut site, activity)
         }))
@@ -766,6 +782,15 @@ fn answer_jobs(queue: std::sync::mpsc::Receiver<Job>, mut site: Site, activity: 
             site.record_incident("web request", "panic", "a request handler panicked");
             response::Response::error(500)
         });
+        // Request-handling failures only; the cause of a handler error stays here.
+        if response.status >= 500 {
+            eprintln!(
+                "warning: {route} answered {} in {} ms",
+                response.status,
+                started.elapsed().as_millis()
+            );
+        }
+        // The connection may have gone; its thread then writes nothing.
         let _ = job.reply.send(response);
     }
 }

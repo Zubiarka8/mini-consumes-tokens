@@ -231,16 +231,22 @@ function notificationsMenu() {
       : h("p", { class: "muted mt-2" }, t("notice.none")),
   );
   document.querySelector(".header").append(menu);
+  const listener = new AbortController();
   const away = (event) => {
     if (!menu.contains(event.target) && !bell.contains(event.target)) {
       menu.remove();
-      document.removeEventListener("click", away);
     }
+    if (!menu.isConnected) listener.abort();
   };
-  setTimeout(() => document.addEventListener("click", away), 0);
+  // Deferred so the click that opened the menu does not close it; skipped when
+  // the menu is already gone, so no listener is left behind.
+  setTimeout(() => {
+    if (menu.isConnected) document.addEventListener("click", away, { signal: listener.signal });
+  }, 0);
 }
 
 const closeOnOutside = (menu, opener) => {
+  const listener = new AbortController();
   const away = (event) => {
     if (
       event.type === "keydown"
@@ -248,13 +254,14 @@ const closeOnOutside = (menu, opener) => {
         : !menu.contains(event.target) && !opener.contains(event.target)
     ) {
       menu.remove();
-      document.removeEventListener("click", away);
-      document.removeEventListener("keydown", away);
     }
+    if (!menu.isConnected) listener.abort();
   };
   setTimeout(() => {
-    document.addEventListener("click", away);
-    document.addEventListener("keydown", away);
+    if (!menu.isConnected) return;
+    const options = { signal: listener.signal };
+    document.addEventListener("click", away, options);
+    document.addEventListener("keydown", away, options);
   }, 0);
 };
 

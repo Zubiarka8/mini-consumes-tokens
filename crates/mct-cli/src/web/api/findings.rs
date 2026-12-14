@@ -347,6 +347,8 @@ pub(super) fn detail(site: &Site, params: &Params) -> Result<Value, (u16, &'stat
         let group = &site.duplicates.groups[id];
         let mut row = duplicate_row(site, id);
         let mut budget = MEMBER_CODE_BUDGET;
+        // Members often share a file: read and hash each one once per request.
+        let mut files: std::collections::HashMap<&str, Option<String>> = Default::default();
         let mut seen: std::collections::HashSet<Vec<String>> = std::collections::HashSet::new();
         row["members"] = group
             .members
@@ -355,7 +357,12 @@ pub(super) fn detail(site: &Site, params: &Params) -> Result<Value, (u16, &'stat
             .map(|(m, member_key)| {
                 // The full body, so an assistant can compare the copies; `excerpt` is only the start.
                 // Identical bodies are printed once by the client, so only a new body spends budget.
-                let body = code::read_lines(site, &m.path, m.start_line as usize, m.end_line as usize)
+                let text = files
+                    .entry(m.path.as_str())
+                    .or_insert_with(|| code::read_indexed_text(site, &m.path).ok());
+                let body = text
+                    .as_deref()
+                    .map(|text| code::slice_lines(text, m.start_line as usize, m.end_line as usize))
                     .filter(|(lines, _)| seen.contains(lines) || lines.len() <= budget);
                 if let Some((lines, _)) = &body {
                     if seen.insert(lines.clone()) {
