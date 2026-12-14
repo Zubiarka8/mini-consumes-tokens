@@ -30,14 +30,14 @@ fn connection() -> Result<Connection, Box<dyn std::error::Error>> {
     crate::search::register_functions(&conn)?;
     migrations().to_latest(&mut conn)?;
     let sql: String = conn.query_row(
-        "SELECT sql FROM sqlite_master WHERE name = 'relation_candidates'",
+        "SELECT sql FROM sqlite_master WHERE name = 'relation_candidates_view'",
         [],
         |row| row.get(0),
     )?;
     let old = sql.replace(shadowed_module_predicate!(), "");
     assert_ne!(old, sql, "the view must contain the migration-13 clause");
     conn.execute_batch(&old.replacen(
-        "CREATE VIEW relation_candidates",
+        "CREATE VIEW relation_candidates_view",
         "CREATE VIEW old_relation_candidates",
         1,
     ))?;
@@ -182,7 +182,7 @@ fn no_relation_loses_its_last_candidate_and_only_a_shadowed_module_is_dropped() 
             place_symbols(&tx, module_parent, *alternative)?;
             shapes = insert_every_relation_shape(&tx)?;
             let old = candidates(&tx, "old_relation_candidates")?;
-            let new = candidates(&tx, "relation_candidates")?;
+            let new = candidates(&tx, "relation_candidates_view")?;
             for (relation, before) in &old {
                 with_candidates += 1;
                 let after = new.get(relation).cloned().unwrap_or_default();
@@ -230,7 +230,7 @@ fn resolve_one(
 ) -> Result<BTreeSet<i64>, Box<dyn std::error::Error>> {
     place_symbols(conn, module_parent, alternative)?;
     relation(conn, FIRST_RELATION_ID)?;
-    Ok(candidates(conn, "relation_candidates")?
+    Ok(candidates(conn, "relation_candidates_view")?
         .remove(&FIRST_RELATION_ID)
         .unwrap_or_default())
 }
@@ -341,7 +341,7 @@ fn a_pinned_or_imported_module_is_untouched() -> TestResult {
     insert_relation(
         &conn, 1_001, "imports", None, None, None, None, None, false, None,
     )?;
-    let got = candidates(&conn, "relation_candidates")?;
+    let got = candidates(&conn, "relation_candidates_view")?;
     assert_eq!(got.get(&1_000), Some(&BTreeSet::from([MODULE_ID])));
     assert_eq!(
         got.get(&1_001),

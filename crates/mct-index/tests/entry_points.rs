@@ -357,7 +357,10 @@ fn an_index_from_before_the_table_gains_it_and_reparses_on_a_normal_reindex() {
          DROP TABLE join_points;
          DROP INDEX idx_relations_join;
          ALTER TABLE relations DROP COLUMN join_kind;
-         DROP VIEW relation_candidates;
+         DROP VIEW relation_candidates_view;
+         DROP TABLE relation_candidates_state; DROP VIEW relation_candidates;
+         DROP TABLE relation_candidate_sets; DROP TABLE candidate_set_members;
+         DROP TABLE candidate_sets;
          ALTER TABLE files DROP COLUMN role;
          DROP INDEX idx_symbols_name_file; CREATE INDEX idx_symbols_name ON symbols(name);
          DROP VIEW ts_alias_candidates;
@@ -371,6 +374,7 @@ fn an_index_from_before_the_table_gains_it_and_reparses_on_a_normal_reindex() {
          DROP TABLE path_catalog;
          ALTER TABLE relations DROP COLUMN not_field;
          ALTER TABLE relations DROP COLUMN top_level; ALTER TABLE symbols DROP COLUMN file_scoped;
+         ALTER TABLE index_issues DROP COLUMN content_hash;
          CREATE VIEW relation_candidates AS SELECT NULL AS relation_id, NULL AS symbol_id;",
     )
     .unwrap();

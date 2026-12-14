@@ -33,6 +33,9 @@ use crate::{queries, Index, Result, SymbolListEntry};
 use evidence::{MemberContext, MemberInput, Texts};
 use fingerprint::Interner;
 
+/// Files tokenized together before their analysis, in file order.
+const LOAD_BATCH: usize = 64;
+
 /// Identity of a grouped member: path, line range, name and byte column.
 type MemberKey = (String, u32, u32, String, u32);
 
@@ -86,21 +89,31 @@ pub(super) fn run(
 
     let structural = options.normalization != super::Normalization::Broad;
     let mut analysis = Analysis::new(options.clone());
-    for ((path, language), candidates) in &files {
-        let Some(token_source) = token_sources.for_language(language) else {
-            continue;
-        };
-        match file::load(
-            index.root(),
-            path,
-            hashes.get(*path).map(String::as_str),
-            token_source.as_ref(),
-            structural,
-        ) {
-            Ok(loaded) => analysis.analyze_file(&loaded, candidates),
-            Err(failure) => {
-                for candidate in candidates {
-                    analysis.skip(&candidate.symbol, failure.reason, failure.detail.clone());
+    // Tokenizing parses the file, and the files are independent: each batch is
+    // loaded on every core, then analyzed in file order, so the report is the
+    // serial one while only a batch of sources is held at once.
+    let ordered: Vec<_> = files.iter().collect();
+    let workers = crate::parallel_parse::workers();
+    let root = index.root();
+    for batch in ordered.chunks(LOAD_BATCH) {
+        let loaded = crate::parallel_parse::map_ordered(batch, workers, |((path, language), _)| {
+            let token_source = token_sources.for_language(language)?;
+            Some(file::load(
+                root,
+                path,
+                hashes.get(*path).map(String::as_str),
+                token_source.as_ref(),
+                structural,
+            ))
+        });
+        for ((_, candidates), loaded) in batch.iter().zip(loaded) {
+            match loaded {
+                None => {}
+                Some(Ok(loaded)) => analysis.analyze_file(&loaded, candidates),
+                Some(Err(failure)) => {
+                    for candidate in candidates.iter() {
+                        analysis.skip(&candidate.symbol, failure.reason, failure.detail.clone());
+                    }
                 }
             }
         }

@@ -58,46 +58,46 @@ impl Index {
         // `LIMIT 2` stops at the second distinct file, so a name declared in
         // many files (`mod tests;`, `__init__`) costs a few candidates instead
         // of all of them; grouping every candidate made this quadratic.
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT source.relative_path,
-                    (SELECT target.relative_path
-                       FROM relation_candidates c
-                       JOIN symbols target_symbol ON target_symbol.id = c.symbol_id
-                       JOIN files target ON target.id = target_symbol.file_id
-                      WHERE c.relation_id = r.id
-                      LIMIT 1)
+        // The candidates of a relation are looked up once, here, for both the
+        // "one file?" test and the target: as two subqueries of one statement
+        // they ran the candidates view twice per import.
+        let mut imports = self.conn.prepare_cached(
+            "SELECT r.id, source.relative_path
                FROM relations r
                JOIN symbols caller ON caller.id = r.from_symbol_id
                JOIN files source ON source.id = caller.file_id
               WHERE r.kind = 'imports'
                 AND r.external = 0
-                AND r.member = 0
-                AND (SELECT COUNT(*)
-                       FROM (SELECT DISTINCT target_symbol.file_id
-                               FROM relation_candidates c
-                               JOIN symbols target_symbol ON target_symbol.id = c.symbol_id
-                              WHERE c.relation_id = r.id
-                              LIMIT 2)) = 1",
+                AND r.member = 0",
         )?;
-        // A cached statement keeps its counters between runs.
-        stmt.reset_status(rusqlite::StatementStatus::VmStep);
+        let mut targets = self.conn.prepare_cached(
+            "SELECT DISTINCT target.relative_path
+               FROM relation_candidates c
+               JOIN symbols target_symbol ON target_symbol.id = c.symbol_id
+               JOIN files target ON target.id = target_symbol.file_id
+              WHERE c.relation_id = ?1
+              LIMIT 2",
+        )?;
+        // Cached statements keep their counters between runs.
+        imports.reset_status(rusqlite::StatementStatus::VmStep);
+        targets.reset_status(rusqlite::StatementStatus::VmStep);
         let mut unique = BTreeSet::new();
         {
-            let rows = stmt.query_map([], |row| {
-                Ok(DependencyEdge {
-                    from: row.get(0)?,
-                    to: row.get(1)?,
-                    depth: 1,
-                })
-            })?;
-            for edge in rows {
-                let edge = edge?;
-                if edge.from != edge.to {
-                    unique.insert((edge.from, edge.to));
+            let rows = imports.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get(1)?)))?;
+            for row in rows {
+                let (relation, from): (i64, String) = row?;
+                let found = targets
+                    .query_map([relation], |row| row.get::<_, String>(0))?
+                    .collect::<std::result::Result<Vec<_>, _>>()?;
+                if let [to] = found.as_slice() {
+                    if *to != from {
+                        unique.insert((from, to.clone()));
+                    }
                 }
             }
         }
-        let steps = stmt.get_status(rusqlite::StatementStatus::VmStep);
+        let steps = imports.get_status(rusqlite::StatementStatus::VmStep)
+            + targets.get_status(rusqlite::StatementStatus::VmStep);
         let edges = unique
             .into_iter()
             .map(|(from, to)| DependencyEdge { from, to, depth: 1 })
@@ -338,7 +338,101 @@ mod tests {
                 .unwrap();
             }
         }
+        index.refresh_relation_candidates().unwrap();
         index
+    }
+
+    /// The single query `direct_file_imports` ran before it looked each
+    /// relation's candidates up once: the reference its edges must equal.
+    fn reference_edges(index: &Index) -> Vec<(String, String)> {
+        let mut stmt = index
+            .conn
+            .prepare(
+                "SELECT source.relative_path,
+                        (SELECT target.relative_path
+                           FROM relation_candidates c
+                           JOIN symbols target_symbol ON target_symbol.id = c.symbol_id
+                           JOIN files target ON target.id = target_symbol.file_id
+                          WHERE c.relation_id = r.id
+                          LIMIT 1)
+                   FROM relations r
+                   JOIN symbols caller ON caller.id = r.from_symbol_id
+                   JOIN files source ON source.id = caller.file_id
+                  WHERE r.kind = 'imports'
+                    AND r.external = 0
+                    AND r.member = 0
+                    AND (SELECT COUNT(*)
+                           FROM (SELECT DISTINCT target_symbol.file_id
+                                   FROM relation_candidates c
+                                   JOIN symbols target_symbol ON target_symbol.id = c.symbol_id
+                                  WHERE c.relation_id = r.id
+                                  LIMIT 2)) = 1",
+            )
+            .unwrap();
+        let mut edges: Vec<(String, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|(from, to)| from != to)
+            .collect();
+        edges.sort();
+        edges.dedup();
+        edges
+    }
+
+    #[test]
+    fn the_single_lookup_per_import_gives_the_edges_of_the_reference_query() {
+        let index = fan_out(6);
+        let conn = &index.conn;
+        // An importer file for each way an import can fail to make an edge or
+        // make a special one: external, a member access, no target, a target
+        // in its own file, a target in a second file of the same name.
+        let add = |path: &str, name: &str| -> i64 {
+            conn.execute(
+                "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+                 VALUES (?1, 'alpha', '', 0)",
+                params![path],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO symbols (file_id, name, kind, line, column, byte_len)
+                 VALUES (?1, ?2, 'function', 1, 1, 1)",
+                params![conn.last_insert_rowid(), name],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        let importer = add("x/importer.x", "importer_x");
+        add("x/target.x", "target_x");
+        add("x/twin_a.x", "twin_x");
+        add("x/twin_b.x", "twin_x");
+        for (to_name, external, member) in [
+            ("target_x", 0, 0),
+            ("target_x", 1, 0),
+            ("target_x", 0, 1),
+            ("missing_x", 0, 0),
+            ("importer_x", 0, 0),
+            ("twin_x", 0, 0),
+        ] {
+            conn.execute(
+                "INSERT INTO relations (from_symbol_id, kind, to_name, external, member,
+                                        line, column, byte_len, targets_parsed)
+                 VALUES (?1, 'imports', ?2, ?3, ?4, 1, 1, 1, 1)",
+                params![importer, to_name, external, member],
+            )
+            .unwrap();
+        }
+        index.refresh_relation_candidates().unwrap();
+        let want = reference_edges(&index);
+        assert!(want.contains(&("x/importer.x".into(), "x/target.x".into())));
+        assert!(want.len() > 6, "{want:?}");
+        let got: Vec<(String, String)> = index
+            .direct_file_imports()
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.from, e.to))
+            .collect();
+        assert_eq!(got, want);
     }
 
     #[test]
@@ -402,6 +496,7 @@ mod tests {
         )
         .unwrap();
 
+        index.refresh_relation_candidates().unwrap();
         let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
         assert_eq!(
             edges,
@@ -462,6 +557,7 @@ mod tests {
         )
         .unwrap();
 
+        index.refresh_relation_candidates().unwrap();
         let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
         assert_eq!(
             edges,
@@ -520,6 +616,7 @@ mod tests {
         )
         .unwrap();
 
+        index.refresh_relation_candidates().unwrap();
         let (edges, steps) = index.direct_file_imports_with_cost().unwrap();
         assert_eq!(
             edges,

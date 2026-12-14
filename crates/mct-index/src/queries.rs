@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -632,18 +632,23 @@ pub(crate) fn list_duplicate_candidates(
 /// The last two columns are the candidate count and, for exactly one
 /// candidate, its id — correlated lookups into `relation_candidates`, so a
 /// relation's resolution is always computed against the current symbols.
-const RELATION_SELECT: &str =
+/// Columns 10 and 11 are placeholders: the candidate count and first id come
+/// from [`candidate_facts`], one evaluation of the view per hit instead of one
+/// per fact, and only for the hits that are returned.
+const RELATION_COLUMNS: &str =
     "SELECT r.kind, caller.name, r.to_name, f.language, f.relative_path, r.line, r.column,
             r.id, r.from_symbol_id, r.external,
-            (SELECT COUNT(*) FROM relation_candidates c WHERE c.relation_id = r.id),
-            (SELECT MIN(c.symbol_id) FROM relation_candidates c WHERE c.relation_id = r.id),
+            0, NULL,
             r.member,
             (r.qualifier IS NOT NULL OR r.target_path IS NOT NULL
              OR r.module IS NOT NULL OR r.target_module IS NOT NULL),
             r.join_kind IS NOT NULL AND (SELECT COUNT(*) FROM relations o
                                          WHERE o.join_kind = r.join_kind
                                            AND o.from_symbol_id = r.from_symbol_id
-                                           AND o.line = r.line AND o.column = r.column) > 1
+                                           AND o.line = r.line AND o.column = r.column) > 1";
+
+/// What the relation queries read from and the start of their `WHERE`.
+const RELATION_FROM: &str = "
          FROM relations r
          JOIN symbols caller ON caller.id = r.from_symbol_id
          JOIN files f ON f.id = caller.file_id
@@ -827,6 +832,49 @@ impl ReferencedSymbols {
     }
 }
 
+/// The homonym names (more than one symbol, at least one of `kinds`) whose
+/// every non-external relation resolves to exactly one symbol.
+///
+/// Looking up one relation's candidates costs milliseconds on a large index,
+/// and a name stops being resolved at its first relation that is a member
+/// access or has no single candidate. So the relations of a name are tried
+/// unqualified first (a bare name with homonyms has two candidates at once)
+/// and the check ends at the first failure, instead of running the lookups of
+/// the whole index. The order never changes which names are resolved.
+fn resolved_homonyms(conn: &Connection, kinds: &[&str]) -> Result<Vec<String>> {
+    let kinds_sql = vec!["?"; kinds.len()].join(", ");
+    // `kinds_sql` holds only `?` placeholders, one per kind; the kinds bind.
+    let mut names_stmt = conn.prepare(&format!(
+        "SELECT name FROM symbols GROUP BY name
+         HAVING COUNT(*) > 1 AND SUM(kind IN ({kinds_sql})) > 0"
+    ))?;
+    let names = names_stmt
+        .query_map(rusqlite::params_from_iter(kinds), |row| {
+            row.get::<_, String>(0)
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut relations = conn.prepare(
+        "SELECT id, member FROM relations
+         WHERE to_name = ?1 AND external = 0
+         ORDER BY qualifier IS NOT NULL, id",
+    )?;
+    let mut candidates = conn.prepare(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM relation_candidates WHERE relation_id = ?1 LIMIT 2)",
+    )?;
+    let mut resolved = Vec::new();
+    'names: for name in names {
+        let mut rows = relations.query([&name])?;
+        while let Some(row) = rows.next()? {
+            let (id, member): (i64, i64) = (row.get(0)?, row.get(1)?);
+            if member == 1 || candidates.query_row([id], |r| r.get::<_, i64>(0))? != 1 {
+                continue 'names;
+            }
+        }
+        resolved.push(name);
+    }
+    Ok(resolved)
+}
+
 /// Every reference that is not a function calling itself — what
 /// `find_dead_code` needs to tell "used" from "unused" for symbols of
 /// `kinds`.
@@ -856,24 +904,12 @@ impl ReferencedSymbols {
 ///   is not resolved to a single symbol — that relation keeps every homonym
 ///   alive — and per resolved target only when none is.
 ///
-/// `resolved_names` is `MATERIALIZED`: both halves of the `UNION` read it,
-/// and inlined it would run its candidate lookups once per half.
+/// `resolved_names` is `MATERIALIZED`: both halves of the `UNION` read it.
+/// It is computed by [`resolved_homonyms`], which keeps the expensive
+/// candidate lookups to the few relations that can decide a name.
 pub fn referenced_symbols(conn: &Connection, kinds: &[&str]) -> Result<ReferencedSymbols> {
-    let kinds_sql = vec!["?"; kinds.len()].join(", ");
-    let sql = format!(
-        "WITH homonyms AS (
-             SELECT name FROM symbols GROUP BY name
-             HAVING COUNT(*) > 1 AND SUM(kind IN ({kinds_sql})) > 0
-         ),
-         resolved_names AS MATERIALIZED (
-             SELECT h.name FROM homonyms h
-             WHERE NOT EXISTS (
-                 SELECT 1 FROM relations r
-                 WHERE r.to_name = h.name AND r.external = 0
-                   AND (r.member = 1
-                        OR (SELECT COUNT(*) FROM (SELECT 1 FROM relation_candidates c
-                                                  WHERE c.relation_id = r.id LIMIT 2)) <> 1))
-         )
+    let resolved = serde_json::Value::from(resolved_homonyms(conn, kinds)?).to_string();
+    let sql = "WITH resolved_names AS MATERIALIZED (SELECT value AS name FROM json_each(?1))
          SELECT r.to_name, NULL, NULL, NULL
          FROM relations r
          JOIN symbols caller ON caller.id = r.from_symbol_id
@@ -892,11 +928,9 @@ pub fn referenced_symbols(conn: &Connection, kinds: &[&str]) -> Result<Reference
            AND (r.to_name IN (SELECT name FROM resolved_names)
                 OR (r.target_path IS NOT NULL
                     AND r.to_name IN (SELECT alias FROM symbol_aliases)))
-           AND NOT (r.kind = 'calls' AND s.id = r.from_symbol_id)"
-    );
-    // `sql` interpolates only `?` placeholders, one per kind; the kinds bind.
-    let mut stmt = conn.prepare_cached(&sql)?;
-    let rows = stmt.query_map(rusqlite::params_from_iter(kinds), |row| {
+           AND NOT (r.kind = 'calls' AND s.id = r.from_symbol_id)";
+    let mut stmt = conn.prepare_cached(sql)?;
+    let rows = stmt.query_map([resolved], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, Option<String>>(1)?,
@@ -948,26 +982,30 @@ fn query_relations_page(
     limit: Option<usize>,
     offset: usize,
 ) -> Result<Vec<RelationHit>> {
-    let (sql, bound) = relation_selection(predicate, param, scope, None);
+    let (sql, bound) = relation_selection(RELATION_COLUMNS, predicate, param, scope, None);
     query_relation_rows(conn, sql, bound, limit, offset)
 }
 
 fn relation_selection(
+    columns: &str,
     predicate: &str,
     param: impl rusqlite::ToSql + 'static,
     scope: ResolvedScope<'_>,
     start: Option<&[i64]>,
 ) -> (String, BoundValues) {
-    let mut sql = String::from(RELATION_SELECT);
-    sql.push_str(predicate);
+    let mut sql = format!("{columns}{RELATION_FROM}{predicate}");
     let mut bound: BoundValues = vec![Box::new(param)];
     push_scope(&mut sql, &mut bound, scope);
     if let Some(start) = start {
         // This is the SQL equivalent of traversal::reaches_start: unknown
         // and external relations stay; proven unrelated targets do not.
-        sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id)");
-        if !start.is_empty() {
-            sql.push_str(&format!(" OR EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id AND c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?{})))", bound.len() + 1));
+        // One pass over a relation's candidates decides it (NULL: none,
+        // 1: one is in `start`, 0: none is), and evaluating the view is the
+        // cost of this filter.
+        if start.is_empty() {
+            sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id))");
+        } else {
+            sql.push_str(&format!(" AND (r.external = 1 OR COALESCE((SELECT MAX(c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?{}))) FROM relation_candidates c WHERE c.relation_id = r.id), 1) = 1)", bound.len() + 1));
             let ids = start
                 .iter()
                 .map(ToString::to_string)
@@ -975,9 +1013,35 @@ fn relation_selection(
                 .join(",");
             bound.push(Box::new(format!("[{ids}]")));
         }
-        sql.push(')');
     }
     (sql, bound)
+}
+
+/// The start filter keeps a relation unless its candidates are all outside
+/// `start`. When `start` is every definition of `name`, a candidate found by
+/// name is always inside it, so the filter can only drop a relation reached
+/// through an alias of another name (a symbol alias or a TypeScript path
+/// alias). With none of those it keeps every row, and the candidate view need
+/// not be evaluated to learn that.
+fn start_keeps_every_relation(conn: &Connection, name: &str, start: &[i64]) -> Result<bool> {
+    let ids = serde_json::to_string(start).unwrap_or_default();
+    let (named, inside): (i64, i64) = conn.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(id IN (SELECT CAST(value AS INTEGER) FROM json_each(?2))), 0)
+         FROM symbols WHERE name = ?1",
+        rusqlite::params![name, ids],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if usize::try_from(named).ok() != Some(start.len()) || inside != named {
+        return Ok(false);
+    }
+    let aliased: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM symbol_aliases WHERE alias = ?1)
+             OR EXISTS (SELECT 1 FROM relations WHERE to_name = ?1
+                        AND (substr(module, 1, 2) = '@/' OR substr(module, 1, 1) = '#'))",
+        [name],
+        |row| row.get(0),
+    )?;
+    Ok(!aliased)
 }
 
 pub(crate) fn direct_relation_page(
@@ -989,15 +1053,42 @@ pub(crate) fn direct_relation_page(
     limit: usize,
     offset: usize,
 ) -> Result<RelationPage> {
-    let (sql, bound) = relation_selection(direction.predicate(), name.to_string(), scope, start);
+    // The filter evaluates the candidate view for every relation of the name,
+    // which is what a page costs. The ids of all matches come from one pass,
+    // so the total and the page share it; only the page's rows are read in full.
+    let start = match start {
+        // Only where the relation's own name is the one asked about.
+        Some(ids)
+            if !matches!(direction, RelationDirection::Calls)
+                && start_keeps_every_relation(conn, name, ids)? =>
+        {
+            None
+        }
+        other => other,
+    };
+    let (mut sql, bound) = relation_selection(
+        "SELECT r.id",
+        direction.predicate(),
+        name.to_string(),
+        scope,
+        start,
+    );
+    sql.push_str(" ORDER BY f.relative_path, r.line, r.column, r.id");
     let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
-    let total: i64 = conn.query_row(
-        &format!("SELECT COUNT(*) FROM ({sql})"),
-        params.as_slice(),
-        |row| row.get(0),
-    )?;
-    let total = usize::try_from(total).unwrap_or(usize::MAX);
-    let hits = query_relation_rows(conn, sql, bound, Some(limit), offset)?;
+    let ids = conn
+        .prepare_cached(&sql)?
+        .query_map(params.as_slice(), |row| row.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let total = ids.len();
+    let page: Vec<i64> = ids.into_iter().skip(offset).take(limit).collect();
+    let hits = if page.is_empty() {
+        Vec::new()
+    } else {
+        let mut sql = format!("{RELATION_COLUMNS}{RELATION_FROM}");
+        sql.push_str("r.id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))");
+        let ids: BoundValues = vec![Box::new(serde_json::to_string(&page).unwrap_or_default())];
+        query_relation_rows(conn, sql, ids, None, 0)?
+    };
     Ok(RelationPage {
         has_more: offset.saturating_add(hits.len()) < total,
         hits,
@@ -1134,59 +1225,68 @@ fn query_relation_rows(
     let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
     let rows = stmt
         .query_map(params.as_slice(), |row| {
-            let external: bool = row.get(9)?;
-            let count: i64 = row.get(10)?;
-            let only: Option<i64> = row.get(11)?;
-            let member: bool = row.get(12)?;
-            let declared: bool = row.get(13)?;
-            let shared_use: bool = row.get(14)?;
-            let (resolution, evidence) = classify(external, count, member, declared, shared_use);
-            let target_id = only.filter(|_| resolution == Resolution::Resolved);
-            Ok(RelationHit {
-                kind: row.get(0)?,
-                from_symbol: row.get(1)?,
-                to_name: row.get(2)?,
-                language: row.get(3)?,
-                relative_path: row.get(4)?,
-                line: row.get(5)?,
-                column: row.get(6)?,
-                depth: 1,
-                relation_id: row.get(7)?,
-                from_symbol_id: row.get(8)?,
-                resolution,
-                evidence,
-                target_id,
-                candidate_count: count.max(0) as usize,
-                candidates: Vec::new(),
-                test: None,
-            })
+            let flags = (
+                row.get::<_, bool>(9)?,
+                row.get::<_, bool>(12)?,
+                row.get::<_, bool>(13)?,
+                row.get::<_, bool>(14)?,
+            );
+            Ok((
+                RelationHit {
+                    kind: row.get(0)?,
+                    from_symbol: row.get(1)?,
+                    to_name: row.get(2)?,
+                    language: row.get(3)?,
+                    relative_path: row.get(4)?,
+                    line: row.get(5)?,
+                    column: row.get(6)?,
+                    depth: 1,
+                    relation_id: row.get(7)?,
+                    from_symbol_id: row.get(8)?,
+                    ..RelationHit::default()
+                },
+                flags,
+            ))
         })?
-        .collect::<rusqlite::Result<Vec<RelationHit>>>()?;
-    let mut rows = rows;
-    let mut preview = conn.prepare_cached(
-        "SELECT f.relative_path, s.line, s.parent
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut candidates = conn.prepare_cached(
+        "SELECT c.symbol_id, f.relative_path, s.line, s.parent
          FROM relation_candidates c
          JOIN symbols s ON s.id = c.symbol_id
          JOIN files f ON f.id = s.file_id
          WHERE c.relation_id = ?1
-         ORDER BY f.relative_path, s.line
-         LIMIT ?2",
+         ORDER BY f.relative_path, s.line",
     )?;
-    for hit in rows.iter_mut().filter(|h| h.candidate_count > 0) {
-        hit.candidates = preview
-            .query_map(
-                rusqlite::params![hit.relation_id, SHOWN_CANDIDATES as i64],
-                |row| {
-                    Ok(CandidateRef {
-                        relative_path: row.get(0)?,
-                        line: row.get(1)?,
-                        parent: row.get(2)?,
-                    })
+    let mut out = Vec::with_capacity(rows.len());
+    for (mut hit, (external, member, declared, shared_use)) in rows {
+        let mut count = 0i64;
+        let mut only: Option<i64> = None;
+        let found = candidates.query_map([hit.relation_id], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                CandidateRef {
+                    relative_path: row.get(1)?,
+                    line: row.get(2)?,
+                    parent: row.get(3)?,
                 },
-            )?
-            .collect::<rusqlite::Result<_>>()?;
+            ))
+        })?;
+        for candidate in found {
+            let (id, shown) = candidate?;
+            count += 1;
+            only = Some(only.map_or(id, |min| min.min(id)));
+            if hit.candidates.len() < SHOWN_CANDIDATES {
+                hit.candidates.push(shown);
+            }
+        }
+        let (resolution, evidence) = classify(external, count, member, declared, shared_use);
+        hit.target_id = only.filter(|_| resolution == Resolution::Resolved);
+        hit.resolution = resolution;
+        hit.evidence = evidence;
+        hit.candidate_count = count.max(0) as usize;
+        out.push(hit);
     }
-    Ok(rows)
+    Ok(out)
 }
 
 /// Calls made by the one symbol row `symbol_id` — the identity-based hop of
@@ -1240,6 +1340,15 @@ pub fn dependencies_of_symbol(conn: &Connection, symbol_id: i64) -> Result<Vec<R
     )
 }
 
+/// `r` may denote the symbol row `?1`: the cheap name tests narrow the
+/// relations, the view decides.
+const REACHING_SYMBOL: &str = "(r.to_name IN (SELECT name FROM symbols WHERE id = ?1
+                                          UNION ALL
+                                          SELECT alias FROM symbol_aliases WHERE symbol_id = ?1)
+     OR r.id IN (SELECT relation_id FROM ts_alias_candidates WHERE symbol_id = ?1))
+     AND EXISTS (SELECT 1 FROM relation_candidates c
+                 WHERE c.relation_id = r.id AND c.symbol_id = ?1)";
+
 /// Relations that may denote the one symbol row `symbol_id` — resolved to it,
 /// or ambiguous with it among the candidates — optionally only `calls`. A
 /// relation resolved to another definition, or from a language that can't
@@ -1251,12 +1360,88 @@ pub(crate) fn relations_reaching_symbol(
     scope: ResolvedScope<'_>,
     limit: Option<usize>,
 ) -> Result<Vec<RelationHit>> {
+    // A candidate shares its relation's name, one of its aliases, or comes from
+    // a TypeScript path alias, so the first test narrows the relations to a
+    // few; `symbol_id = ?1` alone would evaluate the view for every relation.
     let predicate = if calls_only {
-        "r.kind = 'calls' AND r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        "r.kind = 'calls' AND ".to_string() + REACHING_SYMBOL
     } else {
-        "r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        REACHING_SYMBOL.to_string()
     };
-    query_relations_page(conn, predicate, symbol_id, scope, limit, 0)
+    query_relations_page(conn, &predicate, symbol_id, scope, limit, 0)
+}
+
+/// [`relations_reaching_symbol`] for each of `ids` in turn, concatenated and
+/// cut at `budget` hits (`None` = all): a relation reaching several of them is
+/// listed under each. The candidate view is evaluated once per relation instead
+/// of once per symbol, which is what a common name's dozens of definitions cost.
+pub(crate) fn relations_reaching_symbols(
+    conn: &Connection,
+    ids: &[i64],
+    calls_only: bool,
+    budget: Option<usize>,
+) -> Result<Vec<RelationHit>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids_json = serde_json::to_string(ids).unwrap_or_default();
+    let in_ids = "(SELECT CAST(value AS INTEGER) FROM json_each(?1))";
+    let sql = format!(
+        "SELECT c.symbol_id, c.relation_id
+         FROM relations r JOIN relation_candidates c ON c.relation_id = r.id
+         WHERE {}(r.to_name IN (SELECT name FROM symbols WHERE id IN {in_ids}
+                                UNION ALL
+                                SELECT alias FROM symbol_aliases WHERE symbol_id IN {in_ids})
+                  OR r.id IN (SELECT relation_id FROM ts_alias_candidates
+                              WHERE symbol_id IN {in_ids}))
+           AND c.symbol_id IN {in_ids}",
+        if calls_only {
+            "r.kind = 'calls' AND "
+        } else {
+            ""
+        }
+    );
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let mut by_symbol: HashMap<i64, BTreeSet<i64>> = HashMap::new();
+    for pair in stmt.query_map([&ids_json], |row| Ok((row.get(0)?, row.get(1)?)))? {
+        let (symbol, relation): (i64, i64) = pair?;
+        by_symbol.entry(symbol).or_default().insert(relation);
+    }
+    let related: Vec<i64> = by_symbol
+        .values()
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let sql = format!("{RELATION_COLUMNS}{RELATION_FROM}r.id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))");
+    let rows: BoundValues = vec![Box::new(
+        serde_json::to_string(&related).unwrap_or_default(),
+    )];
+    // In the usual order: a symbol's hits keep the relative order of these rows.
+    let hits = query_relation_rows(conn, sql, rows, None, 0)?;
+    let rank: HashMap<i64, usize> = hits
+        .iter()
+        .enumerate()
+        .map(|(i, h)| (h.relation_id, i))
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        let Some(relations) = by_symbol.get(id) else {
+            continue;
+        };
+        let mut mine: Vec<usize> = relations
+            .iter()
+            .filter_map(|r| rank.get(r).copied())
+            .collect();
+        mine.sort_unstable();
+        out.extend(mine.into_iter().map(|i| hits[i].clone()));
+        if budget.is_some_and(|b| out.len() >= b) {
+            out.truncate(budget.unwrap_or(usize::MAX));
+            break;
+        }
+    }
+    Ok(out)
 }
 
 /// Every call made by the one symbol row `symbol_id` — and, unless
@@ -1449,4 +1634,417 @@ pub fn stored_signatures(
 pub fn symbol_detail_count(conn: &Connection) -> Result<usize> {
     let n: i64 = conn.query_row("SELECT COUNT(*) FROM symbol_details", [], |r| r.get(0))?;
     Ok(usize::try_from(n).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod referenced_symbols_tests {
+    // Test code: a panic here means a broken test precondition.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use rusqlite::Connection;
+
+    use super::{referenced_symbols, ReferencedSymbols};
+    use crate::{ExcludeSet, Index};
+
+    /// `referenced_symbols` as it was before the candidate checks were
+    /// ordered cheapest-first: the reference the rewrite must equal.
+    fn reference(conn: &Connection, kinds: &[&str]) -> ReferencedSymbols {
+        let kinds_sql = vec!["?"; kinds.len()].join(", ");
+        let sql = format!(
+            "WITH homonyms AS (
+                 SELECT name FROM symbols GROUP BY name
+                 HAVING COUNT(*) > 1 AND SUM(kind IN ({kinds_sql})) > 0
+             ),
+             resolved_names AS MATERIALIZED (
+                 SELECT h.name FROM homonyms h
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM relations r
+                     WHERE r.to_name = h.name AND r.external = 0
+                       AND (r.member = 1
+                            OR (SELECT COUNT(*) FROM (SELECT 1 FROM relation_candidates c
+                                                      WHERE c.relation_id = r.id LIMIT 2)) <> 1))
+             )
+             SELECT r.to_name, NULL, NULL, NULL
+             FROM relations r
+             JOIN symbols caller ON caller.id = r.from_symbol_id
+             WHERE r.external = 0
+               AND r.to_name NOT IN (SELECT name FROM resolved_names)
+               AND (r.kind <> 'calls'
+                    OR r.to_name <> caller.name
+                    OR (SELECT COUNT(*) FROM symbols s WHERE s.name = r.to_name) > 1)
+             UNION
+             SELECT r.to_name, f.relative_path, s.line, s.name
+             FROM relations r
+             JOIN relation_candidates c ON c.relation_id = r.id
+             JOIN symbols s ON s.id = c.symbol_id
+             JOIN files f ON f.id = s.file_id
+             WHERE r.external = 0
+               AND (r.to_name IN (SELECT name FROM resolved_names)
+                    OR (r.target_path IS NOT NULL
+                        AND r.to_name IN (SELECT alias FROM symbol_aliases)))
+               AND NOT (r.kind = 'calls' AND s.id = r.from_symbol_id)"
+        );
+        let mut stmt = conn.prepare(&sql).unwrap();
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(kinds), |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            })
+            .unwrap();
+        let mut out = ReferencedSymbols::default();
+        for row in rows {
+            match row.unwrap() {
+                (_, Some(path), Some(line), Some(name)) => {
+                    out.symbols.insert((path, line as u32, name));
+                }
+                (to_name, ..) => {
+                    out.names.insert(to_name);
+                }
+            }
+        }
+        out
+    }
+
+    /// Homonyms across files, relations with and without a qualifier, member
+    /// accesses, an alias, a self call and a relation that stays unparsed, so
+    /// each way a name resolves or fails to resolve is present.
+    pub(super) fn fixture() -> (tempfile::TempDir, Index) {
+        let dir = tempfile::tempdir().unwrap();
+        let index = Index::open_in_memory(dir.path(), ExcludeSet::default()).unwrap();
+        let c = &index.conn;
+        for f in 1..=4 {
+            c.execute(
+                "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 VALUES (?1, ?2, 'rust', 'h', 0)",
+                rusqlite::params![f, format!("src/f{f}.rs")],
+            )
+            .unwrap();
+        }
+        let mut id = 0;
+        for f in 1..=4 {
+            for (name, kind, parent) in [
+                ("new", "function", Some("A")),
+                ("new", "function", Some("B")),
+                ("only", "function", None),
+                ("same", "function", None),
+                ("pair", "struct", None),
+                (if f < 3 { "twin" } else { "solo" }, "function", None),
+            ] {
+                id += 1;
+                c.execute(
+                    "INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, 1)",
+                    rusqlite::params![id, f, name, kind, parent, id],
+                )
+                .unwrap();
+            }
+        }
+        // A name whose every relation resolves to exactly one of its symbols.
+        for (id, file, parent) in [(101, 1, "P"), (102, 2, "Q")] {
+            c.execute(
+                "INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len)
+                 VALUES (?1, ?2, 'uniq', 'function', ?3, ?1, 1, 1)",
+                rusqlite::params![id, file, parent],
+            )
+            .unwrap();
+        }
+        c.execute(
+            "INSERT INTO symbol_aliases (symbol_id, alias) VALUES (3, 'aliased')",
+            [],
+        )
+        .unwrap();
+        // (from symbol, kind, to_name, qualifier, member, targets_parsed)
+        let relations = [
+            (1, "calls", "new", Some("A"), 0, 1),
+            (7, "calls", "new", Some("B"), 0, 1),
+            (13, "calls", "new", None, 0, 1),
+            (2, "calls", "only", None, 0, 1),
+            (3, "calls", "same", Some("A"), 0, 1),
+            (9, "calls", "same", Some("A"), 1, 1),
+            (4, "calls", "same", None, 0, 0),
+            (4, "calls", "same", None, 0, 1),
+            (5, "references", "pair", None, 0, 1),
+            (6, "calls", "twin", Some("A"), 0, 1),
+            (12, "calls", "twin", Some("C"), 0, 1),
+            (6, "calls", "solo", None, 0, 1),
+            (3, "calls", "aliased", None, 0, 1),
+            (3, "calls", "only", None, 0, 1),
+            (2, "calls", "uniq", Some("P"), 0, 1),
+            (3, "calls", "uniq", Some("Q"), 0, 1),
+        ];
+        for (n, (from, kind, to, qualifier, member, parsed)) in relations.into_iter().enumerate() {
+            c.execute(
+                "INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len,
+                                       qualifier, member, targets_parsed)
+                 VALUES (?1, ?2, ?3, ?4, 1, 1, ?5, ?6, ?7)",
+                rusqlite::params![from, kind, to, n as i64 + 1, qualifier, member, parsed],
+            )
+            .unwrap();
+        }
+        index.refresh_relation_candidates().unwrap();
+        (dir, index)
+    }
+
+    #[test]
+    fn ordering_the_candidate_checks_leaves_the_referenced_set_unchanged() {
+        let (_dir, index) = fixture();
+        let kinds = ["function", "struct"];
+        let want = reference(&index.conn, &kinds);
+        assert!(!want.names.is_empty() && !want.symbols.is_empty());
+        let got = referenced_symbols(&index.conn, &kinds).unwrap();
+        assert_eq!(got.names, want.names);
+        assert_eq!(got.symbols, want.symbols);
+    }
+}
+
+#[cfg(test)]
+mod relation_page_tests {
+    // Test code: a panic here means a broken test precondition.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use rusqlite::Connection;
+
+    use super::referenced_symbols_tests::fixture;
+    use super::{
+        direct_relation_page, query_relation_rows, relation_selection, relations_reaching_symbol,
+        relations_reaching_symbols, BoundValues, RelationDirection, ResolvedScope,
+        RELATION_COLUMNS, RELATION_FROM,
+    };
+    use super::{find_references_scoped, relation_candidates, Resolution, SHOWN_CANDIDATES};
+
+    /// `direct_relation_page` as it was before the start filter read the
+    /// candidates once per relation and the page shared the filter's pass: the
+    /// reference the rewrite must equal. Returns the total and the page.
+    fn reference(
+        conn: &Connection,
+        direction: RelationDirection,
+        name: &str,
+        start: Option<&[i64]>,
+        window: (usize, usize),
+    ) -> (usize, String) {
+        let mut sql = format!("{RELATION_COLUMNS}{RELATION_FROM}{}", direction.predicate());
+        let mut bound: BoundValues = vec![Box::new(name.to_string())];
+        if let Some(start) = start {
+            sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id)");
+            if !start.is_empty() {
+                sql.push_str(" OR EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id AND c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?2)))");
+                let ids: Vec<String> = start.iter().map(ToString::to_string).collect();
+                bound.push(Box::new(format!("[{}]", ids.join(","))));
+            }
+            sql.push(')');
+        }
+        let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
+        let total: i64 = conn
+            .query_row(
+                &format!("SELECT COUNT(*) FROM ({sql})"),
+                params.as_slice(),
+                |r| r.get(0),
+            )
+            .unwrap();
+        let hits = query_relation_rows(conn, sql, bound, Some(window.0), window.1).unwrap();
+        (total as usize, format!("{hits:?}"))
+    }
+
+    #[test]
+    fn a_relation_page_equals_the_one_the_two_pass_query_gave() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let starts: [Option<&[i64]>; 5] = [
+            None,
+            Some(&[]),
+            Some(&[1]),
+            Some(&[2, 8]),
+            Some(&[1, 2, 7, 8, 13, 14]),
+        ];
+        let mut compared = 0;
+        for direction in [
+            RelationDirection::References,
+            RelationDirection::Callers,
+            RelationDirection::Calls,
+        ] {
+            for name in ["new", "same", "only", "uniq", "aliased", "twin", "missing"] {
+                let named: Vec<i64> = conn
+                    .prepare("SELECT id FROM symbols WHERE name = ?1 ORDER BY id")
+                    .unwrap()
+                    .query_map([name], |row| row.get(0))
+                    .unwrap()
+                    .collect::<rusqlite::Result<_>>()
+                    .unwrap();
+                let every = Some(named.as_slice());
+                for start in starts.into_iter().chain([every]) {
+                    for window in [(50, 0), (1, 0), (2, 1), (3, 10)] {
+                        let (total, hits) = reference(conn, direction, name, start, window);
+                        let page = direct_relation_page(
+                            conn,
+                            direction,
+                            name,
+                            ResolvedScope::default(),
+                            start,
+                            window.0,
+                            window.1,
+                        )
+                        .unwrap();
+                        assert_eq!(
+                            page.total,
+                            Some(total),
+                            "{direction:?} {name} {start:?} {window:?}"
+                        );
+                        assert_eq!(page.offset, window.1);
+                        assert_eq!(page.has_more, window.1 + page.hits.len() < total);
+                        assert_eq!(
+                            format!("{:?}", page.hits),
+                            hits,
+                            "{direction:?} {name} {start:?} {window:?}"
+                        );
+                        compared += usize::from(total > 0);
+                    }
+                }
+            }
+        }
+        assert!(compared > 20, "the fixture must exercise real pages");
+    }
+
+    /// `relations_reaching_symbol` as it was, filtering the whole candidate
+    /// view by symbol: the reference the pinned lookup must equal.
+    fn reaching_reference(
+        conn: &Connection,
+        symbol_id: i64,
+        calls_only: bool,
+        limit: Option<usize>,
+    ) -> String {
+        let predicate = if calls_only {
+            "r.kind = 'calls' AND r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        } else {
+            "r.id IN (SELECT relation_id FROM relation_candidates WHERE symbol_id = ?1)"
+        };
+        let (sql, bound) = relation_selection(
+            RELATION_COLUMNS,
+            predicate,
+            symbol_id,
+            ResolvedScope::default(),
+            None,
+        );
+        format!(
+            "{:?}",
+            query_relation_rows(conn, sql, bound, limit, 0).unwrap()
+        )
+    }
+
+    #[test]
+    fn the_relations_reaching_a_symbol_equal_the_whole_view_filter() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let mut reached = 0;
+        for symbol_id in (1..=24).chain([101, 102, 999]) {
+            for calls_only in [true, false] {
+                for limit in [None, Some(1), Some(50)] {
+                    let want = reaching_reference(conn, symbol_id, calls_only, limit);
+                    let got = relations_reaching_symbol(
+                        conn,
+                        symbol_id,
+                        calls_only,
+                        ResolvedScope::default(),
+                        limit,
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        format!("{got:?}"),
+                        want,
+                        "{symbol_id} {calls_only} {limit:?}"
+                    );
+                    reached += usize::from(!got.is_empty());
+                }
+            }
+        }
+        assert!(reached > 10, "the fixture must exercise real hits");
+    }
+
+    /// The first hop of `find_referrers_of` as it was: one lookup per start
+    /// symbol, each asked for what is left of the budget.
+    fn per_symbol_first_hop(
+        conn: &Connection,
+        ids: &[i64],
+        calls_only: bool,
+        budget: usize,
+    ) -> String {
+        let mut hits = Vec::new();
+        for &id in ids {
+            let want = (budget != usize::MAX).then(|| budget - hits.len());
+            hits.extend(
+                relations_reaching_symbol(conn, id, calls_only, ResolvedScope::default(), want)
+                    .unwrap(),
+            );
+            if hits.len() >= budget {
+                break;
+            }
+        }
+        format!("{hits:?}")
+    }
+
+    #[test]
+    fn one_pass_over_the_start_symbols_gives_the_per_symbol_first_hop() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let sets: [&[i64]; 6] = [
+            &[1],
+            &[1, 7, 13, 19],
+            &[19, 13, 7, 1],
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+            &[101, 102, 999, 3, 3],
+            &[],
+        ];
+        let mut reached = 0;
+        for ids in sets {
+            for calls_only in [true, false] {
+                for budget in [1, 2, 5, 1000, usize::MAX] {
+                    let want = per_symbol_first_hop(conn, ids, calls_only, budget);
+                    let cap = (budget != usize::MAX).then_some(budget);
+                    let got = relations_reaching_symbols(conn, ids, calls_only, cap).unwrap();
+                    assert_eq!(format!("{got:?}"), want, "{ids:?} {calls_only} {budget}");
+                    reached += usize::from(!got.is_empty());
+                }
+            }
+        }
+        assert!(reached > 10, "the fixture must exercise real hits");
+    }
+
+    #[test]
+    fn a_hits_candidate_facts_are_those_of_its_relation_candidates() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        let mut with_candidates = 0;
+        for name in [
+            "new", "same", "only", "uniq", "aliased", "twin", "solo", "pair",
+        ] {
+            for hit in find_references_scoped(conn, name, ResolvedScope::default()).unwrap() {
+                let all = relation_candidates(conn, hit.relation_id).unwrap();
+                assert_eq!(hit.candidate_count, all.len(), "{name} {}", hit.relation_id);
+                let shown: Vec<_> = all
+                    .iter()
+                    .take(SHOWN_CANDIDATES)
+                    .map(|c| (c.relative_path.clone(), c.line, c.parent.clone()))
+                    .collect();
+                let got: Vec<_> = hit
+                    .candidates
+                    .iter()
+                    .map(|c| (c.relative_path.clone(), c.line, c.parent.clone()))
+                    .collect();
+                assert_eq!(got, shown, "{name} {}", hit.relation_id);
+                if hit.resolution == Resolution::Resolved {
+                    assert_eq!(hit.target_id, all.iter().map(|c| c.id).min());
+                } else {
+                    assert_eq!(hit.target_id, None);
+                }
+                with_candidates += usize::from(!all.is_empty());
+            }
+        }
+        assert!(
+            with_candidates > 5,
+            "the fixture must exercise real candidates"
+        );
+    }
 }

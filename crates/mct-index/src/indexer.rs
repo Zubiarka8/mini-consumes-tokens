@@ -204,6 +204,7 @@ fn reindex_inner(
     let mut report = ReindexReport::default();
     let root = index.root.clone();
     symbol_changes::begin(&index.conn)?;
+    let candidates_run = crate::candidates::begin(&index.conn)?;
     let changes_before = index.conn.total_changes();
 
     let mut seen_paths = Vec::new();
@@ -273,6 +274,7 @@ fn reindex_inner(
     report.files_removed = remove_missing_files(index, &seen_paths, &unreadable)?;
     remove_missing_manifests(index, &seen_manifest_paths, &unreadable)?;
     crate::join_resolution::resolve(&index.conn)?;
+    crate::candidates::finish(&index.conn, candidates_run)?;
     // A change of rules publishes even when it moved no row: responses that
     // read the filesystem through the rules (the file tree) are cached by
     // generation too.
@@ -280,9 +282,28 @@ fn reindex_inner(
     report.published =
         publish_if_changed(index, changes_before, rules_changed, unreadable.is_empty())?;
     index.applied_exclusions = generation;
+    // After the publish check: writing the statistics must not count as a change.
+    analyze_if_missing(&index.conn)?;
     symbol_changes::finish(&index.conn, &mut report)?;
 
     Ok(report)
+}
+
+/// Gives the query planner its statistics once per index. Without them it
+/// rebuilds an automatic index over `symbols` on every evaluation of the
+/// `relation_candidates` view, which made `find_references` of a common name
+/// take tens of seconds. Later runs keep the first statistics: the table
+/// sizes they describe stay close enough for the plans to hold.
+fn analyze_if_missing(conn: &rusqlite::Connection) -> Result<()> {
+    let analyzed: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !analyzed {
+        conn.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE; PRAGMA analysis_limit = 0;")?;
+    }
+    Ok(())
 }
 
 /// Publishes a complete reindex run with one SQLite commit. A panic is caught
@@ -726,6 +747,28 @@ fn index_source(
         )
         .optional()?;
 
+    // A broken file has no row, but its issue holds the hash that failed.
+    if existing.is_none() && !force {
+        let failed: Option<String> = index
+            .conn
+            .query_row(
+                "SELECT detail FROM index_issues
+                 WHERE relative_path = ?1 AND issue_kind = 'syntax_error'
+                   AND content_hash = ?2",
+                params![relative_path, content_hash],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(detail) = failed {
+            report.issues.push(UnsupportedFile {
+                relative_path: relative_path.clone(),
+                kind: UnsupportedKind::SyntaxError,
+                detail,
+            });
+            return Ok(Seen::Source(relative_path));
+        }
+    }
+
     if let Some((hash, stale_issue)) = &existing {
         if !force && *hash == content_hash {
             if *stale_issue {
@@ -895,6 +938,13 @@ fn write_job(index: &mut Index, report: &mut ReindexReport, parsed: ParsedJob) -
                 params![relative_path],
             )?;
             record_syntax_issue(index, &relative_path, &detail, Some(line))?;
+            // Lets the next reindex skip this content (see `index_file`).
+            index.conn.execute(
+                "UPDATE index_issues SET content_hash = ?2
+                 WHERE relative_path = ?1 AND issue_kind = 'syntax_error'
+                   AND content_hash IS NOT ?2",
+                params![relative_path, content_hash],
+            )?;
             report.issues.push(UnsupportedFile {
                 relative_path: relative_path.clone(),
                 kind: UnsupportedKind::SyntaxError,
@@ -1063,6 +1113,7 @@ fn reindex_paths_inner(
     }
 
     symbol_changes::begin(&index.conn)?;
+    let candidates_run = crate::candidates::begin(&index.conn)?;
     let changes_before = index.conn.total_changes();
 
     for absolute in unique {
@@ -1162,6 +1213,7 @@ fn reindex_paths_inner(
         report.files_removed += remove_renamed_away(index, &created)?;
     }
     crate::join_resolution::resolve(&index.conn)?;
+    crate::candidates::finish(&index.conn, candidates_run)?;
     report.published = publish_if_changed(index, changes_before, false, false)?;
     symbol_changes::finish(&index.conn, &mut report)?;
     Ok(report)

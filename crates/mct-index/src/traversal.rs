@@ -340,7 +340,9 @@ pub(crate) fn find_referrers_of(
             limit,
         )
     };
-    let first = first_hop(index, start, budget, &fetch)?;
+    // Hop 1 for every start symbol at once: same hits as `first_hop` over
+    // `fetch`, one evaluation of the candidate view per relation.
+    let first = queries::relations_reaching_symbols(&index.conn, start, calls_only, cap(budget))?;
     bfs(
         index,
         first,
