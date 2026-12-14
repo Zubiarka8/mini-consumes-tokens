@@ -332,23 +332,30 @@ pub(super) fn dependencies(site: &Site, params: &Params) -> Value {
         .filter(|((from, to), _)| shown.contains(from.as_str()) && shown.contains(to.as_str()))
         .map(|((from, to), weight)| json!({ "from": from, "to": to, "weight": weight }))
         .collect();
-    let external: Vec<Value> = site
-        .index
-        .status()
-        .map(|status| status.dependencies)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|manifest| {
-            let dependencies: Vec<Value> = manifest
-                .dependencies
-                .iter()
-                .take(MAX_EXTERNAL)
-                .map(|dep| json!({ "name": dep.name, "version": dep.version }))
-                .collect();
-            json!({ "manifest": manifest.manifest_path, "language": manifest.language,
-                    "count": manifest.dependencies.len(), "dependencies": dependencies })
-        })
-        .collect();
+    // A full `status()` costs ~40 ms and the snapshot is fixed: compute it once.
+    let external: &[Value] = match site.external_dependencies.get() {
+        Some(cached) => cached,
+        None => match site.index.status() {
+            Ok(status) => site.external_dependencies.get_or_init(|| {
+                status
+                    .dependencies
+                    .into_iter()
+                    .map(|manifest| {
+                        let dependencies: Vec<Value> = manifest
+                            .dependencies
+                            .iter()
+                            .take(MAX_EXTERNAL)
+                            .map(|dep| json!({ "name": dep.name, "version": dep.version }))
+                            .collect();
+                        json!({ "manifest": manifest.manifest_path, "language": manifest.language,
+                                "count": manifest.dependencies.len(), "dependencies": dependencies })
+                    })
+                    .collect()
+            }),
+            // Empty for this answer only: the next request retries.
+            Err(_) => &[],
+        },
+    };
     json!({
         "level": level, "group": depth, "focus": focus_node, "hops": hops,
         "totalNodes": members.len(), "totalEdges": weights.len(),

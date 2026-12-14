@@ -405,6 +405,29 @@ pub fn symbols_in_files(conn: &Connection, paths: &[&str]) -> Result<Vec<SymbolH
     Ok(rows)
 }
 
+/// The symbols declared at each `(relative_path, line, column)` of `places`,
+/// in the order [`symbols_in_files`] lists them: the rows a caller checking
+/// known hits needs, without every other symbol of their files.
+pub fn symbols_at(conn: &Connection, places: &[(&str, u32, u32)]) -> Result<Vec<SymbolHit>> {
+    let places = serde_json::to_string(places).unwrap_or_else(|_| "[]".to_string());
+    // Materialized: read in the outer position of the join, `json_each` is
+    // parsed again for every row it is joined to.
+    let mut stmt = conn.prepare_cached(
+        "WITH w(path, line, col) AS MATERIALIZED (
+             SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+             FROM json_each(?1))
+         SELECT s.name, s.kind, f.language, f.relative_path, s.line, s.column, s.parent, s.end_line, s.level, s.id
+         FROM w
+         JOIN files f ON f.relative_path = w.path
+         JOIN symbols s ON s.file_id = f.id AND s.line = w.line AND s.column = w.col
+         ORDER BY f.relative_path, s.line",
+    )?;
+    let rows = stmt
+        .query_map([places], symbol_hit)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
 /// How [`find_symbol_matching`] compares `name` against indexed symbol names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SymbolMatchMode {
@@ -534,31 +557,29 @@ pub fn list_symbols(
     kind: Option<&str>,
     language: Option<&str>,
 ) -> Result<Vec<(i64, SymbolListEntry)>> {
-    let mut sql = String::from(
+    list_symbols_limited(conn, path, is_file, kind, language, None)
+}
+
+/// [`list_symbols`] cut to its first `limit` rows (`None` = every row), in
+/// the same order, for callers that show a page of a long listing.
+fn list_symbols_limited(
+    conn: &Connection,
+    path: &str,
+    is_file: bool,
+    kind: Option<&str>,
+    language: Option<&str>,
+    limit: Option<usize>,
+) -> Result<Vec<(i64, SymbolListEntry)>> {
+    let (filter, mut bound) = symbol_listing_filter(path, is_file, kind, language);
+    let mut sql = format!(
         "SELECT s.name, s.kind, f.language, f.relative_path, s.line, s.end_line, s.parent, s.level, s.id
          FROM symbols s JOIN files f ON f.id = s.file_id
-         WHERE ",
+         WHERE {filter} ORDER BY f.relative_path, s.line"
     );
-    sql.push_str(if is_file {
-        "f.relative_path = ?1"
-    } else {
-        "f.relative_path LIKE ?1 ESCAPE '\\'"
-    });
-
-    let mut bound: BoundValues = vec![Box::new(if is_file {
-        path.to_string()
-    } else {
-        directory_pattern(path)
-    })];
-    if let Some(k) = kind {
-        sql.push_str(&format!(" AND s.kind = ?{}", bound.len() + 1));
-        bound.push(Box::new(k.to_string()));
+    if let Some(limit) = limit {
+        sql.push_str(&format!(" LIMIT ?{}", bound.len() + 1));
+        bound.push(Box::new(sql_count(limit)));
     }
-    if let Some(l) = language {
-        sql.push_str(&format!(" AND f.language = ?{}", bound.len() + 1));
-        bound.push(Box::new(l.to_string()));
-    }
-    sql.push_str(" ORDER BY f.relative_path, s.line");
 
     let mut stmt = conn.prepare_cached(&sql)?;
     let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
@@ -580,6 +601,58 @@ pub fn list_symbols(
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
+}
+
+/// How many symbols [`list_symbols`] lists, and its first `limit` of them:
+/// a page of a long listing without building every row.
+pub fn list_symbols_page(
+    conn: &Connection,
+    path: &str,
+    is_file: bool,
+    kind: Option<&str>,
+    language: Option<&str>,
+    limit: usize,
+) -> Result<(usize, Vec<SymbolListEntry>)> {
+    let (filter, bound) = symbol_listing_filter(path, is_file, kind, language);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
+    let total: i64 = conn
+        .prepare_cached(&format!(
+            "SELECT COUNT(*) FROM symbols s JOIN files f ON f.id = s.file_id WHERE {filter}"
+        ))?
+        .query_row(params.as_slice(), |row| row.get(0))?;
+    let page = list_symbols_limited(conn, path, is_file, kind, language, Some(limit))?;
+    Ok((
+        usize::try_from(total).unwrap_or(usize::MAX),
+        page.into_iter().map(|(_, symbol)| symbol).collect(),
+    ))
+}
+
+/// The `WHERE` condition of a symbol listing and its bound values.
+fn symbol_listing_filter(
+    path: &str,
+    is_file: bool,
+    kind: Option<&str>,
+    language: Option<&str>,
+) -> (String, BoundValues) {
+    let mut sql = String::from(if is_file {
+        "f.relative_path = ?1"
+    } else {
+        "f.relative_path LIKE ?1 ESCAPE '\\'"
+    });
+    let mut bound: BoundValues = vec![Box::new(if is_file {
+        path.to_string()
+    } else {
+        directory_pattern(path)
+    })];
+    if let Some(k) = kind {
+        sql.push_str(&format!(" AND s.kind = ?{}", bound.len() + 1));
+        bound.push(Box::new(k.to_string()));
+    }
+    if let Some(l) = language {
+        sql.push_str(&format!(" AND f.language = ?{}", bound.len() + 1));
+        bound.push(Box::new(l.to_string()));
+    }
+    (sql, bound)
 }
 
 /// All callable candidates in one query, independent of disk enumeration.
@@ -692,6 +765,24 @@ pub fn find_callers_scoped(
         RelationDirection::Callers.predicate(),
         function.to_string(),
         scope,
+    )
+}
+
+/// The first `limit` of [`find_callers_scoped`]'s unscoped hits, in the same
+/// order: callers matched by the written name, with no start-definition
+/// filter, so an alias-resolved caller is kept.
+pub fn find_callers_first(
+    conn: &Connection,
+    function: &str,
+    limit: usize,
+) -> Result<Vec<RelationHit>> {
+    query_relations_page(
+        conn,
+        RelationDirection::Callers.predicate(),
+        function.to_string(),
+        ResolvedScope::default(),
+        Some(limit),
+        0,
     )
 }
 
@@ -1860,6 +1951,25 @@ mod relation_page_tests {
             .unwrap();
         let hits = query_relation_rows(conn, sql, bound, Some(window.0), window.1).unwrap();
         (total as usize, format!("{hits:?}"))
+    }
+
+    #[test]
+    fn the_first_callers_are_the_prefix_of_every_caller() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        for name in [
+            "new", "same", "only", "uniq", "aliased", "twin", "solo", "pair", "missing",
+        ] {
+            let all = super::find_callers_scoped(conn, name, ResolvedScope::default()).unwrap();
+            for limit in [0, 1, 3, 100] {
+                let first = super::find_callers_first(conn, name, limit).unwrap();
+                assert_eq!(
+                    format!("{first:?}"),
+                    format!("{:?}", &all[..all.len().min(limit)]),
+                    "{name} {limit}"
+                );
+            }
+        }
     }
 
     #[test]

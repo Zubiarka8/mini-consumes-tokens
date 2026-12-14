@@ -87,13 +87,14 @@ export function distinctLabels(paths: string[]): string[] {
  * share its mark.
  */
 function differenceMarks(
-  item: DuplicateFinding,
+  members: number,
+  evidence: DuplicateFinding["evidence"],
   bridge: Bridge,
 ): Map<number, LineMark>[] {
   const { t } = bridge;
-  return item.members.map((_, member) => {
+  return Array.from({ length: members }, (_, member) => {
     const marks = new Map<number, LineMark>();
-    for (const difference of item.evidence?.differences ?? []) {
+    for (const difference of evidence?.differences ?? []) {
       const line = difference.lines[member];
       if (!line) continue;
       const value = difference.values[member] ?? "";
@@ -137,6 +138,9 @@ function FileColumn({
     bridge,
     { path: member.path, start, end: member.end + CONTEXT },
     `review-member-${index}`,
+    // The finding's own lines change when the file is edited and the finding
+    // is refreshed; a save that only changes the review leaves them as they were.
+    member.code?.join("\n"),
   )!;
   // Until its context arrives, the fragment the finding carries is shown.
   const loaded =
@@ -146,6 +150,11 @@ function FileColumn({
           data: { start: member.start, lines: member.code },
         }
       : fetched;
+  // Stable, so CodeView's memo holds when only the selected file changes.
+  const block = useMemo(
+    () => ({ from: member.start, to: member.end }),
+    [member.start, member.end],
+  );
   const own = (lines: string[], first: number) =>
     lines.slice(member.start - first, member.end - first + 1);
   return (
@@ -232,7 +241,7 @@ function FileColumn({
               start={source.start || member.start}
               language={item.language}
               marks={marks}
-              block={{ from: member.start, to: member.end }}
+              block={block}
               label={`${t("compare.code")}: ${member.path}`}
               className="min-h-0 flex-1"
             />
@@ -318,7 +327,11 @@ export function DuplicateWorkspace(
   const { item, bridge, onSelectFile, onSaved, onBack } = props;
   const { t } = bridge;
   const file = Math.min(Math.max(props.file, 0), item.members.length - 1);
-  const marks = useMemo(() => differenceMarks(item, bridge), [item, bridge]);
+  // Not keyed on `item`: a saved review replaces it, and new marks would colour the code again.
+  const marks = useMemo(
+    () => differenceMarks(item.members.length, item.evidence, bridge),
+    [item.members.length, item.evidence, bridge],
+  );
   const columns = useRef<HTMLDivElement>(null);
   // Files closed from the comparison; choosing one in the list brings it back.
   const [hidden, setHidden] = useState<number[]>([]);

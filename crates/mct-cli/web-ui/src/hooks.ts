@@ -39,12 +39,15 @@ export type Loaded<T> =
 
 /**
  * One source fragment, or none when `params` is null. A newer request with
- * the same `key` aborts the older one, and leaving cancels it.
+ * the same `key` aborts the older one, and leaving cancels it. A new
+ * `revision` (what the caller knows of the file's content) drops the fragment
+ * shown and asks again: the path and range alone cannot tell an edit.
  */
 export function useSource(
   bridge: Bridge,
   params: { path: string; start: number; end: number } | null,
   key: string,
+  revision = "",
 ): Loaded<Source> | null {
   const [attempt, setAttempt] = useState(0);
   // Tagged with the request it answers, so a render for new `params` never
@@ -53,7 +56,9 @@ export function useSource(
     wanted: string;
     state: Loaded<Source>;
   }>();
-  const wanted = params ? `${params.path}:${params.start}:${params.end}` : null;
+  const wanted = params
+    ? `${params.path}:${params.start}:${params.end}:${revision}`
+    : null;
   useEffect(() => {
     if (!params) return;
     let live = true;

@@ -33,8 +33,10 @@ function highlighted(
   parts: [string, string][],
   words: string[] | undefined,
 ): ReactNode[] {
-  const pattern = words?.length
-    ? new RegExp(`(${words.filter(Boolean).map(escape).join("|")})`)
+  // An empty value would give the pattern `()`, which splits between every character.
+  const boxed = words?.filter(Boolean);
+  const pattern = boxed?.length
+    ? new RegExp(`(${boxed.map(escape).join("|")})`)
     : null;
   return parts.flatMap(([cls, text], at) =>
     (pattern ? text.split(pattern) : [text]).map((piece, index) => {

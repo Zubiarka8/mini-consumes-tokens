@@ -1425,6 +1425,7 @@ dependencies = [
  "mct-languages",
  "mct-mcp-server",
  "mct-obsidian",
+ "rusqlite",
  "serde_json",
  "tempfile",
  "tokio",
@@ -1849,6 +1850,7 @@ name = "mct-obsidian"
 version = "0.4.0"
 dependencies = [
  "hmac-sha256",
+ "libc",
  "mct-index",
  "mct-languages",
  "rusqlite",

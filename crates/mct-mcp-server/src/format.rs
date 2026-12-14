@@ -467,11 +467,17 @@ fn line_range(line: u32, end_line: Option<u32>) -> String {
 /// Columns are separated by a fixed two spaces rather than padded to the
 /// widest name: alignment whitespace is tokens the caller pays for and
 /// carries no information.
-pub fn list_symbols(path: &str, is_file: bool, hits: &[SymbolListEntry], limit: usize) -> String {
-    if hits.is_empty() {
+/// `hits` holds at least the first `limit` of the `total` listed symbols.
+pub fn list_symbols(
+    path: &str,
+    is_file: bool,
+    hits: &[SymbolListEntry],
+    total: usize,
+    limit: usize,
+) -> String {
+    if total == 0 {
         return format!("No symbols found under `{path}`.");
     }
-    let total = hits.len();
     let shown = paginate(hits, 0, limit);
     let mut body = BudgetedList::new(DEFAULT_BYTE_BUDGET);
     for &(kind, _) in KIND_HEADINGS {
@@ -513,12 +519,12 @@ pub fn list_symbols_toon(
     path: &str,
     is_file: bool,
     hits: &[SymbolListEntry],
+    total: usize,
     limit: usize,
 ) -> String {
-    if hits.is_empty() {
+    if total == 0 {
         return format!("No symbols found under `{path}`.");
     }
-    let total = hits.len();
     let shown = paginate(hits, 0, limit);
     let rows: Vec<Vec<String>> = shown
         .iter()
@@ -3595,7 +3601,7 @@ mod budget_tests {
                 level: None,
             })
             .collect();
-        let out = list_symbols("crates", false, &hits, 1000);
+        let out = list_symbols("crates", false, &hits, hits.len(), 1000);
         let body = body_of(&out);
 
         assert!(
@@ -3619,6 +3625,48 @@ mod budget_tests {
     }
 
     #[test]
+    fn a_page_cut_to_nothing_still_reports_the_total_in_both_formats() {
+        let entry = |name: &str, kind: &str, line: u32, end_line: Option<u32>| SymbolListEntry {
+            name: name.to_string(),
+            kind: kind.to_string(),
+            language: "rust".to_string(),
+            relative_path: "src/lib.rs".to_string(),
+            line,
+            end_line,
+            parent: None,
+            level: None,
+        };
+        let hits = [
+            entry("compute", "function", 10, Some(12)),
+            entry("Thing", "struct", 1, Some(5)),
+        ];
+        // `limit = 0` and the page read from the index: no rows, a real total.
+        for limit in [0, 1, 50] {
+            let page = &hits[..hits.len().min(limit)];
+            assert_eq!(
+                list_symbols("src", false, page, hits.len(), limit),
+                list_symbols("src", false, &hits, hits.len(), limit),
+                "text {limit}"
+            );
+            assert_eq!(
+                list_symbols_toon("src", false, page, hits.len(), limit),
+                list_symbols_toon("src", false, &hits, hits.len(), limit),
+                "toon {limit}"
+            );
+        }
+        assert!(list_symbols("src", false, &[], 2, 0).starts_with("2 symbol(s) under `src`"));
+        assert!(list_symbols_toon("src", false, &[], 2, 0).starts_with("2 symbol(s) under `src`"));
+        assert_eq!(
+            list_symbols("src", false, &[], 0, 0),
+            "No symbols found under `src`."
+        );
+        assert_eq!(
+            list_symbols_toon("src", false, &[], 0, 5),
+            "No symbols found under `src`."
+        );
+    }
+
+    #[test]
     fn list_symbols_separates_columns_with_two_spaces_instead_of_padding() {
         let entry = |name: &str, kind: &str, line: u32, end_line: Option<u32>| SymbolListEntry {
             name: name.to_string(),
@@ -3635,7 +3683,7 @@ mod budget_tests {
             entry("a_much_longer_function_name", "function", 20, None),
             entry("Thing", "struct", 1, Some(5)),
         ];
-        let out = list_symbols("src/lib.rs", true, &hits, 50);
+        let out = list_symbols("src/lib.rs", true, &hits, hits.len(), 50);
         assert_eq!(
             out,
             "3 symbol(s) under `src/lib.rs`:\n\

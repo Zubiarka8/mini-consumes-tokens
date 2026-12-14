@@ -850,6 +850,12 @@ impl Index {
         queries::symbols_in_files(&self.conn, paths)
     }
 
+    /// The symbols declared at each `(relative_path, line, column)` of
+    /// `places`, ordered by path then line, like [`Index::symbols_in_files`].
+    pub fn symbols_at(&self, places: &[(&str, u32, u32)]) -> Result<Vec<SymbolHit>> {
+        queries::symbols_at(&self.conn, places)
+    }
+
     /// Every indexed file's `(relative_path, content_hash)`, sorted by path —
     /// the index's view of the repository state. `mct-mcp-server`'s query
     /// cache fingerprints it to tell whether a cached result was computed
@@ -1026,6 +1032,12 @@ impl Index {
         scope: QueryScope<'_>,
     ) -> Result<Vec<RelationHit>> {
         queries::find_calls_scoped(&self.conn, function, self.resolve_scope(scope))
+    }
+
+    /// The first `limit` of [`Index::find_callers`], in the same order,
+    /// without reading the rest.
+    pub fn find_callers_first(&self, function: &str, limit: usize) -> Result<Vec<RelationHit>> {
+        queries::find_callers_first(&self.conn, function, limit)
     }
 
     /// [`Index::find_callers`] narrowed to `scope`. See
@@ -1535,6 +1547,32 @@ impl Index {
                 .into_iter()
                 .map(|(_, symbol)| symbol)
                 .collect(),
+        )
+    }
+
+    /// How many symbols [`Index::list_symbols`] lists and its first `limit`,
+    /// in the same order, without reading the rest of a long listing.
+    pub fn list_symbols_page(
+        &self,
+        path: &str,
+        kind: Option<&str>,
+        language: Option<&str>,
+        limit: usize,
+    ) -> Result<(usize, Vec<SymbolListEntry>)> {
+        let Some(path) = queries::scope_path(path) else {
+            // The whole project is a union of per-entry listings.
+            let mut all = self.list_symbols(path, kind, language)?;
+            let total = all.len();
+            all.truncate(limit);
+            return Ok((total, all));
+        };
+        queries::list_symbols_page(
+            &self.conn,
+            path,
+            self.resolve_is_file(path),
+            kind,
+            language,
+            limit,
         )
     }
 
