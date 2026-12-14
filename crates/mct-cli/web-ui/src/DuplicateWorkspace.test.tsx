@@ -414,4 +414,22 @@ describe("duplicate workspace", () => {
     rerender(<App {...props} file={1} />);
     expect(vi.mocked(tokenize).mock.calls.length).toBe(before);
   });
+
+  test("saving a review does not colour the visible code again", () => {
+    const item = duplicate();
+    const props = {
+      item,
+      file: 0,
+      context: 3,
+      bridge: bridge(pending()),
+      onBack: vi.fn(),
+      onSelectFile: vi.fn(),
+      onContext: vi.fn(),
+      onSaved: vi.fn(),
+    };
+    const { rerender } = render(<App {...props} />);
+    const before = vi.mocked(tokenize).mock.calls.length;
+    rerender(<App {...props} item={{ ...item, state: "dismissed" }} />);
+    expect(vi.mocked(tokenize).mock.calls.length).toBe(before);
+  });
 });

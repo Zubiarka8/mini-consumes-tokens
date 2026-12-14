@@ -87,13 +87,14 @@ export function distinctLabels(paths: string[]): string[] {
  * share its mark.
  */
 function differenceMarks(
-  item: DuplicateFinding,
+  members: number,
+  evidence: DuplicateFinding["evidence"],
   bridge: Bridge,
 ): Map<number, LineMark>[] {
   const { t } = bridge;
-  return item.members.map((_, member) => {
+  return Array.from({ length: members }, (_, member) => {
     const marks = new Map<number, LineMark>();
-    for (const difference of item.evidence?.differences ?? []) {
+    for (const difference of evidence?.differences ?? []) {
       const line = difference.lines[member];
       if (!line) continue;
       const value = difference.values[member] ?? "";
@@ -323,7 +324,11 @@ export function DuplicateWorkspace(
   const { item, bridge, onSelectFile, onSaved, onBack } = props;
   const { t } = bridge;
   const file = Math.min(Math.max(props.file, 0), item.members.length - 1);
-  const marks = useMemo(() => differenceMarks(item, bridge), [item, bridge]);
+  // Not keyed on `item`: a saved review replaces it, and new marks would colour the code again.
+  const marks = useMemo(
+    () => differenceMarks(item.members.length, item.evidence, bridge),
+    [item.members.length, item.evidence, bridge],
+  );
   const columns = useRef<HTMLDivElement>(null);
   // Files closed from the comparison; choosing one in the list brings it back.
   const [hidden, setHidden] = useState<number[]>([]);
