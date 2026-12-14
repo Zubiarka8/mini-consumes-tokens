@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
-- The index advances to schema migrations 41 and 42. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (about 15 s on a 130-crate project); until then every relation reports no candidates.
+- The index advances to schema migrations 41 and 42. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
