@@ -1042,6 +1042,11 @@ mod tests {
             return;
         };
         let out = PathBuf::from(out);
+        // A shell that starts a command in the background (no job control)
+        // leaves SIGINT ignored, and children inherit that: the parent's
+        // `kill -INT` would do nothing and the test would wait forever.
+        // SAFETY: resetting a signal disposition before any thread exists.
+        unsafe { libc::signal(libc::SIGINT, libc::SIG_DFL) };
         let ready = sibling(&out, ".holding").unwrap();
         let _ = publish_with(
             &out,
@@ -1084,7 +1089,16 @@ mod tests {
                 .status()
                 .unwrap();
             assert!(status.success());
-            child.wait().unwrap();
+            // Bounded: a signal the child ignores must fail the test, not hang it.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while child.try_wait().unwrap().is_none() {
+                if std::time::Instant::now() >= deadline {
+                    child.kill().unwrap();
+                    child.wait().unwrap();
+                    panic!("child survived {signal}");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
             fs::remove_file(&ready).unwrap();
             let result = publish(&out, &notes(&[("index.md", "new")]));
             assert!(result.is_ok(), "after {signal}: {result:?}");
