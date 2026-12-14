@@ -161,6 +161,8 @@ const es = {
     "Estado del índice según la última indexación registrada y los archivos modificados desde entonces. Este panel no ejecuta el indexador.",
   "notice.title": "Notificaciones",
   "notice.none": "No hay avisos.",
+  "notice.serverStopped":
+    "El servidor del panel no responde. Se detiene tras un tiempo sin uso: vuelve a ejecutar «mct-cli web» y recarga esta página.",
   "notice.stale":
     "{n} archivos se han modificado después de la última indexación. Ejecuta «mct-cli reindex».",
   "notice.readFailures": "{n} archivos no se han podido leer en la última indexación.",

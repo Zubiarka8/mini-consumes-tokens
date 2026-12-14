@@ -44,8 +44,8 @@ fn watch(root: &Path, no_obsidian: bool) -> anyhow::Result<impl Sized> {
     let index = Arc::new(tokio::sync::Mutex::new(index));
     let registry = mct_languages::build_registry();
     let maintainer = mct_mcp_server::maintainer::spawn(
-        index.clone(),
-        registry.clone(),
+        index,
+        registry,
         mct_mcp_server::maintainer::MaintainerSettings {
             root: watch_root,
             exclude,
@@ -57,11 +57,8 @@ fn watch(root: &Path, no_obsidian: bool) -> anyhow::Result<impl Sized> {
         },
         mct_mcp_server::maintainer::Activity::new(),
     );
-    // Changes made while the dashboard was closed produce no event.
-    std::thread::spawn(move || {
-        if let Err(error) = index.blocking_lock().reindex(&registry, false) {
-            eprintln!("warning: the startup reindex failed: {error:#}");
-        }
-    });
+    // Changes made while the dashboard was closed produce no event. The
+    // maintainer catches them up: as owner it reconciles one debounce after
+    // the start, and otherwise the process that holds the lease does.
     Ok(maintainer)
 }

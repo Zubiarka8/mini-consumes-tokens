@@ -85,7 +85,8 @@ pub use index_compare::{
 };
 pub use indexer::{
     AliasSource, CaseMismatch, CategoryCount, DependencyInfo, IndexStatus, IndexedFile,
-    LanguageCoverage, ManifestDependencies, ReindexReport, UnsupportedFile, UnsupportedKind,
+    IndexingDiagnostics, LanguageCoverage, ManifestDependencies, ReindexReport, UnsupportedFile,
+    UnsupportedKind,
 };
 pub use path_search::{PathSearch, PathStep, MAX_PATH_SYMBOLS};
 pub use queries::{
@@ -571,6 +572,11 @@ impl Index {
         drop(guard);
         self.run_post_reindex_hook(&mut report);
         Ok(report)
+    }
+
+    /// Reads the last indexing time and file issues without computing coverage or catalog totals.
+    pub fn indexing_diagnostics(&self) -> Result<IndexingDiagnostics> {
+        indexer::indexing_diagnostics(self)
     }
 
     pub fn status(&self) -> Result<IndexStatus> {

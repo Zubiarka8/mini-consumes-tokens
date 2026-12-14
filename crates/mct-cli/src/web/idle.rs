@@ -1,7 +1,7 @@
 //! Stops the dashboard once nobody uses it, so a forgotten `mct-cli web`
 //! does not keep a port, a watcher and the maintainer lease for days. An open
-//! tab keeps it alive: the page asks for `api/meta` every few seconds while
-//! visible and about once a minute while hidden.
+//! tab polls `api/meta` every 15 s while visible and not paused, and not at
+//! all while hidden.
 //!
 //! The limit can be changed while the server runs (`POST api/settings`, from the
 //! settings page). A passive request (`api/meta?passive=1`) does not count as
