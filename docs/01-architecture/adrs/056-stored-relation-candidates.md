@@ -1,7 +1,7 @@
 # ADR-056: Stored relation candidates
 
 ## Status
-Proposed (2026-12-13). The owner still has to approve it, as an issue and ADR upstream. The implementation is on the local branch `perf/041-before-after` and has not been pushed.
+Accepted (2026-12-14). Approved by the owner in issue #789; implemented in PR #790.
 
 ## Context
 - A relation's candidates are the symbols it may denote. `relation_candidates` derived them at read time as a SQL view (migration 33, rewritten up to migration 40). One row is one `(relation, symbol)` pair; resolved, ambiguous and unresolved follow from how many rows a relation has.
