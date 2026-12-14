@@ -166,7 +166,13 @@ fn main() {
             level: None,
         })
         .collect();
-    let symbol_text = format::list_symbols("crates/mct-lang-go/src", false, &symbol_entries, 200);
+    let symbol_text = format::list_symbols(
+        "crates/mct-lang-go/src",
+        false,
+        &symbol_entries,
+        symbol_entries.len(),
+        200,
+    );
     report_vs_existing_text("list_symbols", &symbol_toon, &symbol_text);
 
     // Scenario 2: `find_references` with several dozen hits.

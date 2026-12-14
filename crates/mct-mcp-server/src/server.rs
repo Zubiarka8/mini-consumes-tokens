@@ -2208,13 +2208,13 @@ impl MctServer {
         // from the filesystem, not from whether the last segment happens to
         // contain a dot — `.claude`/`.github` are directories.
         let is_file = !index.path_is_directory(path);
-        let hits = index
-            .list_symbols(path, kind, language)
-            .map_err(index_error)?;
         let limit = limit.unwrap_or(DEFAULT_RESULT_LIMIT);
+        let (total, hits) = index
+            .list_symbols_page(path, kind, language, limit)
+            .map_err(index_error)?;
         let text = match output_format {
-            OutputFormat::Text => format::list_symbols(path, is_file, &hits, limit),
-            OutputFormat::Toon => format::list_symbols_toon(path, is_file, &hits, limit),
+            OutputFormat::Text => format::list_symbols(path, is_file, &hits, total, limit),
+            OutputFormat::Toon => format::list_symbols_toon(path, is_file, &hits, total, limit),
         };
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }

@@ -453,6 +453,23 @@ fn list_symbols_on_a_dot_prefixed_directory_returns_its_symbols() {
 }
 
 #[test]
+fn list_symbols_page_is_the_counted_prefix_of_the_full_listing() {
+    let (_dir, index) = scoped_index();
+    for path in [".", ".hidden-pkg", "nope"] {
+        let all = index.list_symbols(path, None, None).unwrap();
+        for limit in [0, 1, 50] {
+            let (total, page) = index.list_symbols_page(path, None, None, limit).unwrap();
+            assert_eq!(total, all.len(), "{path} {limit}");
+            assert_eq!(
+                format!("{page:?}"),
+                format!("{:?}", &all[..all.len().min(limit)]),
+                "{path} {limit}"
+            );
+        }
+    }
+}
+
+#[test]
 fn list_symbols_on_a_dotted_directory_created_after_indexing_still_matches_it() {
     let dir = tempdir();
     write(&dir, "v1.2/a.fake", "fn a\n");

@@ -1544,6 +1544,32 @@ impl Index {
         )
     }
 
+    /// How many symbols [`Index::list_symbols`] lists and its first `limit`,
+    /// in the same order, without reading the rest of a long listing.
+    pub fn list_symbols_page(
+        &self,
+        path: &str,
+        kind: Option<&str>,
+        language: Option<&str>,
+        limit: usize,
+    ) -> Result<(usize, Vec<SymbolListEntry>)> {
+        let Some(path) = queries::scope_path(path) else {
+            // The whole project is a union of per-entry listings.
+            let mut all = self.list_symbols(path, kind, language)?;
+            let total = all.len();
+            all.truncate(limit);
+            return Ok((total, all));
+        };
+        queries::list_symbols_page(
+            &self.conn,
+            path,
+            self.resolve_is_file(path),
+            kind,
+            language,
+            limit,
+        )
+    }
+
     /// [`Index::list_symbols`], but `path` is optional: `None` lists every
     /// symbol in the whole project.
     ///
