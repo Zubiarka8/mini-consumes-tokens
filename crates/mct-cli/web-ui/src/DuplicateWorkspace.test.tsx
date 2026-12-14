@@ -1,10 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { fileLetter } from "./DuplicateWorkspace";
 import { drafts } from "./drafts";
-import { bridge, duplicate } from "./fixtures";
+import { bridge, deferred, duplicate } from "./fixtures";
 import type { Bridge, DuplicateFinding } from "./types";
 import { tokenize } from "./code/tokenize";
 
@@ -431,5 +431,122 @@ describe("duplicate workspace", () => {
     const before = vi.mocked(tokenize).mock.calls.length;
     rerender(<App {...props} item={{ ...item, state: "dismissed" }} />);
     expect(vi.mocked(tokenize).mock.calls.length).toBe(before);
+  });
+
+  // The source API has no revision to compare, so a closed file is fetched again:
+  // the file may have changed at the same path and range, or the first request failed.
+  test("bringing a closed file back fetches its source again and shows the current one", async () => {
+    const user = userEvent.setup();
+    let version = 1;
+    const source = vi.fn(
+      async ({ start, end }: { start: number; end: number }) => ({
+        start,
+        lines: Array.from(
+          { length: end - start + 1 },
+          (_, n) => `v${version} line ${start + n}`,
+        ),
+        truncated: false,
+        language: "rust",
+      }),
+    );
+    show(duplicate(), 0, { source });
+    await waitFor(() => expect(source).toHaveBeenCalledTimes(3));
+    await user.click(
+      screen.getByRole("button", { name: "rw.hideFile(path=src/c.rs)" }),
+    );
+    expect(screen.queryByRole("region", { name: /^src\/c\.rs:/ })).toBeNull();
+    version = 2;
+    const files = screen.getByRole("navigation", { name: "dup.fileListLabel" });
+    await user.click(
+      within(files).getAllByRole("listitem")[2].querySelector("button")!,
+    );
+    await waitFor(() =>
+      expect(column("src/c.rs")).toHaveTextContent("v2 line"),
+    );
+    expect(source).toHaveBeenCalledTimes(4);
+  });
+
+  describe("a refreshed finding whose own lines changed", () => {
+    const fixture = () => {
+      let version = 1;
+      const source = vi.fn(
+        async ({ start, end }: { start: number; end: number }) => ({
+          start,
+          lines: Array.from(
+            { length: end - start + 1 },
+            (_, n) => `v${version} line ${start + n}`,
+          ),
+          truncated: false,
+          language: "rust",
+        }),
+      );
+      const item = duplicate();
+      const props = {
+        item,
+        file: 0,
+        context: 3,
+        bridge: bridge({ source }),
+        onBack: vi.fn(),
+        onSelectFile: vi.fn(),
+        onContext: vi.fn(),
+        onSaved: vi.fn(),
+      };
+      const edited = (code: string[]) => ({
+        ...item,
+        members: item.members.map((m, i) => (i === 2 ? { ...m, code } : m)),
+      });
+      return { source, props, edited, next: () => (version += 1) };
+    };
+
+    test("fetches that file again, and only that file", async () => {
+      const { source, props, edited, next } = fixture();
+      const { rerender } = render(<App {...props} />);
+      await waitFor(() => expect(source).toHaveBeenCalledTimes(3));
+      await waitFor(() =>
+        expect(column("src/c.rs")).toHaveTextContent("v1 line"),
+      );
+      next();
+      rerender(<App {...props} item={edited(["fn gamma() {", "  9", "}"])} />);
+      await waitFor(() =>
+        expect(column("src/c.rs")).toHaveTextContent("v2 line"),
+      );
+      expect(column("src/a.rs")).toHaveTextContent("v1 line");
+      expect(source).toHaveBeenCalledTimes(4);
+    });
+
+    test("an older answer that arrives late does not replace the newer one", async () => {
+      const { source, props, edited, next } = fixture();
+      const late = deferred<Awaited<ReturnType<typeof source>>>();
+      const answer = source.getMockImplementation()!;
+      source.mockImplementationOnce(answer);
+      source.mockImplementationOnce(answer);
+      source.mockImplementationOnce(() => late.promise);
+      const { rerender } = render(<App {...props} />);
+      await waitFor(() => expect(source).toHaveBeenCalledTimes(3));
+      next();
+      rerender(<App {...props} item={edited(["fn gamma() {", "  9", "}"])} />);
+      await waitFor(() =>
+        expect(column("src/c.rs")).toHaveTextContent("v2 line"),
+      );
+      late.resolve({
+        start: 15,
+        lines: ["v1 late"],
+        truncated: false,
+        language: "rust",
+      });
+      await act(async () => {});
+      expect(column("src/c.rs")).toHaveTextContent("v2 line");
+      expect(column("src/c.rs")).not.toHaveTextContent("v1 late");
+    });
+
+    test("same lines in a new item request nothing", async () => {
+      const { source, props } = fixture();
+      const { rerender } = render(<App {...props} />);
+      await waitFor(() => expect(source).toHaveBeenCalledTimes(3));
+      rerender(<App {...props} item={{ ...props.item, state: "dismissed" }} />);
+      rerender(<App {...props} file={1} />);
+      await act(async () => {});
+      expect(source).toHaveBeenCalledTimes(3);
+    });
   });
 });

@@ -138,6 +138,9 @@ function FileColumn({
     bridge,
     { path: member.path, start, end: member.end + CONTEXT },
     `review-member-${index}`,
+    // The finding's own lines change when the file is edited and the finding
+    // is refreshed; a save that only changes the review leaves them as they were.
+    member.code?.join("\n"),
   )!;
   // Until its context arrives, the fragment the finding carries is shown.
   const loaded =
