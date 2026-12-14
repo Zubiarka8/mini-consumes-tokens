@@ -179,7 +179,9 @@ pub(super) fn read_indexed_lines(
     }
     let content = String::from_utf8_lossy(&bytes);
     let start = start.max(1);
-    let end = end.max(start).min(start + MAX_SOURCE_LINES - 1);
+    let end = end
+        .max(start)
+        .min(start.saturating_add(MAX_SOURCE_LINES - 1));
     let total = content.lines().count();
     let lines = content
         .lines()
@@ -203,7 +205,7 @@ pub(super) fn read_lines(
 pub(super) fn source(site: &Site, params: &Params) -> Result<Value, (u16, &'static str)> {
     let path = text(params, "path");
     let start = uint(params, "start", 1);
-    let end = uint(params, "end", start + 79);
+    let end = uint(params, "end", start.saturating_add(79));
     let (lines, truncated) =
         read_indexed_lines(site, path, start, end).map_err(|why| match why {
             Unavailable::Missing => (404, "source not available"),

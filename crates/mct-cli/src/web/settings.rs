@@ -88,7 +88,7 @@ pub(super) fn save(root: &Path, body: &str, csrf: &str, activity: &Activity) -> 
     let Ok(Value::Object(mut fields)) = serde_json::from_str::<Value>(body) else {
         return Response::failure(400, "invalid JSON body");
     };
-    if fields.remove("csrf").as_ref().and_then(Value::as_str) != Some(csrf) {
+    if !super::csrf_matches(fields.remove("csrf").as_ref().and_then(Value::as_str), csrf) {
         return Response::error(403);
     }
     if fields.is_empty() || fields.iter().any(|(key, value)| !valid(key, value)) {
