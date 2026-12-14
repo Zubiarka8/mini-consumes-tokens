@@ -1425,6 +1425,7 @@ dependencies = [
  "mct-languages",
  "mct-mcp-server",
  "mct-obsidian",
+ "rusqlite",
  "serde_json",
  "tempfile",
  "tokio",

@@ -42,3 +42,5 @@ mct-lang-rust.workspace = true
 mct-lang-xaml.workspace = true
 mct-lang-xml.workspace = true
 walkdir = "2.5.0"
+# Breaks and restores the index tables under a running Site (web tests).
+rusqlite = { version = "0.41.0", features = ["bundled"] }

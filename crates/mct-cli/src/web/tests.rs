@@ -250,6 +250,11 @@ fn dashboard_serves_static_app_and_a_read_only_json_api() {
     );
     let deps = server.json("api/dependencies?level=file");
     assert_eq!(deps["edgeKinds"][0], "imports");
+    // The declared dependencies are computed once per snapshot: a repeat answers the same.
+    assert_eq!(
+        server.json("api/dependencies?level=file")["external"],
+        deps["external"]
+    );
     let stats = server.json("api/stats");
     assert!(stats["measurements"]["tokens"].is_null());
     assert!(stats["measurements"]["apiLatency"]
@@ -1909,6 +1914,81 @@ fn the_dashboard_reloads_only_when_a_change_is_published() {
     site.follow_reindex();
     assert_ne!(site.generated, 0);
     assert!(site.navigation.symbols.iter().any(|s| s.name == "gamma"));
+}
+
+#[test]
+fn declared_dependencies_are_cached_per_snapshot_and_follow_a_reload() {
+    let root = project();
+    let manifest = |extra: &str| {
+        format!("[package]\nname = \"demo\"\nversion = \"0.1.0\"\n\n[dependencies]\nserde = \"1\"\n{extra}")
+    };
+    fs::write(root.path().join("Cargo.toml"), manifest("")).unwrap();
+    index(root.path());
+    let mut site = Site::load(root.path(), true).unwrap();
+    let names = |site: &Site| -> Vec<String> {
+        let reply =
+            super::api::route(site, "api/dependencies", &super::api::Params::new()).unwrap();
+        let body: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+        body["external"][0]["dependencies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|dep| dep["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    // Cold: nothing computed yet. Warm: computed once and answered identically.
+    assert!(site.external_dependencies.get().is_none());
+    let cold = names(&site);
+    assert_eq!(cold, ["serde"]);
+    assert!(site.external_dependencies.get().is_some());
+    assert_eq!(names(&site), cold);
+
+    // A published change replaces the Site, so the cache starts empty again.
+    fs::write(root.path().join("Cargo.toml"), manifest("anyhow = \"1\"\n")).unwrap();
+    index(root.path());
+    site.follow_reindex();
+    assert!(site.external_dependencies.get().is_none());
+    let mut after = names(&site);
+    after.sort();
+    assert_eq!(after, ["anyhow", "serde"]);
+}
+
+#[test]
+fn a_failed_status_is_answered_empty_but_not_cached() {
+    let root = project();
+    fs::write(
+        root.path().join("Cargo.toml"),
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n\n[dependencies]\nserde = \"1\"\n",
+    )
+    .unwrap();
+    index(root.path());
+    let site = Site::load(root.path(), true).unwrap();
+    let external = |site: &Site| -> serde_json::Value {
+        let reply =
+            super::api::route(site, "api/dependencies", &super::api::Params::new()).unwrap();
+        assert_eq!(reply.status, 200);
+        serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()["external"].clone()
+    };
+    // Another connection makes the status query fail, as a locked or damaged
+    // database would: the page still gets its graph, with no declared list.
+    let database = root.path().join(".mct-index/index.sqlite3");
+    let other = rusqlite::Connection::open(&database).unwrap();
+    other
+        .execute_batch("ALTER TABLE files RENAME TO files_off")
+        .unwrap();
+    assert_eq!(external(&site), serde_json::json!([]));
+    assert!(
+        site.external_dependencies.get().is_none(),
+        "the failure was cached"
+    );
+
+    // The next request retries and now fills the cache.
+    other
+        .execute_batch("ALTER TABLE files_off RENAME TO files")
+        .unwrap();
+    assert_eq!(external(&site)[0]["dependencies"][0]["name"], "serde");
+    assert!(site.external_dependencies.get().is_some());
 }
 
 #[test]

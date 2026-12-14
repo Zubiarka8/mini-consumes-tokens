@@ -120,6 +120,8 @@ struct Site {
     partial_blocks: RefCell<partial_blocks::Search>,
     /// The `indexing` part of `api/meta` and when it was computed.
     indexing: RefCell<Option<(std::time::Instant, serde_json::Value)>>,
+    /// Declared dependencies for `api/dependencies`: one full `status()` query, kept for this snapshot.
+    external_dependencies: std::cell::OnceCell<Vec<serde_json::Value>>,
     project: String,
     generated: u64,
     warning: Option<String>,
@@ -308,6 +310,7 @@ impl Site {
             reload_started: None,
             partial_blocks: RefCell::default(),
             indexing: RefCell::default(),
+            external_dependencies: std::cell::OnceCell::new(),
             project,
             generated: now_unix(),
             warning,
