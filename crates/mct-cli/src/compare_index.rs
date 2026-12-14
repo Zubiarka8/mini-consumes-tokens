@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use anyhow::Context;
-use mct_index::{compare_indexes, ExcludeSet, Index, IndexComparison, RowChanges};
+use mct_index::{compare_rows, ExcludeSet, Index, IndexComparison, IndexRows, RowChanges};
 
 pub(crate) fn run(
     root: &Path,
@@ -15,12 +15,21 @@ pub(crate) fn run(
 ) -> anyhow::Result<()> {
     let default_after = root.join(".mct-index").join("index.sqlite3");
     let after = after.unwrap_or(&default_after);
-    let open = |path: &Path| {
-        Index::open_existing_read_only(root, path, ExcludeSet::default())
-            .with_context(|| format!("open index {} read-only", path.display()))
+    let read = |path: &Path| -> anyhow::Result<IndexRows> {
+        let index = Index::open_existing_read_only(root, path, ExcludeSet::default())
+            .with_context(|| format!("open index {} read-only", path.display()))?;
+        Ok(IndexRows::read(&index)?)
     };
-    let (old, new) = (open(before)?, open(after)?);
-    let comparison = compare_indexes(&old, &new, examples)?;
+    // Each side is a full scan of its own database: read both at once.
+    let (old, new) = std::thread::scope(|scope| {
+        let old = scope.spawn(|| read(before));
+        let new = read(after);
+        (
+            old.join().unwrap_or_else(|p| std::panic::resume_unwind(p)),
+            new,
+        )
+    });
+    let comparison = compare_rows(&old?, &new?, examples);
     print!("{}", render(before, after, &comparison));
     Ok(())
 }
