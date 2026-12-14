@@ -695,6 +695,24 @@ pub fn find_callers_scoped(
     )
 }
 
+/// The first `limit` of [`find_callers_scoped`]'s unscoped hits, in the same
+/// order: callers matched by the written name, with no start-definition
+/// filter, so an alias-resolved caller is kept.
+pub fn find_callers_first(
+    conn: &Connection,
+    function: &str,
+    limit: usize,
+) -> Result<Vec<RelationHit>> {
+    query_relations_page(
+        conn,
+        RelationDirection::Callers.predicate(),
+        function.to_string(),
+        ResolvedScope::default(),
+        Some(limit),
+        0,
+    )
+}
+
 /// Every non-call relation made *by* `symbol` — what it imports, extends,
 /// implements or otherwise references. The outgoing counterpart of
 /// [`find_references_scoped`] minus the calls [`find_calls_scoped`] covers.
@@ -1860,6 +1878,25 @@ mod relation_page_tests {
             .unwrap();
         let hits = query_relation_rows(conn, sql, bound, Some(window.0), window.1).unwrap();
         (total as usize, format!("{hits:?}"))
+    }
+
+    #[test]
+    fn the_first_callers_are_the_prefix_of_every_caller() {
+        let (_dir, index) = fixture();
+        let conn = &index.conn;
+        for name in [
+            "new", "same", "only", "uniq", "aliased", "twin", "solo", "pair", "missing",
+        ] {
+            let all = super::find_callers_scoped(conn, name, ResolvedScope::default()).unwrap();
+            for limit in [0, 1, 3, 100] {
+                let first = super::find_callers_first(conn, name, limit).unwrap();
+                assert_eq!(
+                    format!("{first:?}"),
+                    format!("{:?}", &all[..all.len().min(limit)]),
+                    "{name} {limit}"
+                );
+            }
+        }
     }
 
     #[test]

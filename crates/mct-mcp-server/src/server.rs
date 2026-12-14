@@ -3509,11 +3509,11 @@ impl MctServer {
             let mut relations = Vec::new();
             if include_relations {
                 for symbol in &candidates {
-                    let callers = index.find_callers(&symbol.name).map_err(index_error)?;
-                    let top: Vec<mct_index::RelationHit> = callers
-                        .into_iter()
-                        .take(OVERVIEW_RELATIONS_PER_SYMBOL)
-                        .collect();
+                    // Only the first callers are read: the full list was
+                    // built per symbol and then cut to three.
+                    let top = index
+                        .find_callers_first(&symbol.name, OVERVIEW_RELATIONS_PER_SYMBOL)
+                        .map_err(index_error)?;
                     relations.push((symbol.name.clone(), top));
                 }
             }

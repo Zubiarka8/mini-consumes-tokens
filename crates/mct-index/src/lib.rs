@@ -1028,6 +1028,12 @@ impl Index {
         queries::find_calls_scoped(&self.conn, function, self.resolve_scope(scope))
     }
 
+    /// The first `limit` of [`Index::find_callers`], in the same order,
+    /// without reading the rest.
+    pub fn find_callers_first(&self, function: &str, limit: usize) -> Result<Vec<RelationHit>> {
+        queries::find_callers_first(&self.conn, function, limit)
+    }
+
     /// [`Index::find_callers`] narrowed to `scope`. See
     /// [`Index::find_references_scoped`] for which file the scope matches.
     pub fn find_callers_scoped(
