@@ -6,6 +6,13 @@ import { fileLetter } from "./DuplicateWorkspace";
 import { drafts } from "./drafts";
 import { bridge, duplicate } from "./fixtures";
 import type { Bridge, DuplicateFinding } from "./types";
+import { tokenize } from "./code/tokenize";
+
+// Passes through; it only lets a test count how many lines were coloured.
+vi.mock("./code/tokenize", async (original) => {
+  const actual = await original<typeof import("./code/tokenize")>();
+  return { ...actual, tokenize: vi.fn(actual.tokenize) };
+});
 
 function show(
   item: DuplicateFinding = duplicate(),
@@ -387,5 +394,24 @@ describe("duplicate workspace", () => {
       "confirmed",
       "dismissed",
     ]);
+  });
+
+  test("choosing another file does not colour the visible code again", () => {
+    const item = duplicate();
+    const props = {
+      item,
+      file: 0,
+      context: 3,
+      bridge: bridge(pending()),
+      onBack: vi.fn(),
+      onSelectFile: vi.fn(),
+      onContext: vi.fn(),
+      onSaved: vi.fn(),
+    };
+    const { rerender } = render(<App {...props} />);
+    const before = vi.mocked(tokenize).mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    rerender(<App {...props} file={1} />);
+    expect(vi.mocked(tokenize).mock.calls.length).toBe(before);
   });
 });

@@ -146,6 +146,11 @@ function FileColumn({
           data: { start: member.start, lines: member.code },
         }
       : fetched;
+  // Stable, so CodeView's memo holds when only the selected file changes.
+  const block = useMemo(
+    () => ({ from: member.start, to: member.end }),
+    [member.start, member.end],
+  );
   const own = (lines: string[], first: number) =>
     lines.slice(member.start - first, member.end - first + 1);
   return (
@@ -232,7 +237,7 @@ function FileColumn({
               start={source.start || member.start}
               language={item.language}
               marks={marks}
-              block={{ from: member.start, to: member.end }}
+              block={block}
               label={`${t("compare.code")}: ${member.path}`}
               className="min-h-0 flex-1"
             />
