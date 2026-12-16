@@ -81,7 +81,8 @@ pub use file_role::{file_role, path_role, FileRole};
 pub use file_tree::FileTreeNode;
 pub use incidents::{log_incident, Incident};
 pub use index_compare::{
-    compare_indexes, IndexComparison, OutcomeChange, RowChanges, COMPARE_EXAMPLES,
+    compare_indexes, compare_rows, IndexComparison, IndexRows, OutcomeChange, RowChanges,
+    COMPARE_EXAMPLES,
 };
 pub use indexer::{
     AliasSource, CaseMismatch, CategoryCount, DependencyInfo, IndexStatus, IndexedFile,

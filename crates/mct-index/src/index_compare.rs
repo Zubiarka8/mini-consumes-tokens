@@ -58,7 +58,35 @@ pub struct IndexComparison {
 /// `before` and `after` compared row by row, with at most `examples`
 /// examples per section.
 pub fn compare_indexes(before: &Index, after: &Index, examples: usize) -> Result<IndexComparison> {
-    let (old_files, new_files) = (files(before)?, files(after)?);
+    Ok(compare_rows(
+        &IndexRows::read(before)?,
+        &IndexRows::read(after)?,
+        examples,
+    ))
+}
+
+/// One side's rows, read once: owned, so each side can be read on its own
+/// thread (an [`Index`] connection is not `Sync`).
+#[derive(Debug)]
+pub struct IndexRows {
+    files: BTreeMap<String, String>,
+    symbols: BTreeMap<String, Vec<String>>,
+    relations: BTreeMap<String, Vec<String>>,
+}
+
+impl IndexRows {
+    pub fn read(index: &Index) -> Result<Self> {
+        Ok(Self {
+            files: files(index)?,
+            symbols: symbols(index)?,
+            relations: relations(index)?,
+        })
+    }
+}
+
+/// [`compare_indexes`] on rows already read.
+pub fn compare_rows(before: &IndexRows, after: &IndexRows, examples: usize) -> IndexComparison {
+    let (old_files, new_files) = (&before.files, &after.files);
     let mut comparison = IndexComparison::default();
     let old_keys: BTreeMap<String, usize> = old_files.keys().map(|k| (k.clone(), 1)).collect();
     let new_keys: BTreeMap<String, usize> = new_files.keys().map(|k| (k.clone(), 1)).collect();
@@ -68,17 +96,17 @@ pub fn compare_indexes(before: &Index, after: &Index, examples: usize) -> Result
         .filter(|(path, hash)| new_files.get(*path).is_some_and(|h| h != *hash))
         .map(|(path, _)| path.clone())
         .collect();
-    let (old_symbols, new_symbols) = (symbols(before)?, symbols(after)?);
-    comparison.symbols = diff_counts(&counts(&old_symbols), &counts(&new_symbols), examples);
-    for change in changed_values(&old_symbols, &new_symbols) {
+    let (old_symbols, new_symbols) = (&before.symbols, &after.symbols);
+    comparison.symbols = diff_counts(&counts(old_symbols), &counts(new_symbols), examples);
+    for change in changed_values(old_symbols, new_symbols) {
         comparison.signature_changes += 1;
         if comparison.signature_examples.len() < examples {
             comparison.signature_examples.push(change);
         }
     }
-    let (old_relations, new_relations) = (relations(before)?, relations(after)?);
-    comparison.relations = diff_counts(&counts(&old_relations), &counts(&new_relations), examples);
-    for change in changed_values(&old_relations, &new_relations) {
+    let (old_relations, new_relations) = (&before.relations, &after.relations);
+    comparison.relations = diff_counts(&counts(old_relations), &counts(new_relations), examples);
+    for change in changed_values(old_relations, new_relations) {
         let pair = (
             resolution_word(&change.before),
             resolution_word(&change.after),
@@ -88,7 +116,7 @@ pub fn compare_indexes(before: &Index, after: &Index, examples: usize) -> Result
             comparison.outcome_examples.push(change);
         }
     }
-    Ok(comparison)
+    comparison
 }
 
 /// How many rows each key has.
