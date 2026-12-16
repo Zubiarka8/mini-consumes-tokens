@@ -15,7 +15,10 @@
 //! * the names of symbols and aliases: `s` is named `r.to_name`, or aliased
 //!   so (and `r.target_module` / `r.qualifier` name other symbols the rules
 //!   look at). A symbol inserted or deleted reaches every relation with its
-//!   name in one of those columns.
+//!   name in one of those columns, except that a name carried only by
+//!   variables local to a function (or by deleted symbols) skips the
+//!   unqualified relations of other files, which the view's scope rule keeps
+//!   them from: a deleted candidate reaches its relations through its set.
 //! * the inheritance chain of `r.qualifier`: an `extends`/`implements`
 //!   relation that changed, or a symbol that defines a type, reaches the
 //!   relations whose qualifier inherits from it, up to the view's depth.
@@ -72,6 +75,9 @@ const TRACKING: &str = "
     DROP TRIGGER IF EXISTS temp.cand_file_removed;
     DROP TRIGGER IF EXISTS temp.cand_file_changed;
     DROP TABLE IF EXISTS temp.cand_names;
+    DROP TABLE IF EXISTS temp.cand_born;
+    DROP TABLE IF EXISTS temp.cand_touched;
+    DROP TABLE IF EXISTS temp.cand_wide;
     DROP TABLE IF EXISTS temp.cand_new_rel;
     DROP TABLE IF EXISTS temp.cand_inh;
     DROP TABLE IF EXISTS temp.cand_paths;
@@ -95,6 +101,11 @@ const TRACKING: &str = "
         INSERT INTO cand_orphans VALUES (OLD.set_id);
     END;
     CREATE TEMP TABLE cand_names (name TEXT);
+    -- Symbols the run inserted, and names that reach other files whatever
+    -- the symbols carrying them are (aliases): see `reached`.
+    CREATE TEMP TABLE cand_born (id INTEGER);
+    CREATE TEMP TABLE cand_touched (file_id INTEGER);
+    CREATE TEMP TABLE cand_wide (name TEXT);
     CREATE TEMP TABLE cand_new_rel (id INTEGER);
     CREATE TEMP TABLE cand_inh (from_name TEXT, to_name TEXT);
     CREATE TEMP TABLE cand_paths (path TEXT);
@@ -103,20 +114,25 @@ const TRACKING: &str = "
     CREATE TEMP TRIGGER cand_symbol_added AFTER INSERT ON main.symbols
     BEGIN
         INSERT INTO cand_names VALUES (NEW.name);
+        INSERT INTO cand_born VALUES (NEW.id);
+        INSERT INTO cand_touched VALUES (NEW.file_id);
         INSERT INTO cand_flags SELECT 'module' WHERE NEW.kind = 'module';
     END;
     CREATE TEMP TRIGGER cand_symbol_removed AFTER DELETE ON main.symbols
     BEGIN
         INSERT INTO cand_names VALUES (OLD.name);
+        INSERT INTO cand_touched VALUES (OLD.file_id);
         INSERT INTO cand_flags SELECT 'module' WHERE OLD.kind = 'module';
     END;
     CREATE TEMP TRIGGER cand_alias_added AFTER INSERT ON main.symbol_aliases
     BEGIN
         INSERT INTO cand_names VALUES (NEW.alias);
+        INSERT INTO cand_wide VALUES (NEW.alias);
     END;
     CREATE TEMP TRIGGER cand_alias_removed AFTER DELETE ON main.symbol_aliases
     BEGIN
         INSERT INTO cand_names VALUES (OLD.alias);
+        INSERT INTO cand_wide VALUES (OLD.alias);
     END;
     CREATE TEMP TRIGGER cand_relation_added AFTER INSERT ON main.relations
     BEGIN
@@ -162,6 +178,9 @@ const UNTRACK: &str = "
     DROP TRIGGER IF EXISTS temp.cand_file_removed;
     DROP TRIGGER IF EXISTS temp.cand_file_changed;
     DROP TABLE IF EXISTS temp.cand_names;
+    DROP TABLE IF EXISTS temp.cand_born;
+    DROP TABLE IF EXISTS temp.cand_touched;
+    DROP TABLE IF EXISTS temp.cand_wide;
     DROP TABLE IF EXISTS temp.cand_new_rel;
     DROP TABLE IF EXISTS temp.cand_inh;
     DROP TABLE IF EXISTS temp.cand_paths;
@@ -309,6 +328,29 @@ fn reached(conn: &Connection) -> Result<bool> {
          -- Symbols of a file whose language or role changed in place.
          INSERT INTO cand_names SELECT name FROM main.symbols
              WHERE file_id IN (SELECT id FROM cand_files);
+         INSERT INTO cand_wide SELECT name FROM main.symbols
+             WHERE file_id IN (SELECT id FROM cand_files);
+         -- A name reaches every relation of that name when an inserted symbol
+         -- carrying it is visible from other files: anything but a variable
+         -- local to a function, by the view's `local_scope_predicate`.
+         INSERT INTO cand_wide SELECT s.name FROM main.symbols s
+             WHERE s.id IN (SELECT id FROM cand_born)
+               AND (s.kind <> 'variable'
+                    OR s.parent IS NULL
+                    OR NOT EXISTS (SELECT 1 FROM main.symbols p
+                                   WHERE p.file_id = s.file_id AND p.name = s.parent
+                                     AND p.kind IN ('function', 'method'))
+                    OR EXISTS (SELECT 1 FROM main.symbols p
+                               WHERE p.file_id = s.file_id AND p.name = s.parent
+                                 AND p.kind NOT IN ('function', 'method', 'variable',
+                                                    'constant', 'field')));
+         -- A variable the run kept may change scope when a symbol named like
+         -- its parent comes or goes in its file.
+         INSERT INTO cand_wide SELECT s.name FROM main.symbols s
+             WHERE s.kind = 'variable'
+               AND s.file_id IN (SELECT file_id FROM cand_touched)
+               AND s.parent IN (SELECT name FROM cand_names)
+               AND s.id NOT IN (SELECT id FROM cand_born);
          INSERT OR IGNORE INTO cand_scope
              SELECT id FROM main.relations WHERE id IN (SELECT id FROM cand_new_rel);",
     )?;
@@ -341,9 +383,26 @@ fn reached(conn: &Connection) -> Result<bool> {
                  SELECT name FROM d WHERE name IS NOT NULL;
              DROP TABLE temp.cand_edges;",
         )?;
-        terms.push("to_name IN (SELECT name FROM temp.cand_names)");
+        // Every other changed name (a local variable inserted, any symbol
+        // deleted) reaches a relation of another file only through the rules
+        // that do not filter by scope: as a member `own` of its qualifier's
+        // types, or through the `@/`/`#` alias branch. A deleted symbol that
+        // was a candidate emptied a set member, so its relations are in
+        // `cand_stale`. The run's own files' relations are all new.
+        terms.push("to_name IN (SELECT name FROM temp.cand_wide)");
+        terms.push(
+            "(to_name IN (SELECT name FROM temp.cand_names)
+              AND (qualifier IS NOT NULL
+                   OR substr(module, 1, 2) = '@/' OR substr(module, 1, 1) = '#'))",
+        );
         terms.push("target_module IN (SELECT name FROM temp.cand_names)");
         terms.push("qualifier IN (SELECT name FROM temp.cand_desc)");
+    }
+    if any("cand_stale")? {
+        terms.push(
+            "id IN (SELECT relation_id FROM main.relation_candidate_sets
+                    WHERE set_id IN (SELECT set_id FROM temp.cand_stale))",
+        );
     }
     if any("cand_flags")? {
         terms.push("substr(module, 1, 2) = '@/' OR substr(module, 1, 1) = '#'");
@@ -591,6 +650,156 @@ mod tests {
         conn.execute_batch(change).unwrap();
         finish(conn, run).unwrap();
         assert_eq!(differences_from_view(conn).unwrap(), vec![]);
+    }
+
+    /// Runs `change` as a tracked reindex and checks the table against the view.
+    fn tracked(conn: &Connection, change: &str) {
+        let run = begin(conn).unwrap();
+        assert_eq!(run, Run::Incremental);
+        conn.execute_batch(change).unwrap();
+        finish(conn, run).unwrap();
+        assert_eq!(
+            differences_from_view(conn).unwrap(),
+            vec![],
+            "after: {change}"
+        );
+    }
+
+    /// Replaces file `f`'s symbols (and so its relations) as a reparse does,
+    /// with new ids from `id`: a function `work` holding `kind`, whose parent
+    /// is `parent`, and a class `C` with a variable `v`.
+    fn reparse(f: i64, id: i64, work_kind: &str, parent: &str) -> String {
+        format!(
+            "DELETE FROM symbols WHERE file_id = {f};
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len) VALUES
+                 ({id}, {f}, 'work', '{work_kind}', NULL, 1, 10, 1, 1),
+                 ({}, {f}, 'kind', 'variable', {parent}, 2, 2, 1, 1),
+                 ({}, {f}, 'C', 'class', NULL, 11, 20, 1, 1),
+                 ({}, {f}, 'v', 'variable', 'C', 12, 12, 1, 1);
+             INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len, targets_parsed)
+                 VALUES ({id}, 'references', 'kind', 3, 1, 1, 1), ({id}, 'references', 'top', 3, 1, 1, 1);",
+            id + 1,
+            id + 2,
+            id + 3
+        )
+    }
+
+    /// A reparse gives every symbol of a file a new id. A name carried only by
+    /// variables local to a function then skips other files' unqualified
+    /// relations; every scope transition must still match the view.
+    #[test]
+    fn local_variable_edits_keep_the_table_equal_to_the_view() {
+        let conn = database();
+        let mut files = String::new();
+        for f in 1..=52 {
+            files.push_str(&format!(
+                "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                     VALUES ({f}, 'src/f{f}.rs', 'rust', '', 0);"
+            ));
+        }
+        conn.execute_batch(&files).unwrap();
+        let mut setup = String::new();
+        for f in 1..=50 {
+            setup.push_str(&reparse(f, f * 10, "function", "'work'"));
+        }
+        // File 51 reads the names from outside, plainly and qualified.
+        setup.push_str(
+            "INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len) VALUES
+                 (1001, 51, 'user', 'function', NULL, 1, 9, 1, 1),
+                 (1002, 52, 'kind', 'function', NULL, 1, 2, 1, 1),
+                 (1003, 52, 'top', 'variable', NULL, 3, 3, 1, 1);
+             INSERT INTO relations (from_symbol_id, kind, to_name, qualifier, target_path, line, column, byte_len, targets_parsed) VALUES
+                 (1001, 'references', 'kind', NULL, NULL, 2, 1, 1, 1),
+                 (1001, 'references', 'kind', 'work', NULL, 3, 1, 1, 1),
+                 (1001, 'references', 'v', 'C', NULL, 4, 1, 1, 1),
+                 (1001, 'references', 'v', NULL, NULL, 5, 1, 1, 1),
+                 (1001, 'references', 'top', NULL, NULL, 6, 1, 1, 1),
+                 (1001, 'references', 'kindly', NULL, 'src/f1.rs', 7, 1, 1, 1),
+                 (1001, 'references', 'x', 'Sub', NULL, 8, 1, 1, 1);
+             -- `Sub.x` reaches `Base.x` through inheritance unless some `x`
+             -- has the parent `Sub`, whatever its scope.
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len) VALUES
+                 (1005, 52, 'Sub', 'class', NULL, 5, 6, 1, 1),
+                 (1006, 52, 'Base', 'class', NULL, 7, 9, 1, 1),
+                 (1007, 52, 'x', 'field', 'Base', 8, 8, 1, 1);
+             INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len, targets_parsed)
+                 VALUES (1005, 'extends', 'Base', 5, 1, 1, 1);",
+        );
+        conn.execute_batch(&setup).unwrap();
+        let first = begin(&conn).unwrap();
+        finish(&conn, first).unwrap();
+        assert_eq!(differences_from_view(&conn).unwrap(), vec![]);
+        let mut id = 2000;
+        let mut next = || {
+            id += 10;
+            id
+        };
+        // One file edited: new ids, same shape.
+        tracked(&conn, &reparse(1, next(), "function", "'work'"));
+        // Local to visible and back: a missing parent, then a class parent.
+        tracked(&conn, &reparse(1, next(), "function", "'gone'"));
+        tracked(&conn, &reparse(1, next(), "function", "'work'"));
+        tracked(&conn, &reparse(1, next(), "class", "'work'"));
+        tracked(&conn, &reparse(1, next(), "function", "'work'"));
+        // Visible to local: a top-level variable moves into a function.
+        tracked(
+            &conn,
+            "DELETE FROM symbols WHERE id = 1003;
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len)
+                 VALUES (1004, 52, 'top', 'variable', 'kind', 2, 2, 1, 1);",
+        );
+        // A deleted candidate, then a local variable gaining an alias.
+        tracked(&conn, "DELETE FROM symbols WHERE id = 1002;");
+        let local = conn
+            .query_row(
+                "SELECT id FROM symbols WHERE file_id = 1 AND name = 'kind'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap();
+        tracked(
+            &conn,
+            &format!("INSERT INTO symbol_aliases (symbol_id, alias) VALUES ({local}, 'kindly');"),
+        );
+        // A local `x` of a function `Sub` hides the inherited member, and
+        // leaves.
+        // `x` alone changes, so only its name reaches `Sub.x`.
+        tracked(
+            &conn,
+            "INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len)
+                 VALUES (1010, 1, 'Sub', 'function', NULL, 30, 40, 1, 1);",
+        );
+        let inherited = candidates(&conn);
+        tracked(
+            &conn,
+            "INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len)
+                 VALUES (1011, 1, 'x', 'variable', 'Sub', 31, 31, 1, 1);",
+        );
+        assert_ne!(
+            candidates(&conn),
+            inherited,
+            "the scenario must move a candidate"
+        );
+        tracked(&conn, "DELETE FROM symbols WHERE id = 1011;");
+        tracked(&conn, "DELETE FROM symbols WHERE id = 1010;");
+        // Renamed and renamed back.
+        tracked(
+            &conn,
+            "UPDATE files SET relative_path = 'src/moved.rs' WHERE id = 1;",
+        );
+        tracked(
+            &conn,
+            "UPDATE files SET relative_path = 'src/f1.rs' WHERE id = 1;",
+        );
+        // A burst of 50 reparses in one run, overlapping a scope change.
+        let mut burst = String::new();
+        for f in 1..=50 {
+            let parent = if f == 7 { "NULL" } else { "'work'" };
+            burst.push_str(&reparse(f, next(), "function", parent));
+        }
+        tracked(&conn, &burst);
+        // The file reading them is deleted.
+        tracked(&conn, "DELETE FROM files WHERE id = 51;");
     }
 
     /// An include directory offers `b.x` only while no file `b.x` stands
