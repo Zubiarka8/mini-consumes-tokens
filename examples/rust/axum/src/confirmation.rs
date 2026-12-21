@@ -38,10 +38,6 @@ pub fn clear(conn: &Connection, order_id: i64) -> Result<(), StoreError> {
     Ok(())
 }
 
-pub fn is_pending(conn: &Connection, order_id: i64) -> Result<bool, StoreError> {
-    crate::orders::confirmation_pending(conn, order_id)
-}
-
 #[cfg(unix)]
 fn sync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
