@@ -389,3 +389,4 @@ defect. Runtime inference and untested tools remain outside this comparison.
 
 2026-12-21 ERR-043 rechecked on `79274b81`: six of 18 Axum templates still fail the HTML parser; no parser change made.
 2026-12-21 ERR-043 rechecked on `ab6a9f85`: six of 18 Axum templates still fail the HTML parser; no parser change made.
+2026-12-21 ERR-043 rechecked on `2ecc4605`: six of 18 Axum templates still fail the HTML parser; no parser change made.
