@@ -80,6 +80,6 @@ class Db(url: String) {
     }
 
     companion object {
-        private val MIGRATIONS = listOf("V1__storefront.sql")
+        private val MIGRATIONS = listOf("V1__storefront.sql", "V2__scope_idempotency_keys.sql")
     }
 }

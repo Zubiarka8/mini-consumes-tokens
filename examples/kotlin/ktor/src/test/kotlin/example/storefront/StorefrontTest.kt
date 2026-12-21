@@ -1,5 +1,6 @@
 package example.storefront
 
+import example.storefront.data.Db
 import example.storefront.data.OrderStatus
 import example.storefront.data.StoreException
 import example.storefront.service.ReturnStatus
@@ -453,6 +454,70 @@ class StorefrontTest {
         assertTrue("WELCOME10" in maria.get("/admin/promotions").bodyAsText())
         assertEquals(HttpStatusCode.Forbidden, signedIn(ALICE).send("/admin/products/$pencilCase/restock", "quantity" to "1").status)
         s.assertStockMatchesMovements()
+    }
+
+    // --- idempotency scope --------------------------------------------------------------------
+
+    @Test
+    fun `an idempotency key only finds the order of the customer who placed it`() = withApp { s ->
+        val alice = signedIn(ALICE)
+        val bruno = signedIn(BRUNO)
+        val pen = "${s.id("fountain-pen")}"
+        bruno.send("/cart/add", "productId" to pen, "quantity" to "1", "next" to "/")
+        val brunoOrder = bruno.checkout(s, BRUNO, "shared-key").headers["Location"]!!
+        val orders = s.count("Orders")
+        val stock = s.stock("fountain-pen")
+        val mails = Files.list(s.dataDir.resolve("mail")).use { it.count() }
+
+        alice.send("/cart/add", "productId" to pen, "quantity" to "1", "next" to "/")
+        val aliceOrder = alice.checkout(s, ALICE, "shared-key").headers["Location"]!!
+        assertTrue(aliceOrder != brunoOrder, "another customer's key must not return their order")
+        assertEquals(orders + 1, s.count("Orders"))
+        assertEquals(stock - 1, s.stock("fountain-pen"), "her own order debits her own stock")
+        assertEquals(s.user(ALICE).id, s.orders.find(aliceOrder.substringAfterLast("/").toInt())!!.userId)
+        assertEquals(s.user(BRUNO).id, s.orders.find(brunoOrder.substringAfterLast("/").toInt())!!.userId)
+        assertEquals(mails + 1, Files.list(s.dataDir.resolve("mail")).use { it.count() })
+        assertEquals(HttpStatusCode.Forbidden, alice.get(brunoOrder).status)
+
+        // A retry by the owner returns the same order and repeats nothing: no order, debit, movement or email.
+        val movements = s.count("StockMovements")
+        assertEquals(aliceOrder, alice.checkout(s, ALICE, "shared-key").headers["Location"])
+        assertEquals(orders + 1, s.count("Orders"))
+        assertEquals(stock - 1, s.stock("fountain-pen"))
+        assertEquals(movements, s.count("StockMovements"))
+        assertEquals(mails + 1, Files.list(s.dataDir.resolve("mail")).use { it.count() })
+        s.assertStockMatchesMovements()
+    }
+
+    @Test
+    fun `a retry with another customer's key never returns or charges their order`() = withApp { s ->
+        val alice = s.user(ALICE)
+        val bruno = s.user(BRUNO)
+        val seeded = s.orders.forUser(alice.id).single()
+        s.cart.add(bruno, s.id("dot-grid-notebook"), 1)
+        val placed = s.checkout.placeOrder(bruno.id, s.accounts.addresses(bruno.id).first().id, CARD, "seed-sample-order", null)
+        assertTrue(placed.id != seeded.id && placed.userId == bruno.id, "Alice's seed key is not Bruno's key")
+        assertEquals(1, s.orders.forUser(alice.id).size)
+        assertFailsWith<StoreException> { s.checkout.placeOrder(bruno.id, s.accounts.addresses(bruno.id).first().id, CARD, "k".repeat(101), null) }
+        s.assertStockMatchesMovements()
+    }
+
+    @Test
+    fun `migration 2 scopes keys of existing orders to their customer`() {
+        val dir = Files.createDirectories(Files.createTempDirectory("ktor-legacy"))
+        val v1 = Db::class.java.getResource("/db/migration/V1__storefront.sql")!!.readText()
+        java.sql.DriverManager.getConnection("jdbc:sqlite:${dir.resolve("store.db")}").use { c ->
+            c.createStatement().use { st ->
+                st.execute("CREATE TABLE SchemaMigrations (Name TEXT PRIMARY KEY)")
+                st.execute("INSERT INTO SchemaMigrations VALUES ('V1__storefront.sql')")
+                for (sql in v1.split(";").map { it.trim() }.filter { it.isNotEmpty() }) st.execute(sql)
+                st.execute("INSERT INTO Users (Id, Email, Name, PasswordHash, Role) VALUES (7, 'a@x.example', 'A', 'x', 'Customer')")
+                st.execute("INSERT INTO Orders (UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, PolicyVersion, PlacedAt, ShipTo, RefundedCents) VALUES (7, 'old-key', 'Pending', 1, 0, 0, 1, 1, 't', 's', 0)")
+            }
+        }
+        val db = Db("jdbc:sqlite:${dir.resolve("store.db")}")
+        assertEquals("7:old-key", db.one("SELECT IdempotencyKey FROM Orders") { it.getString(1) })
+        assertEquals(2, db.one("SELECT COUNT(*) FROM SchemaMigrations") { it.getInt(1) })
     }
 
     // --- concurrency --------------------------------------------------------------------------

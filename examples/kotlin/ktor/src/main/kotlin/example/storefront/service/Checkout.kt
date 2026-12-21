@@ -15,10 +15,12 @@ class Checkout(
      * A repeated idempotency key returns the first order without charging again.
      */
     fun placeOrder(userId: Int, addressId: Int, card: String, idempotencyKey: String, couponCode: String?): Order {
-        if (idempotencyKey.isBlank()) throw StoreException("This form has expired. Reload the page and try again.")
+        if (idempotencyKey.isBlank() || idempotencyKey.length > MAX_KEY_LENGTH) throw StoreException("This form has expired. Reload the page and try again.")
+        // The key is namespaced by customer: the same text from another customer is a different key and never finds their order.
+        val scopedKey = "$userId:$idempotencyKey"
         var placed = false
         val orderId = db.tx {
-            db.one("SELECT Id FROM Orders WHERE IdempotencyKey = ?", idempotencyKey) { it.getInt(1) }?.let { return@tx it }
+            db.one("SELECT Id FROM Orders WHERE UserId = ? AND IdempotencyKey = ?", userId, scopedKey) { it.getInt(1) }?.let { return@tx it }
             val user = accounts.find(userId)!!
             val address = accounts.addresses(userId).firstOrNull { it.id == addressId } ?: throw StoreException("Choose one of your own addresses.", "addressId")
             val lines = cart.lines(userId).sortedBy { it.product.id }
@@ -29,7 +31,7 @@ class Checkout(
             val id = db.insert(
                 """INSERT INTO Orders (UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, CouponCode, PolicyVersion, PlacedAt, ShipTo, RefundedCents)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
-                userId, idempotencyKey, OrderStatus.PENDING, quote.subtotalCents, quote.discountCents, quote.shippingCents, quote.totalCents, quote.coupon?.code, policy, now, address.oneLine,
+                userId, scopedKey, OrderStatus.PENDING, quote.subtotalCents, quote.discountCents, quote.shippingCents, quote.totalCents, quote.coupon?.code, policy, now, address.oneLine,
             )
             for (line in lines) {
                 if (line.product.membersOnly && !user.member) throw StoreException("${line.product.name} is for members only.")
@@ -52,5 +54,9 @@ class Checkout(
         val order = orders.find(orderId)!!
         if (placed) mailer.confirm(order.userEmail, order.id, order.totalCents)
         return order
+    }
+
+    companion object {
+        const val MAX_KEY_LENGTH = 100
     }
 }
