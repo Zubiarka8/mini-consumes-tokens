@@ -4,6 +4,7 @@
 {% from "macros.html" import csrf as csrf_field, summary %}
 <h1 class="h3 mb-3">Order #{{ order.id }} <span class="badge text-bg-secondary">{{ order.status }}</span></h1>
 {{ summary(errors) }}
+{% if confirmation_pending %}<div class="alert alert-warning" role="status">The confirmation email for this order has not been saved yet. Your order is placed and paid: please do not order again. Support can resend the email.</div>{% endif %}
 <p>Total {{ order.total }}{% if order.refunded_cents %} &middot; refunded {{ order.refunded }}{% endif %}{% if order.tracking_number %} &middot; tracking {{ order.tracking_number }}{% endif %} &middot; return policy v{{ order.policy_version }}</p>
 <form method="post" action="/orders/{{ order.id }}/returns" novalidate data-validate>
 {{ csrf_field(csrf) }}

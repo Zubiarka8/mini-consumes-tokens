@@ -169,6 +169,17 @@ pub fn advance(conn: &Connection, order_id: i64) -> Result<String, StoreError> {
     Ok(next.to_string())
 }
 
+/// True while the local confirmation email of an order has not been written.
+pub fn confirmation_pending(conn: &Connection, order_id: i64) -> Result<bool, StoreError> {
+    Ok(one(
+        conn,
+        "SELECT 1 FROM pending_confirmations WHERE order_id = ?",
+        [order_id],
+        |_| Ok(()),
+    )?
+    .is_some())
+}
+
 pub fn owner_of(conn: &Connection, order_id: i64) -> Result<Option<i64>, StoreError> {
     one(
         conn,

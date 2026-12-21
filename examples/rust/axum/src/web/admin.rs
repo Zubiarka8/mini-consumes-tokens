@@ -11,11 +11,8 @@ type Reply = Result<Response, Response>;
 
 pub async fn orders(ctx: Ctx, Query(query): Query<Fields>) -> Reply {
     ctx.staff()?;
-    let found = ctx
-        .state
-        .db
-        .with(|c| orders::search(c, get_field(&query, "q"), get_field(&query, "status")))
-        .unwrap_or_default();
+    let found =
+        ctx.load(|c| orders::search(c, get_field(&query, "q"), get_field(&query, "status")))?;
     Ok(ctx.ok(
         "admin-orders.html",
         json!({ "orders": found, "filter": query }),
@@ -30,12 +27,15 @@ pub async fn advance(ctx: Ctx, Path(id): Path<i64>, Form(form): Form<Fields>) ->
             "/admin/orders",
             Some(&format!("Order {id} is now {}.", state.to_lowercase())),
         )),
-        Err(error) => Ok(ctx.error(StatusCode::UNPROCESSABLE_ENTITY, &error.message)),
+        Err(error) => Ok(ctx.fail(&error)),
     }
 }
 
 fn products_page(ctx: &Ctx, rejection: Option<(&Fields, &crate::db::StoreError)>) -> Response {
-    let products = ctx.state.db.with(catalog::all).unwrap_or_default();
+    let products = match ctx.load(catalog::all) {
+        Ok(products) => products,
+        Err(response) => return response,
+    };
     let extra = json!({ "products": products });
     match rejection {
         Some((form, error)) => ctx.rejected("admin-products.html", form, error, extra),
@@ -64,7 +64,7 @@ pub async fn restock(ctx: Ctx, Path(id): Path<i64>, Form(form): Form<Fields>) ->
 
 pub async fn returns(ctx: Ctx) -> Reply {
     ctx.manager()?;
-    let pending = ctx.state.db.with(returns::pending).unwrap_or_default();
+    let pending = ctx.load(returns::pending)?;
     Ok(ctx.ok("admin-returns.html", json!({ "returns": pending })))
 }
 
@@ -87,7 +87,7 @@ async fn decide(ctx: Ctx, id: i64, form: Fields, approve: bool) -> Reply {
                 "Return rejected."
             }),
         )),
-        Err(error) => Ok(ctx.error(StatusCode::UNPROCESSABLE_ENTITY, &error.message)),
+        Err(error) => Ok(ctx.fail(&error)),
     }
 }
 
@@ -119,11 +119,11 @@ fn promotions_page(
     form: &Fields,
     errors: BTreeMap<String, String>,
 ) -> Response {
-    let (coupons, policies) = ctx
-        .state
-        .db
-        .with(|c| Ok((promotions::coupons(c)?, promotions::policies(c)?)))
-        .unwrap_or_default();
+    let (coupons, policies) =
+        match ctx.load(|c| Ok((promotions::coupons(c)?, promotions::policies(c)?))) {
+            Ok(found) => found,
+            Err(response) => return response,
+        };
     ctx.invalid(
         "admin-promotions.html",
         status,

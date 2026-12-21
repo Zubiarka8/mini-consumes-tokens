@@ -63,7 +63,9 @@ fn log_in(conn: &rusqlite::Connection, ctx: &Ctx, user_id: i64) -> Result<String
 }
 
 fn signed_in(ctx: &Ctx, token: String, flash: &str) -> Response {
-    let _ = ctx.state.db.with(|c| accounts::set_flash(c, &token, flash));
+    if let Err(error) = ctx.state.db.with(|c| accounts::set_flash(c, &token, flash)) {
+        eprintln!("flash message lost: {error}");
+    }
     let mut response = ctx.redirect("/", None);
     response.extensions_mut().insert(SetSession(token));
     response
@@ -133,11 +135,7 @@ fn profile_page(
     error: Option<&StoreError>,
 ) -> Result<Response, Response> {
     let user = ctx.user()?;
-    let addresses = ctx
-        .state
-        .db
-        .with(|c| accounts::addresses(c, user.id))
-        .unwrap_or_default();
+    let addresses = ctx.load(|c| accounts::addresses(c, user.id))?;
     let extra = json!({ "addresses": addresses });
     Ok(match error {
         Some(error) => ctx.rejected("profile.html", form, error, extra),
@@ -196,7 +194,7 @@ pub async fn default_address(
         .tx(|c| accounts::set_default_address(c, user.id, id))
     {
         Ok(()) => Ok(ctx.redirect("/profile", Some("Default address updated."))),
-        Err(error) => Ok(ctx.error(StatusCode::NOT_FOUND, &error.message)),
+        Err(error) => Ok(ctx.missing(&error)),
     }
 }
 
@@ -206,7 +204,10 @@ fn membership_page(
     form: &Fields,
     error: Option<&StoreError>,
 ) -> Response {
-    let plans = ctx.state.db.with(accounts::plans).unwrap_or_default();
+    let plans = match ctx.load(accounts::plans) {
+        Ok(plans) => plans,
+        Err(response) => return response,
+    };
     let extra = json!({ "plans": plans });
     match error {
         Some(error) => ctx.rejected("membership.html", form, error, extra),
@@ -290,11 +291,15 @@ pub async fn change_password(ctx: Ctx, Form(form): Form<Fields>) -> Reply {
 }
 
 fn password_rejected(ctx: &Ctx, form: &Fields, errors: BTreeMap<String, String>) -> Response {
-    let addresses = ctx
+    let addresses = match ctx
         .user
         .as_ref()
-        .and_then(|u| ctx.state.db.with(|c| accounts::addresses(c, u.id)).ok())
-        .unwrap_or_default();
+        .map(|u| ctx.load(|c| accounts::addresses(c, u.id)))
+    {
+        Some(Ok(addresses)) => addresses,
+        Some(Err(response)) => return response,
+        None => Vec::new(),
+    };
     ctx.invalid(
         "profile.html",
         StatusCode::UNPROCESSABLE_ENTITY,

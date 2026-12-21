@@ -10,11 +10,11 @@ use serde_json::json;
 
 type Reply = Result<Response, Response>;
 
-fn favorite_ids(ctx: &Ctx) -> Vec<i64> {
-    ctx.user
-        .as_ref()
-        .and_then(|u| ctx.state.db.with(|c| catalog::favorite_ids(c, u.id)).ok())
-        .unwrap_or_default()
+fn favorite_ids(ctx: &Ctx) -> Result<Vec<i64>, Response> {
+    match &ctx.user {
+        Some(user) => ctx.load(|c| catalog::favorite_ids(c, user.id)),
+        None => Ok(Vec::new()),
+    }
 }
 
 fn catalog_page(ctx: &Ctx, query: &Fields, rejection: Option<(&Fields, &StoreError)>) -> Response {
@@ -30,14 +30,15 @@ fn catalog_page(ctx: &Ctx, query: &Fields, rejection: Option<(&Fields, &StoreErr
         .db
         .with(|c| Ok((catalog::search(c, &filter)?, catalog::categories(c)?)));
     let Ok(((products, pages), categories)) = found else {
-        return ctx.error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "The catalog is unavailable right now.",
-        );
+        return ctx.unavailable();
+    };
+    let favorites = match favorite_ids(ctx) {
+        Ok(ids) => ids,
+        Err(response) => return response,
     };
     let extra = json!({
         "products": products, "pages": pages, "page": filter.page.clamp(1, pages), "categories": categories, "filter": query,
-        "favorites": favorite_ids(ctx),
+        "favorites": favorites,
     });
     match rejection {
         Some((form, error)) => ctx.rejected("catalog.html", form, error, extra),
@@ -52,13 +53,18 @@ pub async fn catalog(ctx: Ctx, Query(query): Query<Fields>) -> Response {
 fn product_page(ctx: &Ctx, slug: &str, rejection: Option<(&Fields, &StoreError)>) -> Response {
     match ctx.state.db.with(|c| catalog::by_slug(c, slug)) {
         Ok(Some(product)) => {
-            let extra = json!({ "product": product, "favorites": favorite_ids(ctx) });
+            let favorites = match favorite_ids(ctx) {
+                Ok(ids) => ids,
+                Err(response) => return response,
+            };
+            let extra = json!({ "product": product, "favorites": favorites });
             match rejection {
                 Some((form, error)) => ctx.rejected("product.html", form, error, extra),
                 None => ctx.ok("product.html", extra),
             }
         }
-        _ => ctx.error(StatusCode::NOT_FOUND, "We could not find that product."),
+        Ok(None) => ctx.error(StatusCode::NOT_FOUND, "We could not find that product."),
+        Err(error) => ctx.fail(&error),
     }
 }
 
@@ -68,11 +74,7 @@ pub async fn product(ctx: Ctx, Path(slug): Path<String>) -> Response {
 
 pub async fn favorites(ctx: Ctx) -> Reply {
     let user = ctx.user()?;
-    let products = ctx
-        .state
-        .db
-        .with(|c| catalog::favorites(c, user.id))
-        .unwrap_or_default();
+    let products = ctx.load(|c| catalog::favorites(c, user.id))?;
     Ok(ctx.ok("favorites.html", json!({ "products": products })))
 }
 
@@ -92,7 +94,7 @@ async fn set_favorite(ctx: Ctx, id: i64, form: Fields, on: bool) -> Reply {
                 "Removed from your favorites."
             }),
         )),
-        Err(error) => Ok(ctx.error(StatusCode::NOT_FOUND, &error.message)),
+        Err(error) => Ok(ctx.missing(&error)),
     }
 }
 
@@ -106,17 +108,14 @@ pub async fn favorite_remove(ctx: Ctx, Path(id): Path<i64>, Form(form): Form<Fie
 
 fn cart_view(ctx: &Ctx, rejection: Option<(&Fields, &StoreError)>) -> Response {
     let owner = ctx.owner();
-    let lines = ctx
-        .state
-        .db
-        .with(|c| cart::lines(c, &owner))
-        .unwrap_or_default();
-    let quote = ctx
-        .state
-        .db
-        .with(|c| pricing::quote(c, ctx.user.as_ref(), &lines, ""))
-        .ok()
-        .map(|q| q.summary());
+    let lines = match ctx.load(|c| cart::lines(c, &owner)) {
+        Ok(lines) => lines,
+        Err(response) => return response,
+    };
+    let quote = match ctx.load(|c| pricing::quote(c, ctx.user.as_ref(), &lines, "")) {
+        Ok(quote) => quote.summary(),
+        Err(response) => return response,
+    };
     let extra = json!({ "lines": lines, "quote": quote });
     match rejection {
         Some((form, error)) => ctx.rejected("cart.html", form, error, extra),
@@ -142,7 +141,7 @@ pub async fn cart_add(ctx: Ctx, Form(form): Form<Fields>) -> Reply {
     let next = safe_next(get_field(&form, "next")).to_string();
     match outcome {
         Ok(()) => Ok(ctx.redirect(&next, Some("Added to your cart."))),
-        Err(error) if error.field.is_none() => Ok(ctx.error(StatusCode::NOT_FOUND, &error.message)),
+        Err(error) if error.field.is_none() => Ok(ctx.missing(&error)),
         Err(error) => {
             // Show the page the visitor came from again, with the error next to its quantity field and the input kept.
             let mut form = form;

@@ -18,7 +18,7 @@
       <ul class="navbar-nav me-auto">
         <li class="nav-item"><a class="nav-link" href="/">Catalog</a></li>
         <li class="nav-item"><a class="nav-link" href="/membership">Membership</a></li>
-        <li class="nav-item"><a class="nav-link" href="/cart">Cart ({{ cart_count }})</a></li>
+        <li class="nav-item"><a class="nav-link" href="/cart">Cart{% if cart_count is number %} ({{ cart_count }}){% endif %}</a></li>
         {% if user %}
           <li class="nav-item"><a class="nav-link" href="/favorites">Favorites</a></li>
           <li class="nav-item"><a class="nav-link" href="/orders">Orders</a></li>

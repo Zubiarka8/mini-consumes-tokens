@@ -22,6 +22,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tower_http::services::ServeDir;
 
+const UNAVAILABLE: &str = "The store is temporarily unavailable, so nothing could be loaded or changed. Please try again in a moment.";
+
 pub type Fields = HashMap<String, String>;
 
 #[derive(Clone)]
@@ -215,13 +217,22 @@ impl FromRequestParts<AppState> for Ctx {
             .get::<Session>()
             .cloned()
             .ok_or_else(|| StatusCode::INTERNAL_SERVER_ERROR.into_response())?;
-        let user = session.user_id.and_then(|id| {
-            state
-                .db
-                .with(|c| accounts::find_by_id(c, id))
-                .ok()
-                .flatten()
-        });
+        let user = match session.user_id {
+            Some(id) => match state.db.with(|c| accounts::find_by_id(c, id)) {
+                Ok(user) => user,
+                Err(error) => {
+                    eprintln!("session user lookup failed: {error}");
+                    return Err((
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Html(format!(
+                            "<!DOCTYPE html><title>Unavailable</title><p>{UNAVAILABLE}</p>"
+                        )),
+                    )
+                        .into_response());
+                }
+            },
+            None => None,
+        };
         let uri = parts
             .uri
             .path_and_query()
@@ -256,17 +267,48 @@ impl Ctx {
         )
     }
 
+    /// The database failed: say so (503) instead of showing empty data or a missing page. Nothing is read from the database here.
+    pub fn unavailable(&self) -> Response {
+        self.render_with(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "error.html",
+            json!({ "status": 503, "message": UNAVAILABLE }),
+            (None, None),
+        )
+    }
+
+    /// Runs a read; a database failure becomes the 503 page.
+    pub fn load<T>(
+        &self,
+        f: impl FnOnce(&rusqlite::Connection) -> Result<T, StoreError>,
+    ) -> Result<T, Response> {
+        self.state.db.with(f).map_err(|error| {
+            eprintln!("read failed on {}: {error}", self.uri);
+            self.unavailable()
+        })
+    }
+
     pub fn render(&self, status: StatusCode, name: &str, extra: Value) -> Response {
-        let (flash, count) = self
-            .state
-            .db
-            .with(|c| {
-                Ok((
-                    accounts::take_flash(c, &self.session.token)?,
-                    cart::count(c, &self.owner())?,
-                ))
-            })
-            .unwrap_or((None, 0));
+        let layout = self.state.db.with(|c| {
+            Ok((
+                accounts::take_flash(c, &self.session.token)?,
+                cart::count(c, &self.owner())?,
+            ))
+        });
+        match layout {
+            Ok((flash, count)) => self.render_with(status, name, extra, (flash, Some(count))),
+            Err(_) => self.unavailable(),
+        }
+    }
+
+    fn render_with(
+        &self,
+        status: StatusCode,
+        name: &str,
+        extra: Value,
+        layout: (Option<String>, Option<i64>),
+    ) -> Response {
+        let (flash, count) = layout;
         let mut context = Map::new();
         context.insert("user".into(), json!(self.user));
         context.insert("csrf".into(), json!(self.session.csrf));
@@ -313,6 +355,9 @@ impl Ctx {
         error: &StoreError,
         extra: Value,
     ) -> Response {
+        if error.internal {
+            return self.unavailable();
+        }
         let mut errors = BTreeMap::new();
         let mut general = None;
         match &error.field {
@@ -351,11 +396,13 @@ impl Ctx {
     }
 
     pub fn redirect(&self, to: &str, flash: Option<&str>) -> Response {
-        if let Some(message) = flash {
-            let _ = self
+        if let Some(message) = flash
+            && let Err(error) = self
                 .state
                 .db
-                .with(|c| accounts::set_flash(c, &self.session.token, message));
+                .with(|c| accounts::set_flash(c, &self.session.token, message))
+        {
+            eprintln!("flash message lost: {error}");
         }
         (StatusCode::SEE_OTHER, [(LOCATION, to)]).into_response()
     }
@@ -402,7 +449,18 @@ impl Ctx {
     }
 
     pub fn fail(&self, error: &StoreError) -> Response {
+        if error.internal {
+            return self.unavailable();
+        }
         self.redirect_back(&error.message)
+    }
+
+    /// 404 for a rejected lookup, 503 when the database itself failed.
+    pub fn missing(&self, error: &StoreError) -> Response {
+        if error.internal {
+            return self.unavailable();
+        }
+        self.error(StatusCode::NOT_FOUND, &error.message)
     }
 
     fn redirect_back(&self, message: &str) -> Response {

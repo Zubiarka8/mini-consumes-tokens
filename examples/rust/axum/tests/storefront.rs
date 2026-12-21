@@ -1621,3 +1621,224 @@ async fn managers_change_prices_and_existing_orders_keep_theirs() {
             .contains("Admin sections")
     );
 }
+
+// ---- Defensive regressions from the independent review ----
+
+#[test]
+fn a_failed_commit_leaves_no_open_transaction_on_the_reused_connection() {
+    let fx = Fixture::new("commit-failure");
+    let db = fx.db();
+    // A deferred foreign key is only checked at COMMIT, and SQLite keeps the transaction open when that check fails.
+    let failed = db.tx(|c| {
+        c.execute_batch("PRAGMA defer_foreign_keys = ON")?;
+        c.execute(
+            "INSERT INTO addresses (user_id, line1, city, postal_code) VALUES (9999, 'Nowhere', 'Nowhere', '0')",
+            [],
+        )?;
+        Ok(())
+    });
+    assert!(
+        failed.unwrap_err().internal,
+        "a commit failure is a database failure, not a rejected request"
+    );
+    assert!(
+        db.with(|c| Ok(c.is_autocommit())).unwrap(),
+        "no transaction is left open"
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM addresses WHERE user_id = 9999"),
+        0,
+        "the pending row is gone"
+    );
+    assert_eq!(
+        db.with(|c| Ok(c
+            .query_row(
+                "SELECT COUNT(*) FROM addresses WHERE user_id = 9999",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap()))
+            .unwrap(),
+        0,
+        "later reads on the same connection see no pending state"
+    );
+    // The next transaction on the same connection begins and commits normally.
+    db.tx(|c| {
+        Ok(c.execute(
+            "UPDATE products SET stock = stock + 1 WHERE slug = 'enamel-mug'",
+            [],
+        )
+        .map(|_| ())?)
+    })
+    .unwrap();
+    assert_eq!(fx.stock("enamel-mug"), 29);
+}
+
+#[tokio::test]
+async fn login_reconciles_account_cart_lines_with_stock() {
+    let fx = Fixture::new("stale-cart");
+    let beanie = fx.product("wool-beanie");
+    let pen = fx.product("fountain-pen");
+    let mut alice = fx.login("alice@storefront.example").await;
+    alice.add_to_cart(beanie, "5").await;
+    alice.add_to_cart(pen, "6").await;
+    alice.post("/logout", &[]).await;
+    let mut guest = fx.client();
+    guest.add_to_cart(beanie, "3").await;
+    // Both beanies sell out and the pens drop to 2 while the carts wait.
+    fx.db().with(|c| Ok(c.execute_batch("UPDATE products SET stock = 0 WHERE slug = 'wool-beanie'; UPDATE products SET stock = 2 WHERE slug = 'fountain-pen'")?)).unwrap();
+    assert_eq!(
+        guest
+            .post(
+                "/login",
+                &[
+                    ("email", "alice@storefront.example"),
+                    ("password", PASSWORD)
+                ]
+            )
+            .await
+            .status,
+        StatusCode::SEE_OTHER
+    );
+    let lines = fx
+        .db()
+        .with(|c| cart::lines(c, &cart::user_owner(alice_id(&fx))))
+        .unwrap();
+    let held: Vec<(i64, i64)> = lines.iter().map(|l| (l.product_id, l.quantity)).collect();
+    assert_eq!(
+        held,
+        vec![(pen, 2)],
+        "the sold-out line is gone and the other is capped at stock"
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM cart_items WHERE owner LIKE 'g:%'"),
+        0
+    );
+    let address = fx.address("alice@storefront.example");
+    let paid = guest
+        .post(
+            "/checkout",
+            &[
+                ("key", "stale"),
+                ("address", address.as_str()),
+                ("card", "4242424242424242"),
+                ("coupon", ""),
+            ],
+        )
+        .await;
+    assert_eq!(
+        paid.status,
+        StatusCode::SEE_OTHER,
+        "checkout no longer trips over the stale line"
+    );
+    assert_eq!(fx.stock("fountain-pen"), 0);
+}
+
+#[tokio::test]
+async fn database_failures_are_503_not_empty_pages_or_404() {
+    let fx = Fixture::new("db-failure");
+    let mut alice = fx.login("alice@storefront.example").await;
+    let mut manager = fx.login("maria.manager@storefront.example").await;
+    alice.add_to_cart(fx.product("enamel-mug"), "1").await;
+    // Reads that work now: a real empty history and a real 404 stay what they are.
+    assert_eq!(alice.get("/orders/999").await.status, StatusCode::NOT_FOUND);
+    assert!(alice.get("/orders").await.body.contains("#1"));
+    let db = fx.db();
+    db.with(|c| Ok(c.execute_batch("DROP TABLE tracking_events; DROP TABLE addresses; DROP TABLE product_images; DROP TABLE return_requests")?)).unwrap_or_else(|e| panic!("{e}"));
+    for (as_manager, path) in [
+        (false, "/orders"),
+        (false, "/orders/1"),
+        (false, "/checkout"),
+        (true, "/admin/orders"),
+        (true, "/admin/products"),
+        (true, "/admin/returns"),
+        (false, "/profile"),
+    ] {
+        let client = if as_manager { &mut manager } else { &mut alice };
+        let reply = client.get(path).await;
+        assert_eq!(reply.status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
+        assert!(
+            reply.body.contains("temporarily unavailable")
+                && !reply.body.contains("No orders")
+                && !reply.body.contains("not been placed"),
+            "{path}"
+        );
+    }
+    let order = alice.get("/orders/999").await;
+    assert_eq!(
+        order.status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "an unreadable store never claims the order is missing"
+    );
+    let cancel = alice.post("/orders/1/cancel", &[]).await;
+    assert_eq!(cancel.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(
+        !cancel.body.contains("Only orders that have not shipped"),
+        "no business message for a database failure"
+    );
+}
+
+#[tokio::test]
+async fn the_order_stands_when_the_confirmation_cannot_be_written() {
+    let fx = Fixture::new("mail-failure");
+    std::fs::write(&fx.mail, "a file where the mail directory should be").unwrap();
+    let mug = fx.product("enamel-mug");
+    let stock = fx.stock("enamel-mug");
+    let mut alice = fx.login("alice@storefront.example").await;
+    alice.add_to_cart(mug, "1").await;
+    let address = fx.address("alice@storefront.example");
+    let form = [
+        ("key", "mail-1"),
+        ("address", address.as_str()),
+        ("card", "4242424242424242"),
+        ("coupon", ""),
+    ];
+    let first = alice.post("/checkout", &form).await;
+    assert_eq!(
+        first.status,
+        StatusCode::SEE_OTHER,
+        "the committed order is still confirmed"
+    );
+    let location = first.location.clone().unwrap();
+    let page = alice.get(&location).await;
+    assert!(
+        page.body.contains("could not save its confirmation email")
+            && page.body.contains("please do not order again")
+    );
+    assert!(
+        page.body
+            .contains("The confirmation email for this order has not been saved yet."),
+        "the notice persists on the order page"
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM pending_confirmations"),
+        1,
+        "operators can find it"
+    );
+    assert_eq!(fx.stock("enamel-mug"), stock - 1);
+    // The mail location is repaired; resubmitting the same form returns the same order, retries the file and charges nothing more.
+    std::fs::remove_file(&fx.mail).unwrap();
+    let again = alice.post("/checkout", &form).await;
+    assert_eq!(again.location, first.location);
+    assert_eq!(fx.stock("enamel-mug"), stock - 1, "no second purchase");
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM orders WHERE idempotency_key = 'mail-1'"),
+        1
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+    assert!(
+        fx.mail
+            .join(format!(
+                "order-{}.txt",
+                location.rsplit('/').next().unwrap()
+            ))
+            .exists()
+    );
+    assert!(
+        !alice
+            .get(&location)
+            .await
+            .body
+            .contains("has not been saved yet")
+    );
+}

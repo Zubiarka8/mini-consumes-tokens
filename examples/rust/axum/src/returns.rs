@@ -64,6 +64,7 @@ pub fn request(
         return Err(StoreError {
             message: "Choose at least one item to return.".into(),
             field: first,
+            internal: false,
         });
     }
     // Pro rata to discounts: the share of what was actually paid for those goods, minus the restocking fee.

@@ -150,5 +150,15 @@ pub fn merge(conn: &Connection, guest: &str, account: &str) -> Result<(), StoreE
             )?;
         }
     }
+    // Reconcile the whole account cart with current stock, including lines the guest cart did not touch.
+    conn.execute(
+        "DELETE FROM cart_items WHERE owner = ?1 AND product_id IN (SELECT id FROM products WHERE stock <= 0)",
+        [account],
+    )?;
+    conn.execute(
+        "UPDATE cart_items SET quantity = (SELECT stock FROM products p WHERE p.id = product_id)
+         WHERE owner = ?1 AND quantity > (SELECT stock FROM products p WHERE p.id = product_id)",
+        [account],
+    )?;
     clear(conn, guest)
 }

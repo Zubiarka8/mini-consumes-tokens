@@ -7,6 +7,8 @@ use std::sync::{Mutex, MutexGuard};
 pub struct StoreError {
     pub message: String,
     pub field: Option<String>,
+    /// True for a database failure, as opposed to a rejected request: the web layer answers 503, not 422 or 404.
+    pub internal: bool,
 }
 
 impl StoreError {
@@ -14,6 +16,7 @@ impl StoreError {
         Self {
             message: message.into(),
             field: None,
+            internal: false,
         }
     }
 
@@ -21,6 +24,7 @@ impl StoreError {
         Self {
             message: message.into(),
             field: Some(field.into()),
+            internal: false,
         }
     }
 }
@@ -36,11 +40,17 @@ impl std::error::Error for StoreError {}
 impl From<rusqlite::Error> for StoreError {
     fn from(error: rusqlite::Error) -> Self {
         eprintln!("database error: {error}");
-        Self::new("Something went wrong on our side. Please try again.")
+        Self {
+            internal: true,
+            ..Self::new("Something went wrong on our side. Please try again.")
+        }
     }
 }
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_storefront.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_storefront.sql"),
+    include_str!("../migrations/002_pending_confirmations.sql"),
+];
 
 /// One SQLite connection behind a mutex. Several `Db` handles may open the same file.
 pub struct Db {
@@ -90,12 +100,20 @@ impl Db {
         f: impl FnOnce(&Connection) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
         let conn = self.lock();
+        // A failed COMMIT can leave the transaction open on this reused connection; end any such leftover first.
+        if !conn.is_autocommit() {
+            let _ = conn.execute_batch("ROLLBACK");
+        }
         conn.execute_batch("BEGIN IMMEDIATE")?;
         match f(&conn) {
-            Ok(value) => {
-                conn.execute_batch("COMMIT")?;
-                Ok(value)
-            }
+            Ok(value) => match conn.execute_batch("COMMIT") {
+                Ok(()) => Ok(value),
+                Err(error) => {
+                    // SQLite keeps the transaction open after some commit failures (a violated deferred foreign key, for one).
+                    let _ = conn.execute_batch("ROLLBACK");
+                    Err(error.into())
+                }
+            },
             Err(error) => {
                 let _ = conn.execute_batch("ROLLBACK");
                 Err(error)
