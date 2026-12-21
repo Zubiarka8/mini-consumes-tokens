@@ -1,0 +1,140 @@
+<a
+  class="skip visually-hidden-focusable"
+  href="#main"
+>
+  Skip to content
+</a>
+<header
+  class="navbar navbar-expand-lg bg-dark border-bottom"
+  data-bs-theme="dark"
+>
+  <nav
+    class="container"
+    aria-label="Main"
+  >
+    <a
+      class="navbar-brand fw-bold"
+      routerLink="/"
+    >
+      Larder &amp; Ledger
+    </a>
+    <button
+      type="button"
+      class="navbar-toggler"
+      aria-controls="main-nav"
+      aria-label="Toggle navigation"
+      [attr.aria-expanded]="menuOpen()"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div
+      id="main-nav"
+      class="collapse navbar-collapse"
+      [class.show]="menuOpen()"
+    >
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item">
+          <a
+            class="nav-link"
+            routerLink="/"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+          >
+            Catalog
+          </a>
+        </li>
+        <li class="nav-item">
+          <a
+            class="nav-link"
+            routerLink="/membership"
+            routerLinkActive="active"
+          >
+            Membership
+          </a>
+        </li>
+        @if (session.user()) {
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/favorites"
+              routerLinkActive="active"
+            >
+              Favorites
+            </a>
+          </li>
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/orders"
+              routerLinkActive="active"
+            >
+              Orders
+            </a>
+          </li>
+        }
+        @if (session.isStaff()) {
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/admin"
+              routerLinkActive="active"
+            >
+              Admin
+            </a>
+          </li>
+        }
+      </ul>
+      <ul class="navbar-nav align-items-lg-center">
+        <li class="nav-item">
+          <a
+            class="nav-link"
+            routerLink="/cart"
+            routerLinkActive="active"
+          >
+            Cart ({{ cart.count() }})
+          </a>
+        </li>
+        @if (session.user(); as user) {
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/account"
+              routerLinkActive="active"
+            >
+              {{ user.name }}
+            </a>
+          </li>
+          <li class="nav-item">
+            <button
+              type="button"
+              class="btn btn-outline-light ms-lg-2 my-2 my-lg-0"
+              (click)="logout()"
+            >
+              Log out
+            </button>
+          </li>
+        } @else {
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/login"
+              routerLinkActive="active"
+            >
+              Log in
+            </a>
+          </li>
+          <li class="nav-item">
+            <a
+              class="nav-link"
+              routerLink="/register"
+              routerLinkActive="active"
+            >
+              Register
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  </nav>
+</header>

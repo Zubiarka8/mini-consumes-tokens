@@ -1,0 +1,179 @@
+<h1>Admin</h1>
+<h2>Orders</h2>
+<form
+  class="row g-3 align-items-end mb-3"
+  novalidate
+  (submit)="filter.run(); $event.preventDefault()"
+>
+  <div class="col-12 col-md-5">
+    <app-form-field
+      id="admin-q"
+      label="Order number or email"
+      type="search"
+      [error]="filter.fieldError('q')"
+      [(value)]="q"
+      (edit)="filter.clearField('q')"
+    />
+  </div>
+  <div class="col-6 col-md-4 mb-3">
+    <label
+      class="form-label"
+      for="admin-status"
+    >
+      Shipment status
+    </label>
+    <select
+      class="form-select"
+      id="admin-status"
+      (change)="status = $any($event.target).value"
+    >
+      <option value="">Any status</option>
+      @for (item of statuses; track item) {
+        <option [value]="item">{{ item.replace("_", " ") }}</option>
+      }
+    </select>
+  </div>
+  <div class="col-6 col-md-3 mb-3">
+    <button
+      class="btn btn-primary"
+      type="submit"
+    >
+      Filter
+    </button>
+  </div>
+</form>
+@if (filter.error()) {
+  <p
+    class="alert alert-danger"
+    role="alert"
+  >
+    {{ filter.error() }}
+  </p>
+}
+@let list = orders.data();
+<app-status
+  [loading]="orders.loading() && !list"
+  [error]="orders.error()"
+  [empty]="list && !list.length ? 'No orders match.' : ''"
+/>
+@if (list?.length) {
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Order</th>
+          <th scope="col">Customer</th>
+          <th scope="col">Total</th>
+          <th scope="col">Shipment</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (order of list; track order.id) {
+          <tr>
+            <td>
+              <a [routerLink]="['/orders', order.id]">{{ order.number }}</a>
+            </td>
+            <td>{{ order.email }}</td>
+            <td>{{ money(order.total_cents) }}</td>
+            <td>{{ order.shipment_status.replace("_", " ") }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (session.isManager()) {
+  <h2>Returns awaiting a decision</h2>
+  @let pending = returns.data();
+  <app-status
+    [error]="returns.error() ?? decide.error()"
+    [empty]="pending && !pending.length ? 'No returns are waiting.' : ''"
+  />
+  @if (decide.message()) {
+    <p
+      class="alert alert-success"
+      role="status"
+    >
+      {{ decide.message() }}
+    </p>
+  }
+  @if (pending?.length) {
+    <ul class="list-group mb-4">
+      @for (item of pending; track item.id) {
+        <li
+          class="list-group-item d-flex flex-wrap gap-2 justify-content-between"
+        >
+          <span>
+            #{{ item.id }} for
+            <a [routerLink]="['/orders', item.order_id]">{{ item.number }}</a>
+            — {{ money(item.refund_cents) }} — {{ item.reason }}
+          </span>
+          <span class="d-flex gap-2">
+            <button
+              class="btn btn-success"
+              type="button"
+              (click)="decide.run(item.id, 'approve')"
+            >
+              Approve
+            </button>
+            <button
+              class="btn btn-outline-danger"
+              type="button"
+              (click)="decide.run(item.id, 'reject')"
+            >
+              Reject
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+  }
+
+  <h2>Restock</h2>
+  <form
+    class="col-md-6"
+    novalidate
+    (submit)="restock.run(); $event.preventDefault()"
+  >
+    <app-form-field
+      id="restock-slug"
+      label="Product slug"
+      [error]="restock.fieldError('slug')"
+      [(value)]="restockForm.slug"
+      (edit)="restock.clearField('slug')"
+    />
+    <app-form-field
+      id="restock-quantity"
+      label="Quantity"
+      type="number"
+      inputmode="numeric"
+      [max]="restockMax"
+      [error]="restock.fieldError('quantity')"
+      [(value)]="restockForm.quantity"
+      (edit)="restock.clearField('quantity')"
+    />
+    <button
+      class="btn btn-primary"
+      type="submit"
+    >
+      Restock
+    </button>
+  </form>
+  @if (restock.message()) {
+    <p
+      class="alert alert-success mt-3"
+      role="status"
+    >
+      {{ restock.message() }}
+    </p>
+  }
+  @if (restock.error()) {
+    <p
+      class="alert alert-danger mt-3"
+      role="alert"
+    >
+      {{ restock.error() }}
+    </p>
+  }
+}

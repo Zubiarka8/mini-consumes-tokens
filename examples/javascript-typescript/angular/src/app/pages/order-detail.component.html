@@ -1,0 +1,220 @@
+<app-status
+  [loading]="order.loading() && !order.data()"
+  [error]="order.error()"
+/>
+@if (order.data(); as detail) {
+  <h1>Order {{ detail.number }}</h1>
+  <p>
+    <span class="badge text-bg-secondary">{{ detail.status }}</span>
+    <span class="badge text-bg-info ms-1">
+      {{ detail.shipment.status.replace("_", " ") }}
+    </span>
+    @if (detail.shipment.tracking_number) {
+      <span>· Tracking {{ detail.shipment.tracking_number }}</span>
+    }
+  </p>
+  <p>
+    Ship to {{ detail.shipping_address }} · Payment
+    {{ detail.payment_reference }}
+  </p>
+
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Price</th>
+          <th scope="col">Qty</th>
+          <th scope="col">Returned</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of detail.items; track item.id) {
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ money(item.unit_price_cents) }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>{{ item.returned_quantity }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <dl class="row col-md-6">
+    <dt class="col-6">Subtotal</dt>
+    <dd class="col-6">{{ money(detail.subtotal_cents) }}</dd>
+    @if (detail.discount_cents) {
+      <dt class="col-6">Discount</dt>
+      <dd class="col-6">
+        −{{ money(detail.discount_cents) }}
+        @if (detail.coupon_code) {
+          <span>({{ detail.coupon_code }})</span>
+        }
+      </dd>
+    }
+    <dt class="col-6">Shipping</dt>
+    <dd class="col-6">{{ money(detail.shipping_cents) }}</dd>
+    <dt class="col-6">Total</dt>
+    <dd class="col-6">{{ money(detail.total_cents) }}</dd>
+    @if (detail.refunded_cents) {
+      <dt class="col-6">Refunded</dt>
+      <dd class="col-6">{{ money(detail.refunded_cents) }}</dd>
+    }
+  </dl>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    @if (
+      detail.status === "placed" &&
+      ["pending", "packed"].includes(detail.shipment.status)
+    ) {
+      <button
+        class="btn btn-outline-danger"
+        type="button"
+        [disabled]="cancel.busy()"
+        (click)="cancel.run()"
+      >
+        Cancel order
+      </button>
+    }
+    @if (session.isStaff() && next[detail.shipment.status]; as step) {
+      <button
+        class="btn btn-primary"
+        type="button"
+        [disabled]="advance.busy()"
+        (click)="advance.run(step)"
+      >
+        Mark {{ step.replace("_", " ") }}
+      </button>
+    }
+  </div>
+  @for (action of [cancel, advance]; track $index) {
+    @if (action.message()) {
+      <p
+        class="alert alert-success"
+        role="status"
+      >
+        {{ action.message() }}
+      </p>
+    }
+    @if (action.error()) {
+      <p
+        class="alert alert-danger"
+        role="alert"
+      >
+        {{ action.error() }}
+      </p>
+    }
+  }
+
+  <h2>Tracking</h2>
+  <ol>
+    @for (event of detail.events; track event.created_at + event.status) {
+      <li>{{ event.status.replace("_", " ") }} — {{ event.note }}</li>
+    }
+  </ol>
+
+  @if (detail.returns.length) {
+    <section>
+      <h2>Returns</h2>
+      <ul>
+        @for (item of detail.returns; track item.id) {
+          <li>
+            #{{ item.id }} {{ item.status }} — refund
+            {{ money(item.refund_cents) }} — {{ item.reason }}
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (
+    detail.user_id === session.user()?.id &&
+    detail.shipment.status === "delivered"
+  ) {
+    <h2>Return items</h2>
+    <p class="text-body-secondary">
+      Policy v{{ detail.policy.version }}: {{ detail.policy.summary }}
+    </p>
+    <form
+      class="col-md-6"
+      novalidate
+      (submit)="requestReturn.run(); $event.preventDefault()"
+    >
+      @for (item of detail.items; track item.id) {
+        <app-form-field
+          type="number"
+          inputmode="numeric"
+          [id]="'return-item-' + item.id"
+          [label]="
+            item.name +
+            ' (up to ' +
+            (item.quantity - item.returned_quantity) +
+            ')'
+          "
+          [max]="item.quantity - item.returned_quantity"
+          [error]="requestReturn.fieldError('item-' + item.id)"
+          [value]="returnLines[item.id] ?? ''"
+          (valueChange)="returnLines[item.id] = $event"
+          (edit)="requestReturn.clearField('item-' + item.id)"
+        />
+      }
+      <div class="mb-3">
+        <label
+          class="form-label"
+          for="return-reason"
+        >
+          Reason
+        </label>
+        <textarea
+          class="form-control"
+          id="return-reason"
+          rows="3"
+          [class.is-invalid]="requestReturn.fieldError('reason')"
+          [attr.aria-invalid]="
+            requestReturn.fieldError('reason') ? 'true' : 'false'
+          "
+          [attr.aria-describedby]="
+            requestReturn.fieldError('reason') ? 'return-reason-error' : null
+          "
+          [value]="reason"
+          (input)="
+            reason = $any($event.target).value;
+            requestReturn.clearField('reason')
+          "
+        ></textarea>
+        @if (requestReturn.fieldError("reason")) {
+          <div
+            class="invalid-feedback d-block"
+            id="return-reason-error"
+          >
+            {{ requestReturn.fieldError("reason") }}
+          </div>
+        }
+      </div>
+      @if (requestReturn.error()) {
+        <p
+          class="alert alert-danger"
+          role="alert"
+        >
+          {{ requestReturn.error() }}
+        </p>
+      }
+      @if (requestReturn.message()) {
+        <p
+          class="alert alert-success"
+          role="status"
+        >
+          {{ requestReturn.message() }}
+        </p>
+      }
+      <button
+        class="btn btn-primary"
+        type="submit"
+        [disabled]="requestReturn.busy()"
+      >
+        Request return
+      </button>
+    </form>
+  }
+}

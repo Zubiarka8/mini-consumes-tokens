@@ -1,0 +1,120 @@
+/* Bootstrap 5.3.9 (imported in main.js) provides the base, navbar, cards, forms, tables and
+   buttons.
+   This file only adds layouts Bootstrap has no component for. */
+.container {
+  max-width: 72rem;
+}
+.grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+.card-img-top,
+.gallery img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bs-secondary-bg);
+}
+.gallery img {
+  border-radius: var(--bs-border-radius-lg);
+}
+.gallery figcaption {
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+}
+.gallery nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.gallery nav [aria-current] {
+  background: var(--bs-secondary);
+  color: #fff;
+}
+.price {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.product {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .product {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.filters,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filters > .form-label,
+.actions > .form-label {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.form-label > .form-control,
+.form-label > .form-select {
+  margin-top: 0.25rem;
+}
+.form-check {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-left: 0;
+  margin: 0;
+}
+.form-check .form-check-input {
+  float: none;
+  margin: 0;
+}
+.narrow {
+  max-width: 28rem;
+}
+.status {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+}
+.status.text-danger {
+  background: var(--bs-danger-bg-subtle);
+}
+.status.ok {
+  background: var(--bs-success-bg-subtle);
+}
+td .form-control[type="number"] {
+  width: 5.5rem;
+}
+.totals {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 0.25rem 2rem;
+}
+.totals dd {
+  margin: 0;
+  text-align: right;
+}
+.list li {
+  margin-bottom: 0.5rem;
+}
+.pager {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  align-items: center;
+  margin-top: 1.5rem;
+}

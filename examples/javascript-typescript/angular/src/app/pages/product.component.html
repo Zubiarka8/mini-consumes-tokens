@@ -1,0 +1,74 @@
+<app-status
+  [loading]="product.loading() && !product.data()"
+  [error]="product.error()"
+/>
+@if (product.data(); as item) {
+  <div class="row g-4">
+    <div class="col-12 col-md-6">
+      <app-product-gallery [images]="item.images" />
+    </div>
+    <div class="col-12 col-md-6">
+      <p class="text-body-secondary">{{ item.category }}</p>
+      <h1>{{ item.name }}</h1>
+      <p class="price">{{ money(item.price_cents) }}</p>
+      <p>{{ item.description }}</p>
+      @if (item.members_only) {
+        <p class="badge text-bg-info">
+          Members only:
+          <a
+            class="link-light"
+            routerLink="/membership"
+          >
+            see plans
+          </a>
+        </p>
+      }
+      <p>{{ item.stock ? item.stock + " in stock" : "Out of stock" }}</p>
+      @if (item.stock) {
+        <form
+          novalidate
+          (submit)="adding.run(); $event.preventDefault()"
+        >
+          <app-form-field
+            id="product-quantity"
+            label="Quantity"
+            type="number"
+            inputmode="numeric"
+            [max]="item.stock"
+            [error]="adding.fieldError('quantity')"
+            [disabled]="adding.busy()"
+            [(value)]="quantity"
+            (edit)="adding.clearField('quantity')"
+          />
+          <button
+            class="btn btn-primary"
+            type="submit"
+            [disabled]="adding.busy()"
+          >
+            Add to cart
+          </button>
+        </form>
+        @if (adding.message()) {
+          <p
+            class="alert alert-success mt-3"
+            role="status"
+          >
+            {{ adding.message() }}
+          </p>
+        }
+        @if (adding.error()) {
+          <p
+            class="alert alert-danger mt-3"
+            role="alert"
+          >
+            {{ adding.error() }}
+          </p>
+        }
+      }
+      <app-favorite-button
+        [slug]="item.slug"
+        [favorite]="item.favorite"
+      />
+    </div>
+  </div>
+}

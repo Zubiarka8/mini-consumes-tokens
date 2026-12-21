@@ -84,6 +84,7 @@ Unsupported cases are asserted as they behave today, with the intended result in
 
 ### JavaScript and TypeScript
 
+- [Angular](javascript-typescript/angular/)
 - [Astro](javascript-typescript/astro/)
 - [Express](javascript-typescript/express/)
 - [Next.js](javascript-typescript/nextjs/)

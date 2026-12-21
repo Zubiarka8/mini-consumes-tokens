@@ -1,0 +1,38 @@
+<div class="mb-3">
+  <label
+    class="form-label"
+    [for]="id()"
+  >
+    {{ label() }}
+  </label>
+  <input
+    class="form-control"
+    [class.is-invalid]="error()"
+    [id]="id()"
+    [type]="type()"
+    [attr.inputmode]="inputmode()"
+    [attr.autocomplete]="autocomplete()"
+    [attr.max]="max()"
+    [value]="value()"
+    [disabled]="disabled()"
+    [attr.aria-invalid]="error() ? 'true' : 'false'"
+    [attr.aria-describedby]="describedBy()"
+    (input)="onInput($event)"
+  />
+  @if (hint()) {
+    <div
+      class="form-text"
+      [id]="id() + '-hint'"
+    >
+      {{ hint() }}
+    </div>
+  }
+  @if (error()) {
+    <div
+      class="invalid-feedback d-block"
+      [id]="id() + '-error'"
+    >
+      {{ error() }}
+    </div>
+  }
+</div>

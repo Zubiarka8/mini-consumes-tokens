@@ -1,0 +1,168 @@
+<h1>Your cart</h1>
+<app-status
+  [loading]="loading.busy() && !cart.summary()"
+  [error]="loading.error()"
+/>
+@if (change.error()) {
+  <p
+    class="alert alert-danger"
+    role="alert"
+  >
+    {{ change.error() }}
+  </p>
+}
+@if (cart.summary(); as summary) {
+  @if (!summary.lines.length) {
+    <p>
+      Your cart is empty.
+      <a routerLink="/">Browse the catalog</a>
+      .
+    </p>
+  } @else {
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Product</th>
+            <th scope="col">Price</th>
+            <th scope="col">Quantity</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of summary.lines; track line.slug) {
+            <tr>
+              <td>
+                <a [routerLink]="['/products', line.slug]">{{ line.name }}</a>
+              </td>
+              <td>{{ money(line.unit_price_cents) }}</td>
+              <td>
+                <input
+                  class="form-control"
+                  type="number"
+                  inputmode="numeric"
+                  style="max-width: 6rem"
+                  [id]="'qty-' + line.slug"
+                  [attr.aria-label]="'Quantity of ' + line.name"
+                  [attr.max]="line.stock"
+                  [value]="line.quantity"
+                  [class.is-invalid]="change.fieldError(line.slug)"
+                  [attr.aria-invalid]="
+                    change.fieldError(line.slug) ? 'true' : 'false'
+                  "
+                  [attr.aria-describedby]="
+                    change.fieldError(line.slug)
+                      ? 'qty-' + line.slug + '-error'
+                      : null
+                  "
+                  (input)="change.clearField(line.slug)"
+                  (change)="change.run(line.slug, value($event))"
+                />
+                @if (change.fieldError(line.slug)) {
+                  <div
+                    class="invalid-feedback d-block"
+                    [id]="'qty-' + line.slug + '-error'"
+                  >
+                    {{ change.fieldError(line.slug) }}
+                  </div>
+                }
+              </td>
+              <td>
+                <button
+                  class="btn btn-outline-danger"
+                  type="button"
+                  (click)="cart.remove(line.slug)"
+                >
+                  Remove
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <form
+      class="col-md-6"
+      novalidate
+      (submit)="coupon.run(); $event.preventDefault()"
+    >
+      <app-form-field
+        id="coupon"
+        label="Coupon"
+        [error]="coupon.fieldError('coupon')"
+        [(value)]="code"
+        (edit)="coupon.clearField('coupon')"
+      />
+      <button
+        class="btn btn-outline-primary"
+        type="submit"
+        [disabled]="coupon.busy()"
+      >
+        Apply
+      </button>
+    </form>
+    @if (coupon.error()) {
+      <p
+        class="alert alert-danger mt-3"
+        role="alert"
+      >
+        {{ coupon.error() }}
+      </p>
+    }
+    @if (coupon.message()) {
+      <p
+        class="alert alert-success mt-3"
+        role="status"
+      >
+        {{ coupon.message() }}
+      </p>
+    }
+
+    <dl class="row mt-4 col-md-6">
+      <dt class="col-6">Subtotal</dt>
+      <dd class="col-6">{{ money(summary.subtotal_cents) }}</dd>
+      @if (summary.member_discount_cents) {
+        <dt class="col-6">Member discount</dt>
+        <dd class="col-6">−{{ money(summary.member_discount_cents) }}</dd>
+      }
+      @if (summary.coupon) {
+        <dt class="col-6">Coupon {{ summary.coupon.code }}</dt>
+        <dd class="col-6">−{{ money(summary.coupon_discount_cents) }}</dd>
+      }
+      <dt class="col-6">Shipping</dt>
+      <dd class="col-6">
+        {{ summary.shipping_cents ? money(summary.shipping_cents) : "Free" }}
+      </dd>
+      <dt class="col-6">Total</dt>
+      <dd class="col-6">
+        <strong>{{ money(summary.total_cents) }}</strong>
+      </dd>
+    </dl>
+    <div class="d-flex gap-2">
+      <button
+        class="btn btn-outline-secondary"
+        type="button"
+        (click)="cart.empty()"
+      >
+        Empty cart
+      </button>
+      @if (session.user()) {
+        <a
+          class="btn btn-primary"
+          routerLink="/checkout"
+        >
+          Checkout
+        </a>
+      } @else {
+        <a
+          class="btn btn-primary"
+          routerLink="/login"
+          [queryParams]="{ next: '/checkout' }"
+        >
+          Log in to check out
+        </a>
+      }
+    </div>
+  }
+}
