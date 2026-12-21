@@ -72,14 +72,21 @@ class Db(url: String) {
         for (name in MIGRATIONS) {
             if (one("SELECT 1 FROM SchemaMigrations WHERE Name = ?", name) { 1 } != null) continue
             val script = Db::class.java.getResource("/db/migration/$name")!!.readText()
-            tx {
-                for (statement in script.split(";").map { it.trim() }.filter { it.isNotEmpty() }) update(statement)
-                update("INSERT INTO SchemaMigrations (Name) VALUES (?)", name)
+            // Rebuilding a table that others reference needs foreign keys off, and the pragma is a no-op inside a transaction.
+            update("PRAGMA foreign_keys = OFF")
+            try {
+                tx {
+                    for (statement in script.split(";").map { it.trim() }.filter { it.isNotEmpty() }) update(statement)
+                    check(read("PRAGMA foreign_key_check") { it.getString(1) }.isEmpty()) { "Migration $name left dangling foreign keys" }
+                    update("INSERT INTO SchemaMigrations (Name) VALUES (?)", name)
+                }
+            } finally {
+                update("PRAGMA foreign_keys = ON")
             }
         }
     }
 
     companion object {
-        private val MIGRATIONS = listOf("V1__storefront.sql", "V2__scope_idempotency_keys.sql")
+        private val MIGRATIONS = listOf("V1__storefront.sql", "V2__scope_idempotency_by_customer.sql")
     }
 }

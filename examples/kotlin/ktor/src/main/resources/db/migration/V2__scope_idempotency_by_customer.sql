@@ -1,0 +1,5 @@
+-- Rebuild Orders so an idempotency key is unique per customer, not globally. Original keys and ids are copied unchanged, so every foreign key from dependent tables stays valid.
+CREATE TABLE Orders_new (Id INTEGER PRIMARY KEY AUTOINCREMENT, UserId INTEGER NOT NULL REFERENCES Users(Id), IdempotencyKey TEXT NOT NULL, Status TEXT NOT NULL, SubtotalCents INTEGER NOT NULL, DiscountCents INTEGER NOT NULL, ShippingCents INTEGER NOT NULL, TotalCents INTEGER NOT NULL, CouponCode TEXT, PolicyVersion INTEGER NOT NULL, PlacedAt TEXT NOT NULL, DeliveredAt TEXT, ShipTo TEXT NOT NULL, TrackingNumber TEXT, RefundedCents INTEGER NOT NULL, UNIQUE (UserId, IdempotencyKey));
+INSERT INTO Orders_new (Id, UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, CouponCode, PolicyVersion, PlacedAt, DeliveredAt, ShipTo, TrackingNumber, RefundedCents) SELECT Id, UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, CouponCode, PolicyVersion, PlacedAt, DeliveredAt, ShipTo, TrackingNumber, RefundedCents FROM Orders;
+DROP TABLE Orders;
+ALTER TABLE Orders_new RENAME TO Orders

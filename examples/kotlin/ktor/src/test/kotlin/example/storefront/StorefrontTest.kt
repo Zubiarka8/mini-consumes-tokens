@@ -498,26 +498,51 @@ class StorefrontTest {
         val placed = s.checkout.placeOrder(bruno.id, s.accounts.addresses(bruno.id).first().id, CARD, "seed-sample-order", null)
         assertTrue(placed.id != seeded.id && placed.userId == bruno.id, "Alice's seed key is not Bruno's key")
         assertEquals(1, s.orders.forUser(alice.id).size)
-        assertFailsWith<StoreException> { s.checkout.placeOrder(bruno.id, s.accounts.addresses(bruno.id).first().id, CARD, "k".repeat(101), null) }
+        // Long keys stay valid, and a retry of one still returns its order once.
+        s.cart.add(bruno, s.id("dot-grid-notebook"), 1)
+        val longKey = "k".repeat(300)
+        val first = s.checkout.placeOrder(bruno.id, s.accounts.addresses(bruno.id).first().id, CARD, longKey, null)
+        assertEquals(first.id, s.checkout.placeOrder(bruno.id, s.accounts.addresses(bruno.id).first().id, CARD, longKey, null).id)
         s.assertStockMatchesMovements()
     }
 
     @Test
-    fun `migration 2 scopes keys of existing orders to their customer`() {
+    fun `migration 2 keeps every legacy key owner and dependent row and enforces the new scope`() {
         val dir = Files.createDirectories(Files.createTempDirectory("ktor-legacy"))
         val v1 = Db::class.java.getResource("/db/migration/V1__storefront.sql")!!.readText()
+        // Legacy keys include lookalikes of any scoped format and a long one; V1 made them globally unique.
+        val legacy = listOf(7 to "old-key", 7 to "7:old-key", 8 to "7:7:old-key", 8 to "8:", 7 to "", 8 to "k".repeat(300), 7 to "8:x")
         java.sql.DriverManager.getConnection("jdbc:sqlite:${dir.resolve("store.db")}").use { c ->
             c.createStatement().use { st ->
                 st.execute("CREATE TABLE SchemaMigrations (Name TEXT PRIMARY KEY)")
                 st.execute("INSERT INTO SchemaMigrations VALUES ('V1__storefront.sql')")
                 for (sql in v1.split(";").map { it.trim() }.filter { it.isNotEmpty() }) st.execute(sql)
-                st.execute("INSERT INTO Users (Id, Email, Name, PasswordHash, Role) VALUES (7, 'a@x.example', 'A', 'x', 'Customer')")
-                st.execute("INSERT INTO Orders (UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, PolicyVersion, PlacedAt, ShipTo, RefundedCents) VALUES (7, 'old-key', 'Pending', 1, 0, 0, 1, 1, 't', 's', 0)")
+                for (id in listOf(7, 8)) st.execute("INSERT INTO Users (Id, Email, Name, PasswordHash, Role) VALUES ($id, 'u$id@x.example', 'U', 'x', 'Customer')")
+                st.execute("INSERT INTO Categories (Id, Name, Slug) VALUES (1, 'C', 'c')")
+                st.execute("INSERT INTO Products (Id, CategoryId, Name, Slug, Description, ShortDescription, PriceCents, Stock, MembersOnly) VALUES (1, 1, 'P', 'p', 'd', 'd', 100, 5, 0)")
+                legacy.forEachIndexed { i, (user, key) ->
+                    st.execute("INSERT INTO Orders (Id, UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, PolicyVersion, PlacedAt, ShipTo, RefundedCents) VALUES (${i + 10}, $user, '$key', 'Pending', 100, 0, 0, 100, 1, 't', 's', 0)")
+                    st.execute("INSERT INTO OrderLines (OrderId, ProductId, ProductName, UnitPriceCents, Quantity, ReturnedQuantity) VALUES (${i + 10}, 1, 'P', 100, 1, 0)")
+                    st.execute("INSERT INTO TrackingEvents (OrderId, Status, Note, OccurredAt) VALUES (${i + 10}, 'Pending', 'n', 't')")
+                }
+                st.execute("INSERT INTO ReturnRequests (OrderId, Status, RefundCents, CreatedAt) VALUES (10, 'Requested', 1, 't')")
             }
         }
         val db = Db("jdbc:sqlite:${dir.resolve("store.db")}")
-        assertEquals("7:old-key", db.one("SELECT IdempotencyKey FROM Orders") { it.getString(1) })
+        assertEquals(legacy.mapIndexed { i, (u, k) -> Triple(i + 10, u, k) }, db.read("SELECT Id, UserId, IdempotencyKey FROM Orders ORDER BY Id") { Triple(it.getInt(1), it.getInt(2), it.getString(3)) })
+        assertEquals(legacy.size, db.one("SELECT COUNT(*) FROM OrderLines") { it.getInt(1) })
+        assertEquals(legacy.size, db.one("SELECT COUNT(*) FROM TrackingEvents") { it.getInt(1) })
+        assertEquals(1, db.one("SELECT COUNT(*) FROM ReturnRequests") { it.getInt(1) })
+        assertEquals(emptyList(), db.read("PRAGMA foreign_key_check") { it.getString(1) })
+        assertEquals(1, db.one("PRAGMA foreign_keys") { it.getInt(1) }, "foreign keys are back on after the migration")
         assertEquals(2, db.one("SELECT COUNT(*) FROM SchemaMigrations") { it.getInt(1) })
+        // New scope: the same key for another customer is allowed, a duplicate for one customer is not, and orphans are refused.
+        val insert = "INSERT INTO Orders (UserId, IdempotencyKey, Status, SubtotalCents, DiscountCents, ShippingCents, TotalCents, PolicyVersion, PlacedAt, ShipTo, RefundedCents) VALUES (?, ?, 'Pending', 1, 0, 0, 1, 1, 't', 's', 0)"
+        db.insert(insert, 8, "old-key")
+        assertFailsWith<java.sql.SQLException> { db.insert(insert, 7, "old-key") }
+        assertFailsWith<java.sql.SQLException> { db.insert("INSERT INTO OrderLines (OrderId, ProductId, ProductName, UnitPriceCents, Quantity, ReturnedQuantity) VALUES (999, 1, 'P', 1, 1, 0)") }
+        // A second start applies nothing again.
+        assertEquals(2, Db("jdbc:sqlite:${dir.resolve("store.db")}").one("SELECT COUNT(*) FROM SchemaMigrations") { it.getInt(1) })
     }
 
     // --- concurrency --------------------------------------------------------------------------
