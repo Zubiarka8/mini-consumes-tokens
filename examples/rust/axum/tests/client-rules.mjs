@@ -27,6 +27,18 @@ for (const [v, ok] of [
   ["2030-02-31", false], ["2030-02-29", false], ["1900-02-29", false], ["2030-04-31", false], ["2030-1-1", false], ["", false],
 ]) check("date", v, ok);
 
+// The server trims each field first (`get` in src/promotions.rs), so padding is accepted and
+// whitespace alone is empty.
+for (const [v, ok] of [
+  ["SAVE10", true], [" SAVE10 ", true], ["\tSAVE10\n", true], ["AB", false], ["  AB  ", false], ["", false], ["   ", false],
+  ["SAVE 10", false], ["A".repeat(20), true], [` ${"A".repeat(20)} `, true], ["A".repeat(21), false],
+]) check("code", v, ok);
+for (const [v, ok] of [
+  [" 2030-01-31 ", true], ["\t2030-01-31\n", true], ["2030-01-31", true], [" 2030-02-31 ", false], [" 2030-13-01 ", false], ["   ", false], ["2030-01-3 1", false],
+]) check("date", v, ok);
+for (const [v, kind, ok] of [[" 100 ", "percent", true], [" 101 ", "percent", false], ["   ", "fixed", false]]) check("coupon-value", v, ok, kind);
+for (const [v, ok] of [["   ", true], [" 5 ", true], [" 0 ", false]]) check("usage-limit", v, ok);
+
 // Every rule named by a template must exist, so a typo cannot silently skip validation. The checkout
 // coupon is `optional` on purpose: the server alone judges the code.
 for (const file of readdirSync(`${root}templates`)) {

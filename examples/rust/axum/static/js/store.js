@@ -20,7 +20,8 @@ const RULES = {
   "quantity-zero": (v) =>
     /^[0-9]{1,3}$/.test(v.trim()) && +v <= 99 ? "" : "Enter a whole number.",
   "current-password": (v) => (v ? "" : "Enter your current password."),
-  code: (v) => (/^[A-Za-z0-9]{3,20}$/.test(v) ? "" : "Use 3 to 20 letters or digits."),
+  // The server trims every field before validating, so the rules trim too.
+  code: (v) => (/^[A-Za-z0-9]{3,20}$/.test(v.trim()) ? "" : "Use 3 to 20 letters or digits."),
   // Same ranges as promotions.rs: the kind select decides the limit of the value.
   "coupon-value": (v, input) => {
     const fixed = input.form.elements.kind.value === "fixed";
@@ -38,7 +39,7 @@ const RULES = {
     !v.trim() || (/^[0-9]{1,6}(\.[0-9]{1,2})?$/.test(v.trim()) && +v > 0) ? "" : "Enter a price like 12.50.",
   // A real calendar day, like the SQLite date() round trip on the server: 2030-02-31 is rejected.
   date: (v) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
     const [year, month, day] = m ? m.slice(1).map(Number) : [];
     const days = [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     return m && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1]

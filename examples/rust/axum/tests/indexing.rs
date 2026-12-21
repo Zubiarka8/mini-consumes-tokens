@@ -9,6 +9,25 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// A global, a parameter and a local with one name, and a use of the global.
+const SCOPE_FIXTURE: &str = "#![allow(non_upper_case_globals, dead_code)]
+
+pub const scope_limit: u32 = 5;
+
+pub fn param_shadows(scope_limit: u32) -> u32 {
+    scope_limit + 1
+}
+
+pub fn local_shadows() -> u32 {
+    let scope_limit = 2;
+    scope_limit * 2
+}
+
+pub fn global_used() -> u32 {
+    scope_limit
+}
+";
+
 struct Copy(PathBuf);
 
 impl Drop for Copy {
@@ -59,6 +78,9 @@ fn the_isolated_index_returns_the_expected_rows() {
     let project = root.join("axum");
     let guard = Copy(root);
     copy_project(Path::new(env!("CARGO_MANIFEST_DIR")), &project);
+    // Production code has no lowercase global that a parameter or local shadows (Rust constants are
+    // upper case), so the temporary copy gets a minimal fixture. It is never written to the checkout.
+    fs::write(project.join("src/scope_fixture.rs"), SCOPE_FIXTURE).unwrap();
     let cli = cli();
     let run = |args: &[&str]| {
         let out = Command::new(&cli)
@@ -117,6 +139,34 @@ fn the_isolated_index_returns_the_expected_rows() {
         &[
             "src/accounts.rs,29,19,rust,variable,conn,find_by_id,,",
             "src/accounts.rs,38,22,rust,variable,conn,find_by_email,,",
+        ],
+    );
+    // A global and the parameter and local that shadow it. The tool gives the global an empty parent
+    // and each shadowing name the function that owns it, so the scopes are told apart by the parent and
+    // the coordinates. A parameter and a local are both kind `variable` (not told apart by kind, only
+    // by column), and a plain use of the global is not a reference row (see the next expectation).
+    expect(
+        "global constant, shadowing parameter and shadowing local",
+        &call("find_symbol", r#"{"name":"scope_limit"}"#),
+        &[
+            "3 definition(s) of `scope_limit`",
+            "src/scope_fixture.rs,3,1,rust,constant,scope_limit,,,pub const scope_limit: u32",
+            "src/scope_fixture.rs,5,22,rust,variable,scope_limit,param_shadows,,",
+            "src/scope_fixture.rs,10,9,rust,variable,scope_limit,local_shadows,,",
+        ],
+    );
+    expect(
+        "uses of the global are not indexed as references (unsupported; intended: a row from global_used)",
+        &call("find_references", r#"{"symbol":"scope_limit"}"#),
+        &["No reference(s) found for `scope_limit`."],
+    );
+    // The same case in production code: a struct field and a local variable named `limit`.
+    expect(
+        "field and local named limit",
+        &call("find_symbol", r#"{"name":"limit","limit":20}"#),
+        &[
+            "src/promotions.rs,16,5,rust,field,limit,CouponRow,,",
+            "src/promotions.rs,107,9,rust,variable,limit,create_coupon,,",
         ],
     );
     expect(
