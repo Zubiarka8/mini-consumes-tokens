@@ -14,10 +14,10 @@
   {{ csrf_field(csrf) }}
   {{ field(errors, values, "code", "Code (letters and digits)", rule="code", autocomplete="off") }}
   <div class="mb-3"><label class="form-label" for="kind">Kind</label><select class="form-select" id="kind" name="kind"><option value="percent"{% if values.kind == "percent" %} selected{% endif %}>Percent</option><option value="fixed"{% if values.kind == "fixed" %} selected{% endif %}>Fixed amount</option></select></div>
-  {{ field(errors, values, "value", "Value (percent, or whole currency units)", rule="whole", mode="numeric") }}
+  {{ field(errors, values, "value", "Value (percent, or whole currency units)", rule="coupon-value", mode="numeric") }}
   {{ field(errors, values, "min_subtotal", "Minimum subtotal (optional, like 100.00)", rule="opt-price", mode="decimal") }}
   {{ field(errors, values, "valid_until", "Valid until (YYYY-MM-DD)", rule="date") }}
-  {{ field(errors, values, "max_redemptions", "Usage limit (optional)", rule="opt-whole", mode="numeric") }}
+  {{ field(errors, values, "max_redemptions", "Usage limit (optional)", rule="usage-limit", mode="numeric") }}
   <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="members_only" name="members_only" value="1"{% if values.members_only %} checked{% endif %}><label class="form-check-label" for="members_only">Members only</label></div>
   <button class="btn btn-primary">Add coupon</button>
 </form></div>
