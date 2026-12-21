@@ -19,6 +19,22 @@ const RULES = {
     /^[0-9]{1,3}$/.test(v.trim()) && +v >= 1 && +v <= 99 ? "" : "Enter a number from 1 to 99.",
   "quantity-zero": (v) =>
     /^[0-9]{1,3}$/.test(v.trim()) && +v <= 99 ? "" : "Enter a whole number.",
+  // Restock takes 1 to 100000 like store.Restock; the cart quantity keeps 1 to 99.
+  restock: (v) =>
+    /^[0-9]{1,6}$/.test(v.trim()) && +v >= 1 && +v <= 100000
+      ? ""
+      : "Enter a whole number from 1 to 100000.",
+  // A blank return line means zero, like the server. A typed value is whole, from 0 to 99 and within what
+  // is left; the first line also asks for at least one item, as the server does.
+  "return-quantity": (v, input) => {
+    const text = v.trim();
+    if (text && !(/^[0-9]{1,3}$/.test(text) && +text <= 99)) return "Enter a whole number.";
+    if (text && +text > +input.dataset.max) return `You can return at most ${input.dataset.max}.`;
+    const lines = [...input.form.querySelectorAll('[data-rule="return-quantity"]')];
+    return input === lines[0] && lines.every((line) => !(+line.value.trim() > 0))
+      ? "Choose at least one item to return."
+      : "";
+  },
   "current-password": (v) => (v ? "" : "Enter your current password."),
   // The server trims every field before validating, so the rules trim too.
   code: (v) => (/^[A-Za-z0-9]{3,20}$/.test(v.trim()) ? "" : "Use 3 to 20 letters or digits."),

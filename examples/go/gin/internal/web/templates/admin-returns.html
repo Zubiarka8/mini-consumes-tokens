@@ -2,8 +2,9 @@
 {{define "content"}}
 <h1 class="h3 mb-3">Admin</h1>
 {{template "admin_nav" (dict "user" .user "here" "returns")}}
+{{template "summary" .errors}}
 {{if not .returns}}<p class="alert alert-info" role="status">No return requests are waiting.</p>{{end}}
 <ul class="list-group">{{range .returns}}<li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center"><span>Return #{{.ID}} for <a href="/orders/{{.OrderID}}">order #{{.OrderID}}</a>: refund {{.Refund}}</span>
-<span class="d-flex gap-2"><form method="post" action="/admin/returns/{{.ID}}/approve"><input type="hidden" name="_csrf" value="{{$.csrf}}"><button class="btn btn-sm btn-primary">Approve</button></form>
-<form method="post" action="/admin/returns/{{.ID}}/reject"><input type="hidden" name="_csrf" value="{{$.csrf}}"><button class="btn btn-sm btn-outline-danger">Reject</button></form></span></li>{{end}}</ul>
+<span class="d-flex gap-2">{{$dk := printf "decide-%d" .ID}}{{$dm := index $.errors $dk}}<form method="post" action="/admin/returns/{{.ID}}/approve"><input type="hidden" name="_csrf" value="{{$.csrf}}"><button class="btn btn-sm btn-primary"{{if $dm}} aria-describedby="{{$dk}}-error"{{end}}>Approve</button></form>
+<form method="post" action="/admin/returns/{{.ID}}/reject"><input type="hidden" name="_csrf" value="{{$.csrf}}"><button class="btn btn-sm btn-outline-danger"{{if $dm}} aria-describedby="{{$dk}}-error"{{end}}>Reject</button></form></span><div id="{{$dk}}-error" class="field-error text-danger small w-100"{{if not $dm}} hidden{{end}}>{{$dm}}</div></li>{{end}}</ul>
 {{end}}

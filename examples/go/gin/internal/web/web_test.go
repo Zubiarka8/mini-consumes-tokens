@@ -465,3 +465,76 @@ func TestEveryAddToCartPageHasAnAlertSummaryAndRuleHooks(t *testing.T) {
 	_, body, _ := c.post("/products/enamel-mug", "/cart/add", url.Values{"product_id": {"1"}, "quantity": {"x"}, "next": {"/products/enamel-mug"}})
 	contains(t, body, `<h1 class="h3">Enamel Mug</h1>`, store.QuantityMessage, `<li data-for="qty-1">`+store.QuantityMessage+`</li>`)
 }
+
+func TestStaleShipmentActionKeepsTheAdminListWithItsFilters(t *testing.T) {
+	s := newSite(t)
+	a, sam := s.client(), s.client()
+	a.login("alice@storefront.example", password)
+	sam.login("sam.support@storefront.example", password)
+	a.post("/", "/cart/add", url.Values{"product_id": {"2"}, "quantity": {"1"}, "next": {"/"}})
+	_, page, _ := a.get("/checkout")
+	key := regexp.MustCompile(`name="key" value="([^"]+)"`).FindStringSubmatch(page)[1]
+	_, _, h := a.post("/checkout", "/checkout", url.Values{"key": {key}, "address": {s.address("alice@storefront.example")}, "card": {"4242424242424242"}})
+	order := strings.TrimPrefix(h.Get("Location"), "/orders/")
+	a.post(h.Get("Location"), "/orders/"+order+"/cancel", url.Values{})
+	// The list the support user saw was filtered to Pending; the order was cancelled meanwhile.
+	code, body, _ := sam.post("/admin/orders?status=Pending", "/admin/orders/"+order+"/advance", url.Values{"q": {"alice"}, "status": {"Cancelled"}})
+	if code != 422 {
+		t.Fatalf("stale advance = %d", code)
+	}
+	contains(t, body, "A cancelled order cannot move on.", `id="form-summary" role="alert"`, `<li data-for="advance-`+order+`">A cancelled order cannot move on.</li>`,
+		`id="advance-`+order+`-error"`, `value="alice"`, `<option selected>Cancelled</option>`, "Admin")
+	// An order that cannot move on is also rejected on the page, not on a bare error page.
+	if code, body, _ := sam.post("/admin/orders", "/admin/orders/1/advance", url.Values{}); code != 422 || !strings.Contains(body, "A delivered order cannot move on.") || !strings.Contains(body, "Orders") {
+		t.Fatalf("advancing a delivered order = %d", code)
+	}
+}
+
+func TestStaleReturnDecisionKeepsTheReturnsPage(t *testing.T) {
+	s := newSite(t)
+	a, m := s.client(), s.client()
+	a.login("alice@storefront.example", password)
+	m.login("maria.manager@storefront.example", password)
+	var line int64
+	_ = s.db.QueryRow("SELECT id FROM order_lines WHERE product_name = 'Enamel Mug'").Scan(&line)
+	a.post("/orders/1", "/orders/1/return", url.Values{"return-" + itoa(line): {"1"}})
+	if code, _, _ := m.post("/admin/returns", "/admin/returns/1/approve", url.Values{}); code != 303 {
+		t.Fatalf("approve = %d", code)
+	}
+	code, body, _ := m.post("/admin/returns", "/admin/returns/1/reject", url.Values{})
+	if code != 422 {
+		t.Fatalf("stale decision = %d", code)
+	}
+	contains(t, body, "That return was already decided.", `id="form-summary" role="alert"`, `<li data-for="decide-1">That return was already decided.</li>`, "No return requests are waiting.", "Admin")
+}
+
+func TestRestockAndReturnFormsUseMatchingRulesAndPartialReturns(t *testing.T) {
+	s := newSite(t)
+	m, a := s.client(), s.client()
+	m.login("maria.manager@storefront.example", password)
+	a.login("alice@storefront.example", password)
+	_, body, _ := m.get("/admin/products")
+	contains(t, body, `data-rule="restock"`)
+	// The server accepts both ends of the range the browser rule accepts.
+	for _, q := range []string{"100", "100000"} {
+		if code, _, _ := m.post("/admin/products", "/admin/products/1/restock", url.Values{"restock": {q}}); code != 303 {
+			t.Fatalf("restock %s = %d", q, code)
+		}
+	}
+	if code, body, _ := m.post("/admin/products", "/admin/products/1/restock", url.Values{"restock": {"100001"}}); code != 422 || !strings.Contains(body, "Enter a whole number from 1 to 100000.") {
+		t.Fatalf("restock 100001 = %d", code)
+	}
+	_, body, _ = a.get("/orders/1")
+	contains(t, body, `data-rule="return-quantity" data-max="2"`, `data-rule="return-quantity" data-max="1"`)
+	// Two lines: one selected, the other blank, is a valid partial return; both blank is rejected.
+	var mug, book int64
+	_ = s.db.QueryRow("SELECT id FROM order_lines WHERE product_name = 'Enamel Mug'").Scan(&mug)
+	_ = s.db.QueryRow("SELECT id FROM order_lines WHERE product_name = 'Dot Grid Notebook'").Scan(&book)
+	code, body, _ := a.post("/orders/1", "/orders/1/return", url.Values{"return-" + itoa(mug): {""}, "return-" + itoa(book): {""}})
+	if code != 422 || !strings.Contains(body, "Choose at least one item to return.") {
+		t.Fatalf("nothing selected = %d", code)
+	}
+	if code, _, _ := a.post("/orders/1", "/orders/1/return", url.Values{"return-" + itoa(mug): {""}, "return-" + itoa(book): {"1"}}); code != 303 {
+		t.Fatalf("partial return with a blank line = %d", code)
+	}
+}

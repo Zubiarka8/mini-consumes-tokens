@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -155,29 +156,41 @@ func (a *App) returnItems(c *gin.Context) {
 	c.Redirect(http.StatusSeeOther, "/orders/"+strconv.FormatInt(o.ID, 10))
 }
 
-func (a *App) adminOrders(c *gin.Context) {
+func (a *App) adminOrdersData(c *gin.Context, text, state string) (gin.H, error) {
 	d := a.view(c)
-	text, state := c.Query("q"), c.Query("status")
 	list, err := store.SearchOrders(a.DB, text, state)
+	d["orders"], d["filter"] = list, map[string]string{"q": text, "status": state}
+	d["statuses"] = []string{models.StatusPending, models.StatusPacked, models.StatusInTransit, models.StatusDelivered, models.StatusCancelled}
+	return d, err
+}
+
+func (a *App) adminOrders(c *gin.Context) {
+	d, err := a.adminOrdersData(c, c.Query("q"), c.Query("status"))
 	if err != nil {
 		a.fail(c, err)
 		return
 	}
-	d["orders"], d["filter"] = list, map[string]string{"q": text, "status": state}
-	d["statuses"] = []string{models.StatusPending, models.StatusPacked, models.StatusInTransit, models.StatusDelivered, models.StatusCancelled}
 	a.render(c, http.StatusOK, "admin-orders", d)
 }
 
+// advance keeps the admin list open when a move is rejected: the message sits beside that order's button and the
+// search filters, posted back as hidden fields, are kept.
 func (a *App) advance(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	text, state := c.PostForm("q"), c.PostForm("status")
 	var next string
 	err := a.DB.Tx(func(tx *sqlTx) error { var e error; next, e = store.AdvanceOrder(tx, id); return e })
 	if err != nil {
-		a.fail(c, err)
+		d, derr := a.adminOrdersData(c, text, state)
+		if derr != nil {
+			a.fail(c, derr)
+			return
+		}
+		a.reject(c, http.StatusUnprocessableEntity, "admin-orders", d, onField(err, "advance-"+strconv.FormatInt(id, 10)))
 		return
 	}
 	a.flash(c, "Order #"+strconv.FormatInt(id, 10)+" is now "+next+".")
-	c.Redirect(http.StatusSeeOther, "/admin/orders")
+	c.Redirect(http.StatusSeeOther, "/admin/orders?"+url.Values{"q": {text}, "status": {state}}.Encode())
 }
 
 func (a *App) adminProductsData(c *gin.Context) (gin.H, error) {
@@ -220,22 +233,33 @@ func (a *App) price(c *gin.Context) {
 	a.productAction(c, "Price saved. Placed orders keep their prices.", "price", func(tx *sqlTx, id int64) error { return store.SetPrice(tx, id, c.PostForm("price")) })
 }
 
-func (a *App) adminReturns(c *gin.Context) {
+func (a *App) adminReturnsData(c *gin.Context) (gin.H, error) {
 	d := a.view(c)
 	reqs, err := store.ReturnRequests(a.DB, 0, true)
+	d["returns"] = reqs
+	return d, err
+}
+
+func (a *App) adminReturns(c *gin.Context) {
+	d, err := a.adminReturnsData(c)
 	if err != nil {
 		a.fail(c, err)
 		return
 	}
-	d["returns"] = reqs
 	a.render(c, http.StatusOK, "admin-returns", d)
 }
 
+// decide keeps the returns list open on a rejection, such as a request that was already decided.
 func (a *App) decide(approve bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 		if err := a.DB.Tx(func(tx *sqlTx) error { return store.DecideReturn(tx, id, approve) }); err != nil {
-			a.fail(c, err)
+			d, derr := a.adminReturnsData(c)
+			if derr != nil {
+				a.fail(c, derr)
+				return
+			}
+			a.reject(c, http.StatusUnprocessableEntity, "admin-returns", d, onField(err, "decide-"+strconv.FormatInt(id, 10)))
 			return
 		}
 		a.flash(c, "Return decided.")

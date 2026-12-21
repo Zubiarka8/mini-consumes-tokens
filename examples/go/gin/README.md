@@ -14,7 +14,7 @@ go run .                                       # later runs keep ./data
 ## Test
 
 ```sh
-MCT_CLI=/path/to/mct-cli go test ./...   # 9 store tests, 13 web tests, 1 indexing test
+MCT_CLI=/path/to/mct-cli go test ./...   # 9 store tests, 16 web tests, 1 indexing test
 node tests/client-rules.mjs              # the browser rules of static/js/store.js
 ```
 

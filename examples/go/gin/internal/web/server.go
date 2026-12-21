@@ -41,7 +41,7 @@ func dict(kv ...any) map[string]any {
 // New builds the router. staticDir is served at /, one folder per asset kind.
 func New(db *store.DB, staticDir string) (*gin.Engine, error) {
 	a := &App{DB: db, pages: map[string]*template.Template{}}
-	funcs := template.FuncMap{"dict": dict, "item": item, "str": itoa}
+	funcs := template.FuncMap{"dict": dict, "item": item, "sub": func(a, b int64) int64 { return a - b }, "str": itoa}
 	for _, name := range pageNames {
 		t, err := template.New(name).Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/parts.html", "templates/"+name+".html")
 		if err != nil {

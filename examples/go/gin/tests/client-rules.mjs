@@ -39,6 +39,31 @@ for (const [v, ok] of [
 for (const [v, kind, ok] of [[" 100 ", "percent", true], [" 101 ", "percent", false], ["   ", "fixed", false]]) check("coupon-value", v, ok, kind);
 for (const [v, ok] of [["   ", true], [" 5 ", true], [" 0 ", false]]) check("usage-limit", v, ok);
 
+// Restock: 1 to 100000 (the cart quantity rule keeps 1 to 99).
+for (const [v, ok] of [["1", true], ["99", true], ["100", true], [" 100000 ", true], ["100001", false], ["0", false], ["", false], ["1e3", false], ["12.5", false]]) check("restock", v, ok);
+for (const [v, ok] of [["99", true], ["100", false]]) check("quantity", v, ok);
+
+// Return lines: blank means zero; at least one line needs a quantity; a value stays within what is left.
+const returnLines = (rows) => {
+  const inputs = rows.map(([value, max]) => ({ value, dataset: { max: String(max) } }));
+  for (const line of inputs) line.form = { querySelectorAll: () => inputs };
+  return inputs;
+};
+const checkReturn = (what, rows, expected) => {
+  const got = returnLines(rows).map((line) => RULES["return-quantity"](line.value, line));
+  if (JSON.stringify(got) !== JSON.stringify(expected)) {
+    failures += 1;
+    console.log(`FAIL return-quantity ${what}: ${JSON.stringify(got)}`);
+  }
+};
+checkReturn("partial: second line blank", [["1", 2], ["", 1]], ["", ""]);
+checkReturn("partial: first line blank", [["", 2], ["1", 1]], ["", ""]);
+checkReturn("zero is allowed beside a quantity", [["0", 2], ["1", 1]], ["", ""]);
+checkReturn("nothing selected", [["", 2], ["0", 1]], ["Choose at least one item to return.", ""]);
+checkReturn("over what is left", [["3", 2], ["", 1]], ["You can return at most 2.", ""]);
+checkReturn("not a number", [["x", 2], ["1", 1]], ["Enter a whole number.", ""]);
+checkReturn("above 99", [["100", 200], ["", 1]], ["Enter a whole number.", ""]);
+
 // Every rule named by a template must exist, so a typo cannot silently skip validation. The checkout
 // coupon is `optional` on purpose: the server alone judges the code.
 for (const file of readdirSync(`${root}internal/web/templates`)) {

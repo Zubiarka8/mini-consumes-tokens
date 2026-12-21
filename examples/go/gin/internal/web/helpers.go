@@ -17,3 +17,11 @@ func fieldOf(err error) (string, string) {
 	}
 	return "", ""
 }
+
+// onField ties a domain rejection to the input that caused it; internal failures stay internal.
+func onField(err error, field string) error {
+	if msg, _ := fieldOf(err); msg != "" {
+		return store.FieldError(msg, field)
+	}
+	return err
+}

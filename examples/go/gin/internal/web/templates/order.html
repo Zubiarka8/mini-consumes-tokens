@@ -15,7 +15,7 @@
 <form method="post" action="/orders/{{.order.ID}}/return" novalidate data-validate class="form-narrow"><input type="hidden" name="_csrf" value="{{.csrf}}">
   {{range .order.Lines}}{{$name := printf "return-%d" .ID}}{{$m := index $.errors $name}}
   <div class="mb-3"><label class="form-label" for="{{$name}}">{{.Name}} (up to {{.Quantity}}, returned {{.Returned}})</label>
-    <input class="form-control quantity-input{{if $m}} is-invalid{{end}}" id="{{$name}}" name="{{$name}}" inputmode="numeric" value="{{if index $.values $name}}{{index $.values $name}}{{else}}0{{end}}" data-rule="quantity-zero" aria-describedby="{{$name}}-error"{{if $m}} aria-invalid="true"{{end}}>
+    <input class="form-control quantity-input{{if $m}} is-invalid{{end}}" id="{{$name}}" name="{{$name}}" inputmode="numeric" value="{{if index $.values $name}}{{index $.values $name}}{{else}}0{{end}}" data-rule="return-quantity" data-max="{{sub .Quantity .Returned}}" aria-describedby="{{$name}}-error"{{if $m}} aria-invalid="true"{{end}}>
     <div id="{{$name}}-error" class="field-error invalid-feedback{{if $m}} d-block{{end}}"{{if not $m}} hidden{{end}}>{{$m}}</div></div>{{end}}
   <button class="btn btn-primary">Request return</button>
 </form>{{end}}
