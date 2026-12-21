@@ -1,6 +1,6 @@
 # Storefront indexing audit
 
-[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [Java](#java) · [C#](#c) · [Kotlin](#kotlin) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
+[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [Java](#java) · [C#](#c) · [Kotlin](#kotlin) · [Rust](#rust) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
 
 **✅ Indexed** means the named query produced the artifact. **❌ Not indexed** means a relevant source-backed probe was run and the requested artifact was absent. **🟡 Partial** means the results are mixed, or the query captured a weaker artifact such as an unresolved reference or module-only link. **⚪ Unverified** means a conclusive probe is missing. **`-` Not applicable** means the construct is absent at the stated scope.
 
@@ -780,6 +780,85 @@ Gaps for the maintainers: the parse error on `Catalog.kt` (the file contains a s
 | `get_indexing_status` · totals and parse failures | ✅ |
 
 Not run for this framework: `build_context_pack`, `impact_analysis`, `get_project_overview`, `search_symbols_like` and `batch` (⚪).
+
+## Rust
+
+Axum 0.8.9 on Tokio 1.52.3 with MiniJinja templates and SQLite (`rusqlite` 0.44.0), Rust 1.100.1, indexed from commit `cd9ef224` (tree of `examples/rust/axum`; the first snapshot, `8d3d4914`, differed only by one unused helper, `is_customer`, which `find_dead_code` reported as its single candidate and which was then removed) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 57 files, 1,540 symbols and five parse failures, all HTML templates that use Jinja syntax: `templates/catalog.html`, `macros.html`, `checkout.html`, `admin-orders.html` and `membership.html` ("SyntaxError", first lines 9, 36, 16, 8 and 18). Rust gave 20 files and 1,442 symbols; 12 HTML files gave 19 symbols (the `layout.html` rows are `module` and `element nav`), and 21 photos and the SQL migration are catalogued without symbols. A clean archive of `8d3d4914` built and passed the 17 functional tests with `cargo test --locked` (Rust 1.100.1, isolated target directory, about 15 s); the final tree repeats the 17 passes and `cargo clippy --all-targets` is silent. `examples/library-indexing/check.py` run on a fresh archive of the final commit printed 73 `PASS` lines, including `PASS axum`, and no `FAIL`. The audit used the indexer and its query API only; the functional tests are the behavior checks, and the Obscura limits are in the app README (no viewport widths were verified). No MCT or MCP command touched a live checkout index.
+
+| Feature | [Axum](#axum) |
+| --- | --- |
+| Module constants | ✅ |
+| Function locals | ⚪ |
+| Named functions | ✅ |
+| Structs and fields | ✅ |
+| Methods in `impl` blocks | ✅ |
+| Type aliases | ✅ |
+| `mod` declarations | ✅ |
+| Closures | ⚪ |
+| Parameter names and types in signatures | ✅ |
+| Parameter defaults | - |
+| Annotated returns in signatures | ✅ |
+| Inferred return types | - |
+| User calls resolved to definitions | 🟡 |
+| Library calls resolved to definitions | ❌ |
+| Internal imports (file edges) | ✅ |
+| Re-exports (`pub use`) | ⚪ |
+| Trait implementations | 🟡 |
+| Handler references in `.route(...)` | ✅ |
+| Route path literals (`"/cart/add"`) | ❌ |
+| Extractor-based dependency injection (`FromRequestParts`) | 🟡 |
+| Template file discovery (`.html`) | 🟡 |
+| Template symbols and render links | ❌ |
+| Convention entry-point hints | ⚪ |
+| Test discovery | 🟡 |
+| Dead-code candidates | ✅ |
+
+### Axum
+
+Source: [`rust/axum`](rust/axum/). Paths are relative to that root; every query ran against the archive copy.
+
+| Feature | Expected from source | Actual MCT result | Status |
+| --- | --- | --- | --- |
+| Constants | `DECLINED_CARD` in `checkout.rs` | `get_file_skeleton` of `src/checkout.rs` prints `pub const DECLINED_CARD: &str = "4000000000000002";` first | ✅ |
+| Functions and signatures | `place_in(conn, user, address_id, card, key, coupon) -> Result<i64, StoreError>` | `find_symbol place_in` returns one `function` at `src/checkout.rs:29` with the full signature (long ones are cut with `…`); the skeleton keeps every parameter of `place_order` | ✅ |
+| Structs, fields, aliases, modules | `AppState`, its fields, `type Fields`, `mod account;` | `list_symbols src/web/mod.rs` returns a `module` row for the file, `module` rows for `account`, `admin`, `orders` and `shop`, `type_alias Fields`, `struct AppState` and `field` rows (`db`, `templates`, `mail_dir`) | ✅ |
+| Methods | `StoreError::new` and `StoreError::field` | `find_calls place_in` resolves `new` to `src/db.rs:13 in StoreError`; `field` is `ambiguous` between `src/db.rs:9` and `:20`, both in `StoreError` (the two are a struct field and an associated function with the same name) | ✅ / 🟡 |
+| Calls | `place_in` calls `quote`, `lines`, `adjust`, `addresses`, `user_owner` | 32 calls. Project functions resolve (`declared`, or `name` for `one`); `Ok` and `Err` are `external`; `iter`, `any` and `is_empty` are `unresolved`; `get` resolves `ambiguous` to a test helper `Client::get` in `tests/storefront.rs` | 🟡 |
+| Callers | `inventory::adjust` is called by `place_in`, `restock`, `cancel`, `approve` and the seed `catalog` | `find_callers adjust` lists exactly those five, all `resolved` | ✅ |
+| Call path | `place_order` to `adjust` | `find_path` returns two resolved hops through `place_in` | ✅ |
+| Imports | `lib.rs` declares every module | `get_dependency_graph src/lib.rs` returns 16 nodes at depth 1 or more; the checker asserts the edge `src/lib.rs` to `src/web/mod.rs` | ✅ |
+| Re-exports | `pub use db::{Db, StoreError}` in `lib.rs` | Not queried: `find_references Money` resolves the imports of `models.rs` directly, not through `lib.rs` | ⚪ |
+| Handler wiring | `.route("/cart/add", post(shop::cart_add))` | `find_references cart_add` returns one `references` row from `router` at `src/web/mod.rs:107`, `resolved` to `src/web/shop.rs:131` | ✅ |
+| Route literals | `/cart/add` in `web/mod.rs`, `layout.html` and `macros.html` | `find_references /cart/add` returns nothing | ❌ |
+| Trait implementations | `impl FromRequestParts<AppState> for Ctx`; `impl Display`, `Error`, `From<rusqlite::Error>` for `StoreError` | `type_hierarchy StoreError` lists `implements` rows for `Display`, `Error` and `From`, all `external`; `type_hierarchy Ctx` lists `FromRequestParts` as `unresolved`, and `find_references FromRequestParts` returns the import and the impl, both `unresolved` | 🟡 |
+| Extractor injection | Handlers take `ctx: Ctx` as a parameter | The parameter type shows in signatures; no query connects a handler to its extractor impl | 🟡 |
+| Templates | 17 `.html` templates, `get_template("cart.html")` through a name table | 12 are indexed with module and element rows, 5 fail with `SyntaxError` on `{% %}` constructs and have no rows; `find_references cart.html` returns nothing | 🟡 / ❌ |
+| Convention entry points | `main`, route handlers | Not read: the output of `find_dead_code` was inspected only for its candidates | ⚪ |
+| Dead code | No unused function after cleanup | The first snapshot reported one actionable candidate (`is_customer`, a true positive); the final tree reports `detected: 0`. Handlers are not flagged, because `.route(...)` references them | ✅ |
+| Tests | 17 `#[test]` and `#[tokio::test]` functions in `tests/storefront.rs` | `find_tests tests` returns 36 entries, including the helpers (`Fixture`, `Client` methods, `encode`) | 🟡 |
+| Parse failures | Templates are Jinja, not plain HTML | `init` reports five HTML `SyntaxError`s (see above); Rust files all parsed | ❌ |
+
+Gaps for the maintainers: Jinja and MiniJinja control tags make some `.html` files fail the HTML parser, router path literals and `post(handler)` wiring as endpoint entries, trait impls against traits from other crates (Axum's `FromRequestParts` is `unresolved`), and calls on std and crate types. Not probed: closures, locals, `pub use` re-exports, macros (`params!`, `json!`), generics bounds, and `find_references` on handler names beyond `cart_add`. Evidence limits: one fixture, `mct-cli 0.4.0`, indexer and query API only; the checker's `PASS axum` asserts only one `find_callers` row and one dependency edge.
+
+### Rust tool coverage
+
+| Native tool and scope | Axum |
+| --- | --- |
+| `get_file_skeleton` · Rust file | ✅ |
+| `find_files` · source and template catalogue rows | 🟡 |
+| `find_symbol` · named function | ✅ |
+| `list_symbols` · Rust module file / HTML template | ✅ / 🟡 |
+| `find_calls` · ordinary outgoing call | 🟡 |
+| `find_callers` · ordinary incoming call | ✅ |
+| `find_references` · handler / endpoint literal / template name | ✅ / ❌ / ❌ |
+| `get_dependency_graph` · crate root | ✅ |
+| `find_path` · service call chain | ✅ |
+| `type_hierarchy` · trait impls | 🟡 |
+| `find_tests` · test discovery by path | 🟡 |
+| `find_dead_code` · whole project | ✅ |
+| `get_indexing_status` · totals and parse failures | ✅ |
+
+`find_files` was run only as `mct-cli files --category source` (total 41); its template rows were not read. Not run for this framework: `build_context_pack`, `impact_analysis`, `get_project_overview`, `search_symbols_like` and `batch` (⚪).
 
 ## MCT tool coverage
 
@@ -1819,6 +1898,40 @@ call find_tests '{"path":"src/test"}'
 call find_dead_code '{}'
 call find_path '{"from":"placeOrder","to":"adjust"}'
 ```
+
+### Rust replay
+
+Same setup as the Java replay. It uses commit `cd9ef224` (`git -C "$REPO" rev-parse cd9ef224` must succeed) and its own temporary archive; never point it at a live checkout.
+
+```sh
+set -eu
+rs_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-axum.XXXXXX")
+git -C "$REPO" archive cd9ef224 examples/rust/axum examples/library-indexing | tar -xf - -C "$rs_audit"
+root="$rs_audit/examples/rust/axum"
+mct-cli --root "$root" init --no-obsidian --force
+call() { mct-cli --root "$root" call --tool "$1" --args "$2"; }
+call get_indexing_status '{}'
+call get_file_skeleton '{"path":"src/checkout.rs"}'
+call find_symbol '{"name":"place_in"}'
+call find_callers '{"function":"adjust"}'
+call find_calls '{"function":"place_in"}'
+call find_path '{"from":"place_order","to":"adjust"}'
+call find_references '{"symbol":"cart_add"}'
+call find_references '{"symbol":"/cart/add"}'
+call find_references '{"symbol":"cart.html"}'
+call find_references '{"symbol":"FromRequestParts"}'
+call get_dependency_graph '{"module":"src/lib.rs"}'
+call list_symbols '{"path":"src/web/mod.rs"}'
+call list_symbols '{"path":"templates/layout.html"}'
+call type_hierarchy '{"symbol":"StoreError"}'
+call type_hierarchy '{"symbol":"Ctx"}'
+call find_tests '{"path":"tests"}'
+call find_dead_code '{}'
+python3 -I "$rs_audit/examples/library-indexing/check.py" "$(command -v mct-cli)"
+rm -rf "$rs_audit"
+```
+
+Behavior checks (not indexing): `cd examples/rust/axum && cargo test --locked` on the same archive.
 
 ### MCT tool replay
 
