@@ -295,3 +295,5 @@ ERR-043, first and last observed 2026-12-21 (KNOWN_LIMITATION, MCT CLI 0.4.0, ar
 ERR-043 recheck, 2026-12-21 (`a4fdde47`, MCT CLI 0.4.0): the same six of 18 Axum templates fail the HTML parser; 58 files and 1,857 symbols. Caller mistakes in the independent review of `c040fd14`, not server defects: `find_calls` called without `function` and `get_dependency_graph` called without `module` returned `invalid args ... missing field`, and the corrected queries succeeded.
 
 ERR-043 recheck, 2026-12-21 (`79274b81`, MCT CLI 0.4.0): the same six of 18 Axum templates fail the HTML parser; 59 files and 1,985 symbols. No other MCT error occurred in this round.
+
+ERR-043 recheck, 2026-12-21 (`ab6a9f85`, MCT CLI 0.4.0): the same six of 18 Axum templates fail the HTML parser; 59 files and 2,010 symbols. No other MCT error occurred in this round.
