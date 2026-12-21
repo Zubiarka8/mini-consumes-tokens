@@ -14,6 +14,7 @@ import example.storefront.domain.*;
 import example.storefront.repository.*;
 import example.storefront.service.*;
 import example.storefront.support.StoreException;
+import example.storefront.web.Redirects;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -50,6 +52,7 @@ class StorefrontTest {
     @Autowired ShippingService shipping;
     @Autowired ReturnService returns;
     @Autowired InventoryService inventory;
+    @Autowired PricingService pricing;
     @Autowired AccountService accounts;
     @Autowired CouponRepository coupons;
     @Autowired StockMovementRepository movements;
@@ -452,5 +455,68 @@ class StorefrontTest {
         assertThat(product("enamel-mug").getStock()).as(movements.findByProductOrderById(product("enamel-mug")).stream().map(m -> m.getReason() + ":" + m.getDelta() + ":" + m.getReference()).toList().toString())
                 .isEqualTo(before - 2 + 2 + 1 + 12);
         assertStockReconcilesWithMovements();
+    }
+
+    @Test
+    void adminPagesRenderForManagersAndSupportWithOrdersPresent() throws Exception {
+        var manager = user("maria.manager@storefront.example").roles("MANAGER");
+        Long orderId = deliveredSampleOrder();
+        mvc.perform(get("/admin").with(manager)).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("#" + orderId)));
+        mvc.perform(get("/admin").param("status", "DELIVERED").param("q", "alice").with(manager)).andExpect(status().isOk());
+        for (String page : List.of("/admin/products", "/admin/returns", "/admin/promotions")) {
+            mvc.perform(get(page).with(manager)).andExpect(status().isOk());
+        }
+        mvc.perform(get("/admin").with(user("sam.support@storefront.example").roles("SUPPORT"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void returnNavigationKeepsOnlyLocalSingleSlashPaths() {
+        assertThat(back("http://localhost/cart?page=2")).isEqualTo("redirect:/cart?page=2");
+        assertThat(back("/products/enamel-mug")).isEqualTo("redirect:/products/enamel-mug");
+        for (String referer : List.of("https://other.example/cart", "http://localhost//other.example/x", "https://other.example//x", "http://localhost/a\\b", "not a uri")) {
+            assertThat(back(referer)).as(referer).isEqualTo("redirect:/fallback");
+        }
+        assertThat(Redirects.back(new MockHttpServletRequest(), "/fallback")).isEqualTo("redirect:/fallback");
+    }
+
+    String back(String referer) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Referer", referer);
+        return Redirects.back(request, "/fallback");
+    }
+
+    @Test
+    void aCouponWithOneRedemptionLeftIsConsumedByExactlyOneParallelCheckout() throws Exception {
+        Coupon coupon = coupons.findByCodeIgnoreCase("WELCOME10").orElseThrow();
+        coupon.setMaxRedemptions(1);
+        coupons.save(coupon);
+        List<User> buyers = new ArrayList<>();
+        // Different products per buyer, so the product locks do not already serialize the checkouts.
+        List<String> slugs = List.of("dot-grid-notebook", "fountain-pen", "enamel-mug", "pour-over-kettle", "walnut-cutting-board", "trail-water-bottle");
+        for (int i = 0; i < 6; i++) {
+            User buyer = accounts.register("Buyer " + i, "buyer" + i + "@example.com", PASSWORD, Role.CUSTOMER);
+            accounts.addAddress(buyer, "1 Test Road", "Portville", "40100");
+            cart.add(buyer, product(slugs.get(i)).getId(), 1);
+            buyers.add(buyer);
+        }
+        List<Object> results = race(6, i -> () -> checkout.placeOrder(buyers.get(i), address(buyers.get(i)), GOOD_CARD, "coupon-race-" + i, "WELCOME10"));
+        assertThat(results).filteredOn(r -> r instanceof StoreException).extracting(r -> ((StoreException) r).getMessage()).containsOnly("That coupon has reached its usage limit.");
+        assertThat(results).filteredOn(r -> r instanceof StoreOrder).hasSize(1);
+        assertThat(coupons.findByCodeIgnoreCase("WELCOME10").orElseThrow().getRedemptions()).isEqualTo(1);
+        assertThat(orders.findAll()).filteredOn(o -> "WELCOME10".equals(o.getCouponCode())).hasSize(1);
+        assertStockReconcilesWithMovements();
+    }
+
+    @Test
+    void repeatedAddsCannotPushACartLineAboveTheQuantityLimit() {
+        User alice = account("alice");
+        Product notebook = product("dot-grid-notebook");
+        inventory.adjust(notebook, 200, "restock", "test");
+        cart.add(alice, notebook.getId(), 60);
+        assertThatThrownBy(() -> cart.add(alice, notebook.getId(), 50)).hasMessage("You can have at most 99 of one item in your cart.");
+        cart.add(alice, notebook.getId(), 39);
+        assertThat(cart.lines(alice)).singleElement().satisfies(line -> assertThat(line.quantity()).isEqualTo(99));
+        assertThatThrownBy(() -> cart.add(alice, notebook.getId(), 1)).hasMessage("You can have at most 99 of one item in your cart.");
+        assertThatThrownBy(() -> cart.update(alice, notebook.getId(), 100)).hasMessage("Enter a number from 0 to 99.");
     }
 }

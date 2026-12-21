@@ -54,8 +54,12 @@ public class CartService {
         if (product.isMembersOnly() && (user == null || !user.isMember())) {
             throw new StoreException(product.getName() + " is for members only.", "product");
         }
-        checkStock(product, quantityOf(user, product) + quantity);
-        set(user, product, quantityOf(user, product) + quantity);
+        int total = quantityOf(user, product) + quantity;
+        if (total > MAX_QUANTITY) {
+            throw new StoreException("You can have at most " + MAX_QUANTITY + " of one item in your cart.", "quantity");
+        }
+        checkStock(product, total);
+        set(user, product, total);
     }
 
     @Transactional

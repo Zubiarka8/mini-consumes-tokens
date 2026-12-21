@@ -27,6 +27,7 @@ public class CheckoutService {
     private final ReturnPolicyRepository policies;
     private final StoreOrderRepository orders;
     private final ApplicationEventPublisher events;
+    private final Locks locks;
 
     public static String newIdempotencyKey() {
         return UUID.randomUUID().toString();
@@ -52,6 +53,8 @@ public class CheckoutService {
                 throw new StoreException(product.getName() + " is for members only.");
             }
         }
+        // Locked after the products (see Locks): the limit and the once-per-customer rule are checked on the fresh row.
+        locks.coupon(couponCode);
         PricingService.Quote quote = pricing.quote(user, lines, couponCode);
 
         StoreOrder order = new StoreOrder();

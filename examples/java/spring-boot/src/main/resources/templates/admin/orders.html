@@ -18,7 +18,7 @@
   </form>
   <p class="alert alert-info" role="status" th:if="${orders.empty}">No orders match.</p>
   <div class="table-responsive" th:unless="${orders.empty}"><table class="table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th class="text-end">Total</th><th></th></tr></thead>
-    <tbody><tr th:each="o : ${orders}"><td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${# + o.id}">#1</a></td><td th:text="${o.user.email}">email</td>
+    <tbody><tr th:each="o : ${orders}"><td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${'#' + o.id}">#1</a></td><td th:text="${o.user.email}">email</td>
       <td th:text="${o.status.label}">status</td><td class="text-end" th:text="${@money.format(o.totalCents)}">$0</td>
       <td><form method="post" th:if="${o.status.next() != null}" th:action="@{/admin/orders/{id}/advance(id=${o.id})}"><button class="btn btn-sm btn-outline-primary" th:text="${'Mark ' + o.status.next().label.toLowerCase()}">Advance</button></form></td></tr></tbody></table></div>
 </main>
