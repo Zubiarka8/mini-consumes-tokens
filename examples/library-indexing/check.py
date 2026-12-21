@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parent
+# Storefront examples that live outside this directory.
+STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot"}
 
 # Expected snippets are from the compact TOON output. They assert a target and,
 # where relevant, its resolution; the accompanying progress record states scope.
@@ -32,6 +34,7 @@ CASES = {
     "requests": ("find_calls", {"function": "create_session"}, ",calls,Session,"),
     "cryptography": ("find_calls", {"function": "cipher"}, ",calls,Fernet,"),
     "laravel": ("find_references", {"symbol": "orders.show"}, ",references,orders.show,1,resolved,declared,"),
+    "spring-boot": ("find_callers", {"function": "adjust"}, ",calls,adjust,1,resolved,declared,"),
     "pyside6": ("find_calls", {"function": "create_app"}, ",calls,QApplication,"),
     "customtkinter": ("find_calls", {"function": "create_window"}, ",calls,CTk,"),
     "kivy": ("find_calls", {"function": "create_button"}, ",calls,Button,"),
@@ -94,6 +97,7 @@ HIERARCHIES = {
     "django": ("products/views.py", "products/services.py"),
     "flask": ("wsgi.py", "app.py"),
     "laravel": ("routes/web.php", "app/Http/Controllers/OrderController.php"),
+    "spring-boot": ("src/main/java/example/storefront/web/CartController.java", "src/main/java/example/storefront/service/CartService.java"),
     **{name: ("main.py", f"{package}/service.py") for name, package in {
         "boto3": "storage", "packaging": "versions", "typing_extensions": "catalog",
         "certifi": "certificates", "idna": "domains", "urllib3": "transport",
@@ -153,7 +157,7 @@ def main():
     cli = args.cli.resolve()
     failures = []
     for name, (tool, arguments, expected) in CASES.items():
-        command = [str(cli), "--root", str(ROOT.parent / "php" / name if name == "laravel" else ROOT / name)]
+        command = [str(cli), "--root", str(STOREFRONTS.get(name, ROOT / name))]
         try:
             subprocess.run(command + ["init"], check=True, capture_output=True, text=True)
             result = subprocess.run(

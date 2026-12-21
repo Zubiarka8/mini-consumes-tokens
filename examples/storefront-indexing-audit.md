@@ -1,6 +1,6 @@
 # Storefront indexing audit
 
-[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
+[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [Java](#java) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
 
 **✅ Indexed** means the named query produced the artifact. **❌ Not indexed** means a relevant source-backed probe was run and the requested artifact was absent. **🟡 Partial** means the results are mixed, or the query captured a weaker artifact such as an unresolved reference or module-only link. **⚪ Unverified** means a conclusive probe is missing. **`-` Not applicable** means the construct is absent at the stated scope.
 
@@ -525,6 +525,98 @@ Cells show the ordinary result first and the framework result second where two s
 
 `impact_analysis InventoryService` reports 0 direct callers, 8 references and one affected test, because call sites through injected properties are ambiguous. `find_tests` with the production path `app/Services/CheckoutService.php` found no test (the first cell), while the path `tests` found 22. The audit did not run `build_context_pack`.
 
+## Java
+
+Spring Boot 4.2.1 on Java 21 (built and tested on JDK 25), indexed from commit `83e7e28c` (tree of `examples/java/spring-boot`) with `mct-cli 0.4.0` on a fresh archive copy. The init reported 113 parsed files and 1,129 symbols (67 Java files and 1,016 Java symbols in the first copy; the rest are HTML, CSS, JS, Markdown, XML and image assets). An earlier copy of commit `ec3ac985` reported three Thymeleaf error pages as syntax errors; the pages were malformed by a shell quoting slip and are fixed in `83e7e28c`. The audit ran the indexer and its query API only; the 15 functional tests are the separate behavior check.
+
+| Feature | [Spring Boot](#spring-boot) |
+| --- | --- |
+| Module globals and constants | ⚪ |
+| Function locals | 🟡 |
+| Named user functions (methods) | ✅ |
+| Classes and records | ✅ |
+| Methods | ✅ |
+| Class and entity fields | ✅ |
+| Lambda and arrow symbols | ⚪ |
+| Inline callback attribution | ⚪ |
+| Parameter names in signatures | ✅ |
+| Parameter types in signatures | ✅ |
+| Parameter defaults | - |
+| Annotated returns in signatures | ✅ |
+| Structured parameter names, types and returns | ⚪ |
+| Inferred return types | ⚪ |
+| User calls resolved to definitions | 🟡 |
+| Library calls resolved to definitions | ❌ |
+| Internal static imports | 🟡 |
+| External import references | 🟡 |
+| Framework annotations on declarations | ✅ |
+| Annotation references to definitions | 🟡 |
+| Route declarations and handlers | 🟡 |
+| Literal URL or endpoint resolution | ❌ |
+| Dependency injection through constructor fields | ✅ |
+| Repository and entity hierarchy | 🟡 |
+| Template or component discovery | ✅ |
+| Template or component symbols | 🟡 |
+| Server render to template file | ❌ |
+| Template fragment and layout links | ❌ |
+| Template expression bindings | ⚪ |
+| Convention-based entry-point hints | 🟡 |
+| Test discovery | ✅ |
+
+### Spring Boot
+
+Source: [`java/spring-boot`](java/spring-boot/). Paths below are relative to that root; every query ran against a fresh archive copy.
+
+| Feature | Expected from source | Actual MCT result | Status |
+| --- | --- | --- | --- |
+| Constants | `Money.CURRENCY_SYMBOL`, `SeedService.EPOCH` | Not queried | ⚪ |
+| Locals | `model`, `lines` in `CartController.show`; parameters of `add` | `variable` rows at lines 22 and 23, and parameters such as `productId` and `request` appear as `variable` too, so a local and a parameter are not told apart by kind | 🟡 |
+| Classes, methods | `CheckoutService` and its nested `OrderPlaced` record | `list_symbols` gives `class` rows (`CheckoutService` 13 to 103, `OrderPlaced` 17), record components as `method` rows, and `method` rows with exact lines (`placeOrder` 36 to 94) | ✅ |
+| Fields | Constructor-injected `cart`, `pricing`, `inventory` | `field` rows at lines 19 to 29. Entity fields come from Lombok and have no generated getters in the index. | ✅ |
+| Signatures | `public StoreOrder placeOrder(User user, Long addressId, String card, String idempotencyKey, String couponCode)` | `find_symbol` prints the full signature with parameter types and the return type, and `lockAll` keeps its `@Param("ids")` annotation. Java has no parameter defaults. | ✅ |
+| Calls | `placeOrder` calls `adjust`, `lines`, `lockAll`, `findByIdempotencyKey` | 106 calls (50 shown). `adjust`, `lines`, `lockAll` and `findByIdempotencyKey` resolve with `declared` evidence to the injected types. Stream, `Optional` and entity getter calls are `unresolved` or `external`. `get` resolves ambiguously to `CurrentUser.get`, a wrong candidate. | 🟡 |
+| Callers | `adjust` is called from five services and controllers | `find_callers` lists five callers, all `resolved` with `declared` evidence | ✅ |
+| Call path | `placeOrder` to `adjust`; `CheckoutController` to `InventoryService` | `find_path` confirms the first in one hop. The second reports no path within six hops, although the controller calls `CheckoutService.placeOrder`; the endpoint is the controller's `place` method, which the query does not follow into the service. | 🟡 |
+| Imports | `CheckoutService` imports models, repositories, `StoreException` | `get_dependency_graph` returns one edge (to `StoreException`) and lists `domain` and `repository` among eight external names, because wildcard imports are not resolved to files. `CartController` returns 14 nodes through explicit imports. | 🟡 |
+| Annotations | `@Service`, `@Controller`, `@GetMapping` | `get_file_skeleton` keeps class annotations (`@Controller`, `@RequiredArgsConstructor`). `find_references Service` and `GetMapping` return 33 rows each, all `unresolved` because the framework is not indexed. | 🟡 |
+| Dependency injection | Lombok constructor injection of `InventoryService` and `CartService` | `find_references InventoryService` returns seven rows, five of them `references` from injected fields, `resolved` by name; `CartService` returns 15, each import row both `resolved` and `ambiguous` | ✅ |
+| Routes | `@GetMapping("/cart")`, `@PostMapping("/cart/add")` | Not symbols. `find_dead_code` prints `possible entry point: http GET /admin` and `http POST /admin/orders/{}/advance` for annotated methods, with their lines. | 🟡 |
+| Endpoint literal | `/cart/add` in `cart` and catalog templates | `find_references /cart/add` returns nothing | ❌ |
+| Repository hierarchy | `ProductRepository extends JpaRepository<Product, Long>` | `type_hierarchy` returns one parent, `JpaRepository`, `unresolved`; `SecurityConfig` has none | 🟡 |
+| Templates | 17 HTML files under `templates/` | `get_file_tree` lists them; `list_symbols catalog/index.html` gives a `module` row and four `element` rows for form controls (`q`, `category`, `sort`, `inStock`), not the Thymeleaf attributes. `get_file_skeleton layout.html` returns a single partial `<div class="collapse navbar-collapse">` line. | 🟡 |
+| Controller to template | `return "catalog/index"` and `th:replace="~{layout :: layout}"` | `find_references catalog/index` and `fragments` are empty, and the template graph for `catalog/index.html` has no edge | ❌ |
+| Convention entry points | Controllers and `SecurityConfig` are used by the container | `find_dead_code` reports 15 candidates, among them the ten controller classes and `SecurityConfig`, although the method-level entry points above are listed | 🟡 |
+| Tests | 15 test methods plus helpers in `StorefrontTest` | `find_tests` path `src/test` returns 20 entries, including the helper `freshData`, `account`, `product`, `buy`. The production path `CheckoutService.java` finds none. | ✅ |
+
+Gaps for the maintainers: Spring route annotations as symbols with their URL, controller return values and `th:` fragment links to template files, wildcard Java imports, framework annotation targets, and `find_path` through controller endpoints. Not probed: constants, lambdas and stream callbacks, structured metadata, inferred (`var`) types, Bean Validation constraints and JPA relation annotations.
+
+### Java tool coverage
+
+Cells show the ordinary result first and the framework result second where two scopes exist, as in [MCT tool coverage](#mct-tool-coverage).
+
+| Native tool and scope | Spring Boot |
+| --- | --- |
+| `get_file_skeleton` · Java class / Thymeleaf layout | ✅ / 🟡 |
+| `find_files` · source and companion catalogue rows | ✅ |
+| `get_file_tree` · template directory entries | ✅ |
+| `find_symbol` · named declaration | ✅ |
+| `list_symbols` · Java file / Thymeleaf page | ✅ / 🟡 |
+| `search_symbols_like` · scoped ranked name match | ✅ |
+| `find_calls` · ordinary outgoing call | 🟡 |
+| `find_callers` · ordinary incoming call | ✅ |
+| `find_references` · injected class / endpoint literal or template | ✅ / ❌ |
+| `get_dependency_graph` · Java controller / Thymeleaf page | ✅ / ❌ |
+| `find_path` · ordinary call / controller to service | ✅ / ❌ |
+| `type_hierarchy` · repository interface | 🟡 |
+| `build_context_pack` · declaration, source and related symbols | ✅ |
+| `get_project_overview` · scoped module digest | ✅ |
+| `impact_analysis` · caller and reference summary | 🟡 |
+| `find_tests` · test discovery by path | ✅ / ❌ |
+| `find_dead_code` · entry-point hints | 🟡 |
+| `get_indexing_status` · totals | ✅ |
+
+`build_context_pack placeOrder` returned the definition with source, 30 related symbols, 6 uncertain, 3 external and 44 unresolved names. `impact_analysis InventoryService` reports 0 direct callers, 7 references and no affected test: the method calls are reported by `find_callers`, not by the class-level summary. `find_tests` with the production path found no test (the second cell), while `src/test` found 20.
+
 ## MCT tool coverage
 
 Each matrix row names one native tool. In rows with two scopes, cells show the ordinary result first and the framework result second. A check in an ordinary call row establishes that the tool found that particular call. Framework rows test different relationships. Every column uses the storefront linked in its language section. Angular uses the final integration snapshot and all other columns use the frozen storefront snapshot.
@@ -665,6 +757,7 @@ The [library support contract](../docs/01-architecture/library-support.md) cover
 | Angular final | Integration commit `9291cebba05409fcd6b583555a38c35530e31895` after `745ec413` and the cart-concurrency refinement. Final replay used a fresh archive under `examples/javascript-typescript/angular`. Init reported 97 parsed, 1,328 symbols and the same two HTML errors. The follow-up checks ran separately from this replay. |
 | Django and Flask | Same `b89717b99668993911db70412b9553940b995d10` commit. Two independently indexed fixture roots in a fresh archive under `examples/python/`. Django init reported 110 parsed and 1,273 symbols. Flask reported 73 parsed and 1,170 symbols. |
 | Laravel | Commit `2be1d151` (local, unpushed), tree `examples/php/laravel`, one fresh archive copy indexed with `mct-cli 0.4.0` (SHA-256 `ed1aac8d14189f7519c84b42c58c1dfc929d84ae234d922965ec4753f922fe1b`, the installed `~/.cargo/bin` build; it differs from the JS/TS and Python CLI SHA above). Init reported 113 parsed and 1,151 symbols. |
+| Spring Boot | Commit `83e7e28c` (local, unpushed), tree `examples/java/spring-boot`, one fresh archive copy indexed with `mct-cli 0.4.0`; an earlier copy of `ec3ac985` differed only in three error templates. | Local `mct-cli`, `init --force`, tool queries only; the live checkout was never indexed. |
 
 Fixture probes used MCT CLI 0.4.0, SHA-256 `ad22a7ca3951fe564a8d44852a41a2c0f20feece8af5ddf175b264ec4d87595f`. The JS/TS audit attributes the build to `0bb0e83a` using the Pompano integration build log, reflog and unchanged Cargo and crate sources through the next storefront commit. Angular's original and follow-up reports cite that build revision. The Python auditor marked the exact executable source revision **unverified**. The fingerprint identifies the artifact used across the three reports. The binary has no verified embedded revision ID.
 
@@ -1453,6 +1546,55 @@ call find_tests '{"path":"app/Services/CheckoutService.php"}'
 call find_dead_code '{"path":"app"}'
 call impact_analysis '{"symbol":"InventoryService"}'
 call get_file_tree '{"path":"resources/views"}'
+call get_indexing_status '{}'
+```
+
+### Java replay
+
+Run in a shell with `REPO` and `MCT_CLI` set as in [Reproduce the probes](#reproduce-the-probes). This replay uses commit `83e7e28c` (`git -C "$REPO" rev-parse 83e7e28c` must succeed) and its own temporary archive. Never index the live checkout.
+
+```sh
+set -eu
+java_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-spring.XXXXXX")
+git -C "$REPO" archive 83e7e28c examples/java/spring-boot | tar -xf - -C "$java_audit"
+root="$java_audit/examples/java/spring-boot"
+mct() { "$MCT_CLI" --root "$root" "$@"; }
+call() { mct call --tool "$1" --args "$2"; }
+svc=src/main/java/example/storefront
+mct init --no-obsidian --force
+mct status
+call list_symbols '{"path":"'$svc'/service/CheckoutService.java"}'
+call list_symbols '{"path":"'$svc'/web/CartController.java"}'
+call find_symbol '{"name":"placeOrder"}'
+call find_symbol '{"name":"lockAll"}'
+call find_calls '{"function":"placeOrder"}'
+call find_callers '{"function":"adjust"}'
+call find_references '{"symbol":"InventoryService"}'
+call find_references '{"symbol":"CartService"}'
+call find_references '{"symbol":"Service"}'
+call find_references '{"symbol":"GetMapping"}'
+call find_references '{"symbol":"/cart/add"}'
+call find_references '{"symbol":"catalog/index"}'
+call find_references '{"symbol":"fragments"}'
+call get_dependency_graph '{"module":"'$svc'/service/CheckoutService.java"}'
+call get_dependency_graph '{"module":"'$svc'/web/CartController.java"}'
+call get_dependency_graph '{"module":"src/main/resources/templates/catalog/index.html"}'
+call list_symbols '{"path":"src/main/resources/templates/catalog/index.html"}'
+call type_hierarchy '{"symbol":"ProductRepository"}'
+call type_hierarchy '{"symbol":"SecurityConfig"}'
+call find_path '{"from":"placeOrder","to":"adjust"}'
+call find_path '{"from":"CheckoutController","to":"InventoryService"}'
+call find_tests '{"path":"src/test"}'
+call find_tests '{"path":"'$svc'/service/CheckoutService.java"}'
+call find_dead_code '{"path":"src/main/java"}'
+call impact_analysis '{"symbol":"InventoryService"}'
+call get_file_tree '{"path":"src/main/resources/templates"}'
+call get_file_skeleton '{"path":"'$svc'/web/CartController.java"}'
+call get_file_skeleton '{"path":"src/main/resources/templates/layout.html"}'
+call search_symbols_like '{"query":"restock"}'
+call find_files '{"query":"Controller"}'
+call get_project_overview '{"path":"'$svc'/service"}'
+call build_context_pack '{"symbol":"placeOrder"}'
 call get_indexing_status '{}'
 ```
 
