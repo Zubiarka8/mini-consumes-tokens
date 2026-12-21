@@ -168,16 +168,15 @@ def main():
             )
             if expected not in result.stdout:
                 raise ValueError(f"missing {expected!r} in {result.stdout}")
-            if name not in HIERARCHIES:
-                continue
-            source, target = HIERARCHIES[name]
-            graph = subprocess.run(
-                command + ["call", "--tool", "get_dependency_graph", "--args", json.dumps({"module": source})],
-                check=True, capture_output=True, text=True,
-            )
-            edge = f"{source},{target},1"
-            if edge not in graph.stdout:
-                raise ValueError(f"missing import edge {edge!r} in {graph.stdout}")
+            if name in HIERARCHIES:
+                source, target = HIERARCHIES[name]
+                graph = subprocess.run(
+                    command + ["call", "--tool", "get_dependency_graph", "--args", json.dumps({"module": source})],
+                    check=True, capture_output=True, text=True,
+                )
+                edge = f"{source},{target},1"
+                if edge not in graph.stdout:
+                    raise ValueError(f"missing import edge {edge!r} in {graph.stdout}")
         except (OSError, subprocess.CalledProcessError, ValueError) as error:
             failures.append(name)
             print(f"FAIL {name}: {error}")

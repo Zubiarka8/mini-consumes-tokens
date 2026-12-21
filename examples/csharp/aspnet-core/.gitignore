@@ -1,3 +1,4 @@
 bin/
 obj/
-data/
+# Runtime database and mail output, only at the example root (a bare "data/" also matches src/Storefront/Data).
+/data/
