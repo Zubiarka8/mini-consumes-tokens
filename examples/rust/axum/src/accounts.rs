@@ -1,5 +1,5 @@
 use crate::db::{StoreError, many, one, random_hex};
-use crate::models::{Money, Plan, User, roles};
+use crate::models::{Money, Plan, User};
 use crate::rules;
 use rusqlite::{Connection, Row, params};
 
@@ -254,8 +254,4 @@ pub fn take_flash(conn: &Connection, token: &str) -> Result<Option<String>, Stor
         conn.execute("UPDATE sessions SET flash = NULL WHERE token = ?", [token])?;
     }
     Ok(flash)
-}
-
-pub fn is_customer(user: &User) -> bool {
-    user.role == roles::CUSTOMER
 }
