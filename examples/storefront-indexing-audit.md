@@ -527,7 +527,7 @@ Cells show the ordinary result first and the framework result second where two s
 
 ## Java
 
-Spring Boot 4.2.1 on Java 21 (built and tested on JDK 25), indexed from commit `83e7e28c` (tree of `examples/java/spring-boot`) with `mct-cli 0.4.0` on a fresh archive copy. The init reported 113 parsed files and 1,129 symbols (67 Java files and 1,016 Java symbols in the first copy; the rest are HTML, CSS, JS, Markdown, XML and image assets). An earlier copy of commit `ec3ac985` reported three Thymeleaf error pages as syntax errors; the pages were malformed by a shell quoting slip and are fixed in `83e7e28c`. The audit ran the indexer and its query API only; the 15 functional tests are the separate behavior check.
+Spring Boot 4.2.1 on Java 21 (built and tested on JDK 25), indexed from commit `4c8e1b84` (tree of `examples/java/spring-boot`) with `mct-cli 0.4.0` on a fresh archive copy. The init reported 113 parsed files and 1,184 symbols (67 Java files and 1,071 Java symbols; the rest are HTML, CSS, JS, Markdown, XML and image assets). An earlier copy of commit `ec3ac985` reported three Thymeleaf error pages as syntax errors; the pages were malformed by a shell quoting slip and are fixed in `4c8e1b84`. The audit ran the indexer and its query API only; the 18 functional tests are the separate behavior check.
 
 | Feature | [Spring Boot](#spring-boot) |
 | --- | --- |
@@ -586,7 +586,7 @@ Source: [`java/spring-boot`](java/spring-boot/). Paths below are relative to tha
 | Templates | 17 HTML files under `templates/` | `get_file_tree` lists them; `list_symbols catalog/index.html` gives a `module` row and four `element` rows for form controls (`q`, `category`, `sort`, `inStock`), not the Thymeleaf attributes. `get_file_skeleton layout.html` returns a single partial `<div class="collapse navbar-collapse">` line. | 🟡 |
 | Controller to template | `return "catalog/index"` and `th:replace="~{layout :: layout}"` | `find_references catalog/index` and `fragments` are empty, and the template graph for `catalog/index.html` has no edge | ❌ |
 | Convention entry points | Controllers and `SecurityConfig` are used by the container | `find_dead_code` reports 15 candidates, among them the ten controller classes and `SecurityConfig`, although the method-level entry points above are listed | 🟡 |
-| Tests | 15 test methods plus helpers in `StorefrontTest` | `find_tests` path `src/test` returns 20 entries, including the helper `freshData`, `account`, `product`, `buy`. The production path `CheckoutService.java` finds none. | ✅ |
+| Tests | 18 test methods plus helpers in `StorefrontTest` | `find_tests` path `src/test` returns 29 entries, including the helpers `freshData`, `account`, `product`, `buy`, `race`. The production path `CheckoutService.java` finds none. | ✅ |
 
 Gaps for the maintainers: Spring route annotations as symbols with their URL, controller return values and `th:` fragment links to template files, wildcard Java imports, framework annotation targets, and `find_path` through controller endpoints. Not probed: constants, lambdas and stream callbacks, structured metadata, inferred (`var`) types, Bean Validation constraints and JPA relation annotations.
 
@@ -615,7 +615,7 @@ Cells show the ordinary result first and the framework result second where two s
 | `find_dead_code` · entry-point hints | 🟡 |
 | `get_indexing_status` · totals | ✅ |
 
-`build_context_pack placeOrder` returned the definition with source, 30 related symbols, 6 uncertain, 3 external and 44 unresolved names. `impact_analysis InventoryService` reports 0 direct callers, 7 references and no affected test: the method calls are reported by `find_callers`, not by the class-level summary. `find_tests` with the production path found no test (the second cell), while `src/test` found 20.
+`build_context_pack placeOrder` returned the definition with source, 30 related symbols, 6 uncertain, 3 external and 44 unresolved names. `impact_analysis InventoryService` reports 0 direct callers, 7 references and no affected test: the method calls are reported by `find_callers`, not by the class-level summary. `find_tests` with the production path found no test (the second cell), while `src/test` found 29.
 
 ## MCT tool coverage
 
@@ -757,7 +757,7 @@ The [library support contract](../docs/01-architecture/library-support.md) cover
 | Angular final | Integration commit `9291cebba05409fcd6b583555a38c35530e31895` after `745ec413` and the cart-concurrency refinement. Final replay used a fresh archive under `examples/javascript-typescript/angular`. Init reported 97 parsed, 1,328 symbols and the same two HTML errors. The follow-up checks ran separately from this replay. |
 | Django and Flask | Same `b89717b99668993911db70412b9553940b995d10` commit. Two independently indexed fixture roots in a fresh archive under `examples/python/`. Django init reported 110 parsed and 1,273 symbols. Flask reported 73 parsed and 1,170 symbols. |
 | Laravel | Commit `2be1d151` (local, unpushed), tree `examples/php/laravel`, one fresh archive copy indexed with `mct-cli 0.4.0` (SHA-256 `ed1aac8d14189f7519c84b42c58c1dfc929d84ae234d922965ec4753f922fe1b`, the installed `~/.cargo/bin` build; it differs from the JS/TS and Python CLI SHA above). Init reported 113 parsed and 1,151 symbols. |
-| Spring Boot | Commit `83e7e28c` (local, unpushed), tree `examples/java/spring-boot`, one fresh archive copy indexed with `mct-cli 0.4.0`; an earlier copy of `ec3ac985` differed only in three error templates. | Local `mct-cli`, `init --force`, tool queries only; the live checkout was never indexed. |
+| Spring Boot | Commit `4c8e1b84` (local, unpushed), tree `examples/java/spring-boot`, one fresh archive copy indexed with `mct-cli 0.4.0`; an earlier copy of `ec3ac985` differed in three error templates, and `83e7e28c` lacked the return-locking fix in `ReturnService.java` and three concurrency tests. | Local `mct-cli`, `init --force`, tool queries only; the live checkout was never indexed. |
 
 Fixture probes used MCT CLI 0.4.0, SHA-256 `ad22a7ca3951fe564a8d44852a41a2c0f20feece8af5ddf175b264ec4d87595f`. The JS/TS audit attributes the build to `0bb0e83a` using the Pompano integration build log, reflog and unchanged Cargo and crate sources through the next storefront commit. Angular's original and follow-up reports cite that build revision. The Python auditor marked the exact executable source revision **unverified**. The fingerprint identifies the artifact used across the three reports. The binary has no verified embedded revision ID.
 
@@ -1551,12 +1551,12 @@ call get_indexing_status '{}'
 
 ### Java replay
 
-Run in a shell with `REPO` and `MCT_CLI` set as in [Reproduce the probes](#reproduce-the-probes). This replay uses commit `83e7e28c` (`git -C "$REPO" rev-parse 83e7e28c` must succeed) and its own temporary archive. Never index the live checkout.
+Run in a shell with `REPO` and `MCT_CLI` set as in [Reproduce the probes](#reproduce-the-probes). This replay uses commit `4c8e1b84` (`git -C "$REPO" rev-parse 4c8e1b84` must succeed) and its own temporary archive. Never index the live checkout.
 
 ```sh
 set -eu
 java_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-spring.XXXXXX")
-git -C "$REPO" archive 83e7e28c examples/java/spring-boot | tar -xf - -C "$java_audit"
+git -C "$REPO" archive 4c8e1b84 examples/java/spring-boot | tar -xf - -C "$java_audit"
 root="$java_audit/examples/java/spring-boot"
 mct() { "$MCT_CLI" --root "$root" "$@"; }
 call() { mct call --tool "$1" --args "$2"; }
