@@ -1,0 +1,34 @@
+@model List<Order>
+@{
+    ViewData["Title"] = "Admin orders";
+    var user = (User)ViewData["User"]!;
+}
+<h1 class="h3 mb-3">Admin</h1>
+<ul class="nav mb-3">
+  <li class="nav-item"><a class="nav-link" href="/admin/orders">Orders</a></li>
+  @if (user.Role == Role.Manager)
+  {
+      <li class="nav-item"><a class="nav-link" href="/admin/products">Products</a></li>
+      <li class="nav-item"><a class="nav-link" href="/admin/returns">Returns</a></li>
+      <li class="nav-item"><a class="nav-link" href="/admin/promotions">Coupons and policies</a></li>
+  }
+</ul>
+<form method="get" action="/admin/orders" class="row g-2 mb-3">
+  <div class="col-12 col-md-5"><label class="visually-hidden" for="q">Order number or email</label><input class="form-control" id="q" name="q" value="@ViewData["Q"]" placeholder="Order number or email"></div>
+  <div class="col-8 col-md-4"><label class="visually-hidden" for="status">Status</label>
+    <select class="form-select" id="status" name="status"><option value="">All statuses</option>
+      @foreach (var s in Enum.GetValues<OrderStatus>()) { <option value="@s" selected="@((OrderStatus?)ViewData["Status"] == s)">@s</option> }
+    </select></div>
+  <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Filter</button></div>
+</form>
+@if (Model.Count == 0) { <p class="alert alert-info">No orders match.</p> }
+else
+{
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody>
+  @foreach (var o in Model)
+  {
+      <tr><td><a href="/orders/@o.Id">#@o.Id</a></td><td>@o.User!.Email</td><td>@o.Status</td><td>@Money.Format(o.TotalCents)</td>
+        <td>@if (o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled)) { <form method="post" asp-antiforgery="true" action="/admin/orders/@o.Id/advance"><button class="btn btn-sm btn-outline-primary">Advance</button></form> }</td></tr>
+  }
+  </tbody></table></div>
+}

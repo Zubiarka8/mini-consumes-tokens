@@ -1,0 +1,23 @@
+@model Product
+@{
+    ViewData["Title"] = Model.Name;
+    var favorites = (HashSet<int>)ViewData["FavoriteIds"]!;
+}
+<div class="row g-4">
+  <div class="col-12 col-md-6">
+    @if (Model.Images.Count == 0) { <partial name="_Photo" model="Model" /> }
+    <div class="row row-cols-2 g-2">
+      @foreach (var image in Model.Images.OrderBy(i => i.Position)) { <div class="col"><img class="product-img" src="@image.Path" alt="@image.AltText" data-fallback="/img/placeholder.svg"></div> }
+    </div>
+  </div>
+  <div class="col-12 col-md-6 d-flex flex-column gap-3">
+    <h1 class="h3">@Model.Name</h1>
+    <p class="fs-4 mb-0">@Money.Format(Model.PriceCents)</p>
+    <p>@Model.Description</p>
+    <p class="mb-0">@(Model.Stock == 0 ? "Out of stock" : $"{Model.Stock} in stock") @if (Model.MembersOnly) { <span class="badge text-bg-warning">Members only</span> }</p>
+    <partial name="_AddToCart" model="Model" />
+    @if (ViewData["User"] == null) { <a class="btn btn-sm btn-outline-secondary align-self-start" href="/login">Log in to save favorites</a> }
+    else if (favorites.Contains(Model.Id)) { <form method="post" asp-antiforgery="true" action="/favorites/@Model.Id/remove"><button class="btn btn-sm btn-outline-secondary">Remove from favorites</button></form> }
+    else { <form method="post" asp-antiforgery="true" action="/favorites/@Model.Id"><button class="btn btn-sm btn-outline-secondary">Add to favorites</button></form> }
+  </div>
+</div>

@@ -1,0 +1,41 @@
+@model CheckoutForm
+@{
+    ViewData["Title"] = "Checkout";
+    var lines = (List<CartLine>)ViewData["Lines"]!;
+    var quote = (Quote)ViewData["Quote"]!;
+    var addresses = (List<Address>)ViewData["Addresses"]!;
+    ViewContext.ViewData.ModelState.TryGetValue("CouponCode", out var couponEntry);
+    ViewContext.ViewData.ModelState.TryGetValue("AddressId", out var addressEntry);
+    ViewContext.ViewData.ModelState.TryGetValue("Card", out var cardEntry);
+    var coupon = couponEntry?.Errors.FirstOrDefault()?.ErrorMessage;
+    var address = addressEntry?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<h1 class="h3 mb-3">Checkout</h1>
+@if (lines.Count == 0) { <p class="alert alert-info">Your cart is empty. <a href="/">Browse the catalog</a>.</p> }
+else
+{
+  <div class="row g-4"><div class="col-12 col-lg-7">
+    <partial name="_Summary" />
+    <form method="post" asp-antiforgery="true" action="/checkout" novalidate data-validate>
+      <input type="hidden" name="Key" value="@Model.Key">
+      <div class="mb-3"><label class="form-label" for="AddressId">Ship to</label>
+        <select class="form-select @(address != null ? "is-invalid" : "")" id="AddressId" name="AddressId" aria-describedby="AddressId-error" aria-invalid="@(address != null ? "true" : null)">
+          @foreach (var a in addresses) { <option value="@a.Id" selected="@(a.IsDefault)">@a.OneLine</option> }
+        </select>
+        <div id="AddressId-error" class="field-error invalid-feedback @(address != null ? "d-block" : "")" hidden="@(address == null)">@address</div>
+        @if (addresses.Count == 0) { <p class="text-danger mt-2">Add an address in your <a href="/profile">profile</a> first.</p> }
+      </div>
+      <div class="mb-3"><label class="form-label" for="CouponCode">Coupon code (optional)</label>
+        <input class="form-control @(coupon != null ? "is-invalid" : "")" id="CouponCode" name="CouponCode" value="@Model.CouponCode" aria-describedby="CouponCode-error" aria-invalid="@(coupon != null ? "true" : null)">
+        <div id="CouponCode-error" class="field-error invalid-feedback @(coupon != null ? "d-block" : "")" hidden="@(coupon == null)">@coupon</div></div>
+      @await Html.PartialAsync("_Field", new FieldModel("Card", "Card number (4242 4242 4242 4242 works)", "text", "card", "your card number", null, "numeric", null, "cc-number"))
+      <button class="btn btn-primary">Place order</button>
+    </form></div>
+    <div class="col-12 col-lg-5"><h2 class="h5">Order summary</h2>
+      <ul class="list-group mb-3">@foreach (var l in lines) { <li class="list-group-item d-flex justify-content-between"><span>@l.Quantity × @l.Product.Name</span><span>@Money.Format(l.Total)</span></li> }</ul>
+      <dl class="row"><dt class="col-6">Subtotal</dt><dd class="col-6 text-end">@Money.Format(quote.Subtotal)</dd>
+        <dt class="col-6">Discounts</dt><dd class="col-6 text-end">-@Money.Format(quote.Discount)</dd>
+        <dt class="col-6">Shipping</dt><dd class="col-6 text-end">@Money.Format(quote.Shipping)</dd>
+        <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold">@Money.Format(quote.Total)</dd></dl>
+    </div></div>
+}

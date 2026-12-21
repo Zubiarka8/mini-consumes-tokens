@@ -1,0 +1,12 @@
+@model FieldModel
+@{
+    ViewContext.ViewData.ModelState.TryGetValue(Model.Name, out var entry);
+    var message = entry?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<div class="mb-3">
+  <label for="@Model.Name" class="form-label">@Model.Label</label>
+  <input id="@Model.Name" name="@Model.Name" type="@Model.Type" value="@Model.Value" class="form-control @(message != null ? "is-invalid" : "")"
+         data-rule="@Model.Rule" data-noun="@Model.Noun" data-match="@Model.Match" inputmode="@Model.Mode" aria-describedby="@(Model.Name)-error"
+         aria-invalid="@(message != null ? "true" : null)" autocomplete="@Model.Autocomplete">
+  <div id="@(Model.Name)-error" class="field-error invalid-feedback @(message != null ? "d-block" : "")" hidden="@(message == null)">@message</div>
+</div>

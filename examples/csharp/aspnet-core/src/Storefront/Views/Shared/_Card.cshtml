@@ -1,0 +1,23 @@
+@model Product
+@{
+    var favorites = (HashSet<int>)ViewData["FavoriteIds"]!;
+    var signedIn = ViewData["User"] != null;
+}
+<div class="card h-100">
+  <a href="/products/@Model.Slug"><partial name="_Photo" model="Model" /></a>
+  <div class="card-body d-flex flex-column gap-2">
+    <h2 class="h5 card-title mb-0"><a class="text-decoration-none" href="/products/@Model.Slug">@Model.Name</a></h2>
+    <p class="mb-0 fw-semibold">@Money.Format(Model.PriceCents)</p>
+    <p class="text-body-secondary mb-0">@Model.ShortDescription</p>
+    <p class="mb-0">
+      @if (Model.MembersOnly) { <span class="badge text-bg-warning">Members only</span> }
+      @if (Model.Stock == 0) { <span class="badge text-bg-secondary">Out of stock</span> }
+    </p>
+    <div class="mt-auto d-flex flex-column gap-2">
+      <partial name="_AddToCart" model="Model" />
+      @if (!signedIn) { <a class="btn btn-sm btn-outline-secondary" href="/login">Log in to save favorites</a> }
+      else if (favorites.Contains(Model.Id)) { <form method="post" asp-antiforgery="true" action="/favorites/@Model.Id/remove"><button class="btn btn-sm btn-outline-secondary">Remove from favorites</button></form> }
+      else { <form method="post" asp-antiforgery="true" action="/favorites/@Model.Id"><button class="btn btn-sm btn-outline-secondary">Add to favorites</button></form> }
+    </div>
+  </div>
+</div>

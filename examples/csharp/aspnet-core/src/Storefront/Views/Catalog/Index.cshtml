@@ -1,0 +1,34 @@
+@model CatalogPage
+@{
+    ViewData["Title"] = "Catalog";
+    var query = (CatalogQuery)ViewData["Query"]!;
+    var categories = (List<Category>)ViewData["Categories"]!;
+    string Link(int page) => $"/products?q={Uri.EscapeDataString(query.Q ?? "")}&category={query.Category}&inStock={query.InStock.ToString().ToLower()}&sort={query.Sort}&page={page}";
+}
+<h1 class="h3 mb-3">Catalog</h1>
+<form method="get" action="/products" class="row g-2 mb-4">
+  <div class="col-12 col-md-4"><label class="visually-hidden" for="q">Search</label><input class="form-control" id="q" name="q" value="@query.Q" placeholder="Search products"></div>
+  <div class="col-6 col-md-3"><label class="visually-hidden" for="category">Category</label>
+    <select class="form-select" id="category" name="category"><option value="">All categories</option>
+      @foreach (var c in categories) { <option value="@c.Slug" selected="@(c.Slug == query.Category)">@c.Name</option> }
+    </select></div>
+  <div class="col-6 col-md-3"><label class="visually-hidden" for="sort">Sort</label>
+    <select class="form-select" id="sort" name="sort">
+      <option value="">Name</option><option value="price-asc" selected="@(query.Sort == "price-asc")">Price, low to high</option><option value="price-desc" selected="@(query.Sort == "price-desc")">Price, high to low</option>
+    </select></div>
+  <div class="col-6 col-md-1 form-check ms-2 d-flex align-items-center gap-2"><input class="form-check-input mt-0" type="checkbox" id="inStock" name="inStock" value="true" checked="@query.InStock"><label class="form-check-label" for="inStock">In stock</label></div>
+  <div class="col-6 col-md-1"><button class="btn btn-primary w-100">Filter</button></div>
+</form>
+@if (Model.Items.Count == 0)
+{
+    <p class="alert alert-info">No products match your search.</p>
+}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
+  @foreach (var p in Model.Items) { <div class="col"><partial name="_Card" model="p" /></div> }
+</div>
+@if (Model.Pages > 1)
+{
+    <nav aria-label="Pages" class="mt-4"><ul class="pagination flex-wrap">
+      @for (var i = 1; i <= Model.Pages; i++) { <li class="page-item @(i == Model.Page ? "active" : "")"><a class="page-link" href="@Link(i)" aria-current="@(i == Model.Page ? "page" : null)">@i</a></li> }
+    </ul></nav>
+}

@@ -1,0 +1,12 @@
+@model List<Coupon>
+@{
+    ViewData["Title"] = "Coupons and policies";
+    var policies = (List<ReturnPolicy>)ViewData["Policies"]!;
+}
+<h1 class="h3 mb-3">Coupons and policies</h1>
+<p><a href="/admin/orders">Orders</a> · <a href="/admin/products">Products</a> · <a href="/admin/returns">Returns</a></p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Code</th><th>Value</th><th>Minimum</th><th>Members</th><th>Used</th></tr></thead><tbody>
+@foreach (var c in Model) { <tr><td>@c.Code</td><td>@(c.Kind == CouponKind.Percent ? $"{c.Value}%" : Money.Format(c.Value * 100L))</td><td>@Money.Format(c.MinSubtotalCents)</td><td>@(c.MembersOnly ? "Yes" : "No")</td><td>@c.Redemptions@(c.MaxRedemptions != null ? $" / {c.MaxRedemptions}" : "")</td></tr> }
+</tbody></table></div>
+<h2 class="h5">Return policies</h2>
+<ul>@foreach (var p in policies) { <li>v@p.Version @(p.Active ? "(active)" : "(inactive)"): @p.Summary</li> }</ul>

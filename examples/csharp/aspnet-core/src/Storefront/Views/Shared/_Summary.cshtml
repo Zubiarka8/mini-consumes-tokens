@@ -1,0 +1,7 @@
+@{
+    var errors = ViewContext.ViewData.ModelState.Where(e => e.Value!.Errors.Count > 0).ToList();
+}
+<div id="form-summary" role="alert" class="alert alert-danger" hidden="@(errors.Count == 0)">
+  <p class="mb-1">Please fix the following:</p>
+  <ul class="mb-0">@foreach (var e in errors) { <li data-for="@e.Key">@e.Value!.Errors[0].ErrorMessage</li> }</ul>
+</div>

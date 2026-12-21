@@ -1,0 +1,7 @@
+@model Product
+<form method="post" asp-antiforgery="true" action="/cart/add" class="d-flex gap-2 align-items-center">
+  <input type="hidden" name="productId" value="@Model.Id">
+  <label class="visually-hidden" for="qty-@Model.Id">Quantity</label>
+  <input type="number" min="1" max="99" value="1" name="quantity" id="qty-@Model.Id" class="form-control quantity-input" disabled="@(Model.Stock == 0)">
+  <button class="btn btn-primary" disabled="@(Model.Stock == 0)">@(Model.Stock == 0 ? "Out of stock" : "Add to cart")</button>
+</form>

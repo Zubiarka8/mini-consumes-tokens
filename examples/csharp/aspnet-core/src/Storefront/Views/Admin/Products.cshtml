@@ -1,0 +1,12 @@
+@model List<Product>
+@{ ViewData["Title"] = "Admin products"; }
+<h1 class="h3 mb-3">Products</h1>
+<p><a href="/admin/orders">Orders</a> · <a href="/admin/returns">Returns</a> · <a href="/admin/promotions">Coupons and policies</a></p>
+<form method="get" action="/admin/products" class="row g-2 mb-3"><div class="col-8 col-md-5"><label class="visually-hidden" for="q">Search</label><input class="form-control" id="q" name="q" value="@ViewData["Q"]" placeholder="Search products"></div><div class="col-4 col-md-2"><button class="btn btn-primary w-100">Search</button></div></form>
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Product</th><th>Stock</th><th>Restock</th></tr></thead><tbody>
+@foreach (var p in Model)
+{
+    <tr><td>@p.Name</td><td>@p.Stock</td><td><form method="post" asp-antiforgery="true" action="/admin/products/@p.Id/restock" class="d-flex gap-2">
+      <label class="visually-hidden" for="restock-@p.Id">Quantity for @p.Name</label><input type="number" min="1" max="10000" value="10" name="quantity" id="restock-@p.Id" class="form-control quantity-input"><button class="btn btn-sm btn-outline-primary">Add stock</button></form></td></tr>
+}
+</tbody></table></div>

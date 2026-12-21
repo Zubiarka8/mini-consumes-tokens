@@ -1,0 +1,13 @@
+@model List<ReturnRequest>
+@{ ViewData["Title"] = "Admin returns"; }
+<h1 class="h3 mb-3">Pending returns</h1>
+<p><a href="/admin/orders">Orders</a> · <a href="/admin/products">Products</a> · <a href="/admin/promotions">Coupons and policies</a></p>
+@if (Model.Count == 0) { <p class="alert alert-info">No returns are waiting for a decision.</p> }
+<div class="table-responsive"><table class="table align-middle">@if (Model.Count > 0) {<thead><tr><th>Return</th><th>Order</th><th>Refund</th><th></th></tr></thead>}<tbody>
+@foreach (var r in Model)
+{
+    <tr><td>#@r.Id</td><td><a href="/orders/@r.OrderId">#@r.OrderId</a></td><td>@Money.Format(r.RefundCents)</td>
+      <td class="d-flex gap-2"><form method="post" asp-antiforgery="true" action="/admin/returns/@r.Id/approve"><button class="btn btn-sm btn-primary">Approve</button></form>
+        <form method="post" asp-antiforgery="true" action="/admin/returns/@r.Id/reject"><button class="btn btn-sm btn-outline-danger">Reject</button></form></td></tr>
+}
+</tbody></table></div>

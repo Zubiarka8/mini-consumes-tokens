@@ -1,0 +1,39 @@
+@model Order
+@{
+    ViewData["Title"] = $"Order {Model.Id}";
+    var returns = (List<ReturnRequest>)ViewData["Returns"]!;
+    var mine = ((User)ViewData["User"]!).Id == Model.UserId;
+}
+<h1 class="h3 mb-3">Order #@Model.Id <span class="badge text-bg-secondary">@Model.Status</span></h1>
+<p>Ship to @Model.ShipTo@(Model.TrackingNumber != null ? $" · tracking {Model.TrackingNumber}" : "")</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Returned</th></tr></thead><tbody>
+@foreach (var l in Model.Lines) { <tr><td>@l.ProductName</td><td>@Money.Format(l.UnitPriceCents)</td><td>@l.Quantity</td><td>@l.ReturnedQuantity</td></tr> }
+</tbody></table></div>
+<dl class="row summary-list"><dt class="col-6">Subtotal</dt><dd class="col-6 text-end">@Money.Format(Model.SubtotalCents)</dd>
+  <dt class="col-6">Discounts</dt><dd class="col-6 text-end">-@Money.Format(Model.DiscountCents)</dd>
+  <dt class="col-6">Shipping</dt><dd class="col-6 text-end">@Money.Format(Model.ShippingCents)</dd>
+  <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold">@Money.Format(Model.TotalCents)</dd>
+  <dt class="col-6">Refunded</dt><dd class="col-6 text-end">@Money.Format(Model.RefundedCents)</dd></dl>
+<h2 class="h5">Tracking</h2>
+<ul>@foreach (var e in Model.Events.OrderBy(e => e.Id)) { <li>@e.OccurredAt.ToString("yyyy-MM-dd HH:mm") · @e.Note</li> }</ul>
+@if (Model.Status is OrderStatus.Pending or OrderStatus.Packed)
+{
+    <form method="post" asp-antiforgery="true" action="/orders/@Model.Id/cancel"><button class="btn btn-outline-danger">Cancel order</button></form>
+}
+@if (mine && Model.Status == OrderStatus.Delivered && Model.Lines.Any(l => l.Returnable > 0))
+{
+    <h2 class="h5 mt-4">Request a return</h2>
+    <form method="post" asp-antiforgery="true" action="/orders/@Model.Id/return" class="form-narrow">
+      @foreach (var l in Model.Lines.Where(l => l.Returnable > 0))
+      {
+          <div class="mb-2"><label class="form-label" for="return-@l.Id">@l.ProductName (up to @l.Returnable)</label>
+            <input type="number" class="form-control quantity-input" id="return-@l.Id" name="quantities[@l.Id]" min="0" max="@l.Returnable" value="0"></div>
+      }
+      <button class="btn btn-primary">Request return</button>
+    </form>
+}
+@if (returns.Count > 0)
+{
+    <h2 class="h5 mt-4">Returns</h2>
+    <ul>@foreach (var r in returns) { <li>Return #@r.Id · @r.Status · refund @Money.Format(r.RefundCents)</li> }</ul>
+}

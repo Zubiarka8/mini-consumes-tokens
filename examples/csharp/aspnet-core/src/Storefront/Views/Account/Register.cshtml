@@ -1,0 +1,13 @@
+@model RegisterForm
+@{ ViewData["Title"] = "Register"; }
+<div class="form-narrow">
+  <h1 class="h3 mb-3">Create an account</h1>
+  <partial name="_Summary" />
+  <form method="post" asp-antiforgery="true" action="/register" novalidate data-validate>
+    @await Html.PartialAsync("_Field", new FieldModel("Name", "Name", "text", "required", "your name", Model.Name, null, null, "name"))
+    @await Html.PartialAsync("_Field", new FieldModel("Email", "Email", "email", "email", "your email address", Model.Email, null, null, "username"))
+    @await Html.PartialAsync("_Field", new FieldModel("Password", "Password (8 to 64 digits)", "password", "password", "a password", null, "numeric", null, "new-password"))
+    @await Html.PartialAsync("_Field", new FieldModel("Confirm", "Confirm password", "password", "required", "the password again", null, "numeric", "Password", "new-password"))
+    <button class="btn btn-primary">Register</button>
+  </form>
+</div>

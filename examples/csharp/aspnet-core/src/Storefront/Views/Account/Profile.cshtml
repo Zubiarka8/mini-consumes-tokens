@@ -1,0 +1,30 @@
+@model AddressForm
+@{
+    ViewData["Title"] = "Profile";
+    var user = (User)ViewData["User"]!;
+    var addresses = ViewData["Addresses"] as List<Address> ?? new List<Address>();
+}
+<h1 class="h3 mb-3">@user.Name</h1>
+<p>@user.Email · @user.Role@(user.IsMember ? $" · {user.Plan!.Name} member" : "")</p>
+<h2 class="h5">Addresses</h2>
+@if (addresses.Count == 0) { <p class="alert alert-info">No addresses yet.</p> }
+<ul class="list-group mb-4">
+  @foreach (var a in addresses)
+  {
+      <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>@a.OneLine @if (a.IsDefault) { <span class="badge text-bg-primary">Default</span> }</span>
+        @if (!a.IsDefault) { <form method="post" asp-antiforgery="true" action="/profile/addresses/@a.Id/default"><button class="btn btn-sm btn-outline-secondary">Make default</button></form> }
+      </li>
+  }
+</ul>
+<div class="form-narrow">
+  <h2 class="h5">Add an address</h2>
+  <partial name="_Summary" />
+  <form method="post" asp-antiforgery="true" action="/profile/addresses" novalidate data-validate>
+    @await Html.PartialAsync("_Field", new FieldModel("Line1", "Street address", "text", "required", "the street address", Model.Line1, null, null, "address-line1"))
+    @await Html.PartialAsync("_Field", new FieldModel("City", "City", "text", "required", "the city", Model.City, null, null, "address-level2"))
+    @await Html.PartialAsync("_Field", new FieldModel("PostalCode", "Postal code", "text", "required", "the postal code", Model.PostalCode, null, null, "postal-code"))
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="MakeDefault" name="MakeDefault" value="true"><label class="form-check-label" for="MakeDefault">Make this my default address</label></div>
+    <button class="btn btn-primary">Save address</button>
+  </form>
+</div>

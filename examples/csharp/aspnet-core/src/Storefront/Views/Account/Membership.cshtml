@@ -1,0 +1,27 @@
+@model List<Plan>
+@{
+    ViewData["Title"] = "Membership";
+    var user = ViewData["User"] as User;
+}
+<h1 class="h3 mb-3">Membership</h1>
+@if (user?.IsMember == true) { <p class="alert alert-success">You are a @user.Plan!.Name member.</p> }
+<div class="row row-cols-1 row-cols-md-2 g-4">
+  @foreach (var plan in Model)
+  {
+      <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h5">@plan.Name</h2>
+        <p>@Money.Format(plan.MonthlyFeeCents) a month. @plan.DiscountPercent% off every order@(plan.FreeShipping ? ", free shipping" : ""), and access to members-only products and coupons.</p>
+        @if (user == null) { <a class="btn btn-primary" href="/login">Log in to join</a> }
+        else
+        {
+            <form method="post" asp-antiforgery="true" action="/membership/join" novalidate data-validate>
+              <input type="hidden" name="plan" value="@plan.Code">
+              <div class="mb-2"><label class="form-label" for="card-@plan.Code">Card number</label>
+                <input class="form-control" id="card-@plan.Code" name="card" inputmode="numeric" autocomplete="cc-number" data-rule="card" aria-describedby="card-@(plan.Code)-error">
+                <div id="card-@(plan.Code)-error" class="field-error invalid-feedback" hidden></div></div>
+              <button class="btn btn-primary">Join @plan.Name</button>
+            </form>
+        }
+      </div></div></div>
+  }
+</div>

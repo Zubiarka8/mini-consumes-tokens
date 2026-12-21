@@ -1,0 +1,36 @@
+@model List<CartLine>
+@{
+    ViewData["Title"] = "Cart";
+    var quote = (Quote)ViewData["Quote"]!;
+}
+<h1 class="h3 mb-3">Your cart</h1>
+@if (Model.Count == 0) { <p class="alert alert-info">Your cart is empty. <a href="/">Browse the catalog</a>.</p> }
+else
+{
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var line in Model)
+    {
+        <tr>
+          <td><a href="/products/@line.Product.Slug">@line.Product.Name</a></td>
+          <td>@Money.Format(line.Product.PriceCents)</td>
+          <td><form method="post" asp-antiforgery="true" action="/cart/update" class="d-flex gap-2" data-validate>
+            <input type="hidden" name="productId" value="@line.Product.Id">
+            <label class="visually-hidden" for="qty-@line.Product.Id">Quantity of @line.Product.Name</label>
+            <input type="number" min="0" max="99" name="quantity" id="qty-@line.Product.Id" value="@line.Quantity" class="form-control quantity-input">
+            <button class="btn btn-outline-primary btn-sm">Update</button></form></td>
+          <td>@Money.Format(line.Total)</td>
+          <td><form method="post" asp-antiforgery="true" action="/cart/remove"><input type="hidden" name="productId" value="@line.Product.Id"><button class="btn btn-outline-danger btn-sm">Remove</button></form></td>
+        </tr>
+    }
+    </tbody></table></div>
+  <dl class="row summary-list"><dt class="col-6">Subtotal</dt><dd class="col-6 text-end">@Money.Format(quote.Subtotal)</dd>
+    @if (quote.MemberDiscount > 0) { <dt class="col-6">Member discount</dt><dd class="col-6 text-end">-@Money.Format(quote.MemberDiscount)</dd> }
+    <dt class="col-6">Shipping</dt><dd class="col-6 text-end">@Money.Format(quote.Shipping)</dd>
+    <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold">@Money.Format(quote.Total)</dd></dl>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-primary" href="/checkout">Checkout</a>
+    <form method="post" asp-antiforgery="true" action="/cart/clear"><button class="btn btn-outline-secondary">Empty cart</button></form>
+  </div>
+}

@@ -1,0 +1,2 @@
+@model Product
+<img class="product-img" src="@(Model.Primary?.Path ?? "/img/placeholder.svg")" alt="@(Model.Primary?.AltText ?? Model.Name)" data-fallback="/img/placeholder.svg" loading="lazy">
