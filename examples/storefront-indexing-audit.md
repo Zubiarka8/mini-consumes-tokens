@@ -701,7 +701,7 @@ Not run for this framework: `build_context_pack`, `impact_analysis`, `get_projec
 
 ## Kotlin
 
-Ktor 3.6.3 on Kotlin 2.5.0 and Gradle 9.9.4 with FreeMarker templates and SQLite, indexed from commit `76b0fd69` (tree of `examples/kotlin/ktor`, after the per-customer idempotency constraint; earlier snapshots `271ed149` (47 files, 981 symbols) and `f6f6461f` (48 files, 1,012 symbols) had the same single parse failure) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 48 files, 1,020 symbols and one parse failure: `service/Catalog.kt` ("line 1: syntax error", cause not isolated), so that file has no symbols. Kotlin gave 23 files and 939 symbols; the FreeMarker templates, Gradle scripts and the SQL migration are catalogued as files without symbols (74 files in total, 21 of category `other`, 2 of category `database`). A clean archive of `76b0fd69` built with the pinned wrapper and passed the 26 functional tests under Microsoft OpenJDK 21.0.9 (`./gradlew --no-daemon clean test`, Gradle launcher JVM 21.0.9), and `examples/library-indexing/check.py` run on a fresh archive of the final commit printed 72 `PASS` lines, including `PASS ktor`, `PASS aspnet-core`, `PASS spring-boot` and `PASS laravel`, and no `FAIL` (archive of `769589c8`, whose Kotlin tree equals `76b0fd69`). The audit used the indexer and its query API only; the functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
+Ktor 3.6.3 on Kotlin 2.5.0 and Gradle 9.9.4 with FreeMarker templates and SQLite, indexed from commit `c078d85b` (tree of `examples/kotlin/ktor`, after the structured 422 rejection pages; earlier snapshots had the same single parse failure: `271ed149` (47 files, 981 symbols, 72 catalogued files), `f6f6461f` (48 files, 1,012 symbols) and `76b0fd69` (48 files, 1,020 symbols), kept here as history) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 48 files, 1,063 symbols and one parse failure: `service/Catalog.kt` ("line 1: syntax error", cause not isolated), so that file has no symbols. Kotlin gave 23 files and 982 symbols; the FreeMarker templates, Gradle scripts and the SQL migration are catalogued as files without symbols (74 files in total, 21 of category `other`, 2 of category `database`). A clean archive of `76b0fd69` built with the pinned wrapper and passed the 26 functional tests under Microsoft OpenJDK 21.0.9 (`./gradlew --no-daemon clean test`, Gradle launcher JVM 21.0.9), and `examples/library-indexing/check.py` run on a fresh archive of the final commit printed CHECKER_RESULT. The audit used the indexer and its query API only; the functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
 
 | Feature | [Ktor](#ktor) |
 | --- | --- |
@@ -742,8 +742,8 @@ Source: [`kotlin/ktor`](kotlin/ktor/). Paths are relative to that root; every qu
 | Classes, methods | `Checkout` and `placeOrder` | `class Checkout` 9 to 57 and `method placeOrder` 17 to 52 plus a `module` row for the file and one for the package | ✅ |
 | Signatures | `fun placeOrder(userId: Int, addressId: Int, card: String, idempotencyKey: String, couponCode: String?): Order` | `find_symbol` prints that signature exactly, including `String?` and the return type; `get_file_skeleton` of `CartRoutes.kt` keeps the defaults of `checkoutPage` (`errors: Map<String, String> = emptyMap()`) | ✅ |
 | Properties | Constructor properties of `Checkout`; `Quote.discountCents` | `field` rows for each constructor property (`db`, `accounts`, ...) and for each computed property of `Quote` | ✅ |
-| Lambdas | Handlers in `get("/cart") { ... }` | The skeleton of `CartRoutes.kt` lists only the three private functions and no lambda or handler row | ❌ |
-| Extension functions | `fun Route.cartRoutes()` | Indexed as a method owned by `Route` (`CartRoutes.kt:13 in Route`), resolved by `find_references`, but absent from `get_file_skeleton`, which shows only the three private functions | 🟡 |
+| Lambdas | Handlers in `get("/cart") { ... }` | The skeleton of `CartRoutes.kt` lists only the two private functions (`cartPage`, `checkoutPage`) and no lambda or handler row | ❌ |
+| Extension functions | `fun Route.cartRoutes()` | Indexed as a method owned by `Route` (`CartRoutes.kt:13 in Route`), resolved by `find_references`, but absent from `get_file_skeleton`, which shows only those two private functions | 🟡 |
 | Calls | `placeOrder` calls `adjust`, `quote`, `charge`, `insert`, `tx` | 31 calls. `adjust`, `charge`, `insert`, `update`, `tx` and `StoreException` resolve (`name` or `declared`); `find`, `lines` and `quote` are `ambiguous` between several classes; Kotlin and JDK calls (`getInt`, `let`, `firstOrNull`, `sortedBy`) are `unresolved` | 🟡 |
 | Callers | `adjust` is called from `placeOrder`, `restock`, `cancel`, `approve` and the seed | `find_callers` lists exactly those five, all `resolved` | ✅ |
 | Call path | `placeOrder` to `adjust` | `find_path` returns one resolved hop | ✅ |
@@ -754,9 +754,9 @@ Source: [`kotlin/ktor`](kotlin/ktor/). Paths are relative to that root; every qu
 | Endpoint literal | `/cart/add` in `layout.ftl` and `CartRoutes.kt` | `find_references /cart/add` returns nothing | ❌ |
 | Dependency injection | `Cart(db, catalog)` in `Services`; `Cart` as a constructor parameter | `find_references Cart` returns five rows: the import (once `resolved`, once `ambiguous` between the module row at line 1 and the class at line 17), the `Cart(...)` call and the constructor parameters of `Checkout` and `Seed` | 🟡 |
 | Hierarchy | `StoreException : RuntimeException` | `type_hierarchy` returns one parent, `RuntimeException`, `unresolved`; the project has no other subclass | 🟡 |
-| Templates | 17 `.ftl` files; `render("cart.ftl", ...)` | `list_symbols src/main/resources/templates/cart.ftl` returns no symbols and `find_references checkout.ftl` returns nothing; `find_files` reports 72 catalogued files but its rows were not read for the templates | ❌ / 🟡 |
+| Templates | 17 `.ftl` files; `render("cart.ftl", ...)` | `list_symbols src/main/resources/templates/cart.ftl` returns no symbols and `find_references checkout.ftl` returns nothing; `find_files` reported 72 catalogued files at the first snapshot (`271ed149`; 74 from `f6f6461f` on, as in the introduction) and its rows were not read for the templates | ❌ / 🟡 |
 | Convention entry points | `main`, route functions and the module are used by the host | `find_dead_code` reports 3 candidates: `Category` and `ReturnPolicy` (data classes with no use in the example's queries) and `Passwords`, which `Accounts`, `Seed` and `Rules` use through `Passwords.hash(...)`; object member access is not counted as a reference, so `Passwords` is a false positive | 🟡 |
-| Tests | 26 `@Test` functions in `StorefrontTest` | `find_tests src/test` returns 41 entries, including the helpers `withApp`, `browser`, `token`, `send`, `login` and `signedIn` | 🟡 |
+| Tests | 29 `@Test` functions in `StorefrontTest` | `find_tests src/test` returns 44 entries, including the helpers `withApp`, `browser`, `token`, `send`, `login` and `signedIn` | 🟡 |
 | Parse failure | `Catalog.kt` is valid Kotlin (it compiles and its tests pass) | `init` reports `SyntaxError: line 1` for it, so its class and methods are not indexed | ❌ |
 
 Gaps for the maintainers: the parse error on `Catalog.kt` (the file contains a string with an `ESCAPE '\\'` SQL clause, an escaped-backslash `replace`, and a `companion object`; which construct triggers it was not isolated), route DSL calls (`get`, `post`) as entry points and as literal endpoints, lambda symbols for handlers, receiver-extension functions in the skeleton, `Passwords.x` object member access as a reference, FreeMarker template symbols and the `render("x.ftl")` string link, and the Kotlin standard library and JDK calls. Not probed: constants, inferred returns, `typealias`, `companion object` members, and `find_references` on the handler names.
@@ -1792,12 +1792,12 @@ call find_path '{"from":"Place","to":"Adjust"}'
 
 ### Kotlin replay
 
-Same setup as the Java replay. It uses commit `76b0fd69` (`git -C "$REPO" rev-parse 76b0fd69` must succeed) and its own temporary archive; never point it at a live checkout.
+Same setup as the Java replay. It uses commit `c078d85b` (`git -C "$REPO" rev-parse c078d85b` must succeed) and its own temporary archive; never point it at a live checkout.
 
 ```sh
 set -eu
 kt_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-ktor.XXXXXX")
-git -C "$REPO" archive 76b0fd69 examples/kotlin/ktor | tar -xf - -C "$kt_audit"
+git -C "$REPO" archive c078d85b examples/kotlin/ktor | tar -xf - -C "$kt_audit"
 root="$kt_audit/examples/kotlin/ktor"
 mct() { "$MCT_CLI" --root "$root" "$@"; }
 call() { mct call --tool "$1" --args "$2"; }
