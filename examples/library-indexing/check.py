@@ -168,6 +168,8 @@ def main():
             )
             if expected not in result.stdout:
                 raise ValueError(f"missing {expected!r} in {result.stdout}")
+            if name not in HIERARCHIES:
+                continue
             source, target = HIERARCHIES[name]
             graph = subprocess.run(
                 command + ["call", "--tool", "get_dependency_graph", "--args", json.dumps({"module": source})],
