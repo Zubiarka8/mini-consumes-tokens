@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Favorites · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Favorites</h1>
+  <p class="alert alert-info" role="status" th:if="${products.empty}">You have no favorites yet. Browse the <a th:href="@{/}">catalog</a> to add some.</p>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4" th:with="favoriteIds=${#sets.toSet(products.![id])}">
+    <div class="col" th:each="product : ${products}"><div th:replace="~{fragments :: card(${product})}"></div></div>
+  </div>
+</main>
+</body>
+</html>

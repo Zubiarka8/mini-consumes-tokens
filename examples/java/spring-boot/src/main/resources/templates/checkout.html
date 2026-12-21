@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Checkout · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Checkout</h1>
+  <p class="alert alert-info" role="status" th:if="${lines.empty}">Your cart is empty. <a th:href="@{/}">Browse the catalog</a>.</p>
+  <div th:unless="${lines.empty}" class="row g-4">
+    <div class="col-12 col-lg-5 order-lg-2">
+      <ul class="list-group mb-3"><li class="list-group-item d-flex justify-content-between" th:each="line : ${lines}">
+        <span th:text="${line.quantity + ' × ' + line.product.name}">item</span><span th:text="${@money.format(line.total)}">$0</span></li></ul>
+      <dl class="row summary-list">
+        <dt class="col-6">Subtotal</dt><dd class="col-6 text-end" th:text="${@money.format(quote.subtotal)}">$0</dd>
+        <dt class="col-6" th:if="${quote.discount > 0}">Discounts</dt><dd class="col-6 text-end" th:if="${quote.discount > 0}" th:text="${'-' + @money.format(quote.discount)}">$0</dd>
+        <dt class="col-6">Shipping</dt><dd class="col-6 text-end" th:text="${@money.format(quote.shipping)}">$0</dd>
+        <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold" th:text="${@money.format(quote.total)}">$0</dd>
+      </dl>
+      <form method="get" th:action="@{/checkout}" class="mb-3">
+        <label for="couponPreview" class="form-label">Coupon code</label>
+        <div class="input-group"><input id="couponPreview" name="couponCode" class="form-control" th:value="${form.couponCode}" aria-describedby="couponPreview-error" th:aria-invalid="${couponError != null} ? 'true'">
+          <button class="btn btn-outline-secondary">Apply</button></div>
+        <div id="couponPreview-error" class="invalid-feedback d-block" role="alert" th:if="${couponError != null}" th:text="${couponError}"></div>
+      </form>
+    </div>
+    <div class="col-12 col-lg-7 order-lg-1">
+      <form method="post" th:action="@{/checkout}" th:object="${form}" data-validate novalidate>
+        <div th:replace="~{fragments :: errorSummary}"></div>
+        <input type="hidden" th:field="*{key}">
+        <input type="hidden" th:field="*{couponCode}">
+        <fieldset class="mb-3">
+          <legend class="h6">Delivery address</legend>
+          <p class="alert alert-warning" th:if="${addresses.empty}">Add an address in your <a th:href="@{/profile}">profile</a> first.</p>
+          <div class="form-check" th:each="a : ${addresses}">
+            <input class="form-check-input" type="radio" name="addressId" th:id="${'address-' + a.id}" th:value="${a.id}" th:checked="${form.addressId == a.id}">
+            <label class="form-check-label" th:for="${'address-' + a.id}" th:text="${a.oneLine()}">address</label>
+          </div>
+          <div class="field-error invalid-feedback d-block" id="addressId-error" th:if="${#fields.hasErrors('addressId')}" th:text="${#fields.errors('addressId')[0]}"></div>
+        </fieldset>
+        <div th:replace="~{fragments :: field('card', 'Card number (4242 4242 4242 4242 succeeds)', 'text', 'card', null, 'numeric')}"></div>
+        <button class="btn btn-primary" th:disabled="${addresses.empty}">Pay <span th:text="${@money.format(quote.total)}">$0</span></button>
+      </form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

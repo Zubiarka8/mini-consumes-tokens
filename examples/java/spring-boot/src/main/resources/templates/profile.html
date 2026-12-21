@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Profile · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Your profile</h1>
+  <p><strong th:text="${currentUser.name}">Name</strong> · <span th:text="${currentUser.email}">email</span> ·
+     <span th:text="${currentUser.member} ? ${currentUser.plan.name} + ' member' : 'Not a member'">status</span></p>
+  <h2 class="h5">Addresses</h2>
+  <p class="alert alert-info" role="status" th:if="${addresses.empty}">You have no saved addresses.</p>
+  <ul class="list-group mb-4">
+    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2" th:each="a : ${addresses}">
+      <span><span th:text="${a.oneLine()}">address</span> <span class="badge text-bg-primary" th:if="${a.defaultAddress}">Default</span></span>
+      <form method="post" th:unless="${a.defaultAddress}" th:action="@{/profile/addresses/{id}/default(id=${a.id})}"><button class="btn btn-sm btn-outline-secondary">Make default</button></form>
+    </li>
+  </ul>
+  <h2 class="h5">Add an address</h2>
+  <form method="post" th:action="@{/profile/addresses}" th:object="${form}" class="form-narrow" data-validate novalidate>
+    <div th:replace="~{fragments :: errorSummary}"></div>
+    <div th:replace="~{fragments :: field('line1', 'Street address', 'text', 'required', 'the street address', null)}"></div>
+    <div th:replace="~{fragments :: field('city', 'City', 'text', 'required', 'the city', null)}"></div>
+    <div th:replace="~{fragments :: field('postalCode', 'Postal code', 'text', 'required', 'the postal code', null)}"></div>
+    <button class="btn btn-primary">Save address</button>
+  </form>
+</main>
+</body>
+</html>

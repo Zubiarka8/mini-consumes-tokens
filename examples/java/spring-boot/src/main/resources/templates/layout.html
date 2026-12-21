@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js" th:fragment="layout(title, content)" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:replace="${title}">Storefront</title>
+  <script>document.documentElement.classList.remove('no-js')</script>
+  <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.8/css/bootstrap.min.css}">
+  <link rel="stylesheet" th:href="@{/css/store.css}">
+  <script th:src="@{/js/store.js}" defer></script>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container page">
+    <a class="navbar-brand" th:href="@{/}">Spring Storefront</a>
+    <button class="navbar-toggler" type="button" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" th:href="@{/}">Catalog</a></li>
+        <li class="nav-item"><a class="nav-link" th:href="@{/membership}">Membership</a></li>
+        <li class="nav-item"><a class="nav-link" th:href="@{/cart}">Cart (<span th:text="${cartCount}">0</span>)</a></li>
+        <th:block th:if="${currentUser != null}">
+          <li class="nav-item"><a class="nav-link" th:href="@{/favorites}">Favorites</a></li>
+          <li class="nav-item"><a class="nav-link" th:href="@{/orders}">Orders</a></li>
+          <li class="nav-item" th:if="${currentUser.staff}"><a class="nav-link" th:href="@{/admin}">Admin</a></li>
+        </th:block>
+      </ul>
+      <ul class="navbar-nav">
+        <th:block th:if="${currentUser != null}">
+          <li class="nav-item"><a class="nav-link" th:href="@{/profile}" th:text="${currentUser.name}">Name</a></li>
+          <li class="nav-item"><form method="post" th:action="@{/logout}"><button class="btn btn-outline-light btn-sm mt-1">Log out</button></form></li>
+        </th:block>
+        <th:block th:if="${currentUser == null}">
+          <li class="nav-item"><a class="nav-link" th:href="@{/login}">Log in</a></li>
+          <li class="nav-item"><a class="nav-link" th:href="@{/register}">Register</a></li>
+        </th:block>
+      </ul>
+    </div>
+  </div>
+</nav>
+<div class="container page pb-5">
+  <div class="alert alert-success" role="status" th:if="${status != null}" th:text="${status}"></div>
+  <div class="alert alert-danger" role="alert" th:if="${error != null}" th:text="${error}"></div>
+  <th:block th:replace="${content}"></th:block>
+</div>
+</body>
+</html>

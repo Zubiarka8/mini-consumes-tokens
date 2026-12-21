@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Coupons and policies · Admin · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Admin: Coupons and policies</h1>
+  <ul class="nav nav-pills mb-3 flex-wrap">
+    <li class="nav-item"><a class="nav-link" th:href="@{/admin}">Orders</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/products}">Products</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/returns}">Returns</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/promotions}">Coupons and policies</a></li>
+  </ul>
+  <h2 class="h5">Coupons</h2>
+  <div class="table-responsive"><table class="table"><thead><tr><th>Code</th><th>Kind</th><th>Value</th><th>Members only</th><th>Used</th></tr></thead>
+    <tbody><tr th:each="c : ${coupons}"><td th:text="${c.code}">code</td><td th:text="${c.kind}">kind</td><td th:text="${c.value}">1</td><td th:text="${c.membersOnly} ? 'Yes' : 'No'">No</td><td th:text="${c.redemptions}">0</td></tr></tbody></table></div>
+  <h2 class="h5">Return policies</h2>
+  <div class="table-responsive"><table class="table"><thead><tr><th>Version</th><th>Window</th><th>Fee</th><th>Active</th><th>Summary</th></tr></thead>
+    <tbody><tr th:each="p : ${policies}"><td th:text="${p.version}">1</td><td th:text="${p.windowDays + ' days'}">14</td><td th:text="${p.restockingFeePercent + '%'}">0</td><td th:text="${p.active} ? 'Yes' : 'No'">No</td><td th:text="${p.summary}">s</td></tr></tbody></table></div>
+</main>
+</body>
+</html>

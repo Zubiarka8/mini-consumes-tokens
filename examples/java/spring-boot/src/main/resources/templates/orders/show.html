@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title th:text="${'Order #' + order.id + ' · Spring Storefront'}">Order</title></head>
+<body>
+<main>
+  <h1 class="h3" th:text="${'Order #' + order.id}">Order</h1>
+  <p>Status: <strong th:text="${order.status.label}">Pending</strong>
+     <span th:if="${order.trackingNumber != null}"> · Tracking <code th:text="${order.trackingNumber}">TRK</code></span><br>
+     Ships to <span th:text="${order.shipTo}">address</span></p>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Returned</th></tr></thead>
+    <tbody><tr th:each="l : ${order.lines}"><td th:text="${l.productName}">name</td><td th:text="${@money.format(l.unitPriceCents)}">$0</td>
+      <td th:text="${l.quantity}">1</td><td th:text="${l.returnedQuantity}">0</td></tr></tbody>
+  </table></div>
+  <dl class="row summary-list">
+    <dt class="col-6">Subtotal</dt><dd class="col-6 text-end" th:text="${@money.format(order.subtotalCents)}">$0</dd>
+    <dt class="col-6">Discounts</dt><dd class="col-6 text-end" th:text="${'-' + @money.format(order.discountCents)}">$0</dd>
+    <dt class="col-6">Shipping</dt><dd class="col-6 text-end" th:text="${@money.format(order.shippingCents)}">$0</dd>
+    <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold" th:text="${@money.format(order.totalCents)}">$0</dd>
+    <dt class="col-6">Refunded</dt><dd class="col-6 text-end" th:text="${@money.format(order.refundedCents)}">$0</dd>
+  </dl>
+  <h2 class="h5">Tracking</h2>
+  <ul><li th:each="e : ${order.events}" th:text="${#temporals.format(e.occurredAt, 'yyyy-MM-dd HH:mm') + ' · ' + e.note}">event</li></ul>
+  <form method="post" th:if="${order.status.cancellable()}" th:action="@{/orders/{id}/cancel(id=${order.id})}"><button class="btn btn-outline-danger">Cancel order</button></form>
+  <div th:if="${order.status.name() == 'DELIVERED'}" class="mt-4">
+    <h2 class="h5">Return items</h2>
+    <form method="post" th:action="@{/orders/{id}/returns(id=${order.id})}" class="form-narrow">
+      <div class="mb-2" th:each="l : ${order.lines}" th:if="${l.returnable > 0}">
+        <label class="form-label" th:for="${'qty-' + l.id}" th:text="${l.productName + ' (up to ' + l.returnable + ')'}">item</label>
+        <input type="number" min="0" th:max="${l.returnable}" value="0" class="form-control quantity-input" th:id="${'qty-' + l.id}" th:name="${'qty-' + l.id}">
+      </div>
+      <button class="btn btn-primary">Request return</button>
+    </form>
+  </div>
+  <div th:unless="${returnRequests.empty}" class="mt-4"><h2 class="h5">Returns</h2>
+    <ul><li th:each="r : ${returnRequests}" th:text="${'Return #' + r.id + ': ' + r.status + ', refund ' + @money.format(r.refundCents)}">return</li></ul></div>
+</main>
+</body>
+</html>

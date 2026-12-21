@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Log in · Spring Storefront</title></head>
+<body>
+<main class="form-narrow">
+  <h1 class="h3 mb-3">Log in</h1>
+  <form method="post" th:action="@{/login}" th:object="${form}" data-validate novalidate>
+    <div th:replace="~{fragments :: errorSummary}"></div>
+    <div th:replace="~{fragments :: field('email', 'Email', 'email', 'email', null, null)}"></div>
+    <div th:replace="~{fragments :: field('password', 'Password', 'password', 'login-password', null, null)}"></div>
+    <button class="btn btn-primary">Log in</button>
+  </form>
+  <p class="mt-3">New here? <a th:href="@{/register}">Create an account</a>.</p>
+</main>
+</body>
+</html>

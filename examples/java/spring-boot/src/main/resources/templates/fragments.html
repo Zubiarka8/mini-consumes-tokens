@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- A text field with its own error slot; the id of the slot is "<name>-error", which store.js fills in the browser. -->
+<div th:fragment="field(name, label, type, rule, noun, mode)" class="mb-3">
+  <label th:for="${name}" class="form-label" th:text="${label}">Label</label>
+  <input th:type="${type}" th:field="*{__${name}__}" class="form-control" th:classappend="${#fields.hasErrors(name)} ? 'is-invalid'"
+         th:attr="data-rule=${rule},data-noun=${noun},inputmode=${mode},data-match=${rule == 'match' ? 'password' : null}" th:aria-describedby="${name} + '-error'"
+         th:aria-invalid="${#fields.hasErrors(name)} ? 'true'">
+  <div th:id="${name} + '-error'" class="field-error invalid-feedback" th:classappend="${#fields.hasErrors(name)} ? 'd-block'"
+       th:hidden="${!#fields.hasErrors(name)}" th:text="${#fields.hasErrors(name)} ? ${#fields.errors(name)[0]} : ''"></div>
+</div>
+
+<!-- The alert region that announces a failed submission; store.js keeps it in sync while the visitor edits. -->
+<div th:fragment="errorSummary" id="form-summary" role="alert" class="alert alert-danger" th:hidden="${!#fields.hasErrors('*')}">
+  <p class="mb-1">Please fix the following:</p>
+  <ul class="mb-0"><li th:each="e : ${#fields.detailedErrors()}" th:attr="data-for=${e.fieldName}" th:text="${e.message}"></li></ul>
+</div>
+
+<img th:fragment="photo(product)" class="product-img" th:src="${product.primaryImage != null} ? @{${product.primaryImage.path}} : @{/img/placeholder.svg}"
+     th:alt="${product.primaryImage != null} ? ${product.primaryImage.altText} : ${product.name}" th:attr="data-fallback=@{/img/placeholder.svg}" loading="lazy">
+
+<form th:fragment="addToCart(product)" method="post" th:action="@{/cart/add}" class="d-flex gap-2 align-items-center">
+  <input type="hidden" name="productId" th:value="${product.id}">
+  <label class="visually-hidden" th:for="${'qty-' + product.id}">Quantity</label>
+  <input type="number" min="1" max="99" value="1" name="quantity" th:id="${'qty-' + product.id}" class="form-control quantity-input" th:disabled="${product.stock == 0}">
+  <button class="btn btn-primary" th:disabled="${product.stock == 0}" th:text="${product.stock == 0} ? 'Out of stock' : 'Add to cart'">Add to cart</button>
+</form>
+
+<div th:fragment="favorite(product)">
+  <form method="post" th:if="${currentUser != null and favoriteIds.contains(product.id)}" th:action="@{/favorites/{id}/remove(id=${product.id})}">
+    <button class="btn btn-sm btn-outline-secondary">Remove from favorites</button>
+  </form>
+  <form method="post" th:if="${currentUser != null and !favoriteIds.contains(product.id)}" th:action="@{/favorites/{id}(id=${product.id})}">
+    <button class="btn btn-sm btn-outline-secondary">Add to favorites</button>
+  </form>
+  <a class="btn btn-sm btn-outline-secondary" th:if="${currentUser == null}" th:href="@{/login}">Log in to save favorites</a>
+</div>
+
+<div th:fragment="card(product)" class="card h-100">
+  <a th:href="@{/products/{slug}(slug=${product.slug})}"><img th:replace="~{fragments :: photo(${product})}"></img></a>
+  <div class="card-body d-flex flex-column gap-2">
+    <h2 class="h5 card-title mb-0"><a class="text-decoration-none" th:href="@{/products/{slug}(slug=${product.slug})}" th:text="${product.name}">Name</a></h2>
+    <p class="mb-0 fw-semibold" th:text="${@money.format(product.priceCents)}">$0.00</p>
+    <p class="text-body-secondary mb-0" th:text="${product.shortDescription}">Short</p>
+    <p class="mb-0"><span class="badge text-bg-warning" th:if="${product.membersOnly}">Members only</span>
+       <span class="badge text-bg-secondary" th:if="${product.stock == 0}">Out of stock</span></p>
+    <div class="mt-auto d-flex flex-column gap-2">
+      <div th:replace="~{fragments :: addToCart(${product})}"></div>
+      <div th:replace="~{fragments :: favorite(${product})}"></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

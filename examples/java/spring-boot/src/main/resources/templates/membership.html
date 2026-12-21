@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Membership · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Membership</h1>
+  <p th:if="${currentUser != null and currentUser.member}" class="alert alert-success" role="status">You are a <strong th:text="${currentUser.plan.name}">Plus</strong> member.</p>
+  <p>Members get a discount, access to members-only products and coupons, and (on some plans) free shipping.</p>
+  <div class="row row-cols-1 row-cols-md-2 g-4 mb-4">
+    <div class="col" th:each="plan : ${plans}"><div class="card h-100"><div class="card-body">
+      <h2 class="h5" th:text="${plan.name}">Plan</h2>
+      <p th:text="${@money.format(plan.monthlyFeeCents) + ' per month · ' + plan.discountPercent + '% off'}">price</p>
+      <p th:text="${plan.freeShipping} ? 'Free shipping included.' : 'Standard shipping.'">shipping</p>
+    </div></div></div>
+  </div>
+  <div th:if="${currentUser == null}"><a class="btn btn-primary" th:href="@{/login}">Log in to join</a></div>
+  <form th:if="${currentUser != null}" method="post" th:action="@{/membership/join}" th:object="${form}" class="form-narrow" data-validate novalidate>
+    <h2 class="h5">Join or switch plan</h2>
+    <div th:replace="~{fragments :: errorSummary}"></div>
+    <div class="mb-3"><label for="planCode" class="form-label">Plan</label>
+      <select id="planCode" name="planCode" class="form-select" th:classappend="${#fields.hasErrors('planCode')} ? 'is-invalid'">
+        <option th:each="plan : ${plans}" th:value="${plan.code}" th:text="${plan.name}" th:selected="${plan.code == form.planCode}"></option></select></div>
+    <div th:replace="~{fragments :: field('card', 'Card number', 'text', 'card', null, 'numeric')}"></div>
+    <button class="btn btn-primary">Join</button>
+  </form>
+</main>
+</body>
+</html>

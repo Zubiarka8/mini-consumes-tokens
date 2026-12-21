@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Orders · Admin · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Admin: Orders</h1>
+  <ul class="nav nav-pills mb-3 flex-wrap">
+    <li class="nav-item"><a class="nav-link" th:href="@{/admin}">Orders</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/products}">Products</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/returns}">Returns</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/promotions}">Coupons and policies</a></li>
+  </ul>
+  <form method="get" th:action="@{/admin}" class="row g-2 mb-3">
+    <div class="col-12 col-md-5"><label for="q" class="form-label">Customer email or order number</label><input id="q" name="q" class="form-control" th:value="${q}"></div>
+    <div class="col-8 col-md-4"><label for="status" class="form-label">Status</label><select id="status" name="status" class="form-select"><option value="">Any</option>
+      <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label}" th:selected="${s.name() == statusFilter}"></option></select></div>
+    <div class="col-4 col-md-3 align-self-end"><button class="btn btn-primary w-100">Filter</button></div>
+  </form>
+  <p class="alert alert-info" role="status" th:if="${orders.empty}">No orders match.</p>
+  <div class="table-responsive" th:unless="${orders.empty}"><table class="table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th class="text-end">Total</th><th></th></tr></thead>
+    <tbody><tr th:each="o : ${orders}"><td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="${# + o.id}">#1</a></td><td th:text="${o.user.email}">email</td>
+      <td th:text="${o.status.label}">status</td><td class="text-end" th:text="${@money.format(o.totalCents)}">$0</td>
+      <td><form method="post" th:if="${o.status.next() != null}" th:action="@{/admin/orders/{id}/advance(id=${o.id})}"><button class="btn btn-sm btn-outline-primary" th:text="${'Mark ' + o.status.next().label.toLowerCase()}">Advance</button></form></td></tr></tbody></table></div>
+</main>
+</body>
+</html>

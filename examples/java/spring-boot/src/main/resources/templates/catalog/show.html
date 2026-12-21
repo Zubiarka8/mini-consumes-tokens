@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title th:text="${product.name} + ' · Spring Storefront'">Product</title></head>
+<body>
+<main>
+  <nav aria-label="Breadcrumb"><a th:href="@{/}">Catalog</a></nav>
+  <div class="row g-4 mt-1">
+    <div class="col-12 col-md-6">
+      <div class="row g-2">
+        <div class="col-12 col-sm-6 col-md-12 col-lg-6" th:each="image : ${product.images}">
+          <img class="product-img" th:src="@{${image.path}}" th:alt="${image.altText}" th:attr="data-fallback=@{/img/placeholder.svg}">
+        </div>
+        <div class="col-12" th:if="${product.images.empty}"><img th:replace="~{fragments :: photo(${product})}"></img></div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <h1 class="h3" th:text="${product.name}">Name</h1>
+      <p class="fs-4" th:text="${@money.format(product.priceCents)}">$0.00</p>
+      <p th:text="${product.description}">Description</p>
+      <p><span class="badge text-bg-warning" th:if="${product.membersOnly}">Members only</span>
+         <span th:text="${product.stock > 0} ? ${product.stock} + ' in stock' : 'Out of stock'">In stock</span></p>
+      <div th:replace="~{fragments :: addToCart(${product})}"></div>
+      <div class="mt-2" th:replace="~{fragments :: favorite(${product})}"></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

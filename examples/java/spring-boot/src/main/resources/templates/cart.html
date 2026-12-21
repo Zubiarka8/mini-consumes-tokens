@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Cart · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Your cart</h1>
+  <p class="alert alert-info" role="status" th:if="${lines.empty}">Your cart is empty. <a th:href="@{/}">Browse the catalog</a>.</p>
+  <div th:unless="${lines.empty}">
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th class="text-end">Total</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
+        <tbody>
+          <tr th:each="line : ${lines}">
+            <td><a th:href="@{/products/{s}(s=${line.product.slug})}" th:text="${line.product.name}">Name</a></td>
+            <td th:text="${@money.format(line.product.priceCents)}">$0</td>
+            <td><form method="post" th:action="@{/cart/update}" class="d-flex gap-2">
+              <input type="hidden" name="productId" th:value="${line.product.id}">
+              <label class="visually-hidden" th:for="${'cart-' + line.product.id}">Quantity</label>
+              <input type="number" min="0" max="99" name="quantity" th:id="${'cart-' + line.product.id}" th:value="${line.quantity}" class="form-control quantity-input">
+              <button class="btn btn-outline-secondary btn-sm">Update</button></form></td>
+            <td class="text-end" th:text="${@money.format(line.total)}">$0</td>
+            <td><form method="post" th:action="@{/cart/remove}"><input type="hidden" name="productId" th:value="${line.product.id}"><button class="btn btn-sm btn-outline-danger">Remove</button></form></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="row summary-list">
+      <dt class="col-6">Subtotal</dt><dd class="col-6 text-end" th:text="${@money.format(quote.subtotal)}">$0</dd>
+      <dt class="col-6" th:if="${quote.memberDiscount > 0}">Member discount</dt><dd class="col-6 text-end" th:if="${quote.memberDiscount > 0}" th:text="${'-' + @money.format(quote.memberDiscount)}">$0</dd>
+      <dt class="col-6">Shipping</dt><dd class="col-6 text-end" th:text="${@money.format(quote.shipping)}">$0</dd>
+      <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold" th:text="${@money.format(quote.total)}">$0</dd>
+    </dl>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" th:href="@{/checkout}">Checkout</a>
+      <form method="post" th:action="@{/cart/clear}"><button class="btn btn-outline-secondary">Empty cart</button></form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

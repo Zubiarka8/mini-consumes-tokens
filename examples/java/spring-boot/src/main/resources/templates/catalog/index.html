@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Catalog · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Catalog</h1>
+  <form method="get" th:action="@{/}" class="row g-2 align-items-end mb-4">
+    <div class="col-12 col-md-4"><label for="q" class="form-label">Search</label><input id="q" name="q" class="form-control" th:value="${q}"></div>
+    <div class="col-6 col-md-2"><label for="category" class="form-label">Category</label>
+      <select id="category" name="category" class="form-select"><option value="">All</option>
+        <option th:each="c : ${categories}" th:value="${c.slug}" th:text="${c.name}" th:selected="${c.slug == category}"></option></select></div>
+    <div class="col-6 col-md-2"><label for="sort" class="form-label">Sort</label>
+      <select id="sort" name="sort" class="form-select">
+        <option value="name" th:selected="${sort == 'name'}">Name</option>
+        <option value="price_asc" th:selected="${sort == 'price_asc'}">Price: low to high</option>
+        <option value="price_desc" th:selected="${sort == 'price_desc'}">Price: high to low</option></select></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="inStock" name="inStock" value="true" th:checked="${inStock}"><label class="form-check-label" for="inStock">In stock only</label></div></div>
+    <div class="col-6 col-md-2"><button class="btn btn-primary w-100">Filter</button></div>
+  </form>
+  <p th:if="${page.empty}" class="alert alert-info" role="status">No products match your filters.</p>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
+    <div class="col" th:each="product : ${page.content}"><div th:replace="~{fragments :: card(${product})}"></div></div>
+  </div>
+  <nav aria-label="Pages" class="mt-4" th:if="${page.totalPages > 1}">
+    <ul class="pagination flex-wrap">
+      <li class="page-item" th:each="n : ${#numbers.sequence(0, page.totalPages - 1)}" th:classappend="${n == page.number} ? 'active'">
+        <a class="page-link" th:href="@{/(q=${q},category=${category},inStock=${inStock},sort=${sort},page=${n})}" th:text="${n + 1}">1</a></li>
+    </ul>
+  </nav>
+</main>
+</body>
+</html>

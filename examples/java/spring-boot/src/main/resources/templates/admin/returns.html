@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Returns · Admin · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Admin: Returns</h1>
+  <ul class="nav nav-pills mb-3 flex-wrap">
+    <li class="nav-item"><a class="nav-link" th:href="@{/admin}">Orders</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/products}">Products</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/returns}">Returns</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/promotions}">Coupons and policies</a></li>
+  </ul>
+  <p class="alert alert-info" role="status" th:if="${requests.empty}">No returns are waiting.</p>
+  <div class="table-responsive" th:unless="${requests.empty}"><table class="table align-middle"><thead><tr><th>Return</th><th>Order</th><th>Refund</th><th></th></tr></thead>
+    <tbody><tr th:each="r : ${requests}"><td th:text="${'#' + r.id}">#1</td><td><a th:href="@{/orders/{id}(id=${r.order.id})}" th:text="${'#' + r.order.id}">#1</a></td><td th:text="${@money.format(r.refundCents)}">$0</td>
+      <td class="d-flex gap-2"><form method="post" th:action="@{/admin/returns/{id}/approve(id=${r.id})}"><button class="btn btn-sm btn-success">Approve</button></form>
+        <form method="post" th:action="@{/admin/returns/{id}/reject(id=${r.id})}"><button class="btn btn-sm btn-outline-danger">Reject</button></form></td></tr></tbody></table></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" th:replace="~{layout :: layout(~{::title}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head><title>Products · Admin · Spring Storefront</title></head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Admin: Products</h1>
+  <ul class="nav nav-pills mb-3 flex-wrap">
+    <li class="nav-item"><a class="nav-link" th:href="@{/admin}">Orders</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/products}">Products</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/returns}">Returns</a></li>
+    <li class="nav-item" th:if="${currentUser.role.name() == 'MANAGER'}"><a class="nav-link" th:href="@{/admin/promotions}">Coupons and policies</a></li>
+  </ul>
+  <form method="get" th:action="@{/admin/products}" class="d-flex gap-2 mb-3"><label class="visually-hidden" for="q">Search products</label><input id="q" name="q" class="form-control" th:value="${q}"><button class="btn btn-primary">Search</button></form>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Product</th><th>Stock</th><th>Restock</th></tr></thead>
+    <tbody><tr th:each="p : ${products}"><td th:text="${p.name}">name</td><td th:text="${p.stock}">0</td>
+      <td><form method="post" th:action="@{/admin/products/{id}/restock(id=${p.id})}" class="d-flex gap-2"><label class="visually-hidden" th:for="${'restock-' + p.id}">Quantity</label><input type="number" min="1" max="1000" value="10" name="quantity" th:id="${'restock-' + p.id}" class="form-control quantity-input"><button class="btn btn-sm btn-outline-primary">Restock</button></form></td></tr></tbody></table></div>
+</main>
+</body>
+</html>
