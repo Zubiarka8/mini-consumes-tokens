@@ -1,6 +1,6 @@
 # Storefront indexing audit
 
-[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
+[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
 
 **✅ Indexed** means the named query produced the artifact. **❌ Not indexed** means a relevant source-backed probe was run and the requested artifact was absent. **🟡 Partial** means the results are mixed, or the query captured a weaker artifact such as an unresolved reference or module-only link. **⚪ Unverified** means a conclusive probe is missing. **`-` Not applicable** means the construct is absent at the stated scope.
 
@@ -436,6 +436,95 @@ The Python reports verify public symbol output and its JSON envelope. The separa
 - Django init reported 110 parsed files and 1,273 symbols. It reported `products/templates/products/detail.html [SyntaxError]: line 15: syntax error`.
 - Flask init reported 73 parsed files and 1,170 symbols. It reported `[SyntaxError]: line N: syntax error` for `store/templates/products/list.html:16`, `store/templates/products/detail.html:27`, `store/templates/_forms.html:1`, `store/templates/admin/dashboard.html:1`, `store/templates/orders/return_form.html:19`, and `store/templates/orders/checkout.html:18`. These are indexer diagnostics for real fixture files.
 
+## PHP
+
+Laravel 13.48 on PHP 8.4, indexed from commit `2be1d151` (tree of `examples/php/laravel`). The init reported 113 parsed files and 1,151 symbols (84 PHP files and 1,055 PHP symbols; the rest are CSS, JS, Markdown, XML and image assets). The audit ran the indexer and its query API only; the PHPUnit suite (18 tests, 113 assertions) is the separate functional check.
+
+| Feature | [Laravel](#laravel) |
+| --- | --- |
+| Module globals and constants | ✅ |
+| Function locals | ✅ |
+| Named user functions | ✅ |
+| Classes | ✅ |
+| Methods | ✅ |
+| Class and model fields | 🟡 |
+| Lambda and arrow symbols | ⚪ |
+| Inline callback attribution | ⚪ |
+| Parameter names in signatures | ✅ |
+| Parameter types in signatures | ✅ |
+| Parameter defaults | ✅ |
+| Annotated returns in signatures | ✅ |
+| Structured parameter names, types and returns | ⚪ |
+| Inferred return types | ⚪ |
+| User calls resolved to definitions | 🟡 |
+| Library calls resolved to definitions | ❌ |
+| Internal static imports (`use`) | ✅ |
+| External import references | ⚪ |
+| Route declarations and handlers | 🟡 |
+| Route name to Blade `route()` link | ✅ |
+| Literal URL or endpoint resolution | ⚪ |
+| Controller, middleware and class references | ✅ |
+| Eloquent relations and model hierarchy | ❌ |
+| Template or component discovery | ✅ |
+| Template or component symbols | 🟡 |
+| Server render to template file | ⚪ |
+| Template inheritance links (`@extends`) | ✅ |
+| Template include and component links (`<x-field>`) | ❌ |
+| Convention-based entry-point hints (policies) | ❌ |
+| Test discovery | ✅ |
+
+### Laravel
+
+Source: [`php/laravel`](php/laravel/). Paths below are relative to that root; `R` is a fresh archive copy.
+
+| Feature | Expected from source | Actual MCT result | Status |
+| --- | --- | --- | --- |
+| Constants | `DatabaseSeeder::CATALOG`, `EPOCH`, `FAR_FUTURE`; `Money::CURRENCY_SYMBOL` | `list_symbols` shows `constant` rows with line ranges. PHP has no module-level globals here, so class constants stand in. | ✅ |
+| Locals | `$quantity` in `CartController::store`, `$lines` in `show` | `variable` rows at lines 28 and 21; parameters appear as `variable` too, so a local and a parameter are not told apart by kind | ✅ |
+| Functions, classes, methods | 21 symbols in `CheckoutService.php` | `module`, `class`, `method` rows with exact lines (class 16 to 79, `placeOrder` 28 to 78) | ✅ |
+| Fields | Constructor-promoted `$cart` and `$pricing`; `Product` model | `field` rows for promoted properties. A class-level `#[Fillable]` attribute and the `casts()` array yield no field rows, and model columns exist only in the migration. | 🟡 |
+| Signatures | `placeOrder(User $user, Address $address, string $card, string $idempotencyKey, ?string $couponCode = null): Order`; `adjust(..., ?string $reference = null): void`; `quote(...): array` | `find_symbol` prints `adjust` with its types, nullable default and return type. The replay truncates the longer `placeOrder` signature before its default and return type; the replay does not query `quote`. | 🟡 |
+| Calls | `placeOrder` calls `adjust`, `quote`, `lines`, `Order::create`, `ReturnPolicy::active` | 34 calls. `new StoreException` and `ReturnPolicy::active` resolve. Injected-property calls (`$this->pricing->quote`, `->lines`, `->adjust`) are `ambiguous` with one receiver candidate. Query-builder and collection calls (`where`, `first`, `transaction`, `map`, `lockForUpdate`) are `unresolved`. `$order->update` resolves to `CartController::update`, a wrong ambiguous candidate. | 🟡 |
+| Callers | `adjust` is called from five services plus the test | `find_callers` lists six callers, all `ambiguous` except the controller `restock` | 🟡 |
+| Call path | `placeOrder` to `adjust` | `find_path` reports "no confirmed path", with one possible ambiguous hop at line 63. `CheckoutController` to `InventoryService` finds none because the controller only calls the checkout service. | 🟡 |
+| Imports | `CheckoutService` imports models, mail and `StoreException` | `get_dependency_graph` returns nine edges to the matching files | ✅ |
+| Class references | `EnsureRole` in `bootstrap/app.php`; `OrderController` in routes | Import and use rows resolve to the class declarations (2 and 5 references) | ✅ |
+| Routes | named routes in `routes/web.php` | `list_symbols` gives `constant` rows named by route name (`orders.show`, line 50). `find_calls web` resolves a unique-name method such as `index` to `CatalogController:15`; array handlers `[OrderController::class, 'show']` yield class references only. `get_file_skeleton` finds no top-level symbol. | 🟡 |
+| Route to view | `route('orders.show', ...)` in two Blade files | `find_references orders.show` returns both views, resolved to `routes/web.php:50` | ✅ |
+| Blade files | 20 `*.blade.php` | Catalogued and parsed; each yields one `module` symbol (`show.blade`) and no skeleton | 🟡 |
+| Blade inheritance | `@extends('layouts.app')` | `get_dependency_graph` for `orders/show.blade.php` has an edge to `layouts/app.blade.php`. `find_references layouts.app` is empty. | ✅ |
+| Blade components | `<x-field>`, `<x-summary>`, `<x-thumb>` | `find_references x-field` and `field` return nothing | ❌ |
+| Eloquent relations | `hasMany`, `belongsTo`, `belongsToMany` in models | 11 `hasMany` calls, all `unresolved` (framework code is not indexed). `type_hierarchy Order` shows `extends Model`, `unresolved`. | ❌ |
+| Policy convention | `OrderPolicy` auto-discovered for `Order`, used by `authorize('view', ...)` | `find_dead_code` reports `OrderPolicy` as the single candidate | ❌ |
+| Tests | 18 test methods plus helpers | `find_tests` path `tests` returns 22 entries, including `setUp` and the helpers `user`, `product` | ✅ |
+
+Gaps for the maintainers: Blade component tags, convention-based policy and middleware alias hooks, and Eloquent relation methods. Not probed: lambdas and arrow functions, structured metadata, inferred returns, `view()` render calls, literal URLs and external imports.
+
+### PHP tool coverage
+
+Cells show the ordinary result first and the framework result second where two scopes exist, as in [MCT tool coverage](#mct-tool-coverage).
+
+| Native tool and scope | Laravel |
+| --- | --- |
+| `get_file_skeleton` · PHP class / routes or Blade file | ✅ / ❌ |
+| `find_files` · source and companion catalogue rows | ✅ |
+| `get_file_tree` · view directory entries | ✅ |
+| `find_symbol` · named declaration | ✅ |
+| `list_symbols` · PHP file / route file or Blade view | ✅ / 🟡 |
+| `search_symbols_like` · route name | ✅ |
+| `find_calls` · ordinary outgoing call / route file | 🟡 / 🟡 |
+| `find_callers` · ordinary incoming call | 🟡 |
+| `find_references` · class / route name from Blade | ✅ / ✅ |
+| `get_dependency_graph` · source module / Blade view | ✅ / ✅ |
+| `find_path` · ordinary call / controller to service | 🟡 / ❌ |
+| `build_context_pack` · declaration, source and related symbols | ⚪ |
+| `get_project_overview` · scoped module digest | ✅ |
+| `impact_analysis` · caller and reference summary | 🟡 |
+| `find_tests` · test discovery by path | ❌ / ✅ |
+| `get_indexing_status` · totals | ✅ |
+
+`impact_analysis InventoryService` reports 0 direct callers, 8 references and one affected test, because call sites through injected properties are ambiguous. `find_tests` with the production path `app/Services/CheckoutService.php` found no test (the first cell), while the path `tests` found 22. The audit did not run `build_context_pack`.
+
 ## MCT tool coverage
 
 Each matrix row names one native tool. In rows with two scopes, cells show the ordinary result first and the framework result second. A check in an ordinary call row establishes that the tool found that particular call. Framework rows test different relationships. Every column uses the storefront linked in its language section. Angular uses the final integration snapshot and all other columns use the frozen storefront snapshot.
@@ -575,6 +664,7 @@ The [library support contract](../docs/01-architecture/library-support.md) cover
 | Angular provisional | Integration commit `915c3b25aaacfacdc8a718d05e6ad9b8dff4ecd1`. Its Angular subtree matches feature commit `f518cbaa43aa7a8df42db26d4137f785b0c3ba49` and cherry-pick `71ef17e9` (tree `43a10b27626b906fcea33e27e8c01413135ff9a4`). Original queries ran in a separate archive under `examples/javascript-typescript/angular`. Init reported 96 parsed, 1,304 symbols and two HTML errors. |
 | Angular final | Integration commit `9291cebba05409fcd6b583555a38c35530e31895` after `745ec413` and the cart-concurrency refinement. Final replay used a fresh archive under `examples/javascript-typescript/angular`. Init reported 97 parsed, 1,328 symbols and the same two HTML errors. The follow-up checks ran separately from this replay. |
 | Django and Flask | Same `b89717b99668993911db70412b9553940b995d10` commit. Two independently indexed fixture roots in a fresh archive under `examples/python/`. Django init reported 110 parsed and 1,273 symbols. Flask reported 73 parsed and 1,170 symbols. |
+| Laravel | Commit `2be1d151` (local, unpushed), tree `examples/php/laravel`, one fresh archive copy indexed with `mct-cli 0.4.0` (SHA-256 `ed1aac8d14189f7519c84b42c58c1dfc929d84ae234d922965ec4753f922fe1b`, the installed `~/.cargo/bin` build; it differs from the JS/TS and Python CLI SHA above). Init reported 113 parsed and 1,151 symbols. |
 
 Fixture probes used MCT CLI 0.4.0, SHA-256 `ad22a7ca3951fe564a8d44852a41a2c0f20feece8af5ddf175b264ec4d87595f`. The JS/TS audit attributes the build to `0bb0e83a` using the Pompano integration build log, reflog and unchanged Cargo and crate sources through the next storefront commit. Angular's original and follow-up reports cite that build revision. The Python auditor marked the exact executable source revision **unverified**. The fingerprint identifies the artifact used across the three reports. The binary has no verified embedded revision ID.
 
@@ -1328,6 +1418,43 @@ mct call --tool find_references --args '{"symbol":"format_money","format":"toon"
 ```
 
 </details>
+
+### PHP replay
+
+Run in a shell with `REPO` and `MCT_CLI` set as in [Reproduce the probes](#reproduce-the-probes). This replay uses commit `2be1d151` of the Laravel branch (`git -C "$REPO" rev-parse 2be1d151` must succeed) and its own temporary archive. Never index the live checkout.
+
+```sh
+set -eu
+php_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-laravel.XXXXXX")
+git -C "$REPO" archive 2be1d151 examples/php/laravel | tar -xf - -C "$php_audit"
+root="$php_audit/examples/php/laravel"
+mct() { "$MCT_CLI" --root "$root" "$@"; }
+call() { mct call --tool "$1" --args "$2"; }
+mct init --no-obsidian --force
+mct status
+call list_symbols '{"path":"database/seeders/DatabaseSeeder.php"}'
+call list_symbols '{"path":"app/Http/Controllers/CartController.php"}'
+call find_symbol '{"name":"placeOrder"}'
+call find_symbol '{"name":"adjust"}'
+call find_calls '{"function":"placeOrder"}'
+call find_callers '{"function":"adjust"}'
+call find_references '{"symbol":"EnsureRole"}'
+call find_references '{"symbol":"OrderController"}'
+call get_dependency_graph '{"module":"app/Services/CheckoutService.php"}'
+call get_dependency_graph '{"module":"resources/views/orders/show.blade.php"}'
+call list_symbols '{"path":"routes/web.php"}'
+call find_references '{"symbol":"orders.show"}'
+call find_references '{"symbol":"x-field"}'
+call find_references '{"symbol":"hasMany"}'
+call type_hierarchy '{"symbol":"Order"}'
+call find_path '{"from":"placeOrder","to":"adjust"}'
+call find_tests '{"path":"tests"}'
+call find_tests '{"path":"app/Services/CheckoutService.php"}'
+call find_dead_code '{"path":"app"}'
+call impact_analysis '{"symbol":"InventoryService"}'
+call get_file_tree '{"path":"resources/views"}'
+call get_indexing_status '{}'
+```
 
 ### MCT tool replay
 

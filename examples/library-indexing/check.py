@@ -31,6 +31,7 @@ CASES = {
     "charset_normalizer": ("find_calls", {"function": "detect"}, ",calls,from_bytes,"),
     "requests": ("find_calls", {"function": "create_session"}, ",calls,Session,"),
     "cryptography": ("find_calls", {"function": "cipher"}, ",calls,Fernet,"),
+    "laravel": ("find_references", {"symbol": "orders.show"}, ",references,orders.show,1,resolved,declared,"),
     "pyside6": ("find_calls", {"function": "create_app"}, ",calls,QApplication,"),
     "customtkinter": ("find_calls", {"function": "create_window"}, ",calls,CTk,"),
     "kivy": ("find_calls", {"function": "create_button"}, ",calls,Button,"),
@@ -92,6 +93,7 @@ HIERARCHIES = {
     **{name: ("src/main.js", "src/app.js") for name in ("jquery", "lodash", "underscore", "gsap", "modernizr")},
     "django": ("products/views.py", "products/services.py"),
     "flask": ("wsgi.py", "app.py"),
+    "laravel": ("routes/web.php", "app/Http/Controllers/OrderController.php"),
     **{name: ("main.py", f"{package}/service.py") for name, package in {
         "boto3": "storage", "packaging": "versions", "typing_extensions": "catalog",
         "certifi": "certificates", "idna": "domains", "urllib3": "transport",
@@ -151,7 +153,7 @@ def main():
     cli = args.cli.resolve()
     failures = []
     for name, (tool, arguments, expected) in CASES.items():
-        command = [str(cli), "--root", str(ROOT / name)]
+        command = [str(cli), "--root", str(ROOT.parent / "php" / name if name == "laravel" else ROOT / name)]
         try:
             subprocess.run(command + ["init"], check=True, capture_output=True, text=True)
             result = subprocess.run(
