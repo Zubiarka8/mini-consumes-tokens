@@ -18,9 +18,11 @@ impl Drop for Copy {
 }
 
 fn cli() -> PathBuf {
-    let path = std::env::var_os("MCT_CLI").map(PathBuf::from).unwrap_or_else(|| {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/mct-cli")
-    });
+    let path = std::env::var_os("MCT_CLI")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/mct-cli")
+        });
     assert!(
         path.is_file(),
         "mct-cli not found at {}: set MCT_CLI to a compatible binary",
@@ -88,17 +90,23 @@ fn the_isolated_index_returns_the_expected_rows() {
     expect(
         "function definitions",
         &call("find_symbol", r#"{"name":"find_by_id"}"#),
-        &["src/accounts.rs,29,1,rust,function,find_by_id,,,\"pub fn find_by_id(conn: &Connection, id: i64) -> Result<Option<User>, StoreError>\""],
+        &[
+            "src/accounts.rs,29,1,rust,function,find_by_id,,,\"pub fn find_by_id(conn: &Connection, id: i64) -> Result<Option<User>, StoreError>\"",
+        ],
     );
     expect(
         "long signature is cut by the tool",
         &call("find_symbol", r#"{"name":"adjust"}"#),
-        &["src/inventory.rs,5,1,rust,function,adjust,,,\"pub fn adjust( conn: &Connection, product_id: i64, delta: i64, reason: &str, reference: &str, ) -> Result<(), StoreError…\""],
+        &[
+            "src/inventory.rs,5,1,rust,function,adjust,,,\"pub fn adjust( conn: &Connection, product_id: i64, delta: i64, reason: &str, reference: &str, ) -> Result<(), StoreError…\"",
+        ],
     );
     expect(
         "method with its owner type",
         &call("find_symbol", r#"{"name":"tx"}"#),
-        &["src/db.rs,98,5,rust,method,tx,Db,,\"pub fn tx<T>( &self, f: impl FnOnce(&Connection) -> Result<T, StoreError>, ) -> Result<T, StoreError>\""],
+        &[
+            "src/db.rs,98,5,rust,method,tx,Db,,\"pub fn tx<T>( &self, f: impl FnOnce(&Connection) -> Result<T, StoreError>, ) -> Result<T, StoreError>\"",
+        ],
     );
 
     // The same name in different scopes: a parameter is a variable owned by its function, and a
@@ -193,7 +201,10 @@ fn the_isolated_index_returns_the_expected_rows() {
     // attribute positions fail the HTML parser and are not indexed.
     expect(
         "layout template has no template edges, only assets",
-        &call("get_dependency_graph", r#"{"module":"templates/layout.html"}"#),
+        &call(
+            "get_dependency_graph",
+            r#"{"module":"templates/layout.html"}"#,
+        ),
         &["edges[0]{from,to,depth}:", "/css/store.css", "/js/store.js"],
     );
     for template in [
@@ -212,7 +223,9 @@ fn the_isolated_index_returns_the_expected_rows() {
     }
     let failures = init.matches("syntax error").count();
     if failures != 6 {
-        missing.push(format!("expected 6 template syntax errors, got {failures}\n{init}"));
+        missing.push(format!(
+            "expected 6 template syntax errors, got {failures}\n{init}"
+        ));
     }
 
     drop(guard);
