@@ -112,7 +112,7 @@ test("class members, services and the error class are indexed", () => {
     "1,src/app/core/api.service.ts,5,javascript_typescript,ApiError,extends,Error,unresolved,",
   ]);
   rows(call("find_references", { symbol: "rejectIfInvalid" }), [
-    "src/app/pages/cart.component.ts,32,5,javascript_typescript,change,calls,rejectIfInvalid,1,resolved,declared,1,src/app/core/api.service.ts:16",
+    "src/app/pages/cart.component.ts,42,5,javascript_typescript,change,calls,rejectIfInvalid,1,resolved,declared,1,src/app/core/api.service.ts:16",
   ]);
   rows(call("find_references", { symbol: "authGuard" }), [
     "src/app/app.routes.ts,2,10,javascript_typescript,app.routes,imports,authGuard,1,resolved,declared,1,src/app/core/guards.ts:6",

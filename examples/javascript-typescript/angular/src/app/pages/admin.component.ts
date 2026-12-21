@@ -78,7 +78,7 @@ export class AdminComponent {
       )
       .catch(onField("slug", 404));
     return `${result.slug} now has ${result.stock} in stock.`;
-  });
+  }, true);
 
   protected readonly decide = new Action(
     async (id: number, decision: string) => {

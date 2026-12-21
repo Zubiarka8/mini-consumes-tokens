@@ -26,8 +26,18 @@ export class CartComponent {
 
   protected readonly loading = new Action(() => this.cart.load());
 
+  // Remove and empty failures are shown instead of leaving the cart unchanged without a reason.
+  protected readonly removal = new Action<["remove" | "empty", string?]>(
+    (kind, slug = "") =>
+      kind === "empty" ? this.cart.empty() : this.cart.remove(slug),
+  );
+
+  // Any later cart action replaces an earlier removal error.
+  private readonly clearRemoval = () => this.removal.error.set("");
+
   // Line errors are keyed by product slug, so each quantity input carries its own message.
   protected readonly change = new Action(async (slug: string, raw: string) => {
+    this.clearRemoval();
     const invalid = quantityError(raw, { min: 0 });
     rejectIfInvalid(invalid ? { [slug]: invalid } : {});
     await this.cart
@@ -40,6 +50,7 @@ export class CartComponent {
   });
 
   protected readonly coupon = new Action(async () => {
+    this.clearRemoval();
     const invalid = couponError(this.code);
     rejectIfInvalid(invalid ? { coupon: invalid } : {});
     await this.cart.applyCoupon(this.code);

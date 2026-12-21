@@ -1,4 +1,4 @@
-import { effect, inject, signal } from "@angular/core";
+import { effect, inject, signal, type WritableSignal } from "@angular/core";
 import { Router } from "@angular/router";
 import type { ApiError, FieldErrors } from "./api.service";
 
@@ -9,9 +9,20 @@ export class Action<A extends unknown[] = []> {
   readonly fieldErrors = signal<FieldErrors>({});
   readonly message = signal("");
 
-  constructor(private readonly action: (...args: A) => Promise<unknown>) {}
+  private readonly action: (...args: A) => Promise<unknown>;
+
+  private pending = 0;
+  private readonly singleFlight: boolean;
+
+  constructor(action: (...args: A) => Promise<unknown>, singleFlight = false) {
+    this.action = action;
+    this.singleFlight = singleFlight;
+  }
 
   async run(...args: A): Promise<void> {
+    // Some actions, such as restocking, must not repeat while pending.
+    if (this.singleFlight && this.busy()) return;
+    this.pending += 1;
     this.busy.set(true);
     this.error.set("");
     this.fieldErrors.set({});
@@ -30,7 +41,8 @@ export class Action<A extends unknown[] = []> {
         );
       }
     } finally {
-      this.busy.set(false);
+      this.pending -= 1;
+      this.busy.set(this.pending > 0);
     }
   }
 
@@ -46,32 +58,54 @@ export class Action<A extends unknown[] = []> {
   }
 }
 
+export interface Loader<T> {
+  data: WritableSignal<T | null>;
+  error: WritableSignal<ApiError | null>;
+  loading: WritableSignal<boolean>;
+  reload: () => Promise<void>;
+}
+
 /**
- * Loads data for a page and tracks loading/error state. Re-runs when a signal read by `loader`
- * changes. A 401 mid-session sends the visitor to the login page.
+ * Tracks loading/error state for `loader`. Only the latest reload may commit: a slower, older
+ * response must not replace newer results. `onUnauthorized` handles a 401 mid-session.
  */
-export function loadResource<T>(loader: () => Promise<T>) {
-  const router = inject(Router);
+export function createLoader<T>(
+  loader: () => Promise<T>,
+  onUnauthorized: () => void,
+): Loader<T> {
   const data = signal<T | null>(null);
   const error = signal<ApiError | null>(null);
   const loading = signal(false);
+  let latest = 0;
 
   async function reload(): Promise<void> {
+    const mine = ++latest;
     loading.set(true);
     error.set(null);
     try {
-      data.set(await loader());
+      const result = await loader();
+      if (mine === latest) data.set(result);
     } catch (failure) {
-      if ((failure as ApiError).status === 401) {
-        void router.navigate(["/login"], { queryParams: { next: router.url } });
-      } else {
-        error.set(failure as ApiError);
-      }
+      if (mine !== latest) return;
+      if ((failure as ApiError).status === 401) onUnauthorized();
+      else error.set(failure as ApiError);
     } finally {
-      loading.set(false);
+      if (mine === latest) loading.set(false);
     }
   }
 
-  effect(() => void reload());
   return { data, error, loading, reload };
+}
+
+/**
+ * Loads data for a page. Re-runs when a signal read by `loader` changes. A 401 mid-session
+ * sends the visitor to the login page.
+ */
+export function loadResource<T>(loader: () => Promise<T>): Loader<T> {
+  const router = inject(Router);
+  const resource = createLoader(loader, () => {
+    void router.navigate(["/login"], { queryParams: { next: router.url } });
+  });
+  effect(() => void resource.reload());
+  return resource;
 }

@@ -110,6 +110,16 @@ const click = (expression) =>
     `(() => { const el = ${expression}; el.focus(); el.click(); return true; })()`,
   );
 
+// Makes matching API calls fail like a dropped connection until `restoreFetch` runs.
+const failFetch = (condition) =>
+  evaluate(
+    `(() => { window.__fetch ??= window.fetch; window.fetch = (url, options = {}) =>
+      (${condition})(String(url), options.method ?? "GET")
+        ? Promise.reject(new TypeError("offline")) : window.__fetch(url, options); return true; })()`,
+  );
+const restoreFetch = () =>
+  evaluate(`(() => { window.fetch = window.__fetch; return true; })()`);
+
 const failures = [];
 const step = (name, ok, detail = "") => {
   console.log(`${name.padEnd(48)} ${ok ? "ok" : "FAIL"} ${detail}`);
@@ -383,6 +393,15 @@ expect(
   ],
   ["", "2"],
 );
+await failFetch(`(url, method) => method === "DELETE"`);
+await click(button("/^Remove$/"));
+await sleep(300);
+expect(
+  "cart: failed remove is announced",
+  await alertText(),
+  "Cannot reach the store. Check your connection and try again.",
+);
+await restoreFetch();
 await fill("#coupon", "bad code!");
 await click(button("/^Apply$/"));
 await invalidField(
@@ -430,11 +449,16 @@ expect(
   ["This card was declined. Use a different card.", "The card was declined."],
 );
 await fill("#checkout-card", "4242 4242 4242 4242");
+// The order is created even when the cart refresh afterwards fails.
+await failFetch(
+  `(url, method) => method === "GET" && url.endsWith("/api/cart")`,
+);
 await click(button("/Place order/"));
 step(
   "checkout: corrected card places the order",
   await until(`/^\\/orders\\/\\d+$/.test(location.pathname)`),
 );
+await restoreFetch();
 
 await open("/membership");
 await fill("#membership-card", "12");

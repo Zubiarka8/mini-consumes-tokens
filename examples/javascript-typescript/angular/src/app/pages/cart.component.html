@@ -3,12 +3,12 @@
   [loading]="loading.busy() && !cart.summary()"
   [error]="loading.error()"
 />
-@if (change.error()) {
+@if (change.error() || removal.error()) {
   <p
     class="alert alert-danger"
     role="alert"
   >
-    {{ change.error() }}
+    {{ change.error() || removal.error() }}
   </p>
 }
 @if (cart.summary(); as summary) {
@@ -71,7 +71,7 @@
                 <button
                   class="btn btn-outline-danger"
                   type="button"
-                  (click)="cart.remove(line.slug)"
+                  (click)="removal.run('remove', line.slug)"
                 >
                   Remove
                 </button>
@@ -143,7 +143,7 @@
       <button
         class="btn btn-outline-secondary"
         type="button"
-        (click)="cart.empty()"
+        (click)="removal.run('empty')"
       >
         Empty cart
       </button>

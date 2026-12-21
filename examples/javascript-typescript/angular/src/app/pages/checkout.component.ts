@@ -132,7 +132,8 @@ export class CheckoutComponent {
       },
     });
     this.cart.coupon.set("");
-    await this.cart.load();
+    // The order exists now: a failed cart refresh must not turn it into a checkout error.
+    await this.cart.load().catch(() => this.cart.summary.set(null));
     await this.router.navigate(["/orders", order.id]);
   });
 
