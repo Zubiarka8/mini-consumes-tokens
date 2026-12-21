@@ -617,6 +617,88 @@ Cells show the ordinary result first and the framework result second where two s
 
 `build_context_pack placeOrder` returned the definition with source, 33 related symbols, 6 uncertain, 3 external and 44 unresolved names. `impact_analysis InventoryService` reports 0 direct callers, 8 references and one likely affected test: the method calls are reported by `find_callers`, not by the class-level summary. `find_tests` with the production path found no test (the second cell), while `src/test` found 38.
 
+## C#
+
+ASP.NET Core 9 MVC on SDK 9.0.308 with EF Core SQLite 9.0.23, indexed from commit `cde667a2` (tree of `examples/csharp/aspnet-core`) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory. `init` reported 48 files and 969 symbols (23 C# files and 889 C# symbols; the rest are CSS, one JS file, Markdown and 21 images). The `.cshtml` views, `.csproj` and the SQL migration are catalogued as files but give no symbols. The audit used the indexer and its query API only; the 35 functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
+
+| Feature | [ASP.NET Core](#aspnet-core) |
+| --- | --- |
+| Module globals and constants | ⚪ |
+| Function locals | 🟡 |
+| Named user functions (methods) | ✅ |
+| Classes, records and primary constructors | ✅ |
+| Methods | ✅ |
+| Class and entity properties | ⚪ |
+| Lambda and arrow symbols | ⚪ |
+| Parameter names in signatures | ✅ |
+| Parameter types in signatures | ✅ |
+| Parameter defaults | ⚪ |
+| Annotated returns in signatures | ✅ |
+| Inferred return types | ⚪ |
+| User calls resolved to definitions | 🟡 |
+| Library calls resolved to definitions | ❌ |
+| Internal imports (`using`) | 🟡 |
+| External import references | ✅ |
+| Framework attributes on declarations | 🟡 |
+| Route declarations and handlers | ✅ |
+| Literal URL or endpoint resolution | ❌ |
+| Dependency injection through constructor parameters | 🟡 |
+| Controller and entity hierarchy | ✅ |
+| Razor view discovery | ✅ |
+| Razor view symbols | ❌ |
+| Controller render to view file | ❌ |
+| Partial and layout links | ❌ |
+| Convention-based entry-point hints | 🟡 |
+| Test discovery | 🟡 |
+
+### ASP.NET Core
+
+Source: [`csharp/aspnet-core`](csharp/aspnet-core/). Paths are relative to that root; every query ran against the archive copy.
+
+| Feature | Expected from source | Actual MCT result | Status |
+| --- | --- | --- | --- |
+| Constants | `Money.CurrencySymbol`, `Seed.Epoch` | Not queried | ⚪ |
+| Locals | `placed`, `order` in `Checkout.PlaceOrder` | `list_symbols` gives `variable` rows at their lines (`placed` 16) and the parameters (`userId`, `card`) as `variable` too, so a local and a parameter are not told apart by kind | 🟡 |
+| Classes, methods | `Checkout` and `PlaceOrder` | `class Checkout` 7 to 54 and `method PlaceOrder` 13 to 53 plus a `module` row for the file and one for the namespace | ✅ |
+| Signatures | `public Order PlaceOrder(int userId, int addressId, string card, string idempotencyKey, string? couponCode)` | `find_symbol` prints that signature exactly, including `string?`. The primary-constructor parameters appear in the `get_file_skeleton` class header. | ✅ |
+| Properties | `Order.TotalCents`, `Product.Stock` | Not queried | ⚪ |
+| Calls | `PlaceOrder` calls `Adjust`, `Lines`, `Quote`, `Charge` | 29 calls. `Lines`, `Quote` and `Adjust` resolve with `declared` evidence to the injected types; `StoreException` resolves by name; `Run` is `ambiguous` between the two `WriteGate.Run` overloads; LINQ and EF calls (`Include`, `First`, `FirstOrDefault`) are `unresolved` | 🟡 |
+| Callers | `Adjust` is called from `Restock`, `PlaceOrder`, `Cancel`, `Approve` and the seed | `find_callers` lists exactly those five, all `resolved` with `declared` evidence | ✅ |
+| Call path | `OrdersController`-side `Place` to `Adjust` | `find_path` returns two resolved hops, `Place` to `PlaceOrder` to `Adjust`, because the controller action is an ordinary method | ✅ |
+| Imports | `using Storefront.Services;` in controllers | `get_dependency_graph` on `CartController.cs` returns one node, no edges, and two external names (`Microsoft.AspNetCore.Mvc`, `Mvc`); namespace `using` lines do not resolve to files | 🟡 |
+| Attributes | `[Authorize(Roles = "Manager")]`, `[HttpPost("/cart/add")]` | Not symbols; `find_references Authorize` returns nothing | 🟡 |
+| Routes | `[HttpGet("/admin/orders")]` on `ListOrders` | `find_dead_code` prints `possible entry point: http GET /admin/orders` and the same for each literal route with its line, for example `http POST /profile/addresses/{}/default` | ✅ |
+| Endpoint literal | `/cart/add` in the `_AddToCart` partial | `find_references /cart/add` returns nothing, and Razor forms are not parsed | ❌ |
+| Dependency injection | `AddScoped<Cart>()` in `Program.cs`; `Cart` as constructor parameter | `find_references Cart` returns six rows, all from primary-constructor parameter lists, each `ambiguous` between the class (line 9) and its module row (line 1). The `AddScoped<Cart>` registration is not a reference. | 🟡 |
+| Hierarchy | `AccountController : StoreController : Controller` | `type_hierarchy StoreController` returns eight resolved children and one parent, `Controller`, `unresolved` | ✅ |
+| Razor views | 28 `.cshtml` files under `Views/` | `find_files` lists them as files (the catalogue shows 80 files in total). | ✅ |
+| View symbols | `@model`, `@await Html.PartialAsync(...)` | `list_symbols Views/Cart/Index.cshtml` returns no symbols | ❌ |
+| Controller to view | `return View("Orders", ...)` | No edge to `Views/Admin/Orders.cshtml`; Razor is not a known language | ❌ |
+| Convention entry points | Controllers, filters and `Program` are used by the host | `find_dead_code` reports 13 candidates, the eight controllers, `Program`, `Seed`, `FieldModel`, `LayoutDataFilter` and `PrincipalExtensions`, although the route-level entry points are listed. `Seed` is run from `Program` by a configuration flag. | 🟡 |
+| Tests | 35 xunit facts in `StorefrontTests` | `find_tests tests` returns 51 entries (50 shown), including the fixture helpers `With`, `Customer`, `Buy`. `find_references ListOrders` also returns two test methods that never call it by name, so test-to-action references are unreliable. | 🟡 |
+
+Gaps for the maintainers: Razor (`.cshtml`) symbols, `@model` and partial links, controller `View()` calls to view files, `using` namespace resolution to files, `AddScoped<T>` registrations as references, attribute targets, and the `Include` and LINQ extension calls. Not probed: constants, properties, lambdas, `var` inference, nullable annotations, and minimal-API `MapGet` (the example uses controllers). The `[controller]` token is avoided on purpose: the parser gives no link for it.
+
+### C# tool coverage
+
+| Native tool and scope | ASP.NET Core |
+| --- | --- |
+| `get_file_skeleton` · C# class / Razor view | ✅ / ❌ |
+| `find_files` · source and view catalogue rows | ✅ |
+| `find_symbol` · named declaration | ✅ |
+| `list_symbols` · C# file / Razor view | ✅ / ❌ |
+| `find_calls` · ordinary outgoing call | 🟡 |
+| `find_callers` · ordinary incoming call | ✅ |
+| `find_references` · injected class / endpoint literal | 🟡 / ❌ |
+| `get_dependency_graph` · C# controller | 🟡 |
+| `find_path` · controller action to service | ✅ |
+| `type_hierarchy` · controller base class | ✅ |
+| `find_tests` · test discovery by path | 🟡 |
+| `find_dead_code` · route entry-point hints | ✅ |
+| `get_indexing_status` · totals | ✅ |
+
+Not run for this framework: `build_context_pack`, `impact_analysis`, `get_project_overview`, `search_symbols_like` and `batch` (⚪).
+
 ## MCT tool coverage
 
 Each matrix row names one native tool. In rows with two scopes, cells show the ordinary result first and the framework result second. A check in an ordinary call row establishes that the tool found that particular call. Framework rows test different relationships. Every column uses the storefront linked in its language section. Angular uses the final integration snapshot and all other columns use the frozen storefront snapshot.
@@ -1596,6 +1678,34 @@ call find_files '{"query":"Controller"}'
 call get_project_overview '{"path":"'$svc'/service"}'
 call build_context_pack '{"symbol":"placeOrder"}'
 call get_indexing_status '{}'
+```
+
+### C# replay
+
+Same setup as the Java replay. It uses commit `cde667a2` (`git -C "$REPO" rev-parse cde667a2` must succeed) and its own temporary archive; never point it at a live checkout.
+
+```sh
+set -eu
+cs_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-aspnet.XXXXXX")
+git -C "$REPO" archive cde667a2 examples/csharp/aspnet-core | tar -xf - -C "$cs_audit"
+root="$cs_audit/examples/csharp/aspnet-core"
+mct() { "$MCT_CLI" --root "$root" "$@"; }
+call() { mct call --tool "$1" --args "$2"; }
+mct init --no-obsidian --force
+mct status
+call list_symbols '{"path":"src/Storefront/Services/Checkout.cs"}'
+call find_symbol '{"name":"PlaceOrder"}'
+call find_calls '{"function":"PlaceOrder"}'
+call find_callers '{"function":"Adjust"}'
+call find_references '{"symbol":"Cart"}'
+call find_references '{"symbol":"/cart/add"}'
+call find_references '{"symbol":"Authorize"}'
+call get_dependency_graph '{"module":"src/Storefront/Controllers/CartController.cs"}'
+call type_hierarchy '{"symbol":"StoreController"}'
+call list_symbols '{"path":"src/Storefront/Views/Cart/Index.cshtml"}'
+call find_tests '{"path":"tests"}'
+call find_dead_code '{}'
+call find_path '{"from":"Place","to":"Adjust"}'
 ```
 
 ### MCT tool replay

@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 # Storefront examples that live outside this directory.
-STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot"}
+STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core"}
 
 # Expected snippets are from the compact TOON output. They assert a target and,
 # where relevant, its resolution; the accompanying progress record states scope.
@@ -35,6 +35,7 @@ CASES = {
     "cryptography": ("find_calls", {"function": "cipher"}, ",calls,Fernet,"),
     "laravel": ("find_references", {"symbol": "orders.show"}, ",references,orders.show,1,resolved,declared,"),
     "spring-boot": ("find_callers", {"function": "adjust"}, ",calls,adjust,1,resolved,declared,"),
+    "aspnet-core": ("find_callers", {"function": "Adjust"}, ",calls,Adjust,1,resolved,declared,"),
     "pyside6": ("find_calls", {"function": "create_app"}, ",calls,QApplication,"),
     "customtkinter": ("find_calls", {"function": "create_window"}, ",calls,CTk,"),
     "kivy": ("find_calls", {"function": "create_button"}, ",calls,Button,"),
@@ -98,6 +99,7 @@ HIERARCHIES = {
     "flask": ("wsgi.py", "app.py"),
     "laravel": ("routes/web.php", "app/Http/Controllers/OrderController.php"),
     "spring-boot": ("src/main/java/example/storefront/web/CartController.java", "src/main/java/example/storefront/service/CartService.java"),
+    "aspnet-core": ("src/Storefront/Controllers/CartController.cs", "src/Storefront/Services/Cart.cs"),
     **{name: ("main.py", f"{package}/service.py") for name, package in {
         "boto3": "storage", "packaging": "versions", "typing_extensions": "catalog",
         "certifi": "certificates", "idna": "domains", "urllib3": "transport",
