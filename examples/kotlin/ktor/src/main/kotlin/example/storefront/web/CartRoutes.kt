@@ -15,18 +15,39 @@ fun Route.cartRoutes() {
 
     post("/cart/add") {
         val form = call.form()
-        val next = safePath(form["next"], "/cart")
-        changeCart(call, next, form["productId"], form["quantity"], allowZero = false, flashOk = "Added to your cart.") { user, productId, quantity ->
-            if (user != null) call.services.cart.add(user, productId, quantity)
-            else call.updateSession { it.copy(cart = GuestCart.format(call.services.cart.addGuest(GuestCart.parse(it.cart), productId, quantity))) }
+        val id = form["productId"]?.toIntOrNull() ?: throw HttpError(HttpStatusCode.NotFound)
+        val raw = form["quantity"].orEmpty()
+        try {
+            val quantity = Rules.quantity(raw) ?: throw StoreException(Rules.QUANTITY_MESSAGE, "quantity")
+            val user = call.currentUser()
+            if (user != null) call.services.cart.add(user, id, quantity)
+            else call.updateSession { it.copy(cart = GuestCart.format(call.services.cart.addGuest(GuestCart.parse(it.cart), id, quantity))) }
+            call.flash(status = "Added to your cart.")
+            call.redirectTo(safePath(form["next"], "/cart"))
+        } catch (e: StoreException) {
+            // A rejection re-renders the product's own page with the field message and the submitted quantity, and writes nothing.
+            val product = call.services.catalog.byId(id) ?: throw HttpError(HttpStatusCode.NotFound)
+            val favorites = call.currentUser()?.let { call.services.catalog.favoriteIds(it.id).toList() } ?: emptyList()
+            call.reject(
+                "product.ftl", e.asErrors(mapOf("quantity" to "qty-$id")), mapOf("productId" to "$id", "qty-$id" to raw), HttpStatusCode.UnprocessableEntity,
+                "product" to product, "favorites" to favorites, "uri" to "/products/${product.slug}",
+            )
         }
     }
 
     post("/cart/update") {
         val form = call.form()
-        changeCart(call, "/cart", form["productId"], form["quantity"], allowZero = true, flashOk = "Cart updated.") { user, productId, quantity ->
-            if (user != null) call.services.cart.set(user, productId, quantity)
-            else call.updateSession { it.copy(cart = GuestCart.format(call.services.cart.setGuest(GuestCart.parse(it.cart), productId, quantity))) }
+        val id = form["productId"]?.toIntOrNull() ?: throw HttpError(HttpStatusCode.NotFound)
+        val raw = form["quantity"].orEmpty()
+        try {
+            val quantity = Rules.quantity(raw, allowZero = true) ?: throw StoreException("Enter a whole number.", "quantity")
+            val user = call.currentUser()
+            if (user != null) call.services.cart.set(user, id, quantity)
+            else call.updateSession { it.copy(cart = GuestCart.format(call.services.cart.setGuest(GuestCart.parse(it.cart), id, quantity))) }
+            call.flash(status = "Cart updated.")
+            call.redirectTo("/cart")
+        } catch (e: StoreException) {
+            cartPage(call, e.asErrors(mapOf("quantity" to "quantity-$id")), mapOf("quantity-$id" to raw))
         }
     }
 
@@ -71,24 +92,13 @@ fun Route.cartRoutes() {
     }
 }
 
-private suspend fun changeCart(
-    call: ApplicationCall, next: String, productId: String?, quantity: String?, allowZero: Boolean, flashOk: String, apply: (example.storefront.data.User?, Int, Int) -> Unit,
-) {
-    val id = productId?.toIntOrNull() ?: throw HttpError(HttpStatusCode.NotFound)
-    try {
-        val qty = Rules.quantity(quantity.orEmpty(), allowZero) ?: throw StoreException(if (allowZero) "Enter a whole number." else Rules.QUANTITY_MESSAGE, "quantity")
-        apply(call.currentUser(), id, qty)
-        call.flash(status = flashOk)
-    } catch (e: StoreException) {
-        call.flash(error = e.message.orEmpty())
-    }
-    call.redirectTo(next)
-}
-
-private suspend fun cartPage(call: ApplicationCall) {
+private suspend fun cartPage(call: ApplicationCall, errors: Map<String, String> = emptyMap(), values: Map<String, String> = emptyMap()) {
     val user = call.currentUser()
     val lines = if (user != null) call.services.cart.lines(user.id) else call.services.cart.guestLines(GuestCart.parse(call.session().cart))
-    call.render("cart.ftl", HttpStatusCode.OK, "lines" to lines, "quote" to call.services.pricing.quote(user, lines, null))
+    call.reject(
+        "cart.ftl", errors, values, if (errors.isEmpty()) HttpStatusCode.OK else HttpStatusCode.UnprocessableEntity,
+        "lines" to lines, "quote" to call.services.pricing.quote(user, lines, null), "uri" to "/cart",
+    )
 }
 
 private suspend fun checkoutPage(

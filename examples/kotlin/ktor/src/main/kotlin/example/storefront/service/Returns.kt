@@ -31,12 +31,13 @@ class Returns(private val db: Db, private val orders: Orders, private val invent
         val chosen = mutableListOf<Pair<Int, Int>>()
         for (line in order.lines) {
             val quantity = quantities[line.id] ?: 0
-            if (quantity < 0 || quantity > line.returnable) throw StoreException("You can return at most ${line.returnable} of ${line.productName}.", "quantities")
+            if (quantity < 0) throw StoreException("Enter a whole number.", "qty-${line.id}")
+            if (quantity > line.returnable) throw StoreException("You can return at most ${line.returnable} of ${line.productName}.", "qty-${line.id}")
             if (quantity == 0) continue
             chosen += line.id to quantity
             goods += line.unitPriceCents * quantity
         }
-        if (chosen.isEmpty()) throw StoreException("Choose at least one item to return.", "quantities")
+        if (chosen.isEmpty()) throw StoreException("Choose at least one item to return.", order.lines.firstOrNull { it.returnable > 0 }?.let { "qty-${it.id}" })
         // Pro rata to discounts: the share of what was actually paid for those goods, minus the restocking fee.
         val paidShare = goods * (order.subtotalCents - order.discountCents) / order.subtotalCents
         val refund = paidShare - paidShare * policy.second / 100

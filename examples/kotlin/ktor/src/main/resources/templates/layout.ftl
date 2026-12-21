@@ -72,11 +72,19 @@
 <#macro photo p><img class="product-img" src="${p.primary.path}" alt="${p.primary.altText}" data-fallback="/img/placeholder.svg" loading="lazy"></#macro>
 
 <#macro addToCart p>
-<form method="post" action="/cart/add" class="d-flex gap-2 align-items-center">
+<#local key = "qty-${p.id?c}">
+<#local message = (errors[key])!"">
+<#local kept = "1">
+<#if ((values.productId)!"") == p.id?c><#local kept = (values[key])!"1"></#if>
+<form method="post" action="/cart/add" novalidate data-validate>
   <@csrf/><input type="hidden" name="productId" value="${p.id}"><input type="hidden" name="next" value="${uri}">
-  <label class="visually-hidden" for="qty-${p.id}">Quantity</label>
-  <input type="number" min="1" max="99" value="1" name="quantity" id="qty-${p.id}" class="form-control quantity-input"<#if p.stock == 0> disabled</#if>>
-  <button class="btn btn-primary"<#if p.stock == 0> disabled</#if>><#if p.stock == 0>Out of stock<#else>Add to cart</#if></button>
+  <div class="d-flex gap-2 align-items-center">
+    <label class="visually-hidden" for="${key}">Quantity</label>
+    <input type="text" inputmode="numeric" value="${kept}" name="quantity" id="${key}" class="form-control quantity-input<#if message?has_content> is-invalid</#if>" data-rule="quantity"
+           aria-describedby="${key}-error"<#if message?has_content> aria-invalid="true"</#if><#if p.stock == 0> disabled</#if>>
+    <button class="btn btn-primary"<#if p.stock == 0> disabled</#if>><#if p.stock == 0>Out of stock<#else>Add to cart</#if></button>
+  </div>
+  <div id="${key}-error" class="field-error invalid-feedback<#if message?has_content> d-block</#if>"<#if !message?has_content> hidden</#if>>${message}</div>
 </form>
 </#macro>
 
@@ -109,6 +117,7 @@
 </#macro>
 
 <#macro cards products>
+<@summary/>
 <#if products?has_content>
 <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3"><#list products as p><div class="col"><@card p/></div></#list></div>
 <#else>

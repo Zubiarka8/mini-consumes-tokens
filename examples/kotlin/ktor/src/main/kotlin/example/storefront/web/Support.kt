@@ -140,6 +140,7 @@ fun safePath(candidate: String?, fallback: String): String =
     candidate?.takeIf { it.startsWith("/") && !it.startsWith("//") && !it.contains("\\") } ?: fallback
 
 /** A rejection with a field maps to that field; one without maps to the form summary. */
-fun StoreException.asErrors(): Map<String, String> = mapOf((field ?: "form") to (message ?: "That request could not be completed."))
+fun StoreException.asErrors(renames: Map<String, String> = emptyMap()): Map<String, String> =
+    mapOf((field?.let { renames[it] ?: it } ?: "form") to (message ?: "That request could not be completed."))
 
 suspend fun ApplicationCall.redirectTo(path: String) = respondRedirect(path)

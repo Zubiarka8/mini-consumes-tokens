@@ -10,17 +10,11 @@ import io.ktor.server.routing.post
 
 private fun ApplicationCall.id(): Int = parameters["id"]?.toIntOrNull() ?: throw HttpError(HttpStatusCode.NotFound)
 
-/** Support sees and advances orders; everything else here is for managers. */
+/** Support sees and advances orders; everything else here is for managers. A rejected action re-renders its list with the message and status 422. */
 fun Route.adminRoutes() {
     get("/admin/orders") {
         call.requireStaff()
-        val q = call.request.queryParameters["q"].orEmpty()
-        val status = call.request.queryParameters["status"].orEmpty()
-        call.render(
-            "admin-orders.ftl", HttpStatusCode.OK,
-            "orders" to call.services.orders.search(q, status), "q" to q, "status" to status,
-            "statuses" to listOf(OrderStatus.PENDING, OrderStatus.PACKED, OrderStatus.IN_TRANSIT, OrderStatus.DELIVERED, OrderStatus.CANCELLED),
-        )
+        ordersPage(call)
     }
 
     post("/admin/orders/{id}/advance") {
@@ -30,32 +24,33 @@ fun Route.adminRoutes() {
             call.services.orders.advance(call.id())
             call.flash(status = "Shipment moved on.")
         } catch (e: StoreException) {
-            call.flash(error = e.message.orEmpty())
+            return@post ordersPage(call, e.asErrors())
         }
         call.redirectTo("/admin/orders")
     }
 
     get("/admin/products") {
         call.requireManager()
-        val q = call.request.queryParameters["q"].orEmpty()
-        call.render("admin-products.ftl", HttpStatusCode.OK, "products" to call.services.catalog.all(q), "q" to q)
+        productsPage(call)
     }
 
     post("/admin/products/{id}/restock") {
         call.requireManager()
         val form = call.form()
+        val id = call.id()
+        val raw = form["quantity"].orEmpty()
         try {
-            call.services.inventory.restock(call.id(), form["quantity"]?.trim()?.toIntOrNull() ?: 0)
+            call.services.inventory.restock(id, raw.trim().toIntOrNull() ?: 0)
             call.flash(status = "Stock added.")
         } catch (e: StoreException) {
-            call.flash(error = e.message.orEmpty())
+            return@post productsPage(call, e.asErrors(mapOf("quantity" to "restock-$id")), mapOf("restock-$id" to raw))
         }
         call.redirectTo("/admin/products")
     }
 
     get("/admin/returns") {
         call.requireManager()
-        call.render("admin-returns.ftl", HttpStatusCode.OK, "returns" to call.services.returns.pending())
+        returnsPage(call)
     }
 
     post("/admin/returns/{id}/approve") { decide(call, approve = true) }
@@ -67,6 +62,26 @@ fun Route.adminRoutes() {
     }
 }
 
+private fun statusFor(errors: Map<String, String>) = if (errors.isEmpty()) HttpStatusCode.OK else HttpStatusCode.UnprocessableEntity
+
+private suspend fun ordersPage(call: ApplicationCall, errors: Map<String, String> = emptyMap()) {
+    val q = call.request.queryParameters["q"].orEmpty()
+    val status = call.request.queryParameters["status"].orEmpty()
+    call.reject(
+        "admin-orders.ftl", errors, emptyMap(), statusFor(errors),
+        "orders" to call.services.orders.search(q, status), "q" to q, "status" to status, "uri" to "/admin/orders",
+        "statuses" to listOf(OrderStatus.PENDING, OrderStatus.PACKED, OrderStatus.IN_TRANSIT, OrderStatus.DELIVERED, OrderStatus.CANCELLED),
+    )
+}
+
+private suspend fun productsPage(call: ApplicationCall, errors: Map<String, String> = emptyMap(), values: Map<String, String> = emptyMap()) {
+    val q = call.request.queryParameters["q"].orEmpty()
+    call.reject("admin-products.ftl", errors, values, statusFor(errors), "products" to call.services.catalog.all(q), "q" to q, "uri" to "/admin/products")
+}
+
+private suspend fun returnsPage(call: ApplicationCall, errors: Map<String, String> = emptyMap()) =
+    call.reject("admin-returns.ftl", errors, emptyMap(), statusFor(errors), "returns" to call.services.returns.pending(), "uri" to "/admin/returns")
+
 private suspend fun decide(call: ApplicationCall, approve: Boolean) {
     call.requireManager()
     call.form()
@@ -74,7 +89,7 @@ private suspend fun decide(call: ApplicationCall, approve: Boolean) {
         if (approve) call.services.returns.approve(call.id()) else call.services.returns.reject(call.id())
         call.flash(status = if (approve) "Return approved and restocked." else "Return rejected.")
     } catch (e: StoreException) {
-        call.flash(error = e.message.orEmpty())
+        return returnsPage(call, e.asErrors())
     }
     call.redirectTo("/admin/returns")
 }

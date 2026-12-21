@@ -224,19 +224,100 @@ class StorefrontTest {
     }
 
     @Test
-    fun `cart checks quantity stock and membership with visible feedback`() = withApp { s ->
+    fun `cart rejections are 422 pages with the message on the field and the submitted value kept`() = withApp { s ->
         val c = browser()
         val tent = s.id("compact-tent")
-        suspend fun add(id: Int, qty: String): String {
-            assertEquals(HttpStatusCode.Found, c.send("/cart/add", "productId" to "$id", "quantity" to qty, "next" to "/cart").status)
-            return c.get("/cart").bodyAsText()
-        }
-        assertTrue("Enter a number from 1 to 99." in add(tent, "abc"))
-        assertTrue("Only 2 of Compact Tent in stock." in add(tent, "5"))
-        assertTrue("Brass Pencil Case is out of stock." in add(s.id("brass-pencil-case"), "1"))
-        assertTrue("Archival Ink Set is for members only." in add(s.id("archival-ink-set"), "1"))
-        assertTrue("Added to your cart." in add(tent, "2"))
-        assertTrue("Only 2 of Compact Tent in stock." in add(tent, "1"), "a second add counts what is already in the cart")
+        suspend fun add(id: Int, qty: String) = c.send("/cart/add", "productId" to "$id", "quantity" to qty, "next" to "/")
+        // A malformed quantity is bound to the quantity input, with the accessible markup and the typed text kept.
+        val bad = add(tent, "abc")
+        assertEquals(HttpStatusCode.UnprocessableEntity, bad.status)
+        val html = bad.bodyAsText()
+        assertTrue(Regex("id=\"qty-$tent-error\"[^>]*>Enter a number from 1 to 99\\.<").containsMatchIn(html), "message sits in the field's own slot")
+        val input = Regex("<input[^>]*id=\"qty-$tent\"[^>]*>").find(html)!!.value
+        assertTrue("value=\"abc\"" in input && "aria-describedby=\"qty-$tent-error\"" in input && "aria-invalid=\"true\"" in input, input)
+        assertTrue("id=\"form-summary\" role=\"alert\"" in html && "data-for=\"qty-$tent\"" in html)
+        val tooMany = add(tent, "5")
+        assertEquals(HttpStatusCode.UnprocessableEntity, tooMany.status)
+        assertTrue("Only 2 of Compact Tent in stock." in tooMany.bodyAsText() && "value=\"5\"" in tooMany.bodyAsText())
+        // Rules without a field go to the summary, still as a 422.
+        val soldOut = add(s.id("brass-pencil-case"), "1")
+        assertEquals(HttpStatusCode.UnprocessableEntity, soldOut.status)
+        assertTrue("Brass Pencil Case is out of stock." in soldOut.bodyAsText())
+        val members = add(s.id("archival-ink-set"), "1")
+        assertEquals(HttpStatusCode.UnprocessableEntity, members.status)
+        assertTrue("Archival Ink Set is for members only." in members.bodyAsText())
+        // The rejected page's own form still works: its redirect target is the product, not the POST address.
+        assertTrue("name=\"next\" value=\"/products/compact-tent\"" in html)
+        // Success keeps redirecting, and a second add counts what the cart holds.
+        assertEquals(HttpStatusCode.Found, add(tent, "2").status)
+        val again = add(tent, "1")
+        assertEquals(HttpStatusCode.UnprocessableEntity, again.status)
+        assertTrue("Only 2 of Compact Tent in stock." in again.bodyAsText())
+        assertEquals(0, s.count("CartItems"), "a guest cart never touches the database")
+    }
+
+    @Test
+    fun `a rejected cart update shows the message on that line and keeps the typed value`() = withApp { s ->
+        val c = signedIn(ALICE)
+        val notebook = s.id("dot-grid-notebook")
+        val pen = s.id("fountain-pen")
+        c.send("/cart/add", "productId" to "$notebook", "quantity" to "3", "next" to "/")
+        c.send("/cart/add", "productId" to "$pen", "quantity" to "1", "next" to "/")
+        val r = c.send("/cart/update", "productId" to "$notebook", "quantity" to "500")
+        assertEquals(HttpStatusCode.UnprocessableEntity, r.status)
+        val html = r.bodyAsText()
+        assertTrue(Regex("id=\"quantity-$notebook-error\"[^>]*>Enter a whole number\\.<").containsMatchIn(html))
+        assertTrue(Regex("<input[^>]*id=\"quantity-$notebook\"[^>]*value=\"500\"").containsMatchIn(html) && "aria-invalid=\"true\"" in html)
+        assertTrue(Regex("<input[^>]*id=\"quantity-$pen\"[^>]*aria-invalid").containsMatchIn(html).not(), "the other line stays valid")
+        assertEquals(3, s.cart.lines(s.user(ALICE).id).first { it.product.id == notebook }.quantity)
+        val over = c.send("/cart/update", "productId" to "$pen", "quantity" to "99")
+        assertEquals(HttpStatusCode.UnprocessableEntity, over.status)
+        assertTrue("Only 12 of Fountain Pen in stock." in over.bodyAsText())
+        assertEquals(HttpStatusCode.Found, c.send("/cart/update", "productId" to "$notebook", "quantity" to "4").status)
+    }
+
+    @Test
+    fun `a rejected return binds the message to its own quantity input`() = withApp { s ->
+        val alice = signedIn(ALICE)
+        val order = s.orders.forUser(s.user(ALICE).id).single()
+        val mug = order.lines.first { it.productName == "Enamel Mug" }
+        val notebook = order.lines.first { it.productName == "Dot Grid Notebook" }
+        val r = alice.send("/orders/${order.id}/return", "qty-${mug.id}" to "3", "qty-${notebook.id}" to "1")
+        assertEquals(HttpStatusCode.UnprocessableEntity, r.status)
+        val html = r.bodyAsText()
+        assertTrue(Regex("id=\"qty-${mug.id}-error\"[^>]*>You can return at most 2 of Enamel Mug\\.<").containsMatchIn(html))
+        assertTrue(Regex("<input[^>]*id=\"qty-${mug.id}\"[^>]*value=\"3\"[^>]*aria-describedby=\"qty-${mug.id}-error\"[^>]*aria-invalid=\"true\"").containsMatchIn(html))
+        assertTrue(Regex("<input[^>]*id=\"qty-${notebook.id}\"[^>]*aria-invalid").containsMatchIn(html).not() && "id=\"qty-${notebook.id}\"" in html)
+        assertTrue("data-for=\"qty-${mug.id}\"" in html)
+        assertTrue("value=\"1\"" in html, "the other typed value is kept")
+        val text = alice.send("/orders/${order.id}/return", "qty-${mug.id}" to "x").bodyAsText()
+        assertTrue(Regex("id=\"qty-${mug.id}-error\"[^>]*>Enter a whole number\\.<").containsMatchIn(text))
+        val none = alice.send("/orders/${order.id}/return", "qty-${mug.id}" to "0", "qty-${notebook.id}" to "0").bodyAsText()
+        assertTrue(Regex("id=\"qty-${mug.id}-error\"[^>]*>Choose at least one item to return\\.<").containsMatchIn(none))
+        assertEquals(0, s.count("ReturnRequests"))
+        assertEquals(0, s.orders.find(order.id)!!.lines.sumOf { it.returnedQuantity })
+    }
+
+    @Test
+    fun `rejected cancel restock and shipment actions are 422 pages and write nothing`() = withApp { s ->
+        val order = s.orders.forUser(s.user(ALICE).id).single()
+        val alice = signedIn(ALICE)
+        val cancel = alice.send("/orders/${order.id}/cancel")
+        assertEquals(HttpStatusCode.UnprocessableEntity, cancel.status)
+        assertTrue("This order can no longer be cancelled." in cancel.bodyAsText())
+        assertEquals(OrderStatus.DELIVERED, s.orders.find(order.id)!!.status)
+        val maria = signedIn(MARIA)
+        val pencilCase = s.id("brass-pencil-case")
+        val restock = maria.send("/admin/products/$pencilCase/restock", "quantity" to "-3")
+        assertEquals(HttpStatusCode.UnprocessableEntity, restock.status)
+        val html = restock.bodyAsText()
+        assertTrue(Regex("id=\"restock-$pencilCase-error\"[^>]*>Enter a number from 1 to 10000\\.<").containsMatchIn(html))
+        assertTrue(Regex("<input[^>]*id=\"restock-$pencilCase\"[^>]*value=\"-3\"[^>]*aria-invalid=\"true\"").containsMatchIn(html))
+        assertEquals(0, s.stock("brass-pencil-case"))
+        val advance = signedIn(SAM).send("/admin/orders/${order.id}/advance")
+        assertEquals(HttpStatusCode.UnprocessableEntity, advance.status)
+        assertTrue("cannot move on" in advance.bodyAsText())
+        assertEquals(4, s.orders.find(order.id)!!.events.size)
     }
 
     @Test

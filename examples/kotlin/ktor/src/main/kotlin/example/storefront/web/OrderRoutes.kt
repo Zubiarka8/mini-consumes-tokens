@@ -35,7 +35,7 @@ fun Route.orderRoutes() {
             call.services.orders.cancel(order.id)
             call.flash(status = "Order cancelled and refunded.")
         } catch (e: StoreException) {
-            call.flash(error = e.message.orEmpty())
+            return@post orderPage(call, call.services.orders.find(order.id)!!, e.asErrors(), emptyMap(), HttpStatusCode.UnprocessableEntity)
         }
         call.redirectTo("/orders/${order.id}")
     }

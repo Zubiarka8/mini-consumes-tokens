@@ -1,5 +1,6 @@
 <#import "layout.ftl" as l>
 <@l.page title=product.name>
+<@l.summary/>
 <div class="row g-4">
   <div class="col-12 col-md-6">
     <#if product.images?has_content>

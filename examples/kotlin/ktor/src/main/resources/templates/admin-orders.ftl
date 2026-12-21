@@ -1,6 +1,7 @@
 <#import "layout.ftl" as l>
 <@l.page title="Admin orders">
 <h1 class="h3 mb-3">Orders</h1>
+<@l.summary/>
 <form method="get" action="/admin/orders" class="row g-2 mb-3">
   <div class="col-12 col-md-5"><label class="form-label" for="q">Email or order number</label><input class="form-control" id="q" name="q" value="${q}"></div>
   <div class="col-8 col-md-4"><label class="form-label" for="status">Status</label><select class="form-select" id="status" name="status"><option value="">Any</option><#list statuses as s><option<#if s == status> selected</#if>>${s}</option></#list></select></div>
