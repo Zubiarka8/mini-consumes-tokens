@@ -408,3 +408,60 @@ func (s *site) address(email string) string {
 	_ = s.db.QueryRow("SELECT a.id FROM addresses a JOIN users u ON u.id = a.user_id WHERE u.email = ?", email).Scan(&id)
 	return itoa(id)
 }
+
+func TestMembershipCardRejectionIsBoundToItsInput(t *testing.T) {
+	s := newSite(t)
+	c := s.client()
+	c.login("alice@storefront.example", password)
+	for _, card := range []string{"4000 0000 0000 0002"} {
+		code, body, _ := c.post("/membership", "/membership", url.Values{"plan": {"plus"}, "card": {card}})
+		if code != 422 {
+			t.Fatalf("decline = %d", code)
+		}
+		contains(t, body, `id="card-plus-error"`, `aria-describedby="card-plus-error"`, `aria-invalid="true"`, "Your card was declined.", `role="alert"`, `<li data-for="card">Your card was declined.</li>`)
+		if strings.Contains(body, `id="card-basic" name="card" inputmode="numeric" autocomplete="cc-number" data-rule="card" aria-describedby="card-basic-error" aria-invalid`) || strings.Contains(body, "0002") {
+			t.Fatal("error attached to the wrong plan or card echoed")
+		}
+	}
+	// The browser rule for the same input exists, so editing clears the error.
+	_, body, _ := c.get("/membership")
+	contains(t, body, `data-rule="card"`, `novalidate data-validate`)
+	if code, _, _ := c.post("/membership", "/membership", url.Values{"plan": {"plus"}, "card": {"4242 4242 4242 4242"}}); code != 303 {
+		t.Fatalf("corrected card = %d", code)
+	}
+}
+
+func TestRejectedAddFromFavoritesKeepsTheFavoritesPage(t *testing.T) {
+	s := newSite(t)
+	c := s.client()
+	c.login("alice@storefront.example", password)
+	// Walnut Cutting Board is on the second catalog page: only the original page can show its field error.
+	var board int64
+	_ = s.db.QueryRow("SELECT id FROM products WHERE slug = 'walnut-cutting-board'").Scan(&board)
+	if code, _, _ := c.post("/favorites", "/favorites/"+itoa(board), url.Values{"next": {"/favorites"}}); code != 303 {
+		t.Fatalf("favorite = %d", code)
+	}
+	code, body, _ := c.post("/favorites", "/cart/add", url.Values{"product_id": {itoa(board)}, "quantity": {"9"}, "next": {"/favorites"}})
+	if code != 422 {
+		t.Fatalf("rejected add = %d", code)
+	}
+	key := "qty-" + itoa(board)
+	contains(t, body, "<h1 class=\"h3 mb-3\">Favorites</h1>", "Only 5 in stock.", `id="`+key+`-error"`, `aria-describedby="`+key+`-error"`, `aria-invalid="true"`, `value="9"`, `id="form-summary" role="alert"`, `<li data-for="`+key+`">Only 5 in stock.</li>`)
+	if strings.Contains(body, `<h1 class="h3 mb-3">Catalog</h1>`) {
+		t.Fatal("rendered the catalog instead of favorites")
+	}
+}
+
+func TestEveryAddToCartPageHasAnAlertSummaryAndRuleHooks(t *testing.T) {
+	s := newSite(t)
+	c := s.client()
+	c.login("alice@storefront.example", password)
+	c.post("/", "/favorites/1", url.Values{"next": {"/"}})
+	for _, path := range []string{"/", "/products/enamel-mug", "/favorites"} {
+		_, body, _ := c.get(path)
+		contains(t, body, `id="form-summary" role="alert"`, ` hidden>`, `data-rule="quantity"`, `novalidate data-validate`)
+	}
+	// A rejected add on a product page keeps the product page and the summary.
+	_, body, _ := c.post("/products/enamel-mug", "/cart/add", url.Values{"product_id": {"1"}, "quantity": {"x"}, "next": {"/products/enamel-mug"}})
+	contains(t, body, `<h1 class="h3">Enamel Mug</h1>`, store.QuantityMessage, `<li data-for="qty-1">`+store.QuantityMessage+`</li>`)
+}

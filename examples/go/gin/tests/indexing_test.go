@@ -154,8 +154,47 @@ func TestTheIsolatedIndexReturnsTheExpectedRows(t *testing.T) {
 	// library and external packages are listed. Intended: edges to internal/store and internal/models.
 	graph := call("get_dependency_graph", `{"module":"internal/web/server.go"}`)
 	expect("module imports are external only", graph, "edges[0]{from,to,depth}:", "github.com/gin-gonic/gin", "html/template")
-	// Go templates fail the HTML parser because of the {{ }} actions; they have no template edges.
-	expect("templates are not parsed", init, "internal/web/templates/catalog.html [SyntaxError]", "internal/web/templates/parts.html [SyntaxError]")
-	// Gin routes are plain calls on the engine: a route path is not a symbol.
-	expect("routes are not symbols", call("find_symbol", `{"name":"/cart/add"}`), "No symbol named `/cart/add` found in the index.")
+	// Go templates: 13 of 18 parse as plain HTML with a module row and a few element rows; the five that
+	// fail (init issue lines) have no rows. Template actions and {{template}} links are not edges.
+	expect("five templates fail the HTML parser", init, "5 issue(s):",
+		"internal/web/templates/admin-promotions.html [SyntaxError]: line 12: syntax error",
+		"internal/web/templates/catalog.html [SyntaxError]: line 10: syntax error",
+		"internal/web/templates/parts.html [SyntaxError]: line 11: syntax error",
+		"internal/web/templates/checkout.html [SyntaxError]: line 15: syntax error",
+		"internal/web/templates/cart.html [SyntaxError]: line 13: syntax error")
+	expect("a parsed template has module and element rows", call("list_symbols", `{"path":"internal/web/templates/order.html"}`),
+		"3 symbol(s) under `internal/web/templates/order.html`:", "module,order,1,23,", "element,{{$name}},18,18,", "element,{{$name}}-error,19,19,")
+	expect("the layout is parsed", call("list_symbols", `{"path":"internal/web/templates/layout.html"}`),
+		"module,layout,1,46,", "element,nav,17,37,")
+	expect("a failed template has no rows", call("list_symbols", `{"path":"internal/web/templates/catalog.html"}`), "No symbols found under `internal/web/templates/catalog.html`.")
+	expect("a template name is not a reference target", call("find_references", `{"symbol":"order.html"}`), "No reference(s) found for `order.html`.")
+	expect("a defined template name is not a reference target", call("find_references", `{"symbol":"card"}`), "No reference(s) found for `card`.")
+
+	// Gin routes and middleware: registrations are ordinary calls on the engine or a group, unresolved
+	// because the receiver type comes from another module. Handlers and middleware passed as method
+	// values (a.cartAdd, a.csrf) are not references, so they look unused. Intended: a route entry and
+	// a reference from New to each handler.
+	expect("route registration calls", call("find_calls", `{"function":"New"}`), "57 call(s) made by this function",
+		"internal/web/server.go,54,4,go,New,calls,Use,1,unresolved,,0,",
+		"internal/web/server.go,56,5,go,New,calls,Static,1,unresolved,,0,",
+		"internal/web/server.go,58,4,go,New,calls,NoRoute,1,unresolved,,0,",
+		"internal/web/server.go,58,37,go,New,calls,errorPage,1,resolved,declared,1,L206 in App",
+		"internal/web/server.go,60,4,go,New,calls,GET,1,unresolved,,0,")
+	expect("handler passed as a method value has no references", call("find_references", `{"symbol":"cartAdd"}`), "No reference(s) found for `cartAdd`.")
+	expect("handler has no callers", call("find_callers", `{"function":"cartAdd"}`), "No caller(s) of this function found for `cartAdd`.")
+	expect("middleware passed as a method value has no references", call("find_references", `{"symbol":"csrf"}`), "No reference(s) found for `csrf`.")
+
+	// Type aliases: the re-export module declares them; the struct they point to is a separate row.
+	expect("alias and target", call("find_symbol", `{"name":"User"}`), "2 definition(s) of `User`:",
+		"internal/models/models.go,44,6,go,struct,User,models,,type User struct",
+		"internal/store/exports.go,8,2,go,type_alias,User,store,,type User = models.User")
+	expect("alias skeleton", call("get_file_skeleton", `{"path":"internal/store/exports.go"}`), "(8 top-level symbol(s), bodies collapsed)", "Money         = models.Money", "ReturnRequest = models.ReturnRequest")
+
+	// Test discovery: Go test functions are found by path; helpers in a _test.go file are listed too, and a
+	// symbol reaches its tests through the call graph (two hops here).
+	expect("tests by path include helpers", call("find_tests", `{"path":"internal"}`), "Tests under `internal`:",
+		"internal/store/store_test.go,53,go,TestSeedIsRepeatableAndRefusesWeakPasswords,function,path",
+		"internal/store/store_test.go,14,go,seeded,function,path")
+	expect("tests reaching a symbol", call("find_tests", `{"symbol":"Adjust"}`), "Tests reaching `Adjust` within 2 hop(s): 1",
+		"internal/store/store_test.go,204,50,go,TestReturnsRefundProRataMinusFeeAndRestock,path,likely,2")
 }

@@ -868,37 +868,47 @@ Gaps for the maintainers: Jinja and MiniJinja control tags make some `.html` fil
 
 ### Gin
 
-Source: [`go/gin`](go/gin/). Paths are relative to that root; every query ran against a fresh temporary copy with its own `.mct-index`, never the live worktree. Fixture: Gin 1.12.0, `modernc.org/sqlite` 1.64.0, Go packages `models`, `store` (with `exports.go` as the re-export module) and `web`, plus `internal/store/scope_fixture.go` written only into the copy by `tests/indexing_test.go`. Reproduce: `MCT_CLI=$(command -v mct-cli) go test ./tests/` from `examples/go/gin`; the checker case is `python3 examples/library-indexing/check.py <mct-cli>` (`PASS gin`, run from a temporary copy that held only `check.py` and `go/gin`, so the other cases failed for lack of their directories).
+Source: [`go/gin`](go/gin/). Paths are relative to that root; every query ran against a temporary archive copy with its own `.mct-index`, never a live worktree. Fixture: Gin 1.12.0, `modernc.org/sqlite` 1.64.0, packages `models`, `store` (with `exports.go` as the re-export module) and `web` with 18 `html/template` files, plus `internal/store/scope_fixture.go` written only into the copy by `tests/indexing_test.go`. Snapshot of the corrected candidate on mct-cli 0.4.0: 64 files parsed, 1665 symbols (earlier candidate; the replay below records the final counts), 13 of the 18 templates parsed and 5 failing.
 
-| Feature | Expected from source | Actual MCT result (mct-cli 0.4.0) | Status |
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/go/gin` run `MCT_CLI=<mct-cli> go test ./tests/` (the exact-row assertions below); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (all cases, `PASS gin` among them); for ad hoc queries use `mct-cli --root <copy>/examples/go/gin init` and `call --tool <tool> --args '<json>'`.
+
+| Feature | Expected from source | Actual MCT result | Status |
 | --- | --- | --- | --- |
-| Files | Go files in three packages, 18 templates, assets | `init` indexes the Go files; `.html` templates fail the HTML parser on `{{ }}` (five `SyntaxError` lines were read, for example `internal/web/templates/catalog.html [SyntaxError]: line 9`; the full count was not recorded) | ✅ Go / ❌ templates |
-| Skeleton | `inventory.go` has `Adjust`, `Restock`, `SetPrice` | `get_file_skeleton internal/store/inventory.go` prints "3 top-level symbol(s)" with bodies collapsed | ✅ |
+| Files | Go files in three packages, 18 templates, assets | Go files, CSS, JS, markdown and images are indexed; `init` reports 5 issues, all templates | ✅ |
+| Skeleton | `inventory.go` has `Adjust`, `Restock`, `SetPrice` | `get_file_skeleton` prints "3 top-level symbol(s)" with bodies collapsed | ✅ |
 | Functions and signatures | `Adjust(q Querier, productID, delta int64, reason, reference string) error` | `find_symbol Adjust`: `internal/store/inventory.go,6,1,go,function,Adjust,store,,"func Adjust(...) error"` | ✅ |
-| Methods and receivers | `(d *DB) Tx`, `(a *App) catalog` | `find_symbol Tx`: `internal/store/db.go,99,1,go,method,Tx,DB,,...`; `catalog` is a `method` of `App` at `internal/web/shop.go:50` and a `module` row for `catalog.go` | ✅ |
-| Types, interfaces, aliases | `Querier`, `StoreError`, `type User = models.User` | `find_references StoreError` returns resolved `references` rows from `Reject`, `FieldError`, `internal`, `fieldOf` and `fail`; the `Exec` call on `Querier` resolves to `internal/store/db.go:23 in Querier` | ✅ |
-| Calls and callers | `Adjust` is called by `PlaceOrder`, `Restock`, `CancelOrder`, `DecideReturn` and `seedCatalogRows` | `find_callers Adjust` lists exactly those five, `resolved`, `declared`; `find_calls CancelOrder` returns 8 rows, `Sprintf` is `external` | ✅ |
+| Methods and receivers | `(d *DB) Tx`, `(a *App) catalog` | `Tx` is a `method` of `DB` at `db.go:99`; `catalog` a `method` of `App` at `shop.go:50` | ✅ |
+| Types and interfaces | `Querier`, `StoreError` | `find_references StoreError` returns resolved rows from `Reject`, `FieldError`, `internal`, `fieldOf`, `fail`; the `Exec` call on `Querier` resolves to `internal/store/db.go:23 in Querier` | ✅ |
+| Type aliases | `type User = models.User` in `exports.go` | `find_symbol User` returns two rows: the `struct` in `models.go:44` and a `type_alias` in `exports.go:8`; the skeleton lists the aliases; no reference links the alias to its target | ✅ / 🟡 |
+| Calls and callers | `Adjust` is called by `PlaceOrder`, `Restock`, `CancelOrder`, `DecideReturn`, `seedCatalogRows` | `find_callers Adjust` lists exactly those five, `resolved`, `declared`; `Sprintf` is `external` | ✅ |
 | Method calls | `user.IsMember()` | `find_references IsMember` resolves to `internal/models/models.go:50 in User` | ✅ |
-| Shadowing | global `scopeLimit`, parameter, local, and a use of the global | `find_symbol scopeLimit` returns `constant` (line 3), `variable` with parent `paramShadows` (5) and `localShadows` (8); `find_references scopeLimit` returns nothing for the use in `globalUsed` | 🟡 |
-| Imports | `web` imports `store` and `gin` | `get_dependency_graph internal/web/server.go` lists only external imports and no edge to `internal/store`; the checker has no import edge for gin | ❌ |
-| Re-exports | `exports.go` aliases | Not queried: aliases are plain declarations | ⚪ |
-| Gin routes | `r.POST("/cart/add", a.csrf, a.cartAdd)` | `find_symbol /cart/add` finds nothing; the handler method is reachable as a normal symbol | ❌ |
-| Templates | `{{ template "card" ... }}` links | No rows: the HTML parser rejects the Go actions | ❌ |
-| Tests | 7 + 10 + 1 test functions | Not queried | ⚪ |
+| Shadowing | global `scopeLimit`, a parameter, a local, a use of the global | `constant`, then `variable` rows with parents `paramShadows` and `localShadows`; `find_references scopeLimit` returns nothing for the use | 🟡 |
+| Imports | `web` imports `store` and `gin` | `get_dependency_graph internal/web/server.go` lists only external imports and `edges[0]`; no edge to `internal/store` | ❌ |
+| Test discovery | Go `Test*` functions and helpers in `_test.go` | `find_tests path=internal` lists the test functions and also helpers (`seeded`, `count`) with reason `path`; `find_tests symbol=Adjust` returns `TestReturnsRefundProRataMinusFeeAndRestock` at depth 2, `likely` | ✅ / 🟡 |
+| Gin routes | `r.POST("/cart/add", a.csrf, a.cartAdd)` | `find_symbol /cart/add` finds nothing; `find_calls New` lists `GET`, `Use`, `Static`, `NoRoute` as `unresolved` calls (Gin types are external) | ❌ |
+| Handlers and middleware | `a.cartAdd`, `a.csrf` passed as method values | `find_references` and `find_callers` for `cartAdd` and `csrf` return nothing, so they look unused | ❌ |
+| Templates | 18 files; `{{template "card" ...}}` links | 13 parse as HTML: a `module` row and a few `element` rows (`order.html`: `module,order,1,23`, `element,{{$name}},18,18`; `layout.html`: `module,layout,1,46`, `element,nav,17,37`). The other 5 (`admin-promotions`, `catalog`, `parts`, `checkout`, `cart`) fail with `SyntaxError` and have no rows | 🟡 |
+| Template links | `{{template "card"}}` and template names | `find_references order.html` and `find_references card` return nothing; no template edge exists | ❌ |
 
-Gaps for the maintainers: Go template actions break the HTML parser, Gin route literals and middleware wiring are not entries, module-local import edges are missing, and a use of a package-level constant is not a reference row. No result above is an application defect.
+The earlier statement that Go templates "fail the HTML parser" categorically was wrong: 5 of 18 fail. Prior framework rows (Axum and the others) are unchanged.
 
-### Visual and tool matrices
-
-| Check | Width (CSS px) | Result |
-| --- | --- | --- |
-| Guest `/`, `/products/enamel-mug`, `/cart`, `/login`, `/register`, `/membership` (Obscura CDP) | 360, 768, 1024, 1440, 1920 | 30 of 30 without page-wide overflow or oversized images |
-| Empty registration, field feedback | 360 | summary shown, message, `aria-invalid`, `aria-describedby`, focus on first field |
-| Signed-in pages, checkout, returns, admin | - | not measured in a browser (functional tests only) |
-
-| Tool | files | skeleton | symbols | calls | references | dependency graph | routes | templates |
+| Tool \ scope | Go functions | Methods | Types and aliases | Calls | Routes | Middleware | Templates | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Gin | ✅ | ✅ | ✅ | ✅ | ✅ / 🟡 | ❌ | ❌ | ❌ |
+| `find_symbol` | ✅ | ✅ | ✅ | - | ❌ | ❌ | ❌ | ✅ |
+| `get_file_skeleton` | ✅ | ✅ | ✅ | - | - | - | - | - |
+| `find_calls` / `find_callers` | ✅ | ✅ | - | ✅ | ❌ | ❌ | - | - |
+| `find_references` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | - |
+| `get_dependency_graph` | - | - | - | - | - | - | - | - |
+| `list_symbols` | ✅ | ✅ | ✅ | - | - | - | 🟡 | ✅ |
+| `find_tests` | - | - | - | - | - | - | - | ✅ / 🟡 |
+
+The dependency graph row is `-` for every scope because it returned only external imports. The exact-row assertions are in [`go/gin/tests/indexing_test.go`](go/gin/tests/indexing_test.go), including the observed absences.
+
+| Visual check (Obscura CDP) | Widths (CSS px) | Result |
+| --- | --- | --- |
+| Guest `/`, a product, `/cart`, `/login`, `/register`, `/membership` | 360, 768, 1024, 1440, 1920 | 30 of 30 without page-wide overflow |
+| Membership decline, Favorites server rejection, client rejections and corrections on three pages | 360 | error, summary, `aria-invalid` and focus shown, then cleared on edit |
+| Signed-in checkout, returns, admin | - | not measured in a browser |
 
 ## MCT tool coverage
 

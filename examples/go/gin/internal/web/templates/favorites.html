@@ -1,6 +1,7 @@
 {{define "title"}}Favorites{{end}}
 {{define "content"}}
 <h1 class="h3 mb-3">Favorites</h1>
+{{template "summary" .errors}}
 {{if not .products}}<p class="alert alert-info" role="status">You have no favorites yet. <a href="/">Browse the catalog</a>.</p>{{end}}
 <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">{{range .products}}{{template "card" (item $ .)}}{{end}}</div>
 {{end}}

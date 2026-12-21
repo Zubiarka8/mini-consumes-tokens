@@ -8,8 +8,9 @@
   {{if $.user}}
   <form method="post" action="/membership" novalidate data-validate><input type="hidden" name="_csrf" value="{{$.csrf}}"><input type="hidden" name="plan" value="{{.Code}}">
     <label class="form-label" for="card-{{.Code}}">Card number</label>
-    <input class="form-control mb-2" id="card-{{.Code}}" name="card" inputmode="numeric" autocomplete="cc-number" data-rule="card" aria-describedby="card-{{.Code}}-error">
-    <div id="card-{{.Code}}-error" class="field-error invalid-feedback" hidden></div>
+    {{$m := ""}}{{if eq (index $.values "plan") .Code}}{{$m = index $.errors "card"}}{{end}}
+    <input class="form-control mb-2{{if $m}} is-invalid{{end}}" id="card-{{.Code}}" name="card" inputmode="numeric" autocomplete="cc-number" data-rule="card" aria-describedby="card-{{.Code}}-error"{{if $m}} aria-invalid="true"{{end}}>
+    <div id="card-{{.Code}}-error" class="field-error invalid-feedback{{if $m}} d-block{{end}}"{{if not $m}} hidden{{end}}>{{$m}}</div>
     <button class="btn btn-primary">Join {{.Name}}</button></form>
   {{else}}<a class="btn btn-primary" href="/login?next=/membership">Log in to join</a>{{end}}
 </div></div></div>{{end}}</div>

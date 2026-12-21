@@ -1,5 +1,6 @@
 {{define "title"}}{{.product.Name}}{{end}}
 {{define "content"}}
+{{template "summary" .errors}}
 <div class="row g-4">
   <div class="col-12 col-md-6"><div class="row g-2">
     {{range $i, $im := .product.Images}}<div class="col-{{if eq $i 0}}12{{else}}6{{end}}"><img class="product-img" src="{{$im.Path}}" alt="{{$im.Alt}}" data-fallback="/img/placeholder.svg"></div>{{else}}<div class="col-12">{{template "photo" .product}}</div>{{end}}

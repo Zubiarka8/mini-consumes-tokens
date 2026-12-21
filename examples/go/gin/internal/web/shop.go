@@ -106,21 +106,24 @@ func (a *App) cartAdd(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.PostForm("product_id"), 10, 64)
 	key := "qty-" + strconv.FormatInt(id, 10)
 	next := localPath(c.PostForm("next"), "/")
-	fail := func(msg string, err error) {
+	// fail renders the page the form came from again, with the message beside its input and the typed quantity kept.
+	fail := func(msg string) {
 		var d gin.H
 		var derr error
+		page := "catalog"
 		u, _ := url.Parse(next)
 		if slug, ok := strings.CutPrefix(u.Path, "/products/"); ok {
 			var found bool
-			if d, found, derr = a.productData(c, slug); !found && derr == nil {
-				d, derr = a.catalogData(c, url.Values{})
+			if d, found, derr = a.productData(c, slug); found {
+				page = "product"
 			}
-			if derr == nil && found {
-				d["errors"], d["values"] = map[string]string{key: msg}, form{"product_id": c.PostForm("product_id"), "quantity": c.PostForm("quantity")}
-				a.render(c, http.StatusUnprocessableEntity, "product", d)
-				return
-			}
-		} else {
+		}
+		switch {
+		case page == "product":
+		case u.Path == "/favorites" && userOf(c) != nil:
+			d, derr = a.favoritesData(c)
+			page = "favorites"
+		default:
 			d, derr = a.catalogData(c, u.Query())
 		}
 		if derr != nil {
@@ -128,17 +131,17 @@ func (a *App) cartAdd(c *gin.Context) {
 			return
 		}
 		d["errors"], d["values"] = map[string]string{key: msg}, form{"product_id": c.PostForm("product_id"), "quantity": c.PostForm("quantity")}
-		a.render(c, http.StatusUnprocessableEntity, "catalog", d)
+		a.render(c, http.StatusUnprocessableEntity, page, d)
 	}
 	qty, ok := store.ParseQuantity(c.PostForm("quantity"), false)
 	if !ok {
-		fail(store.QuantityMessage, nil)
+		fail(store.QuantityMessage)
 		return
 	}
 	err := a.DB.Tx(func(tx *sqlTx) error { return store.AddToCart(tx, owner(c), userOf(c), id, qty) })
 	if err != nil {
 		if msg, field := fieldOf(err); field == key {
-			fail(msg, err)
+			fail(msg)
 		} else {
 			a.fail(c, err)
 		}
@@ -201,13 +204,18 @@ func (a *App) favorite(on bool) gin.HandlerFunc {
 	}
 }
 
-func (a *App) favorites(c *gin.Context) {
+func (a *App) favoritesData(c *gin.Context) (gin.H, error) {
 	d := a.view(c)
 	products, err := store.Favorites(a.DB, userOf(c).ID)
+	d["products"], d["favorites"] = products, a.favoriteIDs(c)
+	return d, err
+}
+
+func (a *App) favorites(c *gin.Context) {
+	d, err := a.favoritesData(c)
 	if err != nil {
 		a.fail(c, err)
 		return
 	}
-	d["products"], d["favorites"] = products, a.favoriteIDs(c)
 	a.render(c, http.StatusOK, "favorites", d)
 }

@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
 	"strconv"
 	"strings"
 )
@@ -109,12 +108,8 @@ func ParsePrice(value string) (int64, bool) {
 		return 0, false
 	}
 	w, _ := strconv.ParseInt(whole, 10, 64)
-	f, _ := strconv.ParseInt(fmt.Sprintf("%-2s", fraction), 10, 64)
-	if len(fraction) == 0 {
-		f = 0
-	} else if len(fraction) == 1 {
-		f *= 10
-	}
+	// Pad the fraction on the right with zeros: ".5" is 50 cents, ".05" is 5.
+	f, _ := strconv.ParseInt(fraction+strings.Repeat("0", 2-len(fraction)), 10, 64)
 	cents := w*100 + f
 	return cents, cents > 0
 }

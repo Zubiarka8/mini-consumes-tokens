@@ -1,6 +1,7 @@
 {{define "title"}}Catalog{{end}}
 {{define "content"}}
 <h1 class="h3 mb-3">Catalog</h1>
+{{template "summary" .errors}}
 <form method="get" action="/" class="row g-2 mb-4" role="search">
   <div class="col-12 col-md-4"><label class="visually-hidden" for="q">Search</label><input class="form-control" id="q" name="q" type="search" placeholder="Search products" value="{{.filter.q}}"></div>
   <div class="col-6 col-md-2"><label class="visually-hidden" for="category">Category</label>

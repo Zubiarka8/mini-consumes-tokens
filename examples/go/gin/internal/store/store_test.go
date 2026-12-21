@@ -279,3 +279,45 @@ func TestGuestCartMergeIsCappedAtStock(t *testing.T) {
 		t.Fatal("guest cart not emptied")
 	}
 }
+
+func TestPricesParseOneAndTwoDigitFractionsInCents(t *testing.T) {
+	for in, want := range map[string]int64{"12": 1200, "12.5": 1250, "12.50": 1250, "12.05": 1205, "0.5": 50, "0.05": 5, " 7.9 ": 790, "999999.99": 99999999} {
+		if got, ok := ParsePrice(in); !ok || got != want {
+			t.Errorf("ParsePrice(%q) = %d, %v; want %d", in, got, ok, want)
+		}
+	}
+	for _, bad := range []string{"", ".5", "12.", "12.345", "0", "0.0", "1e3", "-1", "1 2", "1,5", "1234567"} {
+		if _, ok := ParsePrice(bad); ok {
+			t.Errorf("ParsePrice(%q) accepted", bad)
+		}
+	}
+}
+
+func TestPersistedPriceAndCouponMinimumKeepTheTypedFraction(t *testing.T) {
+	db := seeded(t)
+	mug := productID(t, db, "enamel-mug")
+	for in, want := range map[string]int64{"12.5": 1250, "0.5": 50, "3.05": 305} {
+		if err := db.Tx(func(tx *sql.Tx) error { return SetPrice(tx, mug, in) }); err != nil {
+			t.Fatal(err)
+		}
+		if got := count(t, db, "SELECT price_cents FROM products WHERE id = ?", mug); got != want {
+			t.Errorf("price %q stored as %d, want %d", in, got, want)
+		}
+	}
+	for i, c := range []struct {
+		min  string
+		want int64
+	}{{"12.5", 1250}, {"0.5", 50}} {
+		code := fmt.Sprintf("MIN%d", i+1)
+		err := db.Tx(func(tx *sql.Tx) error {
+			_, err := CreateCoupon(tx, CouponInput{Code: code, Kind: "fixed", Value: "1", MinSubtotal: c.min, ValidUntil: "2030-02-28"})
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := count(t, db, "SELECT min_subtotal_cents FROM coupons WHERE code = ?", code); got != c.want {
+			t.Errorf("minimum %q stored as %d, want %d", c.min, got, c.want)
+		}
+	}
+}
