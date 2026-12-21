@@ -13,7 +13,7 @@ STORE_SEED_PASSWORD=12345678 ./gradlew run --args="--seed"   # http://localhost:
 
 ## Test
 
-`./gradlew test` runs 26 functional tests, each on its own seeded SQLite file through Ktor's `testApplication`: catalog filters and pages, registration and login errors rendered on the page, role checks (guest redirect, 403, 404, missing or stale form token), favorites, cart limits and the guest-cart merge capped at stock, coupon messages, member pricing, checkout retry by idempotency key (keys are scoped to the customer, with the migration that rewrites old rows) and decline rollback, cancellation, shipment moves, partial returns with pro rata refunds, approval and rejection, the return window of the stored policy version, restock, and parallel checks (the last two tents, 20 parallel cart adds, five parallel retries of one key, five parallel cancellations) with stock always equal to the sum of its movements.
+`./gradlew test` runs 26 functional tests, each on its own seeded SQLite file through Ktor's `testApplication`: catalog filters and pages, registration and login errors rendered on the page, role checks (guest redirect, 403, 404, missing or stale form token), favorites, cart limits and the guest-cart merge capped at stock, coupon messages, member pricing, checkout retry by idempotency key (keys are unique per customer, with the migration that rebuilds `Orders`) and decline rollback, cancellation, shipment moves, partial returns with pro rata refunds, approval and rejection, the return window of the stored policy version, restock, and parallel checks (the last two tents, 20 parallel cart adds, five parallel retries of one key, five parallel cancellations) with stock always equal to the sum of its movements.
 
 ## Layout
 
@@ -30,7 +30,7 @@ Kotlin has no re-export module, so that part of the contract does not apply. A g
 
 ## Idempotency keys
 
-The form key is stored as `<userId>:<key>` in the globally unique `Orders.IdempotencyKey` column and looked up with the signed-in user id, so a retry returns only that customer's order and the same text from another customer is a different key. Migration `V2__scope_idempotency_keys.sql` rewrites existing rows; keys longer than 100 characters are refused.
+The form key is stored unchanged and `Orders` has `UNIQUE (UserId, IdempotencyKey)`, so a retry looks up the signed-in customer's own order and the same text from another customer is a different key. Any length is accepted, as before. Migration `V2__scope_idempotency_by_customer.sql` rebuilds `Orders` with that constraint, copying every id, key and owner unchanged, so order lines, tracking events and return requests keep pointing at the same orders. The runner turns foreign keys off for the rebuild (the pragma has no effect inside a transaction), runs `foreign_key_check` before committing, and turns them on again. A test builds a V1 database with lookalike and 300-character keys and checks keys, owners, dependent rows, the constraint and a second start.
 
 ## Concurrency
 

@@ -701,7 +701,7 @@ Not run for this framework: `build_context_pack`, `impact_analysis`, `get_projec
 
 ## Kotlin
 
-Ktor 3.6.3 on Kotlin 2.5.0 and Gradle 9.9.4 with FreeMarker templates and SQLite, indexed from commit `f6f6461f` (tree of `examples/kotlin/ktor`, after the idempotency-key fix; the first snapshot, `271ed149`, gave 47 files and 981 symbols with the same single parse failure) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 48 files, 1,012 symbols and one parse failure: `service/Catalog.kt` ("line 1: syntax error", cause not isolated), so that file has no symbols. Kotlin gave 23 files and 932 symbols; the FreeMarker templates, Gradle scripts and the SQL migration are catalogued as files without symbols (74 files in total, 21 of category `other`, 2 of category `database`). A clean archive of `f6f6461f` built with the pinned wrapper and passed the 26 functional tests under Microsoft OpenJDK 21.0.9 (`./gradlew --no-daemon clean test`, Gradle launcher JVM 21.0.9), and `examples/library-indexing/check.py` run on a fresh archive of the final commit printed 72 `PASS` lines, including `PASS ktor`, `PASS aspnet-core`, `PASS spring-boot` and `PASS laravel`, and no `FAIL` (archive of `ee0aa6b7`, whose Kotlin tree equals `f6f6461f`). The audit used the indexer and its query API only; the functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
+Ktor 3.6.3 on Kotlin 2.5.0 and Gradle 9.9.4 with FreeMarker templates and SQLite, indexed from commit `76b0fd69` (tree of `examples/kotlin/ktor`, after the per-customer idempotency constraint; earlier snapshots `271ed149` (47 files, 981 symbols) and `f6f6461f` (48 files, 1,012 symbols) had the same single parse failure) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 48 files, 1,020 symbols and one parse failure: `service/Catalog.kt` ("line 1: syntax error", cause not isolated), so that file has no symbols. Kotlin gave 23 files and 939 symbols; the FreeMarker templates, Gradle scripts and the SQL migration are catalogued as files without symbols (74 files in total, 21 of category `other`, 2 of category `database`). A clean archive of `76b0fd69` built with the pinned wrapper and passed the 26 functional tests under Microsoft OpenJDK 21.0.9 (`./gradlew --no-daemon clean test`, Gradle launcher JVM 21.0.9), and `examples/library-indexing/check.py` run on a fresh archive of the final commit printed CHECKER_RESULT. The audit used the indexer and its query API only; the functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
 
 | Feature | [Ktor](#ktor) |
 | --- | --- |
@@ -739,7 +739,7 @@ Source: [`kotlin/ktor`](kotlin/ktor/). Paths are relative to that root; every qu
 | --- | --- | --- | --- |
 | Constants | `Money.CURRENCY_SYMBOL`, `Seed.EPOCH` | Not queried | ⚪ |
 | Locals | `quote`, `memberDiscount` in `Pricing.quote` | `list_symbols` gives `variable` rows at their lines and the parameters (`user`, `lines`, `couponCode`) as `variable` too, so a local and a parameter are not told apart by kind | 🟡 |
-| Classes, methods | `Checkout` and `placeOrder` | `class Checkout` 9 to 62 and `method placeOrder` 17 to 57 plus a `module` row for the file and one for the package | ✅ |
+| Classes, methods | `Checkout` and `placeOrder` | `class Checkout` 9 to 57 and `method placeOrder` 17 to 52 plus a `module` row for the file and one for the package | ✅ |
 | Signatures | `fun placeOrder(userId: Int, addressId: Int, card: String, idempotencyKey: String, couponCode: String?): Order` | `find_symbol` prints that signature exactly, including `String?` and the return type; `get_file_skeleton` of `CartRoutes.kt` keeps the defaults of `checkoutPage` (`errors: Map<String, String> = emptyMap()`) | ✅ |
 | Properties | Constructor properties of `Checkout`; `Quote.discountCents` | `field` rows for each constructor property (`db`, `accounts`, ...) and for each computed property of `Quote` | ✅ |
 | Lambdas | Handlers in `get("/cart") { ... }` | The skeleton of `CartRoutes.kt` lists only the three private functions and no lambda or handler row | ❌ |
@@ -1792,12 +1792,12 @@ call find_path '{"from":"Place","to":"Adjust"}'
 
 ### Kotlin replay
 
-Same setup as the Java replay. It uses commit `f6f6461f` (`git -C "$REPO" rev-parse f6f6461f` must succeed) and its own temporary archive; never point it at a live checkout.
+Same setup as the Java replay. It uses commit `76b0fd69` (`git -C "$REPO" rev-parse 76b0fd69` must succeed) and its own temporary archive; never point it at a live checkout.
 
 ```sh
 set -eu
 kt_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-ktor.XXXXXX")
-git -C "$REPO" archive f6f6461f examples/kotlin/ktor | tar -xf - -C "$kt_audit"
+git -C "$REPO" archive 76b0fd69 examples/kotlin/ktor | tar -xf - -C "$kt_audit"
 root="$kt_audit/examples/kotlin/ktor"
 mct() { "$MCT_CLI" --root "$root" "$@"; }
 call() { mct call --tool "$1" --args "$2"; }
