@@ -99,7 +99,7 @@ HIERARCHIES = {
     "flask": ("wsgi.py", "app.py"),
     "laravel": ("routes/web.php", "app/Http/Controllers/OrderController.php"),
     "spring-boot": ("src/main/java/example/storefront/web/CartController.java", "src/main/java/example/storefront/service/CartService.java"),
-    "aspnet-core": ("src/Storefront/Controllers/CartController.cs", "src/Storefront/Services/Cart.cs"),
+    # aspnet-core has no import edge: C# `using` namespaces do not resolve to files (see the audit).
     **{name: ("main.py", f"{package}/service.py") for name, package in {
         "boto3": "storage", "packaging": "versions", "typing_extensions": "catalog",
         "certifi": "certificates", "idna": "domains", "urllib3": "transport",
