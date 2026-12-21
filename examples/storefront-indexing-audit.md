@@ -783,7 +783,7 @@ Not run for this framework: `build_context_pack`, `impact_analysis`, `get_projec
 
 ## Rust
 
-Axum 0.8.9 on Tokio 1.52.3 with MiniJinja templates and SQLite (`rusqlite` 0.44.0), Rust 1.100.1, indexed from commit `cd9ef224` (tree of `examples/rust/axum`; the first snapshot, `8d3d4914`, differed only by one unused helper, `is_customer`, which `find_dead_code` reported as its single candidate and which was then removed) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 57 files, 1,540 symbols and five parse failures, all HTML templates that use Jinja syntax: `templates/catalog.html`, `macros.html`, `checkout.html`, `admin-orders.html` and `membership.html` ("SyntaxError", first lines 9, 36, 16, 8 and 18). Rust gave 20 files and 1,442 symbols; 12 HTML files gave 19 symbols (the `layout.html` rows are `module` and `element nav`), and 21 photos and the SQL migration are catalogued without symbols. A clean archive of `8d3d4914` built and passed the 17 functional tests with `cargo test --locked` (Rust 1.100.1, isolated target directory, about 15 s); the final tree repeats the 17 passes and `cargo clippy --all-targets` is silent. `examples/library-indexing/check.py` run on a fresh archive of the final commit printed 73 `PASS` lines, including `PASS axum`, and no `FAIL`. The audit used the indexer and its query API only; the functional tests are the behavior checks, and the Obscura limits are in the app README (no viewport widths were verified). No MCT or MCP command touched a live checkout index.
+Axum 0.8.9 on Tokio 1.52.3 with MiniJinja templates and SQLite (`rusqlite` 0.44.0), Rust 1.100.1, indexed from commit `415e6ba1` (tree of `examples/rust/axum` with password change, coupon and policy administration and price edits) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 58 files, 1,761 symbols and six parse failures, all HTML templates that use Jinja syntax: `templates/admin-promotions.html` (line 16), `catalog.html` (9), `macros.html` (36), `checkout.html` (16), `admin-orders.html` (9) and `membership.html` (18), each "SyntaxError". Rust gave 21 files and 1,646 symbols; 12 HTML files gave 21 symbols (the `layout.html` rows are `module` and `element nav`), the stylesheet gave 44, and 21 photos and the SQL migration are catalogued without symbols. History kept: the first snapshot, `8d3d4914`, had 57 files and one unused helper (`is_customer`) as its only dead-code candidate; `cd9ef224` (before the administration work) had 57 files, 1,540 symbols and five parse failures (all of the six above except `admin-promotions.html`, which did not exist). A clean archive of `415e6ba1` passed `cargo test --locked` (20 functional tests) and `cargo clippy --locked --all-targets` printed no warning; the earlier archives of `8d3d4914` and `cd9ef224` passed the 17 tests they had. `examples/library-indexing/check.py` run on a fresh archive of `415e6ba1` printed 73 `PASS` lines, including `PASS axum`, and no `FAIL`. The audit used the indexer and its query API only; the functional tests and the Obscura CDP sweep in the app README (81 page measurements at 360, 768, 1024, 1440 and 1920 px, with the flows it names) are the behavior checks. No MCT or MCP command touched a live checkout index or an application database.
 
 | Feature | [Axum](#axum) |
 | --- | --- |
@@ -828,15 +828,17 @@ Source: [`rust/axum`](rust/axum/). Paths are relative to that root; every query 
 | Call path | `place_order` to `adjust` | `find_path` returns two resolved hops through `place_in` | ✅ |
 | Imports | `lib.rs` declares every module | `get_dependency_graph src/lib.rs` returns 16 nodes at depth 1 or more; the checker asserts the edge `src/lib.rs` to `src/web/mod.rs` | ✅ |
 | Re-exports | `pub use db::{Db, StoreError}` in `lib.rs` | Not queried: `find_references Money` resolves the imports of `models.rs` directly, not through `lib.rs` | ⚪ |
-| Handler wiring | `.route("/cart/add", post(shop::cart_add))` | `find_references cart_add` returns one `references` row from `router` at `src/web/mod.rs:107`, `resolved` to `src/web/shop.rs:131` | ✅ |
+| Handler wiring | `.route("/cart/add", post(shop::cart_add))` | `find_references cart_add` returns one `references` row from `router` at `src/web/mod.rs:107`, `resolved` to `src/web/shop.rs:131`; `find_references create_coupon` returns the `router` reference `resolved` to the handler `src/web/admin.rs:147` and the handler's call `resolved` to `src/promotions.rs:77` (same name, two functions, told apart); `change_password` behaves the same | ✅ |
 | Route literals | `/cart/add` in `web/mod.rs`, `layout.html` and `macros.html` | `find_references /cart/add` returns nothing | ❌ |
 | Trait implementations | `impl FromRequestParts<AppState> for Ctx`; `impl Display`, `Error`, `From<rusqlite::Error>` for `StoreError` | `type_hierarchy StoreError` lists `implements` rows for `Display`, `Error` and `From`, all `external`; `type_hierarchy Ctx` lists `FromRequestParts` as `unresolved`, and `find_references FromRequestParts` returns the import and the impl, both `unresolved` | 🟡 |
 | Extractor injection | Handlers take `ctx: Ctx` as a parameter | The parameter type shows in signatures; no query connects a handler to its extractor impl | 🟡 |
-| Templates | 17 `.html` templates, `get_template("cart.html")` through a name table | 12 are indexed with module and element rows, 5 fail with `SyntaxError` on `{% %}` constructs and have no rows; `find_references cart.html` returns nothing | 🟡 / ❌ |
+| Templates | 18 `.html` templates, `get_template("cart.html")` through a name table | 12 are indexed with module and element rows, 6 fail with `SyntaxError` on `{% %}` constructs and have no rows; `find_references cart.html` returned nothing on the earlier snapshot (not repeated on the final one) | 🟡 / ❌ |
 | Convention entry points | `main`, route handlers | Not read: the output of `find_dead_code` was inspected only for its candidates | ⚪ |
-| Dead code | No unused function after cleanup | The first snapshot reported one actionable candidate (`is_customer`, a true positive); the final tree reports `detected: 0`. Handlers are not flagged, because `.route(...)` references them | ✅ |
-| Tests | 17 `#[test]` and `#[tokio::test]` functions in `tests/storefront.rs` | `find_tests tests` returns 36 entries, including the helpers (`Fixture`, `Client` methods, `encode`) | 🟡 |
-| Parse failures | Templates are Jinja, not plain HTML | `init` reports five HTML `SyntaxError`s (see above); Rust files all parsed | ❌ |
+| Dead code | No unused function | The first snapshot reported one actionable candidate (`is_customer`, a true positive); the final tree reports `detected: 0`, including the new handlers, because `.route(...)` references them | ✅ |
+| Tests | 20 `#[test]` and `#[tokio::test]` functions in `tests/storefront.rs` | `find_tests tests` returns 41 entries, including the helpers (`Fixture`, `Client` methods, `encode`) | 🟡 |
+| Parse failures | Templates are Jinja, not plain HTML | `init` reports six HTML `SyntaxError`s (see above); Rust files all parsed | ❌ |
+
+Tool gaps are kept apart from application defects. No indexing result above is an application defect. Application defects found while preparing the final candidate were fixed in the app, not listed as tool gaps: text links and a checkbox under 30 px in the browser sweep, and a coupon date such as `2030-02-31` accepted because SQLite `date()` normalizes it (now compared by round trip), both covered by the README and `managers_administer_coupons_and_policies`.
 
 Gaps for the maintainers: Jinja and MiniJinja control tags make some `.html` files fail the HTML parser, router path literals and `post(handler)` wiring as endpoint entries, trait impls against traits from other crates (Axum's `FromRequestParts` is `unresolved`), and calls on std and crate types. Not probed: closures, locals, `pub use` re-exports, macros (`params!`, `json!`), generics bounds, and `find_references` on handler names beyond `cart_add`. Evidence limits: one fixture, `mct-cli 0.4.0`, indexer and query API only; the checker's `PASS axum` asserts only one `find_callers` row and one dependency edge.
 
@@ -1901,12 +1903,12 @@ call find_path '{"from":"placeOrder","to":"adjust"}'
 
 ### Rust replay
 
-Same setup as the Java replay. It uses commit `cd9ef224` (`git -C "$REPO" rev-parse cd9ef224` must succeed) and its own temporary archive; never point it at a live checkout.
+Same setup as the Java replay. It uses commit `415e6ba1` (`git -C "$REPO" rev-parse 415e6ba1` must succeed) and its own temporary archive; never point it at a live checkout.
 
 ```sh
 set -eu
 rs_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-axum.XXXXXX")
-git -C "$REPO" archive cd9ef224 examples/rust/axum examples/library-indexing | tar -xf - -C "$rs_audit"
+git -C "$REPO" archive 415e6ba1 examples/rust/axum examples/library-indexing | tar -xf - -C "$rs_audit"
 root="$rs_audit/examples/rust/axum"
 mct-cli --root "$root" init --no-obsidian --force
 call() { mct-cli --root "$root" call --tool "$1" --args "$2"; }
@@ -1917,6 +1919,9 @@ call find_callers '{"function":"adjust"}'
 call find_calls '{"function":"place_in"}'
 call find_path '{"from":"place_order","to":"adjust"}'
 call find_references '{"symbol":"cart_add"}'
+call find_references '{"symbol":"create_coupon"}'
+call find_references '{"symbol":"change_password"}'
+call list_symbols '{"path":"src/promotions.rs"}'
 call find_references '{"symbol":"/cart/add"}'
 call find_references '{"symbol":"cart.html"}'
 call find_references '{"symbol":"FromRequestParts"}'

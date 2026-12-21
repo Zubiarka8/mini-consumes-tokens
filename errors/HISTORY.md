@@ -382,3 +382,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-08 ERR-042 RESOLVED in the web-store branch: added a failing HTML parser regression, trimmed trailing whitespace from element spans, and updated the corpus snapshot. The rebuilt CLI forced a reindex of `code-tests` (184 files, 3,903 symbols, timestamp `1796762261`); `list_symbols` then returned `search` at 14–14 and `products` at 15–15. The HTML parser suite passed. ERR-041 remains open: the rebuilt CLI still returns no JavaScript `app.js` edges in the combined index.
 
 2026-12-21 ERR-043 recorded: Jinja-style HTML templates of the Axum storefront fail the HTML parser (5 of 17 files); no parser change made.
+
+2026-12-21 ERR-043 rechecked on `415e6ba1`: six of 18 Axum templates fail the HTML parser (`admin-promotions.html` added); no parser change made.
