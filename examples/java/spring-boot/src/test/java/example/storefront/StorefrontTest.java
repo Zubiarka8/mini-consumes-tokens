@@ -49,6 +49,7 @@ class StorefrontTest {
     @Autowired CheckoutService checkout;
     @Autowired ShippingService shipping;
     @Autowired ReturnService returns;
+    @Autowired InventoryService inventory;
     @Autowired AccountService accounts;
     @Autowired CouponRepository coupons;
     @Autowired StockMovementRepository movements;
@@ -216,19 +217,17 @@ class StorefrontTest {
         User alice = account("alice");
         int before = product("fountain-pen").getStock();
         StoreOrder order = buy(alice, "fountain-pen", 1, "ship", null);
-        shipping.advance(order);
-        assertThat(order.getStatus()).isEqualTo(OrderStatus.PACKED);
-        shipping.advance(order);
-        assertThat(order.getTrackingNumber()).startsWith("TRK");
+        // The service reloads the order under its lock, so read results from the returned entity.
+        assertThat(shipping.advance(order).getStatus()).isEqualTo(OrderStatus.PACKED);
+        assertThat(shipping.advance(order).getTrackingNumber()).startsWith("TRK");
         assertThatThrownBy(() -> shipping.cancel(order)).hasMessage("Only orders that have not been dispatched can be cancelled.");
-        shipping.advance(order);
+        assertThat(shipping.advance(order).getStatus()).isEqualTo(OrderStatus.DELIVERED);
         assertThatThrownBy(() -> shipping.advance(order)).isInstanceOf(StoreException.class);
-        assertThat(order.getEvents()).hasSize(4);
+        assertThat(inTx(() -> orders.findById(order.getId()).orElseThrow().getEvents().size())).isEqualTo(4);
         StoreOrder cancelled = buy(alice, "fountain-pen", 1, "cancel", null);
         assertThat(product("fountain-pen").getStock()).isEqualTo(before - 2);
-        shipping.cancel(cancelled);
+        assertThat(shipping.cancel(cancelled).getRefundedCents()).isEqualTo(cancelled.getTotalCents());
         assertThat(product("fountain-pen").getStock()).isEqualTo(before - 1);
-        assertThat(cancelled.getRefundedCents()).isEqualTo(cancelled.getTotalCents());
     }
 
     @Test
@@ -394,5 +393,64 @@ class StorefrontTest {
             assertThat(product("enamel-mug").getStock()).isEqualTo(stock);
             assertThat(returned).isZero();
         }
+    }
+
+    void assertStockReconcilesWithMovements() {
+        for (Product p : products.findAll()) {
+            assertThat(movements.findByProductOrderById(p).stream().mapToInt(StockMovement::getDelta).sum()).as("movements of " + p.getName()).isEqualTo(p.getStock());
+        }
+    }
+
+    @Test
+    void parallelRestocksFromStaleSnapshotsAllLandAndReconcile() throws Exception {
+        Product mug = product("enamel-mug");
+        int before = mug.getStock();
+        List<Object> results = race(8, i -> () -> {
+            inventory.adjust(mug, 5, "restock", "parallel");
+            return "ok";
+        });
+        assertThat(results).containsOnly("ok");
+        assertThat(product("enamel-mug").getStock()).isEqualTo(before + 40);
+        assertStockReconcilesWithMovements();
+    }
+
+    @Test
+    void cancellingTheSameOrderInParallelReleasesStockOnce() throws Exception {
+        StoreOrder pending = buy(account("alice"), "enamel-mug", 2, "to-cancel", null);
+        int before = product("enamel-mug").getStock();
+        List<Object> results = race(6, i -> () -> shipping.cancel(freshOrder(pending.getId())));
+        assertThat(results).filteredOn(r -> r instanceof StoreOrder).hasSize(1);
+        assertThat(product("enamel-mug").getStock()).isEqualTo(before + 2);
+        assertThat(freshOrder(pending.getId()).getRefundedCents()).isEqualTo(pending.getTotalCents());
+        assertStockReconcilesWithMovements();
+    }
+
+    @Test
+    void mixedStockMutatorsInParallelKeepStockEqualToTheMovementLedger() throws Exception {
+        User alice = account("alice");
+        User bruno = account("bruno");
+        Long mugId = product("enamel-mug").getId();
+        StoreOrder toCancel = buy(alice, "enamel-mug", 2, "mixed-cancel", null);
+        Long sampleId = orders.findByUserOrderByIdDesc(alice).stream().filter(o -> o.getStatus() == OrderStatus.DELIVERED).findFirst().orElseThrow().getId();
+        Long returnId = returns.request(freshOrder(sampleId), Map.of(mugLineId(sampleId), 1)).getId();
+        cart.add(alice, mugId, 1);
+        cart.add(bruno, mugId, 1);
+        int before = product("enamel-mug").getStock();
+        List<Object> results = this.<Object>race(8, i -> switch (i) {
+            case 0 -> () -> checkout.placeOrder(alice, address(alice), GOOD_CARD, "mixed-a", null);
+            case 1 -> () -> checkout.placeOrder(bruno, address(bruno), GOOD_CARD, "mixed-b", null);
+            case 2 -> () -> shipping.cancel(freshOrder(toCancel.getId()));
+            case 3 -> () -> returns.approve(freshRequest(returnId));
+            default -> () -> {
+                inventory.adjust(product("enamel-mug"), 3, "restock", "mixed");
+                return "ok";
+            };
+        });
+        assertThat(results).noneMatch(r -> r instanceof Throwable);
+        assertStockReconcilesWithMovements();
+        // two sales, two released by the cancellation, one returned unit, four restocks of three
+        assertThat(product("enamel-mug").getStock()).as(movements.findByProductOrderById(product("enamel-mug")).stream().map(m -> m.getReason() + ":" + m.getDelta() + ":" + m.getReference()).toList().toString())
+                .isEqualTo(before - 2 + 2 + 1 + 12);
+        assertStockReconcilesWithMovements();
     }
 }

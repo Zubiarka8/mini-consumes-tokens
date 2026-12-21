@@ -5,9 +5,6 @@ import example.storefront.repository.ReturnPolicyRepository;
 import example.storefront.repository.ReturnRequestRepository;
 import example.storefront.repository.StoreOrderRepository;
 import example.storefront.support.StoreException;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.PersistenceContext;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -24,15 +21,14 @@ public class ReturnService {
     private final StoreOrderRepository orders;
     private final InventoryService inventory;
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final Locks locks;
 
     /** Partial return per line, after delivery and inside the window of the policy version stored on the order. */
     @Transactional
     public ReturnRequest request(StoreOrder snapshot, Map<Long, Integer> quantities) {
         // Lock order is always return request, then order, then products by id. The caller's entity may be stale, so
         // the order row is locked and reloaded: the returnable quantity is checked and reserved under that lock.
-        StoreOrder order = lockOrder(snapshot.getId());
+        StoreOrder order = locks.order(snapshot.getId());
         if (order.getStatus() != OrderStatus.DELIVERED) {
             throw new StoreException("Only delivered orders can be returned.");
         }
@@ -69,11 +65,11 @@ public class ReturnService {
 
     @Transactional
     public ReturnRequest approve(ReturnRequest snapshot) {
-        ReturnRequest request = lockRequest(snapshot.getId());
+        ReturnRequest request = locks.request(snapshot.getId());
         requirePending(request);
-        StoreOrder order = lockOrder(request.getOrder().getId());
+        StoreOrder order = locks.order(request.getOrder().getId());
         request.getLines().stream().map(l -> l.getOrderLine().getProduct()).distinct().sorted(Comparator.comparing(Product::getId))
-                .forEach(p -> entityManager.refresh(p, LockModeType.PESSIMISTIC_WRITE));
+                .forEach(p -> locks.product(p.getId()));
         long refund = Math.min(request.getRefundCents(), order.getTotalCents() - order.getRefundedCents());
         request.setRefundCents(refund);
         order.setRefundedCents(order.getRefundedCents() + refund);
@@ -85,9 +81,9 @@ public class ReturnService {
 
     @Transactional
     public ReturnRequest reject(ReturnRequest snapshot) {
-        ReturnRequest request = lockRequest(snapshot.getId());
+        ReturnRequest request = locks.request(snapshot.getId());
         requirePending(request);
-        lockOrder(request.getOrder().getId());
+        locks.order(request.getOrder().getId());
         request.getLines().forEach(l -> l.getOrderLine().setReturnedQuantity(l.getOrderLine().getReturnedQuantity() - l.getQuantity()));
         request.setStatus(ReturnStatus.REJECTED);
         orders.save(request.getOrder());
@@ -104,27 +100,6 @@ public class ReturnService {
 
     public ReturnRequest require(Long id) {
         return returns.findById(id).orElseThrow(() -> new StoreException("That return request does not exist."));
-    }
-
-    /** Reloads the row under a write lock; the refresh also replaces any stale copy in the persistence context. */
-    private StoreOrder lockOrder(Long id) {
-        StoreOrder order = entityManager.find(StoreOrder.class, id);
-        if (order == null) {
-            throw new StoreException("That order does not exist.");
-        }
-        entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
-        // The cascaded refresh above reads the lines before the lock is granted, so read them again under the lock.
-        order.getLines().forEach(entityManager::refresh);
-        return order;
-    }
-
-    private ReturnRequest lockRequest(Long id) {
-        ReturnRequest request = entityManager.find(ReturnRequest.class, id);
-        if (request == null) {
-            throw new StoreException("That return request does not exist.");
-        }
-        entityManager.refresh(request, LockModeType.PESSIMISTIC_WRITE);
-        return request;
     }
 
     private static void requirePending(ReturnRequest request) {

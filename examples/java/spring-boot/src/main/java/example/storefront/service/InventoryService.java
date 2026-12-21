@@ -15,17 +15,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventoryService {
     private final ProductRepository products;
     private final StockMovementRepository movements;
+    private final Locks locks;
 
     @Transactional
     public void adjust(Product product, int delta, String reason, String reference) {
-        int updated = product.getStock() + delta;
+        // Read and write the quantity under the product lock: the caller's entity may be a stale snapshot.
+        Product current = locks.product(product.getId());
+        int updated = current.getStock() + delta;
         if (updated < 0) {
-            throw new StoreException("Only " + product.getStock() + " of " + product.getName() + " in stock.", "quantity");
+            throw new StoreException("Only " + current.getStock() + " of " + current.getName() + " in stock.", "quantity");
         }
+        current.setStock(updated);
         product.setStock(updated);
-        products.save(product);
+        products.save(current);
         StockMovement movement = new StockMovement();
-        movement.setProduct(product);
+        movement.setProduct(current);
         movement.setDelta(delta);
         movement.setReason(reason);
         movement.setReference(reference);

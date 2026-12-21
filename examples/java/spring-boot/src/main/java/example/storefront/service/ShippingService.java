@@ -13,10 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class ShippingService {
     private final StoreOrderRepository orders;
     private final InventoryService inventory;
+    private final Locks locks;
 
     /** pending, packed, in transit, delivered: one step at a time, each a tracking event. */
     @Transactional
-    public StoreOrder advance(StoreOrder order) {
+    public StoreOrder advance(StoreOrder snapshot) {
+        StoreOrder order = locks.order(snapshot.getId());
         OrderStatus next = order.getStatus().next();
         if (next == null) {
             throw new StoreException("A " + order.getStatus().getLabel().toLowerCase() + " order cannot move on.");
@@ -34,11 +36,13 @@ public class ShippingService {
 
     /** Only before dispatch: stock is released and the full amount refunded. */
     @Transactional
-    public StoreOrder cancel(StoreOrder order) {
+    public StoreOrder cancel(StoreOrder snapshot) {
+        StoreOrder order = locks.order(snapshot.getId());
         if (!order.getStatus().cancellable()) {
             throw new StoreException("Only orders that have not been dispatched can be cancelled.");
         }
-        order.getLines().forEach(l -> inventory.adjust(l.getProduct(), l.getQuantity(), "cancellation", "order " + order.getId()));
+        order.getLines().stream().sorted(java.util.Comparator.comparing(l -> l.getProduct().getId()))
+                .forEach(l -> inventory.adjust(l.getProduct(), l.getQuantity(), "cancellation", "order " + order.getId()));
         order.setStatus(OrderStatus.CANCELLED);
         order.setRefundedCents(order.getTotalCents());
         CheckoutService.record(order, OrderStatus.CANCELLED, "Order cancelled and fully refunded.");
