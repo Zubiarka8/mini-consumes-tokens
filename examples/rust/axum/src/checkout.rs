@@ -102,6 +102,8 @@ pub fn place_in(
         )?;
     }
     orders::record_event(conn, order_id, status::PENDING, "Order placed")?;
+    // Same transaction as the purchase: a crash after the commit still leaves the retry record.
+    crate::confirmation::enqueue(conn, order_id, &user.email)?;
     cart::clear(conn, &owner)?;
     charge(card)?;
     Ok(order_id)

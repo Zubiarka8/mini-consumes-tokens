@@ -3,6 +3,7 @@ pub mod accounts;
 pub mod cart;
 pub mod catalog;
 pub mod checkout;
+pub mod confirmation;
 pub mod db;
 pub mod inventory;
 pub mod models;

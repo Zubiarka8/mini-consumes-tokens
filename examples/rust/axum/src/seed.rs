@@ -348,12 +348,15 @@ fn place_in_tx(
     alice: &crate::models::User,
     address: i64,
 ) -> Result<i64, StoreError> {
-    checkout::place_in(
+    // The seeded order is already delivered: nothing is owed to its customer.
+    let id = checkout::place_in(
         conn,
         alice,
         address,
         "4242 4242 4242 4242",
         "seed-sample-order",
         "",
-    )
+    )?;
+    crate::confirmation::clear(conn, id)?;
+    Ok(id)
 }

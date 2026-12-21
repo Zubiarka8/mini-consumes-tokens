@@ -1842,3 +1842,347 @@ async fn the_order_stands_when_the_confirmation_cannot_be_written() {
             .contains("has not been saved yet")
     );
 }
+
+// ---- Durable confirmation recovery ----
+
+fn mail_file(fx: &Fixture, order_id: i64) -> std::path::PathBuf {
+    fx.mail.join(format!("order-{order_id}.txt"))
+}
+
+fn expected_mail(order_id: i64) -> String {
+    axum_storefront::confirmation::body(order_id, "alice@storefront.example")
+}
+
+/// Places Alice's order straight through the domain function, as a process that exits right after the commit would leave it.
+fn commit_without_delivery(fx: &Fixture, key: &str) -> i64 {
+    let db = fx.db();
+    let alice = db
+        .with(|c| accounts::find_by_email(c, "alice@storefront.example"))
+        .unwrap()
+        .unwrap();
+    db.tx(|c| {
+        cart::add(
+            c,
+            &cart::user_owner(alice.id),
+            Some(&alice),
+            fx.product("enamel-mug"),
+            1,
+        )
+    })
+    .unwrap();
+    let address = db.with(|c| accounts::addresses(c, alice.id)).unwrap()[0].id;
+    checkout::place_order(&db, &alice, address, "4242424242424242", key, "").unwrap()
+}
+
+fn leftovers(fx: &Fixture) -> Vec<String> {
+    std::fs::read_dir(&fx.mail)
+        .map(|d| {
+            d.map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn the_retry_record_is_committed_with_the_purchase_and_survives_a_restart() {
+    let fx = Fixture::new("outbox");
+    let (orders, movements, stock) = (
+        fx.number("SELECT COUNT(*) FROM orders"),
+        fx.number("SELECT COUNT(*) FROM stock_movements"),
+        fx.stock("enamel-mug"),
+    );
+    let id = commit_without_delivery(&fx, "crash-1");
+    // The process "exits" here: the order, the stock movement and the retry record are all committed together.
+    assert_eq!(fx.number(&format!("SELECT COUNT(*) FROM pending_confirmations WHERE order_id = {id} AND error = 'awaiting delivery'")), 1);
+    assert!(!mail_file(&fx, id).exists());
+    // Restart: a new connection and a new recovery pass on the same database and mail directory.
+    let reopened = Db::open(&fx.path).unwrap();
+    assert_eq!(
+        axum_storefront::confirmation::recover(&reopened, &fx.mail),
+        (1, 0)
+    );
+    assert_eq!(
+        std::fs::read_to_string(mail_file(&fx, id)).unwrap(),
+        expected_mail(id)
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+    assert_eq!(
+        axum_storefront::confirmation::recover(&reopened, &fx.mail),
+        (0, 0),
+        "recovery is idempotent"
+    );
+    assert_eq!(
+        (
+            fx.number("SELECT COUNT(*) FROM orders"),
+            fx.number("SELECT COUNT(*) FROM stock_movements"),
+            fx.stock("enamel-mug")
+        ),
+        (orders + 1, movements + 1, stock - 1),
+        "one order, one movement, no second purchase"
+    );
+    assert_eq!(
+        leftovers(&fx),
+        vec![format!("order-{id}.txt")],
+        "no temporary file is left behind"
+    );
+}
+
+#[test]
+fn a_declined_purchase_leaves_no_retry_record() {
+    let fx = Fixture::new("outbox-decline");
+    let db = fx.db();
+    let alice = db
+        .with(|c| accounts::find_by_email(c, "alice@storefront.example"))
+        .unwrap()
+        .unwrap();
+    db.tx(|c| {
+        cart::add(
+            c,
+            &cart::user_owner(alice.id),
+            Some(&alice),
+            fx.product("enamel-mug"),
+            1,
+        )
+    })
+    .unwrap();
+    let address = db.with(|c| accounts::addresses(c, alice.id)).unwrap()[0].id;
+    assert!(
+        checkout::place_order(&db, &alice, address, "4000000000000002", "declined", "").is_err()
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM pending_confirmations"),
+        0,
+        "the record rolls back with the purchase"
+    );
+}
+
+#[tokio::test]
+async fn an_incomplete_confirmation_file_is_repaired_on_retry() {
+    let fx = Fixture::new("torn-file");
+    let id = commit_without_delivery(&fx, "torn-1");
+    std::fs::create_dir_all(&fx.mail).unwrap();
+    std::fs::write(mail_file(&fx, id), "To: alice@stor").unwrap(); // a torn write from an earlier crash
+    let stock = fx.stock("enamel-mug");
+    let mut alice = fx.login("alice@storefront.example").await;
+    let address = fx.address("alice@storefront.example");
+    let retry = alice
+        .post(
+            "/checkout",
+            &[
+                ("key", "torn-1"),
+                ("address", address.as_str()),
+                ("card", "4242424242424242"),
+                ("coupon", ""),
+            ],
+        )
+        .await;
+    assert_eq!(
+        retry.location.as_deref(),
+        Some(format!("/orders/{id}").as_str())
+    );
+    assert_eq!(
+        std::fs::read_to_string(mail_file(&fx, id)).unwrap(),
+        expected_mail(id),
+        "the torn file was replaced, not trusted"
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+    assert_eq!(
+        (
+            fx.number("SELECT COUNT(*) FROM orders WHERE idempotency_key = 'torn-1'"),
+            fx.stock("enamel-mug")
+        ),
+        (1, stock),
+        "no second order or stock movement"
+    );
+    assert_eq!(leftovers(&fx), vec![format!("order-{id}.txt")]);
+}
+
+#[tokio::test]
+async fn a_complete_file_with_an_outstanding_pending_row_is_reconciled() {
+    let fx = Fixture::new("stale-row");
+    let id = commit_without_delivery(&fx, "stale-1");
+    std::fs::create_dir_all(&fx.mail).unwrap();
+    std::fs::write(mail_file(&fx, id), expected_mail(id)).unwrap(); // the file was published, clearing the row then failed
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 1);
+    let (orders, movements) = (
+        fx.number("SELECT COUNT(*) FROM orders"),
+        fx.number("SELECT COUNT(*) FROM stock_movements"),
+    );
+    let mut alice = fx.login("alice@storefront.example").await;
+    let address = fx.address("alice@storefront.example");
+    let retry = alice
+        .post(
+            "/checkout",
+            &[
+                ("key", "stale-1"),
+                ("address", address.as_str()),
+                ("card", "4242424242424242"),
+                ("coupon", ""),
+            ],
+        )
+        .await;
+    assert_eq!(retry.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM pending_confirmations"),
+        0,
+        "the row is reconciled"
+    );
+    assert_eq!(
+        (
+            fx.number("SELECT COUNT(*) FROM orders"),
+            fx.number("SELECT COUNT(*) FROM stock_movements")
+        ),
+        (orders, movements)
+    );
+    assert!(
+        !alice
+            .get(&format!("/orders/{id}"))
+            .await
+            .body
+            .contains("has not been saved yet")
+    );
+}
+
+#[tokio::test]
+async fn a_failure_clearing_the_pending_row_is_recoverable_without_a_second_purchase() {
+    let fx = Fixture::new("clear-failure");
+    let mug = fx.product("enamel-mug");
+    let mut alice = fx.login("alice@storefront.example").await;
+    alice.add_to_cart(mug, "1").await;
+    let address = fx.address("alice@storefront.example");
+    let form = [
+        ("key", "clear-1"),
+        ("address", address.as_str()),
+        ("card", "4242424242424242"),
+        ("coupon", ""),
+    ];
+    fx.db().with(|c| Ok(c.execute_batch("CREATE TRIGGER block_clear BEFORE DELETE ON pending_confirmations BEGIN SELECT RAISE(ABORT, 'blocked'); END")?)).unwrap();
+    let first = alice.post("/checkout", &form).await;
+    assert_eq!(first.status, StatusCode::SEE_OTHER);
+    let id: i64 = first
+        .location
+        .as_deref()
+        .unwrap()
+        .rsplit('/')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(mail_file(&fx, id)).unwrap(),
+        expected_mail(id),
+        "the file is complete"
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM pending_confirmations"),
+        1,
+        "the row could not be cleared"
+    );
+    let (orders, movements, stock) = (
+        fx.number("SELECT COUNT(*) FROM orders"),
+        fx.number("SELECT COUNT(*) FROM stock_movements"),
+        fx.stock("enamel-mug"),
+    );
+    fx.db()
+        .with(|c| Ok(c.execute_batch("DROP TRIGGER block_clear")?))
+        .unwrap();
+    assert_eq!(
+        axum_storefront::confirmation::recover(&fx.db(), &fx.mail),
+        (1, 0),
+        "a restart reconciles it"
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+    assert_eq!(
+        (
+            fx.number("SELECT COUNT(*) FROM orders"),
+            fx.number("SELECT COUNT(*) FROM stock_movements"),
+            fx.stock("enamel-mug")
+        ),
+        (orders, movements, stock)
+    );
+    assert_eq!(
+        alice.post("/checkout", &form).await.location,
+        first.location,
+        "the same form still returns the same order"
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM orders WHERE idempotency_key = 'clear-1'"),
+        1
+    );
+}
+
+#[test]
+fn concurrent_deliveries_publish_one_complete_file_and_leave_no_temporary_files() {
+    let fx = Fixture::new("concurrent-mail");
+    let id = commit_without_delivery(&fx, "race-1");
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+    let handles: Vec<_> = (0..8)
+        .map(|_| {
+            let (path, mail, barrier) = (fx.path.clone(), fx.mail.clone(), barrier.clone());
+            std::thread::spawn(move || {
+                let db = Db::open(&path).unwrap();
+                barrier.wait();
+                axum_storefront::confirmation::deliver(&db, &mail, id, "alice@storefront.example")
+            })
+        })
+        .collect();
+    for handle in handles {
+        handle.join().unwrap().unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(mail_file(&fx, id)).unwrap(),
+        expected_mail(id)
+    );
+    assert_eq!(leftovers(&fx), vec![format!("order-{id}.txt")]);
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM orders WHERE idempotency_key = 'race-1'"),
+        1
+    );
+}
+
+#[test]
+fn a_failed_publication_keeps_the_record_and_leaves_no_temporary_file() {
+    let fx = Fixture::new("publish-failure");
+    let id = commit_without_delivery(&fx, "pub-1");
+    std::fs::create_dir_all(mail_file(&fx, id)).unwrap(); // a directory where the file must go, so the final rename fails
+    let outcome =
+        axum_storefront::confirmation::deliver(&fx.db(), &fx.mail, id, "alice@storefront.example");
+    assert!(outcome.is_err());
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM pending_confirmations"),
+        1,
+        "the record stays"
+    );
+    assert_ne!(
+        fx.db()
+            .with(|c| Ok(c
+                .query_row("SELECT error FROM pending_confirmations", [], |r| r
+                    .get::<_, String>(0))
+                .unwrap()))
+            .unwrap(),
+        "awaiting delivery",
+        "the failure is recorded for the operator"
+    );
+    assert_eq!(
+        leftovers(&fx),
+        vec![format!("order-{id}.txt")],
+        "only the blocking directory remains"
+    );
+}
+
+#[test]
+fn rows_written_by_the_earlier_snapshot_are_recovered() {
+    let fx = Fixture::new("legacy-row");
+    let id = commit_without_delivery(&fx, "legacy-1");
+    fx.db().with(|c| Ok(c.execute("UPDATE pending_confirmations SET error = 'Not a directory (os error 20)' WHERE order_id = ?", [id]).map(|_| ())?)).unwrap();
+    assert_eq!(
+        axum_storefront::confirmation::recover(&fx.db(), &fx.mail),
+        (1, 0)
+    );
+    assert_eq!(
+        std::fs::read_to_string(mail_file(&fx, id)).unwrap(),
+        expected_mail(id)
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+}

@@ -1,6 +1,6 @@
 use super::{Ctx, Fields, get_field};
 use crate::db::{StoreError, random_hex};
-use crate::{accounts, cart, checkout, orders, pricing, returns, rules};
+use crate::{accounts, cart, checkout, confirmation, orders, pricing, returns, rules};
 use axum::Form;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -74,43 +74,22 @@ pub async fn checkout(ctx: Ctx, Form(form): Form<Fields>) -> Reply {
     }
 }
 
-/// Local mail backend: one text file per order, written after the transaction commits. A failure never undoes the order:
-/// it is logged, recorded in `pending_confirmations` for an operator, and the customer is told the order stands.
-/// Submitting the same checkout form again returns the same order and retries the file, without a second purchase.
+/// Confirmation mail, after the commit (see `confirmation`). A failure never undoes the order: the retry record stays,
+/// the customer is told the order stands, and submitting the same checkout form again retries without a second purchase.
 fn deliver_confirmation(ctx: &Ctx, order_id: i64, to: &str) -> String {
     let confirmed = format!("Thank you! Your order #{order_id} is confirmed.");
     let Some(dir) = &ctx.state.mail_dir else {
+        // No mail backend is configured, so nothing is owed.
+        if let Err(error) = ctx.state.db.with(|c| confirmation::clear(c, order_id)) {
+            eprintln!("pending confirmation of order {order_id} not cleared: {error}");
+        }
         return confirmed;
     };
-    let path = dir.join(format!("order-{order_id}.txt"));
-    if path.exists() {
-        return confirmed;
-    }
-    let body =
-        format!("To: {to}\nSubject: Order {order_id} confirmed\n\nThank you for your order.\n");
-    let written = std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&path, body));
-    let recorded = ctx.state.db.with(|c| {
-        match &written {
-            Ok(()) => c.execute("DELETE FROM pending_confirmations WHERE order_id = ?", [order_id])?,
-            Err(error) => c.execute(
-                "INSERT OR REPLACE INTO pending_confirmations (order_id, email, error) VALUES (?, ?, ?)",
-                rusqlite::params![order_id, to, error.to_string()],
-            )?,
-        };
-        Ok(())
-    });
-    match written {
+    match confirmation::deliver(&ctx.state.db, dir, order_id, to) {
         Ok(()) => confirmed,
-        Err(error) => {
-            eprintln!(
-                "order {order_id} committed, but its confirmation could not be written to {}: {error} (recorded: {})",
-                path.display(),
-                recorded.is_ok()
-            );
-            format!(
-                "Your order #{order_id} is confirmed and paid, but we could not save its confirmation email. Your order is safe: please do not order again. Support can resend the email."
-            )
-        }
+        Err(_) => format!(
+            "Your order #{order_id} is confirmed and paid, but we could not save its confirmation email. Your order is safe: please do not order again. Support can resend the email."
+        ),
     }
 }
 

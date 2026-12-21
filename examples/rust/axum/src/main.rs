@@ -25,15 +25,18 @@ async fn main() {
             }
         }
     }
+    let mail_dir = data_dir.join("mail");
+    // Retry confirmations that a crash or a failure left pending before the previous run ended.
+    let (delivered, failing) = axum_storefront::confirmation::recover(&db, &mail_dir);
+    if delivered + failing > 0 {
+        println!("Pending confirmations: {delivered} delivered, {failing} still failing.");
+    }
     let port = std::env::var("PORT").unwrap_or_else(|_| "8080".into());
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
         .await
         .expect("bind port");
     println!("Storefront on http://127.0.0.1:{port}");
-    axum::serve(
-        listener,
-        router(AppState::new(db, Some(data_dir.join("mail")))),
-    )
-    .await
-    .expect("serve");
+    axum::serve(listener, router(AppState::new(db, Some(mail_dir))))
+        .await
+        .expect("serve");
 }
