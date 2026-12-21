@@ -299,3 +299,5 @@ ERR-043 recheck, 2026-12-21 (`79274b81`, MCT CLI 0.4.0): the same six of 18 Axum
 ERR-043 recheck, 2026-12-21 (`ab6a9f85`, MCT CLI 0.4.0): the same six of 18 Axum templates fail the HTML parser; 59 files and 2,010 symbols.
 
 ERR-043 recheck, 2026-12-21 (`2ecc4605`, MCT CLI 0.4.0): the same six of 18 Axum templates fail the HTML parser; 61 files and 2,060 symbols. No other MCT error occurred in this round. No other MCT error occurred in this round.
+
+ERR-043 recheck, 2026-12-21 (`46ae7838`, MCT CLI 0.4.0): the same six of 18 Axum templates fail the HTML parser; 61 files and 2,061 symbols. No other MCT error occurred in this round.
