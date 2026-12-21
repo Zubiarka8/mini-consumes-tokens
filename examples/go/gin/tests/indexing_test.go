@@ -178,7 +178,7 @@ func TestTheIsolatedIndexReturnsTheExpectedRows(t *testing.T) {
 		"internal/web/server.go,54,4,go,New,calls,Use,1,unresolved,,0,",
 		"internal/web/server.go,56,5,go,New,calls,Static,1,unresolved,,0,",
 		"internal/web/server.go,58,4,go,New,calls,NoRoute,1,unresolved,,0,",
-		"internal/web/server.go,58,37,go,New,calls,errorPage,1,resolved,declared,1,L206 in App",
+		"internal/web/server.go,58,37,go,New,calls,errorPage,1,resolved,name,1,L206 in App",
 		"internal/web/server.go,60,4,go,New,calls,GET,1,unresolved,,0,")
 	expect("handler passed as a method value has no references", call("find_references", `{"symbol":"cartAdd"}`), "No reference(s) found for `cartAdd`.")
 	expect("handler has no callers", call("find_callers", `{"function":"cartAdd"}`), "No caller(s) of this function found for `cartAdd`.")

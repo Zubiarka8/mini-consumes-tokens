@@ -868,7 +868,7 @@ Gaps for the maintainers: Jinja and MiniJinja control tags make some `.html` fil
 
 ### Gin
 
-Source: [`go/gin`](go/gin/). Paths are relative to that root; every query ran against a temporary archive copy with its own `.mct-index`, never a live worktree. Fixture: Gin 1.12.0, `modernc.org/sqlite` 1.64.0, packages `models`, `store` (with `exports.go` as the re-export module) and `web` with 18 `html/template` files, plus `internal/store/scope_fixture.go` written only into the copy by `tests/indexing_test.go`. Snapshot of the corrected candidate on mct-cli 0.4.0: 64 files indexed, 1709 symbols (Go 1578, HTML 13 files with 24 symbols), 13 of the 18 templates parsed and 5 failing; the full checker passed 74 cases with no failure (baseline on the earlier candidate: 1665 symbols, same 64 files and 74 passes).
+Source: [`go/gin`](go/gin/). Paths are relative to that root; every query ran against a temporary archive copy with its own `.mct-index`, never a live worktree. Fixture: Gin 1.12.0, `modernc.org/sqlite` 1.64.0, packages `models`, `store` (with `exports.go` as the re-export module) and `web` with 18 `html/template` files, plus `internal/store/scope_fixture.go` written only into the copy by `tests/indexing_test.go`. Snapshot of the corrected candidate on mct-cli 0.4.0: 64 files indexed, 1767 symbols (Go 1625, JavaScript 41, HTML 13 files with 26 symbols), 13 of the 18 templates parsed and 5 failing; the full checker passed 74 cases with no failure (earlier candidates: 1665 and 1709 symbols, same 64 files and 74 passes). One observed drift: after a closure was added to `New`, the call row to `errorPage` reports evidence `name` instead of `declared` (still `resolved`); the exact-row test asserts the current row.
 
 Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/go/gin` run `MCT_CLI=<mct-cli> go test ./tests/` (the exact-row assertions below); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (all cases, `PASS gin` among them); for ad hoc queries use `mct-cli --root <copy>/examples/go/gin init` and `call --tool <tool> --args '<json>'`.
 
@@ -908,7 +908,8 @@ The dependency graph row is `-` for every scope because it returned only externa
 | --- | --- | --- |
 | Guest `/`, a product, `/cart`, `/login`, `/register`, `/membership` | 360, 768, 1024, 1440, 1920 | 30 of 30 without page-wide overflow |
 | Membership decline, Favorites server rejection, client rejections and corrections on three pages | 360 | error, summary, `aria-invalid` and focus shown, then cleared on edit |
-| Signed-in checkout, returns, admin | - | not measured in a browser |
+| Return form with blank and selected lines, restock 100 and 100001, a stale return decision (Obscura, fresh data) | 360 | client message, summary and focus as expected; server re-rendered the returns page with the summary |
+| Signed-in checkout, other admin pages | - | not measured in a browser |
 
 ## MCT tool coverage
 
