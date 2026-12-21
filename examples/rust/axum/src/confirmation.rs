@@ -51,12 +51,8 @@ fn sync_dir(_dir: &Path) -> io::Result<()> {
 /// Makes `order-<id>.txt` hold exactly `expected`: a missing, torn or foreign file is replaced atomically.
 /// A file that already matches is not trusted as durable: an earlier attempt may have renamed it and then failed to sync the directory,
 /// so its data and its directory entry are synced again, and only a successful sync reports success.
-pub fn publish(dir: &Path, order_id: i64, expected: &str) -> io::Result<()> {
-    publish_with(dir, order_id, expected, &sync_dir)
-}
-
-/// `publish` with the directory sync injected, so tests can fail it.
-pub fn publish_with(
+/// The directory sync is injected so tests can fail it; `deliver` passes the real one.
+pub fn publish(
     dir: &Path,
     order_id: i64,
     expected: &str,
@@ -107,7 +103,7 @@ pub fn deliver_with(
     to: &str,
     sync: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<(), String> {
-    match publish_with(dir, order_id, &body(order_id, to), sync) {
+    match publish(dir, order_id, &body(order_id, to), sync) {
         Ok(()) => {
             if let Err(error) = db.with(|c| clear(c, order_id)) {
                 eprintln!(
