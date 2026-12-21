@@ -16,7 +16,11 @@ import example.storefront.service.*;
 import example.storefront.support.StoreException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.*;
+import java.util.function.Supplier;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +28,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** End-to-end checks on an in-memory database that is rebuilt and re-seeded before every test. */
@@ -47,6 +53,8 @@ class StorefrontTest {
     @Autowired CouponRepository coupons;
     @Autowired StockMovementRepository movements;
     @Autowired FavoriteRepository favorites;
+    @Autowired ReturnRequestRepository returnRequests;
+    @Autowired PlatformTransactionManager transactions;
 
     @BeforeEach
     void freshData() {
@@ -249,7 +257,7 @@ class StorefrontTest {
         assertThatThrownBy(() -> returns.request(pending, Map.of(pending.getLines().get(0).getId(), 1))).hasMessage("Only delivered orders can be returned.");
         StoreOrder sample = orders.findByUserOrderByIdDesc(account("alice")).get(1);
         sample.setDeliveredAt(sample.getDeliveredAt().minusDays(31));
-        orders.save(sample);
+        orders.saveAndFlush(sample);
         assertThatThrownBy(() -> returns.request(sample, Map.of(sample.getLines().get(0).getId(), 1))).hasMessage("The 30-day return window has closed.");
     }
 
@@ -278,5 +286,113 @@ class StorefrontTest {
         assertThat(products.count()).isEqualTo(12);
         assertThat(orders.findByUserOrderByIdDesc(alice)).hasSize(1);
         assertThatThrownBy(() -> seeds.seed("abc")).hasMessageContaining("Use 8 to 64 digits");
+    }
+
+    <T> T inTx(Supplier<T> work) {
+        return new TransactionTemplate(transactions).execute(status -> work.get());
+    }
+
+    /** Runs the tasks at the same moment on separate threads, each with its own stale snapshot, and returns the outcomes. */
+    <T> List<Object> race(int threads, java.util.function.IntFunction<Callable<T>> task) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Callable<Object>> jobs = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            Callable<T> work = task.apply(i);
+            jobs.add(() -> {
+                start.await();
+                try {
+                    return work.call();
+                } catch (StoreException e) {
+                    return e;
+                }
+            });
+        }
+        List<Future<Object>> futures = new ArrayList<>();
+        jobs.forEach(j -> futures.add(pool.submit(j)));
+        start.countDown();
+        List<Object> results = new ArrayList<>();
+        for (Future<Object> f : futures) {
+            results.add(f.get(60, TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        return results;
+    }
+
+    StoreOrder freshOrder(Long id) {
+        return inTx(() -> {
+            StoreOrder order = orders.findById(id).orElseThrow();
+            order.getLines().size();
+            return order;
+        });
+    }
+
+    ReturnRequest freshRequest(Long id) {
+        return inTx(() -> {
+            ReturnRequest request = returnRequests.findById(id).orElseThrow();
+            request.getLines().size();
+            return request;
+        });
+    }
+
+    Long deliveredSampleOrder() {
+        return orders.findByUserOrderByIdDesc(account("alice")).get(0).getId();
+    }
+
+    Long mugLineId(Long orderId) {
+        return inTx(() -> orders.findById(orderId).orElseThrow().getLines().stream().filter(l -> l.getProductName().equals("Enamel Mug")).findFirst().orElseThrow().getId());
+    }
+
+    @Test
+    void parallelReturnRequestsReserveOnlyTheRemainingDeliveredQuantity() throws Exception {
+        Long orderId = deliveredSampleOrder();
+        Long mugLine = mugLineId(orderId);
+        List<Object> results = race(8, i -> () -> returns.request(freshOrder(orderId), Map.of(mugLine, 1)));
+        // The sample order has two mugs, so exactly two single-unit requests can win.
+        assertThat(results).filteredOn(r -> r instanceof ReturnRequest).hasSize(2);
+        assertThat(results).filteredOn(r -> r instanceof StoreException).hasSize(6);
+        inTx(() -> {
+            StoreOrder order = orders.findById(orderId).orElseThrow();
+            assertThat(order.getLines().stream().filter(l -> l.getId().equals(mugLine)).findFirst().orElseThrow().getReturnedQuantity()).isEqualTo(2);
+            assertThat(returnRequests.findByOrderOrderById(order).stream().flatMap(r -> r.getLines().stream()).mapToInt(ReturnLine::getQuantity).sum()).isEqualTo(2);
+            return null;
+        });
+    }
+
+    @Test
+    void parallelApprovalsApplyTheRefundAndStockCreditExactlyOnce() throws Exception {
+        Long orderId = deliveredSampleOrder();
+        Long requestId = returns.request(freshOrder(orderId), Map.of(mugLineId(orderId), 1)).getId();
+        int stock = product("enamel-mug").getStock();
+        long refund = freshRequest(requestId).getRefundCents();
+        List<Object> results = race(8, i -> () -> returns.approve(freshRequest(requestId)));
+        assertThat(results).filteredOn(r -> r instanceof ReturnRequest).hasSize(1);
+        assertThat(results).filteredOn(r -> r instanceof StoreException).hasSize(7);
+        assertThat(orders.findById(orderId).orElseThrow().getRefundedCents()).isEqualTo(refund);
+        assertThat(product("enamel-mug").getStock()).isEqualTo(stock + 1);
+        assertThat(movements.findByProductOrderById(product("enamel-mug"))).filteredOn(m -> m.getReason().equals("return")).hasSize(1);
+    }
+
+    @Test
+    void approveAndRejectRacingLeaveOneConsistentOutcome() throws Exception {
+        Long orderId = deliveredSampleOrder();
+        Long mugLine = mugLineId(orderId);
+        Long requestId = returns.request(freshOrder(orderId), Map.of(mugLine, 2)).getId();
+        int stock = product("enamel-mug").getStock();
+        List<Object> results = race(6, i -> i % 2 == 0 ? () -> returns.approve(freshRequest(requestId)) : () -> returns.reject(freshRequest(requestId)));
+        assertThat(results).filteredOn(r -> r instanceof ReturnRequest).hasSize(1);
+        ReturnRequest decided = freshRequest(requestId);
+        StoreOrder order = freshOrder(orderId);
+        int returned = order.getLines().stream().filter(l -> l.getId().equals(mugLine)).findFirst().orElseThrow().getReturnedQuantity();
+        if (decided.getStatus() == ReturnStatus.APPROVED) {
+            assertThat(order.getRefundedCents()).isEqualTo(decided.getRefundCents()).isPositive();
+            assertThat(product("enamel-mug").getStock()).isEqualTo(stock + 2);
+            assertThat(returned).isEqualTo(2);
+        } else {
+            assertThat(decided.getStatus()).isEqualTo(ReturnStatus.REJECTED);
+            assertThat(order.getRefundedCents()).isZero();
+            assertThat(product("enamel-mug").getStock()).isEqualTo(stock);
+            assertThat(returned).isZero();
+        }
     }
 }
