@@ -255,3 +255,34 @@ pub fn take_flash(conn: &Connection, token: &str) -> Result<Option<String>, Stor
     }
     Ok(flash)
 }
+
+/// Changes the password after checking the current one; the user's other sessions end.
+pub fn change_password(
+    conn: &Connection,
+    user_id: i64,
+    keep_session: &str,
+    current: &str,
+    new: &str,
+) -> Result<(), StoreError> {
+    let stored: String = conn.query_row(
+        "SELECT password_hash FROM users WHERE id = ?",
+        [user_id],
+        |r| r.get(0),
+    )?;
+    if !rules::verify_password(current, &stored) {
+        return Err(StoreError::field(
+            "Your current password is incorrect.",
+            "current",
+        ));
+    }
+    let hash = rules::hash_password(conn, new)?;
+    conn.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        params![hash, user_id],
+    )?;
+    conn.execute(
+        "DELETE FROM sessions WHERE user_id = ? AND token != ?",
+        params![user_id, keep_session],
+    )?;
+    Ok(())
+}

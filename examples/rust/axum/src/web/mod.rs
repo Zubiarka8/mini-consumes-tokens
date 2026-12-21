@@ -84,6 +84,10 @@ const TEMPLATES: &[(&str, &str)] = &[
         "admin-returns.html",
         include_str!("../../templates/admin-returns.html"),
     ),
+    (
+        "admin-promotions.html",
+        include_str!("../../templates/admin-promotions.html"),
+    ),
     ("error.html", include_str!("../../templates/error.html")),
 ];
 
@@ -116,6 +120,7 @@ pub fn router(state: AppState) -> Router {
         .route("/logout", post(account::logout))
         .route("/profile", get(account::profile))
         .route("/profile/addresses", post(account::add_address))
+        .route("/profile/password", post(account::change_password))
         .route(
             "/profile/addresses/{id}/default",
             post(account::default_address),
@@ -134,6 +139,10 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/orders/{id}/advance", post(admin::advance))
         .route("/admin/products", get(admin::products))
         .route("/admin/products/{id}/restock", post(admin::restock))
+        .route("/admin/products/{id}/price", post(admin::price))
+        .route("/admin/promotions", get(admin::promotions))
+        .route("/admin/promotions/coupons", post(admin::create_coupon))
+        .route("/admin/promotions/policies", post(admin::publish_policy))
         .route("/admin/returns", get(admin::returns))
         .route("/admin/returns/{id}/approve", post(admin::approve))
         .route("/admin/returns/{id}/reject", post(admin::reject))

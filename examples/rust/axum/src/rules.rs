@@ -81,3 +81,52 @@ pub fn verify_password(password: &str, stored: &str) -> bool {
         .split_once(':')
         .is_some_and(|(salt, hash)| derive(password, salt) == hash)
 }
+
+pub const PRICE_MESSAGE: &str = "Enter a price like 12.50.";
+pub const CODE_MESSAGE: &str = "Use 3 to 20 letters or digits.";
+pub const WHOLE_MESSAGE: &str = "Enter a whole number.";
+pub const DATE_MESSAGE: &str = "Enter a date like 2030-01-31.";
+
+/// Parses a price such as `12`, `12.5` or `12.50` into cents; it must be above zero.
+pub fn price(value: &str) -> Option<i64> {
+    let text = value.trim();
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty()
+        || whole.len() > 6
+        || fraction.len() > 2
+        || !digits(whole)
+        || !digits(fraction)
+        || text.ends_with('.')
+    {
+        return None;
+    }
+    let cents = whole.parse::<i64>().ok()? * 100 + format!("{fraction:0<2}").parse::<i64>().ok()?;
+    (cents > 0).then_some(cents)
+}
+
+/// Parses digits only, up to six, inside `min..=max`.
+pub fn whole(value: &str, min: i64, max: i64) -> Option<i64> {
+    let text = value.trim();
+    if text.is_empty() || text.len() > 6 || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    text.parse::<i64>().ok().filter(|n| (min..=max).contains(n))
+}
+
+pub fn code(value: &str) -> bool {
+    (3..=20).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// `YYYY-MM-DD` shape only; the calendar check is made by SQLite.
+pub fn date_shape(value: &str) -> bool {
+    let b = value.as_bytes();
+    b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        })
+}

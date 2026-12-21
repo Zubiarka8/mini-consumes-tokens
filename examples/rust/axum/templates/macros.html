@@ -50,3 +50,14 @@
   <form method="post" action="/favorites/{{ p.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ uri }}"><button class="btn btn-sm btn-outline-secondary">Add to favorites</button></form>
 {% endif %}
 {% endmacro %}
+
+{% macro admin_nav(user, here) %}
+<ul class="nav nav-pills flex-wrap mb-3" aria-label="Admin sections">
+  <li class="nav-item"><a class="nav-link{% if here == 'orders' %} active{% endif %}" href="/admin/orders">Orders</a></li>
+  {% if user.role == "manager" %}
+  <li class="nav-item"><a class="nav-link{% if here == 'products' %} active{% endif %}" href="/admin/products">Products</a></li>
+  <li class="nav-item"><a class="nav-link{% if here == 'returns' %} active{% endif %}" href="/admin/returns">Returns</a></li>
+  <li class="nav-item"><a class="nav-link{% if here == 'promotions' %} active{% endif %}" href="/admin/promotions">Promotions</a></li>
+  {% endif %}
+</ul>
+{% endmacro %}

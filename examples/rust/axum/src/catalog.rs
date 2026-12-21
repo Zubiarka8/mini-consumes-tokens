@@ -165,3 +165,15 @@ pub fn exists(conn: &Connection, id: i64) -> Result<bool, StoreError> {
     )?
     .is_some())
 }
+
+/// Existing orders keep the price they were placed at; only the catalog changes.
+pub fn set_price(conn: &Connection, product_id: i64, cents: i64) -> Result<(), StoreError> {
+    if conn.execute(
+        "UPDATE products SET price_cents = ? WHERE id = ?",
+        params![cents, product_id],
+    )? == 0
+    {
+        return Err(StoreError::new("That product does not exist."));
+    }
+    Ok(())
+}

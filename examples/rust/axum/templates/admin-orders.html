@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
 {% block title %}Admin orders{% endblock %}
 {% block content %}
-{% from "macros.html" import csrf as csrf_field %}
+{% from "macros.html" import admin_nav, csrf as csrf_field %}
+{{ admin_nav(user, 'orders') }}
 <h1 class="h3 mb-3">Orders</h1>
 <form method="get" action="/admin/orders" class="row g-2 mb-3" role="search">
   <div class="col-6 col-md-3"><label class="visually-hidden" for="q">Order number</label><input class="form-control" id="q" name="q" placeholder="Order number" value="{{ filter.q }}"></div>

@@ -19,6 +19,16 @@ const RULES = {
     /^[0-9]{1,3}$/.test(v.trim()) && +v >= 1 && +v <= 99 ? "" : "Enter a number from 1 to 99.",
   "quantity-zero": (v) =>
     /^[0-9]{1,3}$/.test(v.trim()) && +v <= 99 ? "" : "Enter a whole number.",
+  "current-password": (v) => (v ? "" : "Enter your current password."),
+  code: (v) => (/^[A-Za-z0-9]{3,20}$/.test(v) ? "" : "Use 3 to 20 letters or digits."),
+  whole: (v) => (/^[0-9]{1,6}$/.test(v.trim()) && +v >= 1 && +v <= 100000 ? "" : "Enter a whole number."),
+  "opt-whole": (v) => (!v.trim() || /^[0-9]{1,6}$/.test(v.trim()) ? "" : "Enter a whole number."),
+  price: (v) => (/^[0-9]{1,6}(\.[0-9]{1,2})?$/.test(v.trim()) && +v > 0 ? "" : "Enter a price like 12.50."),
+  "opt-price": (v) =>
+    !v.trim() || (/^[0-9]{1,6}(\.[0-9]{1,2})?$/.test(v.trim()) && +v > 0) ? "" : "Enter a price like 12.50.",
+  date: (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? "" : "Enter a date like 2030-01-31."),
+  days: (v) => (/^[0-9]{1,3}$/.test(v.trim()) && +v >= 1 && +v <= 365 ? "" : "Enter a number of days from 1 to 365."),
+  percent0: (v) => (/^[0-9]{1,3}$/.test(v.trim()) && +v <= 100 ? "" : "Enter a percentage from 0 to 100."),
   card: (v) => (/^[0-9]{16}$/.test(v.replace(/ /g, "")) ? "" : "Enter a 16-digit card number."),
 };
 

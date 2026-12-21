@@ -1217,3 +1217,407 @@ async fn pages_are_responsive_and_assets_are_local() {
     let missing = guest.get("/nowhere").await;
     assert!(missing.body.contains("Not found") && missing.body.contains("Back to the catalog"));
 }
+
+#[tokio::test]
+async fn password_change_checks_the_current_password_and_the_digit_policy() {
+    let fx = Fixture::new("password");
+    let mut alice = fx.login("alice@storefront.example").await;
+    let mut other = fx.login("alice@storefront.example").await; // a second session of the same account
+    let post = |current: &'static str, new: &'static str, confirm: &'static str| {
+        [
+            ("current", current),
+            ("password", new),
+            ("confirm", confirm),
+        ]
+    };
+    let empty = alice.post("/profile/password", &post("", "", "")).await;
+    assert_eq!(empty.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        empty.body.contains("Enter your current password.")
+            && empty.body.contains("Enter a password.")
+    );
+    assert!(
+        empty
+            .body
+            .contains("aria-describedby=\"current-error\" aria-invalid=\"true\"")
+    );
+    let letters = alice
+        .post("/profile/password", &post(PASSWORD, "abcd1234", "abcd1234"))
+        .await;
+    assert!(
+        letters
+            .body
+            .contains("Use 8 to 64 digits (0-9) only: no letters, spaces or symbols.")
+    );
+    assert!(
+        !letters.body.contains("abcd1234"),
+        "passwords are never echoed"
+    );
+    let mismatch = alice
+        .post("/profile/password", &post(PASSWORD, "87654321", "87654322"))
+        .await;
+    assert!(mismatch.body.contains("The two passwords do not match."));
+    let wrong = alice
+        .post(
+            "/profile/password",
+            &post("99999999", "87654321", "87654321"),
+        )
+        .await;
+    assert_eq!(wrong.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        wrong.body.contains("Your current password is incorrect.")
+            && wrong.body.contains("aria-describedby=\"current-error\"")
+    );
+    let hash_before = fx
+        .db()
+        .with(|c| {
+            Ok(
+                c.query_row("SELECT password_hash FROM users WHERE id = 3", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+            )
+        })
+        .unwrap();
+    let ok = alice
+        .post("/profile/password", &post(PASSWORD, "00876543", "00876543"))
+        .await;
+    assert_eq!(ok.status, StatusCode::SEE_OTHER);
+    let hash_after = fx
+        .db()
+        .with(|c| {
+            Ok(
+                c.query_row("SELECT password_hash FROM users WHERE id = 3", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+            )
+        })
+        .unwrap();
+    assert_ne!(hash_before, hash_after);
+    assert!(
+        alice
+            .get("/profile")
+            .await
+            .body
+            .contains("Your password was changed.")
+    );
+    assert_eq!(
+        other.get("/orders").await.status,
+        StatusCode::SEE_OTHER,
+        "the other session ended"
+    );
+    let mut fresh = fx.client();
+    assert_eq!(
+        fresh
+            .post(
+                "/login",
+                &[
+                    ("email", "alice@storefront.example"),
+                    ("password", PASSWORD)
+                ]
+            )
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        fresh
+            .post(
+                "/login",
+                &[
+                    ("email", "alice@storefront.example"),
+                    ("password", "00876543")
+                ]
+            )
+            .await
+            .status,
+        StatusCode::SEE_OTHER
+    );
+    assert_eq!(
+        fx.client().get("/profile").await.status,
+        StatusCode::SEE_OTHER,
+        "guests cannot reach the page"
+    );
+}
+
+#[tokio::test]
+async fn managers_administer_coupons_and_policies() {
+    let fx = Fixture::new("promotions");
+    for email in ["alice@storefront.example", "sam.support@storefront.example"] {
+        let mut denied = fx.login(email).await;
+        assert_eq!(
+            denied.get("/admin/promotions").await.status,
+            StatusCode::FORBIDDEN,
+            "{email}"
+        );
+        assert_eq!(
+            denied
+                .post("/admin/promotions/coupons", &[("code", "NEWONE")])
+                .await
+                .status,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            denied
+                .post("/admin/promotions/policies", &[("window_days", "5")])
+                .await
+                .status,
+            StatusCode::FORBIDDEN
+        );
+    }
+    assert_eq!(
+        fx.client()
+            .get("/admin/promotions")
+            .await
+            .location
+            .as_deref(),
+        Some("/login")
+    );
+    let mut manager = fx.login("maria.manager@storefront.example").await;
+    let page = manager.get("/admin/promotions").await;
+    assert!(
+        page.body.contains("WELCOME10") && page.body.contains("v2") && page.body.contains("Active")
+    );
+    let coupon = |code: &'static str,
+                  kind: &'static str,
+                  value: &'static str,
+                  minimum: &'static str,
+                  until: &'static str,
+                  limit: &'static str| {
+        [
+            ("code", code),
+            ("kind", kind),
+            ("value", value),
+            ("min_subtotal", minimum),
+            ("valid_until", until),
+            ("max_redemptions", limit),
+        ]
+    };
+    let bad = manager
+        .post(
+            "/admin/promotions/coupons",
+            &coupon("x!", "percent", "150", "ten", "2030-02-31", "-1"),
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    for message in [
+        "Use 3 to 20 letters or digits.",
+        "Enter a percentage from 1 to 100.",
+        "Enter a price like 12.50.",
+        "Enter a date like 2030-01-31.",
+        "Enter a whole number.",
+    ] {
+        assert!(bad.body.contains(message), "{message}");
+    }
+    assert!(
+        bad.body
+            .contains("aria-describedby=\"valid_until-error\" aria-invalid=\"true\"")
+            && bad.body.contains("value=\"2030-02-31\"")
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM coupons"),
+        4,
+        "a rejected form writes nothing"
+    );
+    let duplicate = manager
+        .post(
+            "/admin/promotions/coupons",
+            &coupon("welcome10", "percent", "5", "", "2030-01-31", ""),
+        )
+        .await;
+    assert!(
+        duplicate
+            .body
+            .contains("A coupon with that code already exists.")
+    );
+    let made = manager
+        .post(
+            "/admin/promotions/coupons",
+            &coupon("SPRING5", "fixed", "5", "20.00", "2030-01-31", "2"),
+        )
+        .await;
+    assert_eq!(made.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        fx.number("SELECT value FROM coupons WHERE code = 'SPRING5'"),
+        5
+    );
+    assert_eq!(
+        fx.number("SELECT min_subtotal_cents FROM coupons WHERE code = 'SPRING5'"),
+        2000
+    );
+    assert!(
+        manager
+            .get("/admin/promotions")
+            .await
+            .body
+            .contains("SPRING5")
+    );
+    // The new coupon works at checkout for a customer and respects its minimum.
+    let mut alice = fx.login("alice@storefront.example").await;
+    let address = fx.address("alice@storefront.example");
+    alice.add_to_cart(fx.product("enamel-mug"), "1").await;
+    let low = alice
+        .post(
+            "/checkout",
+            &[
+                ("key", "p1"),
+                ("address", address.as_str()),
+                ("card", "4242424242424242"),
+                ("coupon", "SPRING5"),
+            ],
+        )
+        .await;
+    assert!(
+        low.body
+            .contains("Spend at least $20.00 to use that coupon.")
+    );
+    alice.add_to_cart(fx.product("fountain-pen"), "1").await;
+    let paid = alice
+        .post(
+            "/checkout",
+            &[
+                ("key", "p1"),
+                ("address", address.as_str()),
+                ("card", "4242424242424242"),
+                ("coupon", "SPRING5"),
+            ],
+        )
+        .await;
+    assert_eq!(paid.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        fx.number("SELECT discount_cents FROM orders ORDER BY id DESC LIMIT 1"),
+        500
+    );
+    // Policies: a bad form changes nothing; a good one becomes the only active version.
+    let policy_before = fx.number("SELECT COUNT(*) FROM return_policies");
+    let bad_policy = manager
+        .post(
+            "/admin/promotions/policies",
+            &[
+                ("window_days", "0"),
+                ("fee_percent", "101"),
+                ("summary", ""),
+            ],
+        )
+        .await;
+    assert_eq!(bad_policy.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        bad_policy
+            .body
+            .contains("Enter a number of days from 1 to 365.")
+            && bad_policy
+                .body
+                .contains("Enter a percentage from 0 to 100.")
+            && bad_policy.body.contains("Enter a summary.")
+    );
+    assert_eq!(
+        (
+            fx.number("SELECT COUNT(*) FROM return_policies"),
+            fx.number("SELECT COUNT(*) FROM return_policies WHERE active = 1")
+        ),
+        (policy_before, 1)
+    );
+    let published = manager
+        .post(
+            "/admin/promotions/policies",
+            &[
+                ("window_days", "7"),
+                ("fee_percent", "25"),
+                ("summary", "One week, 25% fee."),
+            ],
+        )
+        .await;
+    assert_eq!(published.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        fx.number("SELECT version FROM return_policies WHERE active = 1"),
+        3
+    );
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM return_policies WHERE active = 1"),
+        1
+    );
+    // New orders store v3; the seeded order keeps v2 and its 30-day window.
+    assert_eq!(
+        fx.number("SELECT policy_version FROM orders WHERE id = 1"),
+        2
+    );
+    alice.add_to_cart(fx.product("enamel-mug"), "1").await;
+    alice
+        .post(
+            "/checkout",
+            &[
+                ("key", "p2"),
+                ("address", address.as_str()),
+                ("card", "4242424242424242"),
+                ("coupon", ""),
+            ],
+        )
+        .await;
+    assert_eq!(
+        fx.number("SELECT policy_version FROM orders ORDER BY id DESC LIMIT 1"),
+        3
+    );
+}
+
+#[tokio::test]
+async fn managers_change_prices_and_existing_orders_keep_theirs() {
+    let fx = Fixture::new("prices");
+    let mut manager = fx.login("maria.manager@storefront.example").await;
+    let mug = fx.product("enamel-mug");
+    assert!(
+        manager
+            .get("/admin/products")
+            .await
+            .body
+            .contains("value=\"12.00\"")
+    );
+    for bad in ["", "0", "abc", "1.234", "-5"] {
+        let reply = manager
+            .post(&format!("/admin/products/{mug}/price"), &[("price", bad)])
+            .await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{bad:?}");
+        assert!(
+            reply.body.contains("Enter a price like 12.50.")
+                && reply.body.contains(&format!(
+                    "aria-describedby=\"price-{mug}-error\" aria-invalid=\"true\""
+                ))
+        );
+    }
+    assert_eq!(
+        manager
+            .post(
+                &format!("/admin/products/{mug}/price"),
+                &[("price", "13.5")]
+            )
+            .await
+            .status,
+        StatusCode::SEE_OTHER
+    );
+    assert_eq!(
+        fx.number("SELECT price_cents FROM products WHERE slug = 'enamel-mug'"),
+        1350
+    );
+    assert!(
+        fx.client()
+            .get("/products/enamel-mug")
+            .await
+            .body
+            .contains("$13.50")
+    );
+    assert_eq!(fx.number("SELECT unit_price_cents FROM order_lines WHERE order_id = 1 AND product_name = 'Enamel Mug'"), 1200, "placed orders keep their price");
+    let mut sam = fx.login("sam.support@storefront.example").await;
+    assert_eq!(
+        sam.post(&format!("/admin/products/{mug}/price"), &[("price", "1")])
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    assert!(
+        manager
+            .get("/admin/orders")
+            .await
+            .body
+            .contains("Admin sections")
+    );
+}

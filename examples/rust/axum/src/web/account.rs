@@ -249,3 +249,58 @@ pub async fn join(ctx: Ctx, Form(form): Form<Fields>) -> Reply {
         }
     }
 }
+
+pub async fn change_password(ctx: Ctx, Form(form): Form<Fields>) -> Reply {
+    ctx.check_csrf(&form)?;
+    let user = ctx.user()?;
+    let (current, password) = (get_field(&form, "current"), get_field(&form, "password"));
+    let mut errors = BTreeMap::new();
+    if current.is_empty() {
+        errors.insert(
+            "current".to_string(),
+            "Enter your current password.".to_string(),
+        );
+    }
+    if let Some(m) = rules::password(password) {
+        errors.insert("password".to_string(), m);
+    } else if password != get_field(&form, "confirm") {
+        errors.insert(
+            "confirm".to_string(),
+            "The two passwords do not match.".to_string(),
+        );
+    }
+    let changed = if errors.is_empty() {
+        ctx.state
+            .db
+            .tx(|c| accounts::change_password(c, user.id, &ctx.session.token, current, password))
+    } else {
+        Ok(())
+    };
+    match changed {
+        Ok(()) if errors.is_empty() => {
+            Ok(ctx.redirect("/profile", Some("Your password was changed.")))
+        }
+        Ok(()) => Ok(password_rejected(&ctx, &form, errors)),
+        Err(error) => Ok(password_rejected(
+            &ctx,
+            &form,
+            BTreeMap::from([(error.field.unwrap_or_default(), error.message)]),
+        )),
+    }
+}
+
+fn password_rejected(ctx: &Ctx, form: &Fields, errors: BTreeMap<String, String>) -> Response {
+    let addresses = ctx
+        .user
+        .as_ref()
+        .and_then(|u| ctx.state.db.with(|c| accounts::addresses(c, u.id)).ok())
+        .unwrap_or_default();
+    ctx.invalid(
+        "profile.html",
+        StatusCode::UNPROCESSABLE_ENTITY,
+        form,
+        errors,
+        None,
+        json!({ "addresses": addresses }),
+    )
+}

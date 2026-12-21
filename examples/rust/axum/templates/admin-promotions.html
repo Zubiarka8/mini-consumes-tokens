@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block title %}Promotions{% endblock %}
+{% block content %}
+{% from "macros.html" import admin_nav, csrf as csrf_field, summary, field %}
+{{ admin_nav(user, 'promotions') }}
+<h1 class="h3 mb-3">Coupons and return policies</h1>
+{{ summary(errors) }}
+<h2 class="h5">Coupons</h2>
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Code</th><th scope="col">Discount</th><th scope="col">Minimum</th><th scope="col">Members only</th><th scope="col">Valid until</th><th scope="col">Used / limit</th></tr></thead>
+<tbody>{% for c in coupons %}<tr><td>{{ c.code }}</td><td>{{ c.discount }}</td><td>{{ c.min_subtotal }}</td><td>{% if c.members_only %}Yes{% else %}No{% endif %}</td><td>{{ c.valid_until }}</td><td>{{ c.redemptions }} / {{ c.limit }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="form-narrow mb-4">
+<h3 class="h6">Add a coupon</h3>
+<form method="post" action="/admin/promotions/coupons" novalidate data-validate>
+  {{ csrf_field(csrf) }}
+  {{ field(errors, values, "code", "Code (letters and digits)", rule="code", autocomplete="off") }}
+  <div class="mb-3"><label class="form-label" for="kind">Kind</label><select class="form-select" id="kind" name="kind"><option value="percent"{% if values.kind == "percent" %} selected{% endif %}>Percent</option><option value="fixed"{% if values.kind == "fixed" %} selected{% endif %}>Fixed amount</option></select></div>
+  {{ field(errors, values, "value", "Value (percent, or whole currency units)", rule="whole", mode="numeric") }}
+  {{ field(errors, values, "min_subtotal", "Minimum subtotal (optional, like 100.00)", rule="opt-price", mode="decimal") }}
+  {{ field(errors, values, "valid_until", "Valid until (YYYY-MM-DD)", rule="date") }}
+  {{ field(errors, values, "max_redemptions", "Usage limit (optional)", rule="opt-whole", mode="numeric") }}
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="members_only" name="members_only" value="1"{% if values.members_only %} checked{% endif %}><label class="form-check-label" for="members_only">Members only</label></div>
+  <button class="btn btn-primary">Add coupon</button>
+</form></div>
+<h2 class="h5">Return policies</h2>
+<ul class="list-group mb-3">{% for p in policies %}<li class="list-group-item">v{{ p.version }}{% if p.active %} <span class="badge text-bg-primary">Active</span>{% endif %}: {{ p.window_days }} days, {{ p.restocking_fee_percent }}% restocking fee. {{ p.summary }}</li>{% endfor %}</ul>
+<div class="form-narrow">
+<h3 class="h6">Publish a new policy version</h3>
+<p class="text-muted small">The new version becomes the active one for orders placed from now on. Existing orders keep the version stored on them.</p>
+<form method="post" action="/admin/promotions/policies" novalidate data-validate>
+  {{ csrf_field(csrf) }}
+  {{ field(errors, values, "window_days", "Return window in days", rule="days", mode="numeric") }}
+  {{ field(errors, values, "fee_percent", "Restocking fee in percent", rule="percent0", mode="numeric") }}
+  {{ field(errors, values, "summary", "Summary", noun="a summary") }}
+  <button class="btn btn-primary">Publish policy</button>
+</form></div>
+{% endblock %}

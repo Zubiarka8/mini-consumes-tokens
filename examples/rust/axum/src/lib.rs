@@ -8,6 +8,7 @@ pub mod inventory;
 pub mod models;
 pub mod orders;
 pub mod pricing;
+pub mod promotions;
 pub mod returns;
 pub mod rules;
 pub mod seed;
