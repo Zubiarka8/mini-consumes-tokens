@@ -1,0 +1,66 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+  authenticate,
+  createSession,
+  mergeGuestCart,
+} from "../../lib/store.ts";
+import { safeNext } from "../../lib/forms.ts";
+import { db } from "../../lib/runtime.ts";
+import { COOKIE } from "../../lib/web.ts";
+
+const next = safeNext(Astro.url.searchParams.get("next"));
+let error = "";
+let email = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  email = String(form.get("email") ?? "");
+  const user = authenticate(db, email, String(form.get("password") ?? ""));
+  if (user) {
+    Astro.cookies.set("session", createSession(db, user.id), COOKIE);
+    if (Astro.locals.cartToken) {
+      mergeGuestCart(db, Astro.locals.cartToken, user.id);
+      Astro.cookies.delete("cart", { path: "/" });
+    }
+    return Astro.redirect(next, 303);
+  }
+  error = "Email or password is incorrect.";
+}
+---
+
+<Layout
+  title="Log in"
+  error={error}
+>
+  <h1>Log in</h1>
+  <form
+    class="vstack gap-3 col-lg-6"
+    method="POST"
+  >
+    <label class="form-label">
+      Email <input
+        class="form-control"
+        type="email"
+        name="email"
+        value={email}
+        autocomplete="email"
+        required
+      />
+    </label>
+    <label class="form-label">
+      Password <input
+        class="form-control"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        required
+      />
+    </label>
+    <button class="btn btn-primary">Log in</button>
+  </form>
+  <p>
+    New here? <a href={`/account/register?next=${encodeURIComponent(next)}`}>
+      Create an account
+    </a>
+  </p>
+</Layout>

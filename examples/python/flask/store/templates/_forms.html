@@ -1,0 +1,37 @@
+{# Imported `with context`: `errors` maps field -> message and `values` holds kept input. #}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro summary() %}
+  <div id="form-summary" class="alert alert-danger" role="alert" {% if not errors %}hidden{% endif %}>
+    <strong>Please fix the following:</strong>
+    <ul class="mb-0">{% for name, message in errors.items() %}<li data-for="{{ name }}">{{ message }}</li>{% endfor %}</ul>
+  </div>
+{% endmacro %}
+
+{% macro field(name, label, type="text", rule="", inputmode="", autocomplete="", match="", maxlength="", noun="") %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ name }}">{{ label }}</label>
+    <input class="form-control{% if errors.get(name) %} is-invalid{% endif %}" id="{{ name }}" name="{{ name }}"
+           type="{{ type }}" {% if type != "password" %}value="{{ values.get(name, '') }}"{% endif %}
+           {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+           {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+           {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+           data-rule="{{ rule }}" data-noun="{{ noun or label|lower }}" {% if match %}data-match="{{ match }}"{% endif %}
+           aria-describedby="{{ name }}-error" {% if errors.get(name) %}aria-invalid="true"{% endif %}>
+    <p id="{{ name }}-error" class="field-error text-danger small mb-0" {% if not errors.get(name) %}hidden{% endif %}>{{ errors.get(name, "") }}</p>
+  </div>
+{% endmacro %}
+
+{% macro password_fields(label="Password") %}
+  {{ field("password", label, "password", "password", "numeric", "new-password", maxlength=64) }}
+  <p class="form-text mt-n2">8 to 64 digits (0-9) only. This is a local demo rule.</p>
+  {{ field("password2", "Repeat password", "password", "match", "numeric", "new-password", match="password", maxlength=64) }}
+{% endmacro %}
+
+{% macro thumb(image, size="card") %}
+  {% if image %}
+    <img class="product-img" src="{{ url_for('static', filename=image['path']) }}" alt="{{ image['alt_text'] }}" loading="lazy" data-fallback="{{ url_for('static', filename='img/placeholder.svg') }}">
+  {% else %}
+    <img class="product-img" src="{{ url_for('static', filename='img/placeholder.svg') }}" alt="No photo available">
+  {% endif %}
+{% endmacro %}

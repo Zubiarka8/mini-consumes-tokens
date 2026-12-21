@@ -1,0 +1,53 @@
+<%- include('partials/head', { title: 'Checkout' }) %>
+<h1>Checkout</h1>
+<% if (summary.lines.length === 0) { %>
+  <p class="alert alert-info">Your cart is empty. <a href="/products">Browse the catalog</a>.</p>
+<% } else if (addresses.length === 0) { %>
+  <p class="alert alert-warning">Add a shipping address first. <a href="/account">Open your account</a>.</p>
+<% } else { %>
+  <form
+    class="col-lg-6"
+    method="post"
+    action="/checkout"
+    novalidate
+    data-rules="checkout"
+  >
+    <%- include('partials/summary') %>
+    <input
+      type="hidden"
+      name="idempotency_key"
+      value="<%= values.idempotency_key %>"
+    />
+    <fieldset class="mb-3">
+      <legend class="fs-6">Shipping address</legend>
+      <% addresses.forEach((address) => { %>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="address_id" id="address-<%= address.id %>" value="<%= address.id %>"
+            <%- (String(address.id) === values.address_id || (!values.address_id && address.is_default)) ? 'checked' : '' %>
+            aria-describedby="f-address_id-error" />
+          <label class="form-check-label" for="address-<%= address.id %>">
+            <%= address.label %>: <%= address.line1 %>, <%= address.city %> <%= address.postal_code %>, <%= address.country %>
+          </label>
+        </div>
+      <% }) %>
+      <div
+        class="text-danger small"
+        id="f-address_id-error"
+        data-error-for="address_id"
+        <%- errors.address_id ? '' : ' hidden' %>
+      ><%= errors.address_id || '' %></div>
+    </fieldset>
+    <%- include('partials/field', { name: 'coupon', label: 'Coupon code', value: values.coupon }) %>
+    <%- include('partials/field', {
+      name: 'card_number',
+      label: 'Card number',
+      value: '',
+      autocomplete: 'cc-number',
+      inputmode: 'numeric',
+      hint: 'Test card: 4242 4242 4242 4242. A card ending in 0002 is declined.',
+    }) %>
+    <p class="fs-5">Total to pay: <strong><%= money(summary.total_cents) %></strong></p>
+    <button class="btn btn-primary">Place order</button>
+  </form>
+<% } %>
+<%- include('partials/foot') %>

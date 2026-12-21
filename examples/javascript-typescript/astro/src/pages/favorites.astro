@@ -1,0 +1,29 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ProductCard from "../components/ProductCard.astro";
+import { listFavorites } from "../lib/store.ts";
+import { db } from "../lib/runtime.ts";
+
+const favorites = listFavorites(db, Astro.locals.user!.id);
+---
+
+<Layout title="Favorites">
+  <h1>Favorites</h1>
+  {
+    favorites.length ? (
+      <ul class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4 list-unstyled">
+        {favorites.map((product) => (
+          <ProductCard
+            product={product}
+            favorite
+            next="/favorites"
+          />
+        ))}
+      </ul>
+    ) : (
+      <p class="empty alert alert-light border text-center">
+        No favorites yet. Use “Save” on any product.
+      </p>
+    )
+  }
+</Layout>

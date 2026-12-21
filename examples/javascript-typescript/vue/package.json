@@ -1,0 +1,26 @@
+{
+  "name": "mct-vue-storefront-example",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node server/main.js",
+    "seed": "node server/main.js seed",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server/main.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.9",
+    "pinia": "2.3.0",
+    "vue": "3.5.47",
+    "vue-router": "4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "5.2.1",
+    "vite": "6.4.6"
+  }
+}

@@ -1,0 +1,128 @@
+/* Bootstrap 5.3.9 (imported in main.jsx) provides the base, navbar, cards, forms, tables and
+   buttons.
+   This file only adds layouts Bootstrap has no component for. */
+/* One readable cap for header, main and footer instead of Bootstrap's 1320 px xxl container. */
+.container {
+  max-width: 72rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+.card-img-top,
+.gallery > img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bs-secondary-bg);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filters > label {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.filters > .form-check,
+.filters > button {
+  flex: 0 0 auto;
+}
+.form-check {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-left: 0;
+}
+.form-check .form-check-input {
+  float: none;
+  margin: 0;
+}
+.badge.status-delivered {
+  background: var(--bs-success) !important;
+}
+.badge.status-cancelled {
+  background: var(--bs-danger) !important;
+}
+.status,
+.status-page {
+  padding: 1.5rem 0;
+}
+.product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+@media (min-width: 768px) {
+  .product {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.gallery {
+  margin: 0;
+}
+.gallery > img {
+  border-radius: var(--bs-border-radius-lg);
+}
+.gallery figcaption {
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+}
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.thumbs button {
+  padding: 0;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: var(--bs-border-radius);
+}
+.thumbs button[aria-current="true"] {
+  border-color: var(--bs-primary);
+}
+.thumbs button:focus-visible {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+.thumbs img {
+  width: 4rem;
+  height: 3rem;
+  object-fit: cover;
+  display: block;
+}
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+td input[type="number"] {
+  width: 5rem;
+}
+.quote {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 0.25rem 1.5rem;
+}
+.quote dd {
+  margin: 0;
+  text-align: right;
+}
+.narrow {
+  max-width: 34rem;
+}
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 1rem;
+}

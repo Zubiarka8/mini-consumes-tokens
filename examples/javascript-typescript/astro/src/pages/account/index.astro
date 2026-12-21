@@ -1,0 +1,175 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+  addAddress,
+  listAddresses,
+  membershipPlan,
+  setDefaultAddress,
+  updateProfile,
+} from "../../lib/store.ts";
+import { integer, text } from "../../lib/forms.ts";
+import { db } from "../../lib/runtime.ts";
+import { messageOf, withMessage } from "../../lib/web.ts";
+
+const user = Astro.locals.user!;
+let error = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  try {
+    const intent = text(form, "intent");
+    if (intent === "profile") updateProfile(db, user, text(form, "name"));
+    if (intent === "address") {
+      addAddress(
+        db,
+        user.id,
+        {
+          label: text(form, "label"),
+          line1: text(form, "line1"),
+          city: text(form, "city"),
+          postalCode: text(form, "postal_code"),
+          country: text(form, "country"),
+        },
+        form.get("default") === "1",
+      );
+    }
+    if (intent === "default")
+      setDefaultAddress(db, user.id, integer(form, "address_id"));
+    return Astro.redirect(withMessage("/account", "Saved."), 303);
+  } catch (failure) {
+    error = messageOf(failure);
+  }
+}
+const addresses = listAddresses(db, user.id);
+const plan = membershipPlan(db, user.id);
+---
+
+<Layout
+  title="Account"
+  error={error}
+>
+  <h1>Your account</h1>
+  <p>
+    {user.email} · role {user.role} · {
+      plan ? `${plan.name} member` : <a href="/membership">Become a member</a>
+    }
+  </p>
+  <form
+    class="d-flex flex-wrap gap-2 align-items-end"
+    method="POST"
+  >
+    <input
+      type="hidden"
+      name="intent"
+      value="profile"
+    />
+    <label class="form-label">
+      Name <input
+        class="form-control"
+        name="name"
+        value={user.name}
+        required
+      />
+    </label><button class="btn btn-primary">Save name</button>
+  </form>
+  <h2>Addresses</h2>
+  {
+    addresses.length === 0 ? (
+      <p class="empty alert alert-light border text-center">
+        No addresses yet.
+      </p>
+    ) : (
+      <ul>
+        {addresses.map((address) => (
+          <li>
+            {address.label}: {address.line1}, {address.postalCode}{" "}
+            {address.city}, {address.country}
+            {address.isDefault ? (
+              <strong> (default)</strong>
+            ) : (
+              <form
+                class="d-flex flex-wrap gap-2 align-items-end"
+                method="POST"
+              >
+                <input
+                  type="hidden"
+                  name="intent"
+                  value="default"
+                />
+                <input
+                  type="hidden"
+                  name="address_id"
+                  value={address.id}
+                />
+                <button class="btn btn-link p-0 align-baseline">
+                  Make {address.label} default
+                </button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  <form
+    class="vstack gap-3 col-lg-6"
+    method="POST"
+  >
+    <input
+      type="hidden"
+      name="intent"
+      value="address"
+    />
+    <h3>Add an address</h3>
+    <label class="form-label">
+      Label <input
+        class="form-control"
+        name="label"
+        required
+      />
+    </label>
+    <label class="form-label">
+      Street <input
+        class="form-control"
+        name="line1"
+        autocomplete="address-line1"
+        required
+      />
+    </label>
+    <label class="form-label">
+      City <input
+        class="form-control"
+        name="city"
+        autocomplete="address-level2"
+        required
+      />
+    </label>
+    <label class="form-label">
+      Postal code <input
+        class="form-control"
+        name="postal_code"
+        autocomplete="postal-code"
+        required
+      />
+    </label>
+    <label class="form-label">
+      Country code <input
+        class="form-control"
+        name="country"
+        autocomplete="country"
+        required
+        maxlength="2"
+      />
+    </label>
+    <label class="form-label">
+      <span>
+        <input
+          class="form-check-input me-1"
+          type="checkbox"
+          name="default"
+          value="1"
+        /> Make default
+      </span>
+    </label>
+    <button class="btn btn-primary">Add address</button>
+  </form>
+</Layout>

@@ -1,0 +1,13 @@
+{
+  "name": "nuxt-advanced-indexing-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "test": "node --test tests/validate.test.mjs"
+  },
+  "dependencies": {
+    "nuxt": "4.7.1"
+  }
+}

@@ -1,0 +1,158 @@
+---
+import "bootstrap/dist/css/bootstrap.min.css";
+import "../styles/global.css";
+import Notice from "../components/Notice.astro";
+import { cartCount, can } from "../lib/store.ts";
+import { db } from "../lib/runtime.ts";
+
+interface Props {
+  title: string;
+  error?: string;
+}
+const { title, error = "" } = Astro.props;
+const user = Astro.locals.user;
+const count = cartCount(
+  db,
+  user
+    ? { userId: user.id, token: null }
+    : { userId: null, token: Astro.locals.cartToken },
+);
+const message = Astro.url.searchParams.get("msg") ?? "";
+const path = Astro.url.pathname;
+const links = [
+  { href: "/products", label: "Catalog", show: true },
+  { href: "/favorites", label: "Favorites", show: true },
+  { href: "/orders", label: "Orders", show: user !== null },
+  { href: "/membership", label: "Membership", show: user !== null },
+  { href: "/admin", label: "Admin", show: can(user, "admin:open") },
+].filter((link) => link.show);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <link
+      rel="icon"
+      href="/icon.svg"
+      type="image/svg+xml"
+    />
+    <title>{title} · Hermit Supply</title>
+  </head>
+  <body class="bg-body-tertiary d-flex flex-column min-vh-100">
+    <a
+      class="visually-hidden-focusable position-absolute m-2 p-2 bg-white"
+      href="#content"
+    >
+      Skip to content
+    </a>
+    <header
+      class="navbar navbar-expand-md bg-dark border-bottom"
+      data-bs-theme="dark"
+    >
+      <nav
+        class="container"
+        aria-label="Main"
+      >
+        <a
+          class="navbar-brand fw-semibold"
+          href="/"
+        >
+          Hermit Supply
+        </a>
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#main-nav"
+          aria-controls="main-nav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div
+          class="collapse navbar-collapse"
+          id="main-nav"
+        >
+          <ul class="navbar-nav me-auto">
+            {
+              links.map((link) => (
+                <li class="nav-item">
+                  <a
+                    class:list={[
+                      "nav-link",
+                      { active: path.startsWith(link.href) },
+                    ]}
+                    href={link.href}
+                    aria-current={
+                      path.startsWith(link.href) ? "page" : undefined
+                    }
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <a
+              class="btn btn-outline-light btn-sm"
+              href="/cart"
+            >
+              Cart <span class="badge text-bg-light">{count}</span>
+            </a>
+            {
+              user ? (
+                <>
+                  <a
+                    class="btn btn-link link-light btn-sm"
+                    href="/account"
+                  >
+                    {user.name}
+                  </a>
+                  <form
+                    method="POST"
+                    action="/account/logout"
+                  >
+                    <button class="btn btn-light btn-sm">Log out</button>
+                  </form>
+                </>
+              ) : (
+                <a
+                  class="btn btn-light btn-sm"
+                  href="/account/login"
+                >
+                  Log in
+                </a>
+              )
+            }
+          </div>
+        </div>
+      </nav>
+    </header>
+    <main
+      id="content"
+      class="container py-4 flex-grow-1"
+    >
+      <Notice message={message} />
+      <Notice
+        message={error}
+        kind="error"
+      />
+      <slot />
+    </main>
+    <footer class="container py-3 small text-body-secondary border-top">
+      A fictional shop. Payments, shipping and email are simulated. Photos from
+      Wikimedia Commons, see <a href="/photos/CREDITS.md">credits</a>.
+    </footer>
+    <script>
+      // Bootstrap's bundle wires data-bs-toggle (the collapsed mobile navigation).
+      import "bootstrap/dist/js/bootstrap.bundle.min.js";
+    </script>
+  </body>
+</html>

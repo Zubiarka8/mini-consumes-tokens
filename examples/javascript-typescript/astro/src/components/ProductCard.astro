@@ -1,0 +1,52 @@
+---
+import FavoriteButton from "./FavoriteButton.astro";
+import { formatPrice } from "../lib/money.ts";
+import type { Product } from "../lib/types.ts";
+
+interface Props {
+  product: Product;
+  favorite?: boolean;
+  next?: string;
+}
+const { product, favorite = false, next = "/products" } = Astro.props;
+const [image] = product.images;
+---
+
+<li class="col">
+  <article class="card h-100 shadow-sm">
+    <img
+      class="card-img-top"
+      src={image.src}
+      alt={image.alt}
+      width="360"
+      height="270"
+      loading="lazy"
+    />
+    <div class="card-body d-flex flex-column gap-2">
+      <h2 class="h5 card-title">
+        <a href={`/products/${product.slug}`}>{product.name}</a>
+      </h2>
+      <p class="card-text text-body-secondary">{product.description}</p>
+      <p>
+        <span class="price fw-bold">{formatPrice(product.priceCents)}</span>
+        {
+          product.stock === 0 && (
+            <span class="badge text-bg-danger ms-1">Out of stock</span>
+          )
+        }
+        {
+          product.membersOnly && (
+            <span class="badge text-bg-info ms-1">Members only</span>
+          )
+        }
+      </p>
+      <div class="mt-auto">
+        <FavoriteButton
+          productId={product.id}
+          favorite={favorite}
+          next={next}
+        />
+      </div>
+    </div>
+  </article>
+</li>

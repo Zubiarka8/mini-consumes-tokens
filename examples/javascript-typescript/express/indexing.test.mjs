@@ -1,0 +1,120 @@
+// Indexes a disposable copy with mct-cli and checks exact rows. Set MCT_CLI to the binary
+// (default: target/debug/mct-cli at the repository root).
+// KNOWN GAPS are asserted as they behave today; an MCT fix makes them fail on purpose.
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { indexProject } from "../indexing-test-helper.mjs";
+
+let call;
+before(() => {
+  call = indexProject(import.meta.url);
+});
+const rows = (output, expected) =>
+  expected.forEach((row) =>
+    assert.ok(output.includes(row), `missing row: ${row}\n${output}`),
+  );
+
+test("express indexing records the app factory call", () => {
+  rows(call("find_calls", { function: "createApp" }), [
+    "src/app.js,19,15,javascript_typescript,createApp,calls,express,1,unresolved,,0,",
+    "src/app.js,22,20,javascript_typescript,createApp,calls,here,1,resolved,declared,1,L12",
+  ]);
+});
+
+test("function definitions keep location, defaults and signature", () => {
+  rows(call("find_symbol", { name: "placeOrder" }), [
+    `src/domain/checkout.js,18,8,javascript_typescript,function,placeOrder,,,"function placeOrder( db, user, { addressId, cardNumber, couponCode = \\"\\", idempotencyKey }, now = new Date(), )"`,
+  ]);
+  rows(call("find_symbol", { name: "renderFailure" }), [
+    'src/web/http.js,51,8,javascript_typescript,function,renderFailure,,,"function renderFailure(res, view, failure, locals = {})"',
+  ]);
+});
+
+test("a module global and the parameter that shadows it are separate symbols", () => {
+  rows(call("find_symbol", { name: "currency" }), [
+    "src/shared/money.js,2,14,javascript_typescript,constant,currency,,,const currency",
+    "src/shared/money.js,4,36,javascript_typescript,variable,currency,formatMoney,,",
+  ]);
+  // The same parameter name in three functions stays three symbols.
+  rows(call("find_symbol", { name: "locals" }), [
+    "src/controllers/account.js,82,48,javascript_typescript,variable,locals,accountPage,,",
+    "src/controllers/orders.js,30,46,javascript_typescript,variable,locals,orderPage,,",
+    "src/web/http.js,51,51,javascript_typescript,variable,locals,renderFailure,,",
+  ]);
+});
+
+test("calls resolve within a file and across files", () => {
+  rows(call("find_callers", { function: "checkoutPage" }), [
+    "src/controllers/checkout.js,20,3,javascript_typescript,showCheckout,calls,checkoutPage,1,resolved,declared,1,L7",
+    "src/controllers/checkout.js,53,5,javascript_typescript,submitOrder,calls,checkoutPage,1,resolved,declared,1,L7",
+  ]);
+  rows(call("find_callers", { function: "cartOwner" }), [
+    "src/controllers/cart.js,22,5,javascript_typescript,showCart,calls,cartOwner,1,resolved,declared,1,src/web/http.js:43",
+    "src/controllers/cart.js,87,40,javascript_typescript,clearCart,calls,cartOwner,1,resolved,declared,1,src/web/http.js:43",
+    "src/controllers/checkout.js,11,30,javascript_typescript,checkoutPage,calls,cartOwner,1,resolved,declared,1,src/web/http.js:43",
+  ]);
+});
+
+test("routes reach their handlers through import edges", () => {
+  // `cartRouter.get('/', showCart)` passes the handler as a value, so the edge is the import.
+  rows(call("find_references", { symbol: "showCart" }), [
+    "src/routes/cart.js,6,3,javascript_typescript,cart,imports,showCart,1,resolved,declared,1,src/controllers/cart.js:17",
+  ]);
+  rows(call("find_references", { symbol: "indexProducts" }), [
+    "src/routes/products.js,5,3,javascript_typescript,products,imports,indexProducts,1,resolved,declared,1,src/controllers/products.js:16",
+  ]);
+  // A handler used in the file that defines it is a `references` value.
+  rows(call("find_references", { symbol: "health" }), [
+    "src/app.js,35,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L14",
+  ]);
+  // Middleware shared by several routers resolves once per router.
+  rows(call("find_references", { symbol: "requireLogin" }), [
+    "src/routes/account.js,14,10,javascript_typescript,account,imports,requireLogin,1,resolved,declared,1,src/middleware/access.js:4",
+    "src/routes/admin.js,3,10,javascript_typescript,admin,imports,requireLogin,1,resolved,declared,1,src/middleware/access.js:4",
+    "src/routes/orders.js,11,10,javascript_typescript,orders,imports,requireLogin,1,resolved,declared,1,src/middleware/access.js:4",
+    "src/routes/products.js,9,10,javascript_typescript,products,imports,requireLogin,1,resolved,declared,1,src/middleware/access.js:4",
+  ]);
+});
+
+test("error classes form one hierarchy", () => {
+  rows(call("type_hierarchy", { symbol: "AppError" }), [
+    "1,src/domain/errors.js,2,javascript_typescript,AppError,extends,Error,unresolved,",
+    "1,src/domain/errors.js,11,javascript_typescript,ValidationError,extends,AppError,resolved,L2",
+    "1,src/domain/errors.js,17,javascript_typescript,AuthRequired,extends,AppError,resolved,L2",
+    "1,src/domain/errors.js,23,javascript_typescript,PermissionDenied,extends,AppError,resolved,L2",
+    "1,src/domain/errors.js,29,javascript_typescript,NotFound,extends,AppError,resolved,L2",
+    "1,src/domain/errors.js,35,javascript_typescript,Conflict,extends,AppError,resolved,L2",
+  ]);
+});
+
+test("import edges cover the app, the routers and the re-export module", () => {
+  rows(call("get_dependency_graph", { module: "src/app.js" }), [
+    "src/app.js,src/routes/products.js,1",
+    "src/app.js,src/routes/cart.js,1",
+    "src/app.js,src/middleware/session.js,1",
+    "src/routes/products.js,src/controllers/products.js,",
+  ]);
+  rows(call("get_dependency_graph", { module: "src/domain/services.js" }), [
+    "src/domain/services.js,src/domain/accounts.js,1",
+    "src/domain/services.js,src/domain/checkout.js,1",
+    "src/domain/services.js,src/domain/errors.js,1",
+  ]);
+});
+
+// Known gaps, asserted as they behave today. The intended result is in each comment and in README.md.
+test("known gaps", () => {
+  // Intended: resolved to src/domain/checkout.js:18 through `export *` in src/domain/services.js.
+  rows(call("find_references", { symbol: "placeOrder" }), [
+    "src/controllers/checkout.js,43,23,javascript_typescript,submitOrder,calls,placeOrder,1,unresolved,,0,",
+  ]);
+  // Intended: each `include('partials/...')` and `res.render('...')` is an edge from the handler or
+  // template to its .ejs file. Today the templates are unregistered files without symbols.
+  rows(call("find_files", { path: "views/partials" }), [
+    "views/partials/head.ejs,other,,",
+    "unknown: unregistered extension .ejs",
+  ]);
+  assert.match(
+    call("find_references", { symbol: "product-card" }),
+    /No reference\(s\) found for `product-card`/,
+  );
+});

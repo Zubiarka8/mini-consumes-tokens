@@ -1,0 +1,224 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+  advanceShipment,
+  can,
+  cancelOrder,
+  formatPrice,
+  listReturns,
+  orderFor,
+  policyFor,
+  requestReturn,
+  ShipmentFlow,
+} from "../../lib/store.ts";
+import { text } from "../../lib/forms.ts";
+import { db } from "../../lib/runtime.ts";
+import { messageOf, statusOf, withMessage } from "../../lib/web.ts";
+import type { ShipmentStatus } from "../../lib/types.ts";
+
+const user = Astro.locals.user!;
+const orderId = Number(Astro.params.id);
+let error = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  try {
+    const intent = text(form, "intent");
+    let message = "";
+    if (intent === "cancel") {
+      cancelOrder(db, user, orderId);
+      message = "Order cancelled and refunded.";
+    } else if (intent === "advance" && can(user, "shipments:advance")) {
+      const shipment = advanceShipment(
+        db,
+        orderId,
+        text(form, "status") as ShipmentStatus,
+        user,
+      );
+      message = `Order moved to ${shipment.status.replace("_", " ")}.`;
+    } else if (intent === "return") {
+      const quantities = new Map(
+        [...form]
+          .filter(([key]) => key.startsWith("line_"))
+          .map(([key, value]) => [Number(key.slice(5)), Number(value)]),
+      );
+      const refund = requestReturn(db, user, orderId, quantities);
+      message = `Return requested; estimated refund ${formatPrice(refund.refundCents)}.`;
+    }
+    return Astro.redirect(
+      withMessage(`/orders/${orderId}`, message || "Nothing changed."),
+      303,
+    );
+  } catch (failure) {
+    if (statusOf(failure) === 403) return Astro.rewrite("/403");
+    if (statusOf(failure) === 404) return Astro.rewrite("/404");
+    error = messageOf(failure);
+  }
+}
+let order;
+try {
+  order = orderFor(db, user, orderId);
+} catch (failure) {
+  if (statusOf(failure) === 403) return Astro.rewrite("/403");
+  if (statusOf(failure) === 404) return Astro.rewrite("/404");
+  throw failure;
+}
+const policy = policyFor(db, order.policyVersion);
+const returns = listReturns(db, order.id);
+const nextSteps = ShipmentFlow.NEXT[order.status].filter(
+  (status) => status !== "cancelled",
+);
+---
+
+<Layout
+  title={`Order #${order.id}`}
+  error={error}
+>
+  <h1>Order #{order.id}</h1>
+  <p>
+    Status: <strong>{order.status.replace("_", " ")}</strong>{
+      order.trackingNumber && (
+        <>
+          {" "}
+          · tracking <code>{order.trackingNumber}</code>
+        </>
+      )
+    }
+  </p>
+  <p class="text-body-secondary">
+    Deliver to {order.address}. Return policy v{policy.version}: {
+      policy.summary
+    }
+  </p>
+  <div class="table-responsive">
+    <table class="table table-striped align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Item</th><th scope="col">Qty</th><th scope="col">
+            Returned
+          </th><th scope="col">Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          order.lines.map((line) => (
+            <tr>
+              <>
+                <td>{line.name}</td>
+                <td>{line.quantity}</td>
+                <td>{line.returnedQuantity}</td>
+                <td>{formatPrice(line.unitPriceCents)}</td>
+              </>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Subtotal {formatPrice(order.subtotalCents)} · discounts −{
+      formatPrice(order.discountCents)
+    } · shipping {formatPrice(order.shippingCents)} ·
+    <strong>paid {formatPrice(order.totalCents)}</strong>{
+      order.refundedCents > 0 &&
+        ` · refunded ${formatPrice(order.refundedCents)}`
+    }
+  </p>
+  {
+    (order.status === "pending" || order.status === "packed") &&
+      order.userId === user.id && (
+        <form method="POST">
+          <>
+            <input
+              type="hidden"
+              name="intent"
+              value="cancel"
+            />
+            <button class="btn btn-outline-secondary">Cancel order</button>
+          </>
+        </form>
+      )
+  }
+  {
+    can(user, "shipments:advance") && nextSteps.length > 0 && (
+      <form
+        class="d-flex flex-wrap gap-2 align-items-end"
+        method="POST"
+      >
+        <input
+          type="hidden"
+          name="intent"
+          value="advance"
+        />
+        <label class="form-label">
+          Shipment{" "}
+          <select
+            class="form-select"
+            name="status"
+          >
+            {nextSteps.map((status) => (
+              <option value={status}>{status.replace("_", " ")}</option>
+            ))}
+          </select>
+        </label>
+        <button class="btn btn-primary">Update shipment</button>
+      </form>
+    )
+  }
+  {
+    order.status === "delivered" && order.userId === user.id && (
+      <form
+        class="vstack gap-3 col-lg-6"
+        method="POST"
+      >
+        <input
+          type="hidden"
+          name="intent"
+          value="return"
+        />
+        <h2>Return items</h2>
+        {order.lines.map((line) => (
+          <label class="form-label">
+            {line.name}{" "}
+            <input
+              class="form-control"
+              type="number"
+              name={`line_${line.id}`}
+              value="0"
+              min="0"
+              max={line.quantity - line.returnedQuantity}
+            />
+          </label>
+        ))}
+        <button class="btn btn-primary">Request return</button>
+      </form>
+    )
+  }
+  <h2>Tracking</h2>
+  <ol>
+    {
+      order.events.map((event) => (
+        <li>
+          {event.createdAt.slice(0, 16).replace("T", " ")} —{" "}
+          {event.status.replace("_", " ")} {event.note && `(${event.note})`}
+        </li>
+      ))
+    }
+  </ol>
+  {
+    returns.length > 0 && (
+      <>
+        <>
+          <h2>Returns</h2>
+          <ul>
+            {returns.map((item) => (
+              <li>
+                Return #{item.id}: {item.status}, refund{" "}
+                {formatPrice(item.refundCents)}
+              </li>
+            ))}
+          </ul>
+        </>
+      </>
+    )
+  }
+</Layout>

@@ -1,0 +1,26 @@
+# Build output, dependencies and lockfiles.
+node_modules/
+dist/
+.nuxt/
+.output/
+.next/
+.astro/
+.svelte-kit/
+package-lock.json
+# Vendored Bootstrap.
+**/static/vendor/
+# Django templates are formatted with djlint (see python/django/pyproject.toml).
+python/django/**/*.html
+# Only the storefronts and store.md are formatted; the other examples are untouched.
+/*/*
+!/javascript-typescript/
+/javascript-typescript/*
+!/javascript-typescript/react/
+!/javascript-typescript/vue/
+!/javascript-typescript/astro/
+!/javascript-typescript/svelte/
+!/javascript-typescript/nextjs/
+!/javascript-typescript/nuxt/
+!/python/
+/python/*
+!/python/django/

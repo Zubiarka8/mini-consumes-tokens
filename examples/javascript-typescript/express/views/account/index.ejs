@@ -1,0 +1,129 @@
+<%- include('../partials/head', { title: 'Account' }) %>
+<h1>Your account</h1>
+<p class="text-body-secondary"><%= user.email %> · <%= user.role %><%= membership ? ' · ' + membership.name + ' member' : '' %></p>
+<div class="row g-4">
+  <section class="col-12 col-lg-5" aria-labelledby="profile-title">
+    <h2 class="h4" id="profile-title">Profile</h2>
+    <form
+      method="post"
+      action="/account/profile"
+      novalidate
+      data-rules="profile"
+    >
+      <%- include('../partials/summary', formName === 'profile' ? {} : { error: '', errors: {} }) %>
+      <%- include('../partials/field', {
+        prefix: 'profile-',
+        name: 'name',
+        label: 'Name',
+        value: formName === 'profile' ? values.name : user.name,
+        errors: formName === 'profile' ? errors : {},
+      }) %>
+      <button class="btn btn-primary">Save profile</button>
+    </form>
+  </section>
+  <section class="col-12 col-lg-7" aria-labelledby="addresses-title">
+    <h2 class="h4" id="addresses-title">Addresses</h2>
+    <% if (addresses.length === 0) { %>
+      <p class="alert alert-info">No addresses yet. Add one below to check out.</p><% } %>
+    <ul class="list-group mb-4">
+      <% for (const address of addresses) { %>
+        <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+          <span>
+            <strong><%= address.label %></strong><% if (address.is_default) { %> <span class="badge text-bg-primary">Default</span><% } %><br />
+            <%= address.full_name %>, <%= address.line1 %>, <%= address.city %> <%= address.postal_code %>, <%= address.country %>
+          </span>
+          <span class="d-flex gap-2">
+            <% if (!address.is_default) { %>
+              <form
+                method="post"
+                action="/account/addresses/<%= address.id %>/default"
+              ><button class="btn btn-outline-secondary">Make default</button></form>
+            <% } %>
+            <form
+              method="post"
+              action="/account/addresses/<%= address.id %>/delete"
+            ><button class="btn btn-outline-danger">Delete</button></form>
+          </span>
+        </li>
+      <% } %>
+    </ul>
+    <h3 class="h5">Add an address</h3>
+    <%
+      const own = formName === 'address';
+      const form = own ? values : {};
+      const bad = own ? errors : {};
+    %>
+    <form
+      method="post"
+      action="/account/addresses"
+      novalidate
+      data-rules="address"
+    >
+      <%- include('../partials/summary', own ? {} : { error: '', errors: {} }) %>
+      <%- include('../partials/field', {
+        prefix: 'address-',
+        name: 'label',
+        label: 'Label',
+        value: form.label,
+        errors: bad,
+      }) %>
+      <%- include('../partials/field', {
+        prefix: 'address-',
+        name: 'full_name',
+        label: 'Full name',
+        value: form.full_name,
+        errors: bad,
+        autocomplete: 'name',
+      }) %>
+      <%- include('../partials/field', {
+        prefix: 'address-',
+        name: 'line1',
+        label: 'Address line',
+        value: form.line1,
+        errors: bad,
+        autocomplete: 'address-line1',
+      }) %>
+      <%- include('../partials/field', {
+        prefix: 'address-',
+        name: 'city',
+        label: 'City',
+        value: form.city,
+        errors: bad,
+        autocomplete: 'address-level2',
+      }) %>
+      <%- include('../partials/field', {
+        prefix: 'address-',
+        name: 'postal_code',
+        label: 'Postal code',
+        value: form.postal_code,
+        errors: bad,
+        autocomplete: 'postal-code',
+      }) %>
+      <%- include('../partials/field', {
+        prefix: 'address-',
+        name: 'country',
+        label: 'Country code',
+        value: form.country,
+        errors: bad,
+        autocomplete: 'country',
+        hint: 'Two capital letters, like ES.',
+      }) %>
+      <div class="form-check mb-3">
+        <input
+          class="form-check-input"
+          type="checkbox"
+          id="address-default"
+          name="is_default"
+          value="1"
+          <%- form.is_default ? ' checked' : '' %>
+        />
+        <label
+          class="form-check-label"
+          for="address-default"
+        >Make this my default address</label>
+      </div>
+      <button class="btn btn-primary">Save address</button>
+    </form>
+  </section>
+</div>
+<%- include('../partials/foot') %>

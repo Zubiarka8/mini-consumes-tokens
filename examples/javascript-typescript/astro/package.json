@@ -1,0 +1,27 @@
+{
+  "name": "mct-astro-storefront",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "node dist/server/entry.mjs",
+    "seed": "node scripts/seed.ts",
+    "test": "node --test tests/store.test.ts",
+    "test:server": "node --test tests/server.test.mjs",
+    "test:index": "node --test indexing.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "9.0.0",
+    "astro": "5.1.0",
+    "bootstrap": "5.3.9"
+  },
+  "devDependencies": {
+    "prettier": "3.9.10",
+    "prettier-plugin-astro": "0.14.1"
+  }
+}

@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Semantic tokens: warm paper neutrals with one ink-blue accent. */
+@theme {
+  --color-background: oklch(98.5% 0.006 85);
+  --color-foreground: oklch(22% 0.02 260);
+  --color-card: oklch(100% 0 0);
+  --color-muted: oklch(95% 0.008 85);
+  --color-muted-foreground: oklch(46% 0.02 260);
+  --color-border: oklch(89% 0.01 85);
+  --color-primary: oklch(38% 0.11 255);
+  --color-primary-foreground: oklch(98% 0.01 255);
+  --color-success: oklch(45% 0.12 150);
+  --color-destructive: oklch(50% 0.19 27);
+  --color-ring: oklch(55% 0.15 255);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1 {
+    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
+  a {
+    @apply text-primary underline-offset-2 hover:underline;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+/* Reusable component classes; @utility lets them compose with @apply and variants. */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-md bg-primary
+      px-3 py-2 text-sm font-medium text-primary-foreground no-underline
+      transition-colors hover:bg-primary/90 hover:no-underline
+      disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-md border
+      border-border bg-card px-3 py-2 text-sm font-medium text-foreground
+      no-underline hover:bg-muted hover:no-underline;
+}
+
+@utility btn-danger {
+  @apply btn bg-destructive hover:bg-destructive/90;
+}
+
+@utility input {
+  @apply mt-1 block w-full rounded-md border border-border bg-card px-3 py-2
+      text-sm shadow-xs focus:border-ring;
+}
+
+@utility label {
+  @apply block text-sm font-medium;
+}
+
+@utility panel {
+  @apply rounded-lg border border-border bg-card p-4 sm:p-6;
+}
+
+@utility field-error {
+  @apply mt-1 text-sm text-destructive;
+}
+
+@utility alert {
+  @apply rounded-md border px-4 py-3 text-sm;
+}
+
+@utility alert-error {
+  @apply alert border-destructive/30 bg-destructive/5 text-destructive;
+}
+
+@utility alert-success {
+  @apply alert border-success/30 bg-success/5 text-success;
+}
+
+@utility data-table {
+  @apply w-full text-left text-sm [&_td]:border-t [&_td]:border-border
+      [&_td]:py-2 [&_td]:pr-3 [&_th]:pb-2 [&_th]:pr-3 [&_th]:font-medium
+      [&_th]:text-muted-foreground;
+}

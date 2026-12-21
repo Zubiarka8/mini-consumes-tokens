@@ -1,0 +1,84 @@
+<%- include('partials/head', { title: 'Cart' }) %>
+<h1>Your cart</h1>
+<% if (summary.lines.length === 0) { %>
+  <p class="alert alert-info">Your cart is empty. <a href="/products">Browse the catalog</a>.</p>
+<% } else { %>
+  <div class="table-responsive">
+    <table class="table align-middle bg-white">
+      <thead><tr><th>Item</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr></thead>
+      <tbody>
+        <% for (const line of summary.lines) { %>
+          <tr>
+            <td><a href="/products/<%= line.slug %>"><%= line.name %></a></td>
+            <td><%= money(line.unit_price_cents) %></td>
+            <td>
+              <form
+                class="d-flex gap-2"
+                method="post"
+                action="/cart/<%= line.slug %>"
+              >
+                <label
+                  class="visually-hidden"
+                  for="qty-<%= line.slug %>"
+                >Quantity of <%= line.name %></label>
+                <input
+                  class="form-control"
+                  style="max-width: 6rem"
+                  id="qty-<%= line.slug %>"
+                  name="quantity"
+                  value="<%= line.quantity %>"
+                  inputmode="numeric"
+                />
+                <button class="btn btn-outline-secondary">Update</button>
+              </form>
+            </td>
+            <td><%= money(line.unit_price_cents * line.quantity) %></td>
+            <td>
+              <form method="post" action="/cart/<%= line.slug %>/remove">
+                <button class="btn btn-outline-danger">Remove</button>
+              </form>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <div class="row g-4">
+    <div class="col-12 col-md-6">
+      <form method="get" action="/cart" novalidate>
+        <%- include('partials/summary') %>
+        <%- include('partials/field', {
+          name: 'coupon',
+          label: 'Coupon code',
+          value: coupon,
+          attrs: 'maxlength="64"',
+        }) %>
+        <button class="btn btn-outline-primary">Apply coupon</button>
+      </form>
+      <form class="mt-3" method="post" action="/cart/empty">
+        <button class="btn btn-outline-danger">Empty cart</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-6">
+      <dl class="row">
+        <dt class="col-6">Subtotal</dt>
+          <dd class="col-6 text-end"><%= money(summary.subtotal_cents) %></dd>
+        <% if (summary.member_discount_cents) { %>
+          <dt class="col-6">Member discount</dt>
+          <dd class="col-6 text-end">−<%= money(summary.member_discount_cents) %></dd><% } %>
+        <% if (summary.coupon_discount_cents) { %>
+          <dt class="col-6">Coupon <%= summary.coupon.code %></dt>
+          <dd class="col-6 text-end">−<%= money(summary.coupon_discount_cents) %></dd><% } %>
+        <dt class="col-6">Shipping</dt>
+          <dd class="col-6 text-end"><%= summary.shipping_cents ? money(summary.shipping_cents) : 'Free' %></dd>
+        <dt class="col-6 fs-5">Total</dt>
+          <dd class="col-6 text-end fs-5 fw-bold"><%= money(summary.total_cents) %></dd>
+      </dl>
+      <a
+        class="btn btn-primary"
+        href="/checkout<%= coupon && !errors.coupon ? '?coupon=' + encodeURIComponent(coupon) : '' %>"
+      >Checkout</a>
+    </div>
+  </div>
+<% } %>
+<%- include('partials/foot') %>

@@ -1,0 +1,133 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import FavoriteButton from "../../components/FavoriteButton.astro";
+import {
+  favoriteIds,
+  formatPrice,
+  galleryImage,
+  productBySlug,
+} from "../../lib/store.ts";
+import { NotFoundError } from "../../lib/errors.ts";
+import { db } from "../../lib/runtime.ts";
+
+let product;
+try {
+  product = productBySlug(db, Astro.params.slug ?? "");
+} catch (error) {
+  if (error instanceof NotFoundError) return Astro.rewrite("/404");
+  throw error;
+}
+const { image, index } = galleryImage(
+  product,
+  Number(Astro.url.searchParams.get("image") ?? 0),
+);
+const user = Astro.locals.user;
+const favorite = user ? favoriteIds(db, user.id).has(product.id) : false;
+const here = `/products/${product.slug}`;
+---
+
+<Layout title={product.name}>
+  <p>
+    <a href={`/products?category=${product.category.slug}`}>
+      {product.category.name}
+    </a>
+  </p>
+  <div class="row g-4">
+    <section
+      class="col-md-7"
+      aria-label="Photos"
+    >
+      <figure>
+        <img
+          class="gallery-main"
+          src={image.src}
+          alt={image.alt}
+          width="720"
+          height="540"
+        /><figcaption class="text-body-secondary">{image.alt}</figcaption>
+      </figure>
+      {
+        product.images.length > 1 && (
+          <ul class="thumbs">
+            {product.images.map((photo, position) => (
+              <li>
+                <a
+                  href={`${here}?image=${position}`}
+                  aria-current={String(position === index)}
+                >
+                  <img
+                    src={photo.src}
+                    alt={`Show photo ${position + 1}: ${photo.alt}`}
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </section>
+    <section class="col-md-5">
+      <h1>{product.name}</h1>
+      <p class="price fw-bold">{formatPrice(product.priceCents)}</p>
+      <p>{product.description}</p>
+      <p>
+        {
+          product.stock > 0 ? (
+            `${product.stock} in stock`
+          ) : (
+            <span class="badge text-bg-danger ms-1">Out of stock</span>
+          )
+        }
+        {
+          product.membersOnly && (
+            <span class="badge text-bg-info ms-1">Members only</span>
+          )
+        }
+      </p>
+      {
+        product.stock > 0 && (
+          <form
+            class="d-flex flex-wrap gap-2 align-items-end"
+            method="POST"
+            action="/cart"
+          >
+            <input
+              type="hidden"
+              name="intent"
+              value="add"
+            />
+            <input
+              type="hidden"
+              name="product_id"
+              value={product.id}
+            />
+            <input
+              type="hidden"
+              name="next"
+              value={here}
+            />
+            <label class="form-label">
+              Quantity{" "}
+              <input
+                class="form-control"
+                type="number"
+                name="quantity"
+                value="1"
+                min="1"
+                max={product.stock}
+              />
+            </label>
+            <button class="btn btn-primary">Add to cart</button>
+          </form>
+        )
+      }
+      <p>
+        <FavoriteButton
+          productId={product.id}
+          favorite={favorite}
+          next={here}
+        />
+      </p>
+    </section>
+  </div>
+</Layout>

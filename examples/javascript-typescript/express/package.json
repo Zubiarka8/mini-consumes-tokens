@@ -1,0 +1,23 @@
+{
+  "name": "mct-express-storefront-example",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node src/server.js seed",
+    "test": "node --test tests/store.test.mjs tests/web.test.mjs",
+    "test:index": "node --test indexing.test.mjs"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.9",
+    "ejs": "3.1.10",
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "prettier": "3.9.10"
+  }
+}

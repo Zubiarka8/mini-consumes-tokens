@@ -1,0 +1,44 @@
+<%- include('partials/head', { title: 'Membership' }) %>
+<h1>Membership</h1>
+<% if (current) { %>
+  <p class="alert alert-success">You are on the <strong><%= current.name %></strong> plan until <%= day(current.expires_at) %>.</p>
+<% } %>
+<form method="post" action="/membership" novalidate data-rules="card">
+  <%- include('partials/summary') %>
+  <div class="row row-cols-1 row-cols-md-2 g-3 mb-3">
+    <% plans.forEach((plan) => { %>
+      <div class="col">
+        <div class="card h-100"><div class="card-body">
+          <h2 class="h5"><%= plan.name %></h2>
+          <p><%= plan.discount_percent %>% off<%= plan.free_shipping ? ', free shipping' : '' %> · <%= money(plan.monthly_fee_cents) %> / month</p>
+          <div class="form-check">
+            <input
+              class="form-check-input"
+              type="radio"
+              name="plan"
+              id="plan-<%= plan.code %>"
+              value="<%= plan.code %>"
+              <%- (values.plan ? values.plan === plan.code : plan === plans[0]) ? ' checked' : '' %>
+            />
+            <label
+              class="form-check-label"
+              for="plan-<%= plan.code %>"
+            >Choose <%= plan.name %></label>
+          </div>
+        </div></div>
+      </div>
+    <% }) %>
+  </div>
+  <div class="col-lg-6">
+    <%- include('partials/field', {
+      name: 'card_number',
+      label: 'Card number',
+      value: '',
+      autocomplete: 'cc-number',
+      inputmode: 'numeric',
+      hint: 'Simulated payment: 4242 4242 4242 4242.',
+    }) %>
+    <button class="btn btn-primary">Join</button>
+  </div>
+</form>
+<%- include('partials/foot') %>

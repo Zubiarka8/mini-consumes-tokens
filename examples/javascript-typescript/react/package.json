@@ -1,0 +1,32 @@
+{
+  "name": "mct-react-index-example",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "api": "node --disable-warning=ExperimentalWarning server/main.ts",
+    "seed": "node --disable-warning=ExperimentalWarning server/seed.ts",
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && npm run api",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts indexing.test.mjs"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.9",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-router": "7.18.8"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.0.14",
+    "@types/react-dom": "19.0.6",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

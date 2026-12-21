@@ -1,0 +1,148 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Greeting from "../components/Greeting.astro";
+import ProductCard from "../components/ProductCard.astro";
+import { favoriteIds, listCategories, searchProducts } from "../lib/store.ts";
+import { db } from "../lib/runtime.ts";
+import type { SortKey } from "../lib/types.ts";
+
+const params = Astro.url.searchParams;
+const sorts: Record<SortKey, string> = {
+  name: "Name",
+  price_asc: "Price: low to high",
+  price_desc: "Price: high to low",
+  newest: "Newest",
+};
+const sort =
+  (params.get("sort") ?? "name") in sorts
+    ? ((params.get("sort") as SortKey) ?? "name")
+    : "name";
+const query = {
+  search: params.get("q") ?? "",
+  category: params.get("category") ?? "",
+  inStock: params.get("in_stock") === "1",
+  sort,
+  page: Number(params.get("page")) || 1,
+};
+const result = searchProducts(db, query);
+const categories = listCategories(db);
+const user = Astro.locals.user;
+const favorites = user ? favoriteIds(db, user.id) : new Set<number>();
+const here = Astro.url.pathname + Astro.url.search;
+const pageLink = (page: number) => {
+  const next = new URLSearchParams(params);
+  next.set("page", String(page));
+  return `?${next}`;
+};
+---
+
+<Layout title="Catalog">
+  <Greeting name={user?.name ?? "shopper"} />
+  <form
+    class="row row-cols-md-auto g-3 align-items-end mb-3"
+    method="GET"
+    role="search"
+  >
+    <label class="form-label">
+      Search <input
+        class="form-control"
+        type="search"
+        name="q"
+        value={query.search}
+      />
+    </label>
+    <label class="form-label">
+      Category
+      <select
+        class="form-select"
+        name="category"
+      >
+        <option value="">All</option>
+        {
+          categories.map((category) => (
+            <option
+              value={category.slug}
+              selected={category.slug === query.category}
+            >
+              {category.name}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label class="form-label">
+      Sort
+      <select
+        class="form-select"
+        name="sort"
+      >
+        {
+          Object.entries(sorts).map(([value, label]) => (
+            <option
+              value={value}
+              selected={value === sort}
+            >
+              {label}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label class="form-label">
+      <span>
+        <input
+          class="form-check-input me-1"
+          type="checkbox"
+          name="in_stock"
+          value="1"
+          checked={query.inStock}
+        /> In stock only
+      </span>
+    </label>
+    <button class="btn btn-primary">Apply</button>
+  </form>
+  <p
+    class="text-body-secondary"
+    role="status"
+  >
+    {result.total} product{result.total === 1 ? "" : "s"}
+  </p>
+  {
+    result.items.length ? (
+      <ul class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4 list-unstyled">
+        {result.items.map((product) => (
+          <ProductCard
+            product={product}
+            favorite={favorites.has(product.id)}
+            next={here}
+          />
+        ))}
+      </ul>
+    ) : (
+      <p class="empty alert alert-light border text-center">
+        No products match these filters. <a href="/products">Clear filters</a>
+      </p>
+    )
+  }
+  {
+    result.pages > 1 && (
+      <nav aria-label="Pages">
+        <ul class="pagination mt-4">
+          {Array.from({ length: result.pages }, (_, index) => index + 1).map(
+            (page) => (
+              <li class:list={["page-item", { active: page === result.page }]}>
+                <a
+                  class="page-link"
+                  href={pageLink(page)}
+                  aria-current={page === result.page ? "page" : undefined}
+                >
+                  Page {page}
+                </a>
+              </li>
+            ),
+          )}
+        </ul>
+      </nav>
+    )
+  }
+</Layout>

@@ -1,0 +1,19 @@
+---
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const user = Astro.locals.user;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title} | Shop</title>
+  </head>
+  <body>
+    <header><a href="/">Shop</a> {user && <span>Hi {user.name}</span>}</header>
+    <slot />
+  </body>
+</html>

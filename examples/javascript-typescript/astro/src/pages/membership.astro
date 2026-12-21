@@ -1,0 +1,90 @@
+---
+import Layout from "../layouts/Layout.astro";
+import {
+  formatPrice,
+  joinPlan,
+  listPlans,
+  membershipPlan,
+} from "../lib/store.ts";
+import { text } from "../lib/forms.ts";
+import { db } from "../lib/runtime.ts";
+import { messageOf, withMessage } from "../lib/web.ts";
+
+const user = Astro.locals.user!;
+let error = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  try {
+    const plan = joinPlan(
+      db,
+      user,
+      text(form, "plan"),
+      text(form, "card_number"),
+    );
+    return Astro.redirect(
+      withMessage("/membership", `You joined ${plan.name}.`),
+      303,
+    );
+  } catch (failure) {
+    error = messageOf(failure);
+  }
+}
+const current = membershipPlan(db, user.id);
+---
+
+<Layout
+  title="Membership"
+  error={error}
+>
+  <h1>Membership</h1>
+  {
+    current && (
+      <p>
+        You are on the <strong>{current.name}</strong> plan.
+      </p>
+    )
+  }
+  <ul class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4 list-unstyled">
+    {
+      listPlans(db).map((plan) => (
+        <li class="col">
+          <div class="card h-100">
+            <div class="card-body">
+              <h2>{plan.name}</h2>
+              <p>
+                {plan.discountPercent}% off every order
+                {plan.freeShipping && ", free shipping"}, members-only products
+                and coupons.
+              </p>
+              <p class="price fw-bold">
+                {formatPrice(plan.priceCents)} / month
+              </p>
+              {current?.code !== plan.code && (
+                <form
+                  class="vstack gap-3 col-lg-6"
+                  method="POST"
+                >
+                  <input
+                    type="hidden"
+                    name="plan"
+                    value={plan.code}
+                  />
+                  <label class="form-label">
+                    Card number{" "}
+                    <input
+                      class="form-control"
+                      name="card_number"
+                      inputmode="numeric"
+                      required
+                    />
+                  </label>
+                  <button class="btn btn-primary">Join {plan.name}</button>
+                </form>
+              )}
+            </div>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</Layout>

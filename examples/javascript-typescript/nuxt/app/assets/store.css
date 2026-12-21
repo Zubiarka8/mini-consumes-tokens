@@ -1,0 +1,18 @@
+/* Gaps Bootstrap does not cover: photo ratio, touch target size and wide-screen line length. */
+.product-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bs-secondary-bg);
+}
+.btn:not(.btn-sm),
+.form-control,
+.form-select {
+  min-height: 44px;
+}
+.readable {
+  max-width: 70ch;
+}
+main.container {
+  max-width: 1320px;
+}

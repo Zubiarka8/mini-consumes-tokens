@@ -1,0 +1,278 @@
+// Responsive smoke over CDP against a per-run `obscura serve` (not part of `npm test`).
+// Also submits invalid values at 360 px and checks the visible error text.
+// Usage: STORE_DB=<tmp db> npm run seed -- --password <digits> &&
+//        STORE_DB=<tmp db> PORT=4331 npm start, then
+//        node tests/obscura-smoke.mjs http://127.0.0.1:4331 <digits>
+import { spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const [
+  base = "http://127.0.0.1:4331",
+  password = process.env.STORE_DEMO_PASSWORD,
+] = process.argv.slice(2);
+const WIDTHS = [360, 768, 1024, 1440, 1920];
+const PAGES = [
+  "/",
+  "/products",
+  "/products/enamel-mug",
+  "/cart",
+  "/checkout",
+  "/account",
+  "/orders",
+  "/favorites",
+  "/membership",
+];
+const port = 9300 + Math.floor(Math.random() * 500);
+
+const browser = spawn(
+  "obscura",
+  ["--allow-private-network", "serve", "--port", String(port)],
+  { stdio: "ignore" },
+);
+process.on("exit", () => browser.kill());
+
+let version;
+for (let i = 0; i < 40 && !version; i += 1) {
+  version = await fetch(`http://127.0.0.1:${port}/json/version`)
+    .then((r) => r.json())
+    .catch(() => sleep(250));
+}
+const socket = new WebSocket(version.webSocketDebuggerUrl);
+await new Promise((resolve) =>
+  socket.addEventListener("open", resolve, { once: true }),
+);
+let nextId = 0;
+const pending = new Map();
+socket.addEventListener("message", ({ data }) => {
+  const message = JSON.parse(data);
+  pending.get(message.id)?.(message);
+});
+function send(method, params = {}, sessionId) {
+  const id = ++nextId;
+  socket.send(JSON.stringify({ id, method, params, sessionId }));
+  return new Promise((resolve, reject) =>
+    pending.set(id, (m) =>
+      m.error
+        ? reject(new Error(`${method}: ${m.error.message}`))
+        : resolve(m.result),
+    ),
+  );
+}
+
+const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+const { sessionId } = await send("Target.attachToTarget", {
+  targetId,
+  flatten: true,
+});
+const page = (method, params) => send(method, params, sessionId);
+const evaluate = async (expression) =>
+  (
+    await page("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    })
+  ).result.value;
+async function open(path) {
+  await page("Page.navigate", { url: base + path });
+  for (
+    let i = 0;
+    i < 40 && (await evaluate("document.readyState")) !== "complete";
+    i += 1
+  )
+    await sleep(100);
+  await sleep(300);
+}
+
+// Sign in as a seeded customer through the real form endpoint and add one product to the cart.
+await open("/products/enamel-mug");
+await evaluate(`(async () => {
+  await fetch('/account/login', { method: 'POST',
+    body: new URLSearchParams({ email: 'alice@storefront.example',
+  password: ${JSON.stringify(password)} }) });
+  await fetch('/cart/add', { method: 'POST', body: new URLSearchParams({
+    slug: 'enamel-mug', quantity: '1', next: '/cart' }) });
+})()`);
+
+const PROBE = `(() => {
+  const w = innerWidth, doc = document.documentElement;
+  const visible = (el) => el && getComputedStyle(el).display !== 'none'
+    && el.getBoundingClientRect().width > 0;
+  const main = document.querySelector('main');
+  const controls = [...main.querySelectorAll('button, a.btn, input:not([type=hidden]), ' +
+    'select')].filter(visible);
+  const button = main.querySelector('.btn') || document.querySelector('.btn, .navbar-toggler');
+  let focusRing = 'n/a';
+  if (button) { button.focus(); const s = getComputedStyle(button);
+    focusRing = s.boxShadow !== 'none' || s.outlineStyle !== 'none'; button.blur(); }
+  return {
+    bootstrap: getComputedStyle(document.querySelector('.container')).maxWidth !== 'none'
+      || w < 576,
+    text: main.textContent, viewport: w, title: document.title, overflow: doc.scrollWidth > w,
+    signedIn: /sign out|log out/i.test(document.querySelector('header').textContent),
+    toggler: visible(document.querySelector('.navbar-toggler')),
+      navVisible: visible(document.getElementById('main-nav')),
+    mainWidth: Math.round(main.getBoundingClientRect().width),
+    minFont: Math.min(...[...main.querySelectorAll('p, a, label, td, li')]
+      .filter(visible)
+      .map((el) => parseFloat(getComputedStyle(el).fontSize))),
+    smallControls: controls.filter((el) => el.getBoundingClientRect().height < 32
+      && !['checkbox', 'radio'].includes(el.type)).length,
+    widestImage: Math.max(0, ...[...main.querySelectorAll('img')]
+      .filter(visible)
+      .map((img) => Math.round(img.getBoundingClientRect().right))),
+    tablesScroll: [...main.querySelectorAll('table')].every((t) => ['auto',
+      'scroll'].includes(getComputedStyle(t.parentElement).overflowX)
+    || t.parentElement.scrollWidth <= t.parentElement.clientWidth),
+    focusRing,
+  };
+})()`;
+
+const failures = [];
+for (const width of WIDTHS) {
+  await page("Emulation.setDeviceMetricsOverride", {
+    width,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: width < 768,
+  });
+  for (const path of PAGES) {
+    await open(path);
+    const r = await evaluate(PROBE);
+    const problems = [];
+    if (r.viewport !== width) problems.push(`viewport ${r.viewport}`);
+    if (r.overflow) problems.push("horizontal overflow");
+    // navbar-expand-md: collapsed menu behind the toggler below 768 px, inline nav from 768 px.
+    if (width < 768 ? !r.toggler || r.navVisible : r.toggler || !r.navVisible)
+      problems.push("nav state");
+    if (r.mainWidth > 1320) problems.push(`main ${r.mainWidth}px wide`);
+    if (r.minFont < 12) problems.push(`font ${r.minFont}px`);
+    if (r.smallControls)
+      problems.push(`${r.smallControls} controls under 32px`);
+    if (r.widestImage > width) problems.push("image wider than viewport");
+    if (!r.tablesScroll) problems.push("table overflows without a scroller");
+    if (!r.bootstrap) problems.push("Bootstrap styles missing");
+    if (path === "/cart" && !r.text.includes("Enamel Mug"))
+      problems.push("cart line missing");
+    if (!r.signedIn) problems.push("not signed in");
+    console.log(
+      `${width}px ${path.padEnd(22)} ${
+        problems.length ? `FAIL ${problems.join("; ")}` : "ok"
+      } (main ${r.mainWidth}px,
+      min font ${r.minFont}px, focus ring ${r.focusRing}, "${r.title}")`,
+    );
+    if (problems.length) failures.push(`${width} ${path}`);
+  }
+}
+// Forms at 360 px: invalid values show visible, accessible errors; fixing them succeeds.
+await page("Emulation.setDeviceMetricsOverride", {
+  width: 360,
+  height: 900,
+  deviceScaleFactor: 1,
+  mobile: true,
+});
+const formProblems = [];
+const expect = (ok, label) => {
+  console.log(`360px forms ${ok ? "ok  " : "FAIL"} ${label}`);
+  if (!ok) formProblems.push(label);
+};
+await page("Network.clearBrowserCookies").catch(() => {});
+await evaluate("fetch('/account/logout', { method: 'POST' })");
+
+await open("/account/login");
+await evaluate("document.querySelector('main form button').click()");
+await sleep(400);
+const login = await evaluate(`(() => ({
+  email: document.getElementById('f-email-error').textContent,
+  password: document.getElementById('f-password-error').textContent,
+  invalid: document.getElementById('f-email').getAttribute('aria-invalid'),
+  describedBy: document.getElementById('f-email').getAttribute('aria-describedby'),
+  alert: document.querySelector('[role=alert]:not([hidden])')?.textContent.trim(),
+  focused: document.activeElement.id,
+}))()`);
+expect(login.email === "Enter your email address.", "login email message");
+expect(login.password === "Enter your password.", "login password message");
+expect(
+  login.invalid === "true" && login.describedBy === "f-email-error",
+  "login aria attributes",
+);
+expect(
+  login.alert === "Please fix the highlighted fields.",
+  "login alert summary",
+);
+expect(login.focused === "f-email", "focus on first invalid field");
+
+await evaluate(`(() => { const f = document.getElementById('f-email');
+  f.value = 'alice@storefront.example'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+const cleared = await evaluate(`({
+  hidden: document.getElementById('f-email-error').hidden,
+  summary: !document.querySelector('[data-summary]').hidden })`);
+expect(
+  cleared.hidden && cleared.summary,
+  "editing clears the field error, summary stays for the other",
+);
+
+await evaluate(`(() => { const f = document.getElementById('f-password');
+  f.value = 'abc'; f.dispatchEvent(new Event('input', { bubbles: true }));
+  document.querySelector('main form button').click(); })()`);
+await sleep(400);
+expect(
+  (
+    await evaluate("document.getElementById('f-password-error').textContent")
+  ).startsWith("Use digits 0-9 only"),
+  "letters rejected with the rule",
+);
+
+await evaluate(`(() => { document.getElementById('f-password').value = '99999999';
+  document.querySelector('main form button').click(); })()`);
+await sleep(1200);
+const generic = await evaluate(`({
+  text: document.querySelector('[role=alert]')?.textContent.trim(),
+  email: document.getElementById('f-email')?.value,
+  password: document.getElementById('f-password')?.value })`);
+expect(
+  generic.text === "Email or password is incorrect.",
+  "wrong password gets the generic message",
+);
+expect(
+  generic.email === "alice@storefront.example" && generic.password === "",
+  "email kept, password cleared",
+);
+
+await evaluate(`(() => { document.getElementById('f-password').value = ${JSON.stringify(password)};
+  document.querySelector('main form button').click(); })()`);
+await sleep(1500);
+expect(
+  (await evaluate("location.pathname")) === "/" &&
+    /Log out/.test(
+      await evaluate("document.querySelector('header').textContent"),
+    ),
+  "valid credentials sign in",
+);
+
+await open("/account/register");
+await evaluate(`(() => { document.getElementById('f-name').value = 'Zed';
+  document.getElementById('f-email').value = 'zed@@x';
+  document.getElementById('f-password').value = '1234';
+  document.querySelector('main form button').click(); })()`);
+await sleep(400);
+const register = await evaluate(`({
+  email: document.getElementById('f-email-error').textContent,
+  password: document.getElementById('f-password-error').textContent,
+  kept: document.getElementById('f-name').value })`);
+expect(
+  register.email.startsWith("Enter an email address like"),
+  "register email message",
+);
+expect(
+  register.password === "Use at least 8 digits.",
+  "register password length message",
+);
+expect(register.kept === "Zed", "register keeps the name");
+
+socket.close();
+const total = failures.length + formProblems.length;
+console.log(
+  total ? `${total} failing checks` : "all responsive and forms checks passed",
+);
+process.exit(total ? 1 : 0);

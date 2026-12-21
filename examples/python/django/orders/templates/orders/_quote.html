@@ -1,0 +1,23 @@
+<dl class="quote">
+  <dt>Subtotal</dt>
+  <dd>
+    {{ quote.subtotal }}
+  </dd>
+
+  {% if quote.member_discount %}
+    <dt>Member discount</dt>
+    <dd>
+      -{{ quote.member_discount }}
+    </dd>
+  {% endif %}
+
+  <dt>Shipping</dt>
+  <dd>
+    {{ quote.shipping }}
+  </dd>
+
+  <dt>Estimated total</dt>
+  <dd>
+    <strong>{{ quote.total }} EUR</strong>
+  </dd>
+</dl>

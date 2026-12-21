@@ -1,0 +1,51 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Greeting from "../components/Greeting.astro";
+import ProductCard from "../components/ProductCard.astro";
+import { favoriteIds, searchProducts } from "../lib/store.ts";
+import { db } from "../lib/runtime.ts";
+
+const user = Astro.locals.user;
+const featured = searchProducts(db, { inStock: true, sort: "newest" }, 3).items;
+const favorites = user ? favoriteIds(db, user.id) : new Set<number>();
+---
+
+<Layout title="Home">
+  <Greeting name={user?.name ?? "shopper"} />
+  <p>
+    Stationery, kitchen and outdoor goods. Members save on every order and ship
+    for free on the Plus plan.
+  </p>
+  <p>
+    <a
+      class="btn btn-primary"
+      href="/products"
+    >
+      Browse the catalog
+    </a>
+    <a
+      class="btn btn-outline-primary"
+      href="/membership"
+    >
+      See memberships
+    </a>
+  </p>
+  <h2>New in</h2>
+  {
+    featured.length ? (
+      <ul class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4 list-unstyled">
+        {featured.map((product) => (
+          <ProductCard
+            product={product}
+            favorite={favorites.has(product.id)}
+            next="/"
+          />
+        ))}
+      </ul>
+    ) : (
+      <p class="empty alert alert-light border text-center">
+        The catalog is empty. Run <code>npm run seed</code>.
+      </p>
+    )
+  }
+</Layout>

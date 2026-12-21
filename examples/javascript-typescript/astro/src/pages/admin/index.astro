@@ -1,0 +1,233 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+  can,
+  decideReturn,
+  formatPrice,
+  listReturns,
+  requirePermission,
+  restock,
+  searchOrders,
+  searchProducts,
+} from "../../lib/store.ts";
+import { integer, text } from "../../lib/forms.ts";
+import { db } from "../../lib/runtime.ts";
+import { messageOf, withMessage } from "../../lib/web.ts";
+import type { ShipmentStatus } from "../../lib/types.ts";
+
+const user = Astro.locals.user;
+if (!can(user, "admin:open")) return Astro.rewrite("/403");
+let error = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  try {
+    const intent = text(form, "intent");
+    if (intent === "restock") {
+      requirePermission(user, "catalog:manage");
+      restock(db, integer(form, "product_id"), integer(form, "quantity"));
+    }
+    if (intent === "approve" || intent === "reject") {
+      requirePermission(user, "returns:decide");
+      decideReturn(db, integer(form, "return_id"), intent === "approve");
+    }
+    return Astro.redirect(withMessage("/admin", "Done."), 303);
+  } catch (failure) {
+    error = messageOf(failure);
+  }
+}
+const params = Astro.url.searchParams;
+const status = (params.get("status") ?? "") as ShipmentStatus | "";
+const orders = searchOrders(db, status, params.get("email") ?? "");
+const products = searchProducts(
+  db,
+  { search: params.get("product") ?? "" },
+  100,
+).items;
+const returns = listReturns(db).filter((item) => item.status === "requested");
+const manager = can(user, "catalog:manage");
+---
+
+<Layout
+  title="Admin"
+  error={error}
+>
+  <h1>Store admin</h1>
+  <h2>Orders</h2>
+  <form
+    class="row row-cols-md-auto g-3 align-items-end mb-3"
+    method="GET"
+  >
+    <label class="form-label">
+      Status <select
+        class="form-select"
+        name="status"
+      >
+        <option value="">Any</option>
+        {
+          ["pending", "packed", "in_transit", "delivered", "cancelled"].map(
+            (value) => (
+              <option
+                value={value}
+                selected={value === status}
+              >
+                {value.replace("_", " ")}
+              </option>
+            ),
+          )
+        }
+      </select>
+    </label>
+    <label class="form-label">
+      Customer email <input
+        class="form-control"
+        name="email"
+        value={params.get("email") ?? ""}
+      />
+    </label>
+    <button class="btn btn-primary">Filter</button>
+  </form>
+  {
+    orders.length === 0 ? (
+      <p class="empty alert alert-light border text-center">No orders match.</p>
+    ) : (
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <thead>
+            <tr>
+              <>
+                <th scope="col">Order</th>
+                <th scope="col">Customer</th>
+                <th scope="col">Status</th>
+                <th scope="col">Total</th>
+              </>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((order) => (
+              <tr>
+                <td>
+                  <a href={`/orders/${order.id}`}>#{order.id}</a>
+                </td>
+                <td>{order.email}</td>
+                <td>{order.status.replace("_", " ")}</td>
+                <td>{formatPrice(order.totalCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+  {
+    manager && (
+      <>
+        <h2>Returns awaiting a decision</h2>
+        {returns.length === 0 ? (
+          <p class="empty alert alert-light border text-center">
+            No open returns.
+          </p>
+        ) : (
+          <ul>
+            {returns.map((item) => (
+              <li>
+                Return #{item.id} for{" "}
+                <a href={`/orders/${item.orderId}`}>order #{item.orderId}</a>,
+                refund {formatPrice(item.refundCents)}
+                <form
+                  class="d-flex flex-wrap gap-2 align-items-end"
+                  method="POST"
+                >
+                  <input
+                    type="hidden"
+                    name="return_id"
+                    value={item.id}
+                  />
+                  <button
+                    class="btn btn-success btn-sm"
+                    name="intent"
+                    value="approve"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    class="btn btn-outline-secondary"
+                    name="intent"
+                    value="reject"
+                  >
+                    Reject
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h2>Stock</h2>
+        <form
+          class="row row-cols-md-auto g-3 align-items-end mb-3"
+          method="GET"
+        >
+          <>
+            <label class="form-label">
+              Product search{" "}
+              <input
+                class="form-control"
+                name="product"
+                value={params.get("product") ?? ""}
+              />
+            </label>
+            <button class="btn btn-primary">Search</button>
+          </>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-striped align-middle">
+            <thead>
+              <tr>
+                <>
+                  <th scope="col">Product</th>
+                  <th scope="col">Stock</th>
+                  <th scope="col">Restock</th>
+                </>
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((product) => (
+                <tr>
+                  <td>{product.name}</td>
+                  <td>{product.stock}</td>
+                  <td>
+                    <form
+                      class="d-flex flex-wrap gap-2 align-items-end"
+                      method="POST"
+                    >
+                      <input
+                        type="hidden"
+                        name="intent"
+                        value="restock"
+                      />
+                      <input
+                        type="hidden"
+                        name="product_id"
+                        value={product.id}
+                      />
+                      <label class="form-label">
+                        Units for {product.name}
+                        <input
+                          class="form-control"
+                          type="number"
+                          name="quantity"
+                          min="1"
+                          value="5"
+                        />
+                      </label>
+                      <button class="btn btn-outline-secondary">Restock</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )
+  }
+</Layout>

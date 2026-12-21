@@ -1,0 +1,351 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createApp } from "../src/app.js";
+import { openDatabase } from "../src/domain/db.js";
+import { seed, TEST_CARD } from "../src/domain/seed.js";
+
+const PASSWORD = "04681357";
+let server;
+let base;
+let db;
+
+before(async () => {
+  db = openDatabase(":memory:");
+  seed(db, PASSWORD);
+  server = createApp(db).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+// A tiny browser: keeps cookies, never follows redirects so tests can read them.
+function browser() {
+  const jar = new Map();
+  const remember = (response) => {
+    for (const line of response.headers.getSetCookie()) {
+      const [pair] = line.split(";");
+      const [name, ...value] = pair.split("=");
+      if (/Max-Age=0|Expires=Thu, 01 Jan 1970/i.test(line)) jar.delete(name);
+      else jar.set(name, value.join("="));
+    }
+  };
+  const send = async (method, path, form) => {
+    const response = await fetch(base + path, {
+      method,
+      redirect: "manual",
+      headers: {
+        cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+        ...(form && { "content-type": "application/x-www-form-urlencoded" }),
+      },
+      body: form && new URLSearchParams(form),
+    });
+    remember(response);
+    return {
+      status: response.status,
+      location: response.headers.get("location"),
+      html: await response.text(),
+    };
+  };
+  return {
+    get: (path) => send("GET", path),
+    post: (path, form) => send("POST", path, form),
+    jar,
+    async login(email, password = PASSWORD) {
+      const result = await send("POST", "/account/login", { email, password });
+      assert.equal(result.status, 303, result.html.slice(0, 300));
+    },
+  };
+}
+
+const ALICE = "alice@storefront.example";
+const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const stock = (slug) =>
+  db.prepare("SELECT stock FROM products WHERE slug = ?").get(slug).stock;
+
+test("protected pages redirect anonymous visitors to login", async () => {
+  const guest = browser();
+  for (const path of [
+    "/account",
+    "/orders",
+    "/favorites",
+    "/checkout",
+    "/membership",
+    "/admin",
+  ]) {
+    const page = await guest.get(path);
+    assert.equal(page.status, 303, path);
+    assert.match(page.location, /^\/account\/login\?next=/);
+  }
+});
+
+test("login shows field errors on the page, then one generic message", async () => {
+  const guest = browser();
+  const empty = await guest.post("/account/login", { email: "", password: "" });
+  assert.equal(empty.status, 400);
+  assert.match(
+    empty.html,
+    /id="f-email-error"[^>]*>Enter your email address\./,
+  );
+  assert.match(empty.html, /id="f-password-error"[^>]*>Enter your password\./);
+  assert.match(empty.html, /aria-invalid="true"/);
+  assert.match(empty.html, /aria-describedby="f-email-error"/);
+  assert.match(empty.html, /role="alert"/);
+  assert.match(empty.html, /<form[^>]* novalidate/);
+
+  const letters = await guest.post("/account/login", {
+    email: ALICE,
+    password: "abcdefgh",
+  });
+  assert.match(text(letters.html), /Use digits 0-9 only/);
+
+  const wrong = await guest.post("/account/login", {
+    email: ALICE,
+    password: "99999999",
+  });
+  const unknown = await guest.post("/account/login", {
+    email: "nobody@storefront.example",
+    password: "99999999",
+  });
+  assert.equal(wrong.status, unknown.status);
+  for (const page of [wrong, unknown]) {
+    assert.match(text(page.html), /Email or password is incorrect\./);
+    assert.doesNotMatch(page.html, /value="9{8}"/);
+  }
+  assert.match(wrong.html, /value="alice@storefront\.example"/);
+});
+
+test("registration validates, rejects duplicates and signs in", async () => {
+  const guest = browser();
+  const bad = await guest.post("/account/register", {
+    name: "",
+    email: "nope",
+    password: "12ab",
+  });
+  assert.equal(bad.status, 400);
+  assert.match(text(bad.html), /Enter your name\./);
+  assert.match(
+    text(bad.html),
+    /Enter an email address like name@example\.com\./,
+  );
+  assert.match(text(bad.html), /Use digits 0-9 only/);
+  const dup = await guest.post("/account/register", {
+    name: "Alice 2",
+    email: ALICE,
+    password: PASSWORD,
+  });
+  assert.equal(dup.status, 409);
+  assert.match(text(dup.html), /An account with this email already exists/);
+  const ok = await guest.post("/account/register", {
+    name: "Carla",
+    email: "carla@storefront.example",
+    password: "00123456",
+  });
+  assert.equal(ok.status, 303);
+  assert.match((await guest.get("/account")).html, /carla@storefront\.example/);
+});
+
+test("guest cart merges into the account cart on login, capped at stock", async () => {
+  const guest = browser();
+  const added = await guest.post("/cart/add", {
+    slug: "enamel-mug",
+    quantity: "2",
+    next: "/cart",
+  });
+  assert.equal(added.status, 303);
+  assert.ok(guest.jar.has("cart"));
+  assert.match(text((await guest.get("/cart")).html), /Enamel Mug/i);
+  await guest.login(ALICE);
+  assert.ok(!guest.jar.has("cart"));
+  assert.match(text((await guest.get("/cart")).html), /Enamel Mug/i);
+});
+
+test("cart rejects invalid quantities and over-stock with a visible notice", async () => {
+  const shopper = browser();
+  await shopper.login(ALICE);
+  const bad = await shopper.post("/cart/add", {
+    slug: "enamel-mug",
+    quantity: "abc",
+    next: "/products/enamel-mug",
+  });
+  assert.match(bad.location, /err=/);
+  const page = await shopper.get(bad.location);
+  assert.match(page.html, /role="alert"/);
+  const over = await shopper.post("/cart/add", {
+    slug: "enamel-mug",
+    quantity: "9999",
+    next: "/cart",
+  });
+  assert.equal(over.status, 303);
+  assert.match(decodeURIComponent(over.location), /(Enter at most|in stock)/);
+  const members = await shopper.post("/cart/add", {
+    slug: "archival-ink-set",
+    quantity: "1",
+    next: "/cart",
+  });
+  assert.match(decodeURIComponent(members.location), /members only/i);
+});
+
+test("favorites are stored per account and guests are sent to log in", async () => {
+  const guest = browser();
+  assert.equal(
+    (
+      await guest.post("/favorites/enamel-mug", {
+        favorite: "1",
+        next: "/products",
+      })
+    ).status,
+    303,
+  );
+  assert.match(text((await guest.get("/products")).html), /Log in to save/);
+  const shopper = browser();
+  await shopper.login(ALICE);
+  await shopper.post("/favorites/enamel-mug", {
+    favorite: "1",
+    next: "/favorites",
+  });
+  assert.match((await shopper.get("/favorites")).html, /Enamel Mug/i);
+  await shopper.post("/favorites/enamel-mug", {
+    favorite: "0",
+    next: "/favorites",
+  });
+  assert.match(
+    text((await shopper.get("/favorites")).html),
+    /Nothing saved yet/,
+  );
+});
+
+test("checkout shows field errors, charges once on retry and a decline writes nothing", async () => {
+  const shopper = browser();
+  await shopper.login(ALICE);
+  await shopper.post("/cart/empty", { next: "/cart" });
+  await shopper.post("/cart/add", {
+    slug: "enamel-mug",
+    quantity: "1",
+    next: "/cart",
+  });
+  const before = stock("enamel-mug");
+  const page = (await shopper.get("/checkout")).html;
+  const key = /name="idempotency_key"\s+value="([^"]+)"/.exec(page)[1];
+  const address = /name="address_id"\s+id="address-\d+"\s+value="(\d+)"/.exec(
+    page,
+  )[1];
+
+  const invalid = await shopper.post("/checkout", {
+    address_id: address,
+    card_number: "12",
+    idempotency_key: key,
+  });
+  assert.equal(invalid.status, 400);
+  assert.match(text(invalid.html), /Enter the 16 digits of the card/);
+  assert.equal(stock("enamel-mug"), before);
+
+  const declined = await shopper.post("/checkout", {
+    address_id: address,
+    card_number: "4000 0000 0000 0002",
+    idempotency_key: key,
+  });
+  assert.equal(declined.status, 402);
+  assert.match(text(declined.html), /declined/i);
+  assert.equal(stock("enamel-mug"), before);
+
+  const first = await shopper.post("/checkout", {
+    address_id: address,
+    card_number: TEST_CARD,
+    idempotency_key: key,
+  });
+  assert.equal(first.status, 303);
+  const retry = await shopper.post("/checkout", {
+    address_id: address,
+    card_number: TEST_CARD,
+    idempotency_key: key,
+  });
+  assert.equal(retry.location.split("?")[0], first.location.split("?")[0]);
+  assert.equal(stock("enamel-mug"), before - 1);
+});
+
+test("orders enforce ownership and roles", async () => {
+  const alice = browser();
+  await alice.login(ALICE);
+  const own = /href="\/orders\/(\d+)"/.exec(
+    (await alice.get("/orders")).html,
+  )[1];
+  const bruno = browser();
+  await bruno.login("bruno@storefront.example");
+  assert.equal((await bruno.get(`/orders/${own}`)).status, 404);
+  assert.equal((await alice.get("/admin")).status, 403);
+  const support = browser();
+  await support.login("sam.support@storefront.example");
+  assert.equal((await support.get(`/orders/${own}`)).status, 200);
+  assert.equal((await support.get("/admin")).status, 403);
+  const forbidden = await alice.post(`/orders/${own}/shipment`, {
+    status: "packed",
+  });
+  assert.equal(forbidden.status, 403);
+});
+
+test("a partial return is validated, requested and approved by a manager", async () => {
+  const alice = browser();
+  await alice.login(ALICE);
+  const id = db
+    .prepare(
+      "SELECT orders.id FROM orders JOIN shipments ON shipments.order_id = orders.id WHERE shipments.status = 'delivered' LIMIT 1",
+    )
+    .get().id;
+  const item = db
+    .prepare("SELECT id FROM order_items WHERE order_id = ? ORDER BY id")
+    .get(id).id;
+  const bad = await alice.post(`/orders/${id}/returns`, {
+    reason: "",
+    [`qty_${item}`]: "999",
+  });
+  assert.equal(bad.status, 400);
+  assert.match(text(bad.html), /Tell us why you are returning these items\./);
+  assert.match(text(bad.html), /You can return at most/);
+  assert.match(bad.html, /value="999"/);
+  const ok = await alice.post(`/orders/${id}/returns`, {
+    reason: "Too small",
+    [`qty_${item}`]: "1",
+  });
+  assert.equal(ok.status, 303);
+  const manager = browser();
+  await manager.login("maria.manager@storefront.example");
+  const admin = (await manager.get("/admin")).html;
+  const requestId = /action="\/admin\/returns\/(\d+)"/.exec(admin)[1];
+  const unknown = await manager.post(`/admin/returns/${requestId}`, {
+    decision: "maybe",
+  });
+  assert.match(
+    decodeURIComponent(unknown.location),
+    /Choose approve or reject/,
+  );
+  assert.equal(
+    (await manager.post(`/admin/returns/${requestId}`, { decision: "approve" }))
+      .status,
+    303,
+  );
+  assert.match(text((await manager.get("/admin")).html), /No returns waiting/);
+});
+
+test("restock validates on the server and unknown pages return 404", async () => {
+  const manager = browser();
+  await manager.login("maria.manager@storefront.example");
+  const bad = await manager.post("/admin/restock", {
+    slug: "enamel-mug",
+    quantity: "-4",
+  });
+  assert.equal(bad.status, 400);
+  assert.match(text(bad.html), /Enter at least 1\./);
+  const before = stock("enamel-mug");
+  assert.equal(
+    (
+      await manager.post("/admin/restock", {
+        slug: "enamel-mug",
+        quantity: "5",
+      })
+    ).status,
+    303,
+  );
+  assert.equal(stock("enamel-mug"), before + 5);
+  assert.equal((await manager.get("/missing")).status, 404);
+  assert.equal((await manager.get("/products/no-such-thing")).status, 404);
+});
