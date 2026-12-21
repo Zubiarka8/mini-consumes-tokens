@@ -1,6 +1,6 @@
 # Storefront indexing audit
 
-[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [Java](#java) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
+[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [PHP](#php) · [Java](#java) · [C#](#c) · [Kotlin](#kotlin) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
 
 **✅ Indexed** means the named query produced the artifact. **❌ Not indexed** means a relevant source-backed probe was run and the requested artifact was absent. **🟡 Partial** means the results are mixed, or the query captured a weaker artifact such as an unresolved reference or module-only link. **⚪ Unverified** means a conclusive probe is missing. **`-` Not applicable** means the construct is absent at the stated scope.
 
@@ -696,6 +696,88 @@ Gaps for the maintainers: Razor (`.cshtml`) symbols, `@model` and partial links,
 | `find_tests` · test discovery by path | 🟡 |
 | `find_dead_code` · route entry-point hints | ✅ |
 | `get_indexing_status` · totals | ✅ |
+
+Not run for this framework: `build_context_pack`, `impact_analysis`, `get_project_overview`, `search_symbols_like` and `batch` (⚪).
+
+## Kotlin
+
+Ktor 3.6.3 on Kotlin 2.5.0 and Gradle 9.9.4 with FreeMarker templates and SQLite, indexed from commit `271ed149` (tree of `examples/kotlin/ktor`; later commits add only the README, the inventory line and the checker case) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory with its own index. `init --no-obsidian --force` reported 47 files, 981 symbols and one parse failure: `service/Catalog.kt` ("line 1: syntax error", cause not isolated), so that file has no symbols. Kotlin gave 23 files and 910 symbols; the FreeMarker templates, Gradle scripts and the SQL migration are catalogued as files without symbols (72 files in total, 21 of category `other`). A clean archive of `a5047554` also built and passed the 23 functional tests with the pinned wrapper (`./gradlew clean test`), and `examples/library-indexing/check.py` run on a fresh archive of that commit printed 72 `PASS` lines, including `PASS ktor`, and no `FAIL`. The audit used the indexer and its query API only; the functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
+
+| Feature | [Ktor](#ktor) |
+| --- | --- |
+| Module globals and constants | ⚪ |
+| Function locals | 🟡 |
+| Named user functions | ✅ |
+| Classes, data classes and objects | ✅ |
+| Methods | ✅ |
+| Class and constructor properties | ✅ |
+| Lambda symbols (route handlers) | ❌ |
+| Parameter names in signatures | ✅ |
+| Parameter types in signatures | ✅ |
+| Parameter defaults | ✅ |
+| Annotated returns in signatures | ✅ |
+| Inferred return types | ⚪ |
+| User calls resolved to definitions | 🟡 |
+| Library calls resolved to definitions | ❌ |
+| Internal imports (file edges) | ✅ |
+| Re-exports | - |
+| Extension functions (`fun Route.cartRoutes()`) | 🟡 |
+| Route declarations (`get("/cart") { }`) | ❌ |
+| Literal URL resolution (`/cart/add`) | ❌ |
+| Dependency injection through constructor parameters | 🟡 |
+| Class hierarchy | 🟡 |
+| Template file discovery (`.ftl`) | 🟡 |
+| Template symbols and render links | ❌ |
+| Convention entry-point hints | ❌ |
+| Test discovery | 🟡 |
+
+### Ktor
+
+Source: [`kotlin/ktor`](kotlin/ktor/). Paths are relative to that root; every query ran against the archive copy.
+
+| Feature | Expected from source | Actual MCT result | Status |
+| --- | --- | --- | --- |
+| Constants | `Money.CURRENCY_SYMBOL`, `Seed.EPOCH` | Not queried | ⚪ |
+| Locals | `quote`, `memberDiscount` in `Pricing.quote` | `list_symbols` gives `variable` rows at their lines and the parameters (`user`, `lines`, `couponCode`) as `variable` too, so a local and a parameter are not told apart by kind | 🟡 |
+| Classes, methods | `Checkout` and `placeOrder` | `class Checkout` 9 to 56 and `method placeOrder` 17 to 55 plus a `module` row for the file and one for the package | ✅ |
+| Signatures | `fun placeOrder(userId: Int, addressId: Int, card: String, idempotencyKey: String, couponCode: String?): Order` | `find_symbol` prints that signature exactly, including `String?` and the return type; `get_file_skeleton` of `CartRoutes.kt` keeps the defaults of `checkoutPage` (`errors: Map<String, String> = emptyMap()`) | ✅ |
+| Properties | Constructor properties of `Checkout`; `Quote.discountCents` | `field` rows for each constructor property (`db`, `accounts`, ...) and for each computed property of `Quote` | ✅ |
+| Lambdas | Handlers in `get("/cart") { ... }` | The skeleton of `CartRoutes.kt` lists only the three private functions and no lambda or handler row | ❌ |
+| Extension functions | `fun Route.cartRoutes()` | Indexed as a method owned by `Route` (`CartRoutes.kt:13 in Route`), resolved by `find_references`, but absent from `get_file_skeleton`, which shows only the three private functions | 🟡 |
+| Calls | `placeOrder` calls `adjust`, `quote`, `charge`, `insert`, `tx` | 31 calls. `adjust`, `charge`, `insert`, `update`, `tx` and `StoreException` resolve (`name` or `declared`); `find`, `lines` and `quote` are `ambiguous` between several classes; Kotlin and JDK calls (`getInt`, `let`, `firstOrNull`, `sortedBy`) are `unresolved` | 🟡 |
+| Callers | `adjust` is called from `placeOrder`, `restock`, `cancel`, `approve` and the seed | `find_callers` lists exactly those five, all `resolved` | ✅ |
+| Call path | `placeOrder` to `adjust` | `find_path` returns one resolved hop | ✅ |
+| Imports | `Main.kt` imports every route group | `get_dependency_graph` of `Main.kt` lists the five route files and `Support.kt` at depth 1 and `Services.kt`, `Db.kt` and `Models.kt` deeper; the checker asserts the edge `Main.kt` to `web/CartRoutes.kt` | ✅ |
+| Re-exports | - | Kotlin has no re-export module in this example | - |
+| Route groups | `cartRoutes()` called from `storefront` | `find_references cartRoutes` returns the import and the call in `Main.kt`, both `resolved` | ✅ |
+| Route declarations | `get("/cart")`, `post("/cart/add")` | `find_dead_code` prints no `possible entry point` hint for any Ktor route (it prints them for Spring and ASP.NET) | ❌ |
+| Endpoint literal | `/cart/add` in `layout.ftl` and `CartRoutes.kt` | `find_references /cart/add` returns nothing | ❌ |
+| Dependency injection | `Cart(db, catalog)` in `Services`; `Cart` as a constructor parameter | `find_references Cart` returns five rows: the import (once `resolved`, once `ambiguous` between the module row at line 1 and the class at line 17), the `Cart(...)` call and the constructor parameters of `Checkout` and `Seed` | 🟡 |
+| Hierarchy | `StoreException : RuntimeException` | `type_hierarchy` returns one parent, `RuntimeException`, `unresolved`; the project has no other subclass | 🟡 |
+| Templates | 17 `.ftl` files; `render("cart.ftl", ...)` | `list_symbols src/main/resources/templates/cart.ftl` returns no symbols and `find_references checkout.ftl` returns nothing; `find_files` reports 72 catalogued files but its rows were not read for the templates | ❌ / 🟡 |
+| Convention entry points | `main`, route functions and the module are used by the host | `find_dead_code` reports 3 candidates: `Category` and `ReturnPolicy` (data classes with no use in the example's queries) and `Passwords`, which `Accounts`, `Seed` and `Rules` use through `Passwords.hash(...)`; object member access is not counted as a reference, so `Passwords` is a false positive | 🟡 |
+| Tests | 23 `@Test` functions in `StorefrontTest` | `find_tests src/test` returns 38 entries, including the helpers `withApp`, `browser`, `token`, `send`, `login` and `signedIn` | 🟡 |
+| Parse failure | `Catalog.kt` is valid Kotlin (it compiles and its tests pass) | `init` reports `SyntaxError: line 1` for it, so its class and methods are not indexed | ❌ |
+
+Gaps for the maintainers: the parse error on `Catalog.kt` (the file contains a string with an `ESCAPE '\\'` SQL clause, an escaped-backslash `replace`, and a `companion object`; which construct triggers it was not isolated), route DSL calls (`get`, `post`) as entry points and as literal endpoints, lambda symbols for handlers, receiver-extension functions in the skeleton, `Passwords.x` object member access as a reference, FreeMarker template symbols and the `render("x.ftl")` string link, and the Kotlin standard library and JDK calls. Not probed: constants, inferred returns, `typealias`, `companion object` members, and `find_references` on the handler names.
+
+### Kotlin tool coverage
+
+| Native tool and scope | Ktor |
+| --- | --- |
+| `get_file_skeleton` · Kotlin file | 🟡 |
+| `find_files` · source and template catalogue rows | 🟡 |
+| `find_symbol` · named declaration | ✅ |
+| `list_symbols` · Kotlin file / FreeMarker template | ✅ / ❌ |
+| `find_calls` · ordinary outgoing call | 🟡 |
+| `find_callers` · ordinary incoming call | ✅ |
+| `find_references` · route group function / endpoint literal / template name | ✅ / ❌ / ❌ |
+| `get_dependency_graph` · Kotlin entry file | ✅ |
+| `find_path` · service call chain | ✅ |
+| `type_hierarchy` · exception base class | 🟡 |
+| `find_tests` · test discovery by path | 🟡 |
+| `find_dead_code` · route entry-point hints | ❌ |
+| `get_indexing_status` · totals and parse failures | ✅ |
 
 Not run for this framework: `build_context_pack`, `impact_analysis`, `get_project_overview`, `search_symbols_like` and `batch` (⚪).
 
@@ -1706,6 +1788,36 @@ call list_symbols '{"path":"src/Storefront/Views/Cart/Index.cshtml"}'
 call find_tests '{"path":"tests"}'
 call find_dead_code '{}'
 call find_path '{"from":"Place","to":"Adjust"}'
+```
+
+### Kotlin replay
+
+Same setup as the Java replay. It uses commit `271ed149` (`git -C "$REPO" rev-parse 271ed149` must succeed) and its own temporary archive; never point it at a live checkout.
+
+```sh
+set -eu
+kt_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-ktor.XXXXXX")
+git -C "$REPO" archive 271ed149 examples/kotlin/ktor | tar -xf - -C "$kt_audit"
+root="$kt_audit/examples/kotlin/ktor"
+mct() { "$MCT_CLI" --root "$root" "$@"; }
+call() { mct call --tool "$1" --args "$2"; }
+mct init --no-obsidian --force
+mct status
+call list_symbols '{"path":"src/main/kotlin/example/storefront/service/Checkout.kt"}'
+call find_symbol '{"name":"placeOrder"}'
+call find_calls '{"function":"placeOrder"}'
+call find_callers '{"function":"adjust"}'
+call find_references '{"symbol":"Cart"}'
+call find_references '{"symbol":"cartRoutes"}'
+call find_references '{"symbol":"/cart/add"}'
+call find_references '{"symbol":"checkout.ftl"}'
+call get_file_skeleton '{"path":"src/main/kotlin/example/storefront/web/CartRoutes.kt"}'
+call get_dependency_graph '{"module":"src/main/kotlin/example/storefront/Main.kt"}'
+call list_symbols '{"path":"src/main/resources/templates/cart.ftl"}'
+call type_hierarchy '{"symbol":"StoreException"}'
+call find_tests '{"path":"src/test"}'
+call find_dead_code '{}'
+call find_path '{"from":"placeOrder","to":"adjust"}'
 ```
 
 ### MCT tool replay
