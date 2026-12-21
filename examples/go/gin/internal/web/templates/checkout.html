@@ -1,0 +1,23 @@
+{{define "title"}}Checkout{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Checkout</h1>
+{{if not .lines}}<p class="alert alert-info" role="status">Your cart is empty. <a href="/">Browse the catalog</a>.</p>
+{{else}}
+<ul class="list-group mb-3 summary-list">{{range .lines}}<li class="list-group-item d-flex justify-content-between"><span>{{.Quantity}} &times; {{.Name}}</span><span>{{.Total}}</span></li>{{end}}
+  <li class="list-group-item d-flex justify-content-between"><span>Shipping</span><span>{{.quote.Shipping}}</span></li>
+  <li class="list-group-item d-flex justify-content-between fw-bold"><span>Total before coupon</span><span>{{.quote.Total}}</span></li></ul>
+<div class="form-narrow">
+{{template "summary" .errors}}
+<form method="post" action="/checkout" novalidate data-validate>
+  <input type="hidden" name="_csrf" value="{{.csrf}}"><input type="hidden" name="key" value="{{.key}}">
+  {{$addr := index .errors "address"}}
+  <div class="mb-3"><label class="form-label" for="address">Delivery address</label>
+    <select class="form-select{{if $addr}} is-invalid{{end}}" id="address" name="address" aria-describedby="address-error"{{if $addr}} aria-invalid="true"{{end}}>{{range .addresses}}<option value="{{.ID}}"{{if or (eq (index $.values "address") (str .ID)) (and (not (index $.values "address")) .IsDefault)}} selected{{end}}>{{.Line1}}, {{.City}}</option>{{end}}</select>
+    <div id="address-error" class="field-error invalid-feedback{{if $addr}} d-block{{end}}"{{if not $addr}} hidden{{end}}>{{$addr}}</div></div>
+  {{template "field" (dict "errors" .errors "values" .values "name" "coupon" "label" "Coupon code (optional)" "rule" "optional")}}
+  {{template "field" (dict "errors" .errors "values" .values "name" "card" "label" "Card number" "rule" "card" "mode" "numeric" "ac" "cc-number")}}
+  <p class="text-muted small">Test cards: 4242 4242 4242 4242 succeeds, 4000 0000 0000 0002 is declined.</p>
+  <button class="btn btn-primary">Place order</button>
+</form></div>
+{{end}}
+{{end}}

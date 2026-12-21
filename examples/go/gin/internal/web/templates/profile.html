@@ -1,0 +1,34 @@
+{{define "title"}}Profile{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Your profile</h1>
+{{template "summary" .errors}}
+<div class="row g-4">
+<div class="col-12 col-lg-6">
+  <h2 class="h5">Name</h2>
+  <form method="post" action="/profile" novalidate data-validate>
+    <input type="hidden" name="_csrf" value="{{.csrf}}">
+    <div class="mb-1 text-muted">{{.user.Email}}{{if .user.Plan}} &middot; {{.user.Plan.Name}} member{{end}}</div>
+    {{template "field" (dict "errors" .errors "values" (dict "name" (or (index .values "name") .user.Name)) "name" "name" "label" "Name" "rule" "required" "noun" "your name" "ac" "name")}}
+    <button class="btn btn-primary">Save</button>
+  </form>
+  <h2 class="h5 mt-4">Change password</h2>
+  <form method="post" action="/profile/password" novalidate data-validate>
+    <input type="hidden" name="_csrf" value="{{.csrf}}">
+    {{template "field" (dict "errors" .errors "values" .values "name" "current_password" "label" "Current password" "type" "password" "rule" "current-password" "ac" "current-password")}}
+    {{template "field" (dict "errors" .errors "values" .values "name" "new_password" "label" "New password (8 to 64 digits)" "type" "password" "rule" "password" "mode" "numeric" "ac" "new-password")}}
+    {{template "field" (dict "errors" .errors "values" .values "name" "confirm_password" "label" "Confirm new password" "type" "password" "match" "new_password" "mode" "numeric" "ac" "new-password")}}
+    <button class="btn btn-primary">Change password</button>
+  </form>
+</div>
+<div class="col-12 col-lg-6">
+  <h2 class="h5">Addresses</h2>
+  <ul class="list-group mb-3">{{range .addresses}}<li class="list-group-item">{{.Line1}}, {{.City}} {{.PostalCode}}{{if .IsDefault}} <span class="badge text-bg-secondary">Default</span>{{end}}</li>{{end}}</ul>
+  <form method="post" action="/profile/address" novalidate data-validate>
+    <input type="hidden" name="_csrf" value="{{.csrf}}">
+    {{template "field" (dict "errors" .errors "values" .values "name" "line1" "label" "Street address" "rule" "required" "noun" "a street address" "ac" "address-line1")}}
+    {{template "field" (dict "errors" .errors "values" .values "name" "city" "label" "City" "rule" "required" "noun" "a city" "ac" "address-level2")}}
+    {{template "field" (dict "errors" .errors "values" .values "name" "postal_code" "label" "Postal code" "rule" "required" "noun" "a postal code" "ac" "postal-code")}}
+    <button class="btn btn-outline-primary">Add address</button>
+  </form>
+</div></div>
+{{end}}

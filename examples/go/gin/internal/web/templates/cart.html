@@ -1,0 +1,25 @@
+{{define "title"}}Cart{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Your cart</h1>
+{{template "summary" .errors}}
+{{if not .lines}}<p class="alert alert-info" role="status">Your cart is empty. <a href="/">Browse the catalog</a>.</p>
+{{else}}
+<div class="table-responsive"><table class="table align-middle">
+  <thead><tr><th scope="col">Product</th><th scope="col">Price</th><th scope="col">Quantity</th><th scope="col">Total</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+  <tbody>{{range .lines}}{{$key := printf "qty-%d" .ProductID}}{{$message := index $.errors $key}}<tr>
+    <td><a href="/products/{{.Slug}}">{{.Name}}</a></td><td>{{.UnitPrice}}</td>
+    <td><form method="post" action="/cart/update" novalidate data-validate class="d-flex flex-wrap gap-2 align-items-center"><input type="hidden" name="_csrf" value="{{$.csrf}}"><input type="hidden" name="product_id" value="{{.ProductID}}">
+      <label class="visually-hidden" for="{{$key}}">Quantity of {{.Name}}</label>
+      <input id="{{$key}}" name="quantity" inputmode="numeric" class="form-control quantity-input{{if $message}} is-invalid{{end}}" data-rule="quantity-zero" value="{{if eq (index $.values "product_id") (str .ProductID)}}{{index $.values "quantity"}}{{else}}{{.Quantity}}{{end}}" aria-describedby="{{$key}}-error"{{if $message}} aria-invalid="true"{{end}}>
+      <button class="btn btn-sm btn-outline-secondary">Update</button>
+      <div id="{{$key}}-error" class="field-error invalid-feedback w-100{{if $message}} d-block{{end}}"{{if not $message}} hidden{{end}}>{{$message}}</div></form></td>
+    <td>{{.Total}}</td>
+    <td><form method="post" action="/cart/remove"><input type="hidden" name="_csrf" value="{{$.csrf}}"><input type="hidden" name="product_id" value="{{.ProductID}}"><button class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr>{{end}}</tbody>
+</table></div>
+<dl class="row summary-list"><dt class="col-6">Subtotal</dt><dd class="col-6">{{.quote.Subtotal}}</dd><dt class="col-6">Member discount</dt><dd class="col-6">{{.quote.MemberDiscount}}</dd><dt class="col-6">Shipping</dt><dd class="col-6">{{.quote.Shipping}}</dd><dt class="col-6">Total</dt><dd class="col-6 fw-bold">{{.quote.Total}}</dd></dl>
+<div class="d-flex flex-wrap gap-2">
+  <a class="btn btn-primary" href="/checkout">Checkout</a>
+  <form method="post" action="/cart/clear"><input type="hidden" name="_csrf" value="{{.csrf}}"><button class="btn btn-outline-secondary">Empty cart</button></form>
+</div>
+{{end}}
+{{end}}

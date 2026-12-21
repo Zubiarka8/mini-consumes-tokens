@@ -1,0 +1,20 @@
+{{define "title"}}Catalog{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Catalog</h1>
+<form method="get" action="/" class="row g-2 mb-4" role="search">
+  <div class="col-12 col-md-4"><label class="visually-hidden" for="q">Search</label><input class="form-control" id="q" name="q" type="search" placeholder="Search products" value="{{.filter.q}}"></div>
+  <div class="col-6 col-md-2"><label class="visually-hidden" for="category">Category</label>
+    <select class="form-select" id="category" name="category"><option value="">All categories</option>{{range .categories}}<option value="{{index . 0}}"{{if eq (index . 0) $.filter.category}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+  <div class="col-6 col-md-2"><label class="visually-hidden" for="sort">Sort</label>
+    <select class="form-select" id="sort" name="sort"><option value="">Name</option><option value="price_asc"{{if eq .filter.sort "price_asc"}} selected{{end}}>Price, low to high</option><option value="price_desc"{{if eq .filter.sort "price_desc"}} selected{{end}}>Price, high to low</option></select></div>
+  <div class="col-6 col-md-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" id="in_stock" name="in_stock" value="1"{{if eq .filter.in_stock "1"}} checked{{end}}><label class="form-check-label" for="in_stock">In stock</label></div></div>
+  <div class="col-6 col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div>
+</form>
+{{if not .products}}<p class="alert alert-info" role="status">No products match your search.</p>{{end}}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">{{range .products}}{{template "card" (item $ .)}}{{end}}</div>
+{{if gt .pages 1}}
+<nav aria-label="Pages" class="mt-4"><ul class="pagination flex-wrap">
+  {{range .pagelist}}<li class="page-item{{if eq . $.page}} active{{end}}"><a class="page-link" href="/?q={{urlquery $.filter.q}}&amp;category={{urlquery $.filter.category}}&amp;sort={{urlquery $.filter.sort}}&amp;in_stock={{$.filter.in_stock}}&amp;page={{.}}">{{.}}</a></li>{{end}}
+</ul></nav>
+{{end}}
+{{end}}

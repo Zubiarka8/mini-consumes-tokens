@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 # Storefront examples that live outside this directory.
-STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core", "ktor": ROOT.parent / "kotlin" / "ktor", "axum": ROOT.parent / "rust" / "axum"}
+STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core", "ktor": ROOT.parent / "kotlin" / "ktor", "axum": ROOT.parent / "rust" / "axum", "gin": ROOT.parent / "go" / "gin"}
 
 # Expected snippets are from the compact TOON output. They assert a target and,
 # where relevant, its resolution; the accompanying progress record states scope.
@@ -38,6 +38,7 @@ CASES = {
     "aspnet-core": ("find_callers", {"function": "Adjust"}, ",calls,Adjust,1,resolved,declared,"),
     "ktor": ("find_callers", {"function": "adjust"}, ",calls,adjust,1,resolved,name,"),
     "axum": ("find_callers", {"function": "adjust"}, ",calls,adjust,1,resolved,declared,"),
+    "gin": ("find_callers", {"function": "Adjust"}, ",calls,Adjust,1,resolved,declared,"),
     "pyside6": ("find_calls", {"function": "create_app"}, ",calls,QApplication,"),
     "customtkinter": ("find_calls", {"function": "create_window"}, ",calls,CTk,"),
     "kivy": ("find_calls", {"function": "create_button"}, ",calls,Button,"),
@@ -103,6 +104,7 @@ HIERARCHIES = {
     "spring-boot": ("src/main/java/example/storefront/web/CartController.java", "src/main/java/example/storefront/service/CartService.java"),
     "ktor": ("src/main/kotlin/example/storefront/Main.kt", "src/main/kotlin/example/storefront/web/CartRoutes.kt"),
     "axum": ("src/lib.rs", "src/web/mod.rs"),
+    # gin has no import edge: Go module-local imports do not resolve to files (see the audit).
     # aspnet-core has no import edge: C# `using` namespaces do not resolve to files (see the audit).
     **{name: ("main.py", f"{package}/service.py") for name, package in {
         "boto3": "storage", "packaging": "versions", "typing_extensions": "catalog",

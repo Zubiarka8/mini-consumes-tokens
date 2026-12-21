@@ -1,0 +1,7 @@
+{{define "title"}}Orders{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Your orders</h1>
+{{if not .orders}}<p class="alert alert-info" role="status">You have no orders yet. <a href="/">Browse the catalog</a>.</p>
+{{else}}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Status</th><th scope="col">Total</th></tr></thead>
+<tbody>{{range .orders}}<tr><td><a href="/orders/{{.ID}}">#{{.ID}}</a></td><td>{{.CreatedAt}}</td><td>{{.Status}}</td><td>{{.Total}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{end}}

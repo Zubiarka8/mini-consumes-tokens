@@ -1,0 +1,58 @@
+{{define "summary"}}
+<div id="form-summary" role="alert" class="alert alert-danger"{{if not .}} hidden{{end}}>
+  <p class="mb-1">Please fix the following:</p>
+  <ul class="mb-0">{{range $key, $message := .}}<li data-for="{{$key}}">{{$message}}</li>{{end}}</ul>
+</div>
+{{end}}
+
+{{define "field"}}{{$message := index .errors .name}}
+<div class="mb-3">
+  <label for="{{.name}}" class="form-label">{{.label}}</label>
+  <input id="{{.name}}" name="{{.name}}" type="{{or .type "text"}}"{{if ne .type "password"}} value="{{index .values .name}}"{{end}} class="form-control{{if $message}} is-invalid{{end}}"
+         data-rule="{{or .rule "required"}}" data-noun="{{or .noun "a value"}}"{{if .match}} data-match="{{.match}}"{{end}}{{if .mode}} inputmode="{{.mode}}"{{end}}
+         aria-describedby="{{.name}}-error"{{if $message}} aria-invalid="true"{{end}} autocomplete="{{or .ac "off"}}">
+  <div id="{{.name}}-error" class="field-error invalid-feedback{{if $message}} d-block{{end}}"{{if not $message}} hidden{{end}}>{{$message}}</div>
+</div>
+{{end}}
+
+{{define "photo"}}{{if .Images}}{{with index .Images 0}}<img class="product-img" src="{{.Path}}" alt="{{.Alt}}" data-fallback="/img/placeholder.svg" loading="lazy">{{end}}{{else}}<img class="product-img" src="/img/placeholder.svg" alt="No photo of {{.Name}}">{{end}}{{end}}
+
+{{define "add_to_cart"}}{{$p := .p}}{{$key := printf "qty-%d" $p.ID}}{{$message := index .errors $key}}
+{{$kept := "1"}}{{if eq (index .values "product_id") (str $p.ID)}}{{$kept = index .values "quantity"}}{{end}}
+<form method="post" action="/cart/add" novalidate data-validate>
+  <input type="hidden" name="_csrf" value="{{.csrf}}"><input type="hidden" name="product_id" value="{{$p.ID}}"><input type="hidden" name="next" value="{{.uri}}">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <label class="visually-hidden" for="{{$key}}">Quantity</label>
+    <input type="text" inputmode="numeric" value="{{$kept}}" name="quantity" id="{{$key}}" class="form-control quantity-input{{if $message}} is-invalid{{end}}" data-rule="quantity"
+           aria-describedby="{{$key}}-error"{{if $message}} aria-invalid="true"{{end}}{{if eq $p.Stock 0}} disabled{{end}}>
+    <button class="btn btn-primary"{{if eq $p.Stock 0}} disabled{{end}}>{{if eq $p.Stock 0}}Out of stock{{else}}Add to cart{{end}}</button>
+    <div id="{{$key}}-error" class="field-error invalid-feedback w-100{{if $message}} d-block{{end}}"{{if not $message}} hidden{{end}}>{{$message}}</div>
+  </div>
+</form>
+{{end}}
+
+{{define "favorite"}}{{$p := .p}}
+{{if not .user}}<a class="btn btn-sm btn-outline-secondary" href="/login">Log in to save favorites</a>
+{{else if index .favorites $p.ID}}<form method="post" action="/favorites/{{$p.ID}}/remove"><input type="hidden" name="_csrf" value="{{.csrf}}"><input type="hidden" name="next" value="{{.uri}}"><button class="btn btn-sm btn-outline-secondary">Remove from favorites</button></form>
+{{else}}<form method="post" action="/favorites/{{$p.ID}}"><input type="hidden" name="_csrf" value="{{.csrf}}"><input type="hidden" name="next" value="{{.uri}}"><button class="btn btn-sm btn-outline-secondary">Add to favorites</button></form>
+{{end}}{{end}}
+
+{{define "card"}}<div class="col"><div class="card h-100">
+  <a href="/products/{{.p.Slug}}">{{template "photo" .p}}</a>
+  <div class="card-body d-flex flex-column gap-2">
+    <h2 class="h5 card-title mb-0"><a class="text-decoration-none" href="/products/{{.p.Slug}}">{{.p.Name}}</a></h2>
+    <p class="mb-0 fw-bold">{{.p.Price}}{{if .p.MembersOnly}} <span class="badge text-bg-warning">Members only</span>{{end}}{{if eq .p.Stock 0}} <span class="badge text-bg-secondary">Out of stock</span>{{end}}</p>
+    <p class="card-text text-muted">{{.p.ShortDescription}}</p>
+    <div class="mt-auto">{{template "add_to_cart" .}}<div class="mt-2">{{template "favorite" .}}</div></div>
+  </div></div></div>{{end}}
+
+{{define "admin_nav"}}
+<ul class="nav nav-pills flex-wrap mb-3" aria-label="Admin sections">
+  <li class="nav-item"><a class="nav-link{{if eq .here "orders"}} active{{end}}" href="/admin/orders">Orders</a></li>
+  {{if eq .user.Role "manager"}}
+  <li class="nav-item"><a class="nav-link{{if eq .here "products"}} active{{end}}" href="/admin/products">Products</a></li>
+  <li class="nav-item"><a class="nav-link{{if eq .here "returns"}} active{{end}}" href="/admin/returns">Returns</a></li>
+  <li class="nav-item"><a class="nav-link{{if eq .here "promotions"}} active{{end}}" href="/admin/promotions">Promotions</a></li>
+  {{end}}
+</ul>
+{{end}}

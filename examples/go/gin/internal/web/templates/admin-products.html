@@ -1,0 +1,14 @@
+{{define "title"}}Admin products{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Admin</h1>
+{{template "admin_nav" (dict "user" .user "here" "products")}}
+{{template "summary" .errors}}
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Product</th><th scope="col">Price</th><th scope="col">Stock</th><th scope="col">Restock</th><th scope="col">New price</th></tr></thead>
+<tbody>{{range .products}}{{$rk := printf "restock-%d" .ID}}{{$pk := printf "price-%d" .ID}}<tr><td>{{.Name}}</td><td>{{.Price}}</td><td>{{.Stock}}</td>
+<td><form method="post" action="/admin/products/{{.ID}}/restock" novalidate data-validate class="d-flex flex-wrap gap-2"><input type="hidden" name="_csrf" value="{{$.csrf}}">
+  <label class="visually-hidden" for="{{$rk}}">Units to add to {{.Name}}</label><input class="form-control quantity-input{{if index $.errors $rk}} is-invalid{{end}}" id="{{$rk}}" name="restock" inputmode="numeric" data-rule="quantity" value="{{index $.values $rk}}" aria-describedby="{{$rk}}-error"{{if index $.errors $rk}} aria-invalid="true"{{end}}><button class="btn btn-sm btn-outline-primary">Add</button>
+  <div id="{{$rk}}-error" class="field-error invalid-feedback w-100{{if index $.errors $rk}} d-block{{end}}"{{if not (index $.errors $rk)}} hidden{{end}}>{{index $.errors $rk}}</div></form></td>
+<td><form method="post" action="/admin/products/{{.ID}}/price" novalidate data-validate class="d-flex flex-wrap gap-2"><input type="hidden" name="_csrf" value="{{$.csrf}}">
+  <label class="visually-hidden" for="{{$pk}}">New price of {{.Name}}</label><input class="form-control quantity-input{{if index $.errors $pk}} is-invalid{{end}}" id="{{$pk}}" name="price" inputmode="decimal" data-rule="price" value="{{index $.values $pk}}" aria-describedby="{{$pk}}-error"{{if index $.errors $pk}} aria-invalid="true"{{end}}><button class="btn btn-sm btn-outline-primary">Save</button>
+  <div id="{{$pk}}-error" class="field-error invalid-feedback w-100{{if index $.errors $pk}} d-block{{end}}"{{if not (index $.errors $pk)}} hidden{{end}}>{{index $.errors $pk}}</div></form></td></tr>{{end}}</tbody></table></div>
+{{end}}

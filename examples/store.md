@@ -118,6 +118,10 @@ Unsupported cases are asserted as they behave today, with the intended result in
 
 - [Axum](rust/axum/)
 
+### Go
+
+- [Gin](go/gin/)
+
 ## Resources
 
 - Read the pinned versions in the project's manifest or lockfile (`requirements.txt`, `package.json`, `package-lock.json`, …) before using a framework API.

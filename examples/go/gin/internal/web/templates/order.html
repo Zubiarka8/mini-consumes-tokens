@@ -1,0 +1,23 @@
+{{define "title"}}Order #{{.order.ID}}{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Order #{{.order.ID}} <span class="badge text-bg-secondary">{{.order.Status}}</span></h1>
+{{if .mail_pending}}<p class="alert alert-warning" role="status">The confirmation email for this order has not been saved yet. Your order is placed and paid; please do not order again.</p>{{end}}
+{{template "summary" .errors}}
+{{if .order.Tracking}}<p>Tracking number: <strong>{{.order.Tracking}}</strong></p>{{end}}
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Item</th><th scope="col">Price</th><th scope="col">Qty</th><th scope="col">Returned</th></tr></thead>
+<tbody>{{range .order.Lines}}<tr><td>{{.Name}}</td><td>{{.UnitPrice}}</td><td>{{.Quantity}}</td><td>{{.Returned}}</td></tr>{{end}}</tbody></table></div>
+<dl class="row summary-list"><dt class="col-6">Subtotal</dt><dd class="col-6">{{.order.Subtotal}}</dd><dt class="col-6">Discounts</dt><dd class="col-6">{{.order.Discount}}</dd><dt class="col-6">Shipping</dt><dd class="col-6">{{.order.Shipping}}</dd><dt class="col-6">Total</dt><dd class="col-6 fw-bold">{{.order.Total}}</dd><dt class="col-6">Refunded</dt><dd class="col-6">{{.order.Refunded}}</dd></dl>
+<h2 class="h5">Tracking</h2>
+<ul class="list-group mb-3">{{range .order.Events}}<li class="list-group-item">{{.Status}}: {{.Note}} <span class="text-muted small">{{.At}}</span></li>{{end}}</ul>
+{{if .can_cancel}}<form method="post" action="/orders/{{.order.ID}}/cancel" class="mb-3"><input type="hidden" name="_csrf" value="{{.csrf}}"><button class="btn btn-outline-danger">Cancel order</button></form>{{end}}
+{{if .can_return}}
+<h2 class="h5">Return items</h2>
+<form method="post" action="/orders/{{.order.ID}}/return" novalidate data-validate class="form-narrow"><input type="hidden" name="_csrf" value="{{.csrf}}">
+  {{range .order.Lines}}{{$name := printf "return-%d" .ID}}{{$m := index $.errors $name}}
+  <div class="mb-3"><label class="form-label" for="{{$name}}">{{.Name}} (up to {{.Quantity}}, returned {{.Returned}})</label>
+    <input class="form-control quantity-input{{if $m}} is-invalid{{end}}" id="{{$name}}" name="{{$name}}" inputmode="numeric" value="{{if index $.values $name}}{{index $.values $name}}{{else}}0{{end}}" data-rule="quantity-zero" aria-describedby="{{$name}}-error"{{if $m}} aria-invalid="true"{{end}}>
+    <div id="{{$name}}-error" class="field-error invalid-feedback{{if $m}} d-block{{end}}"{{if not $m}} hidden{{end}}>{{$m}}</div></div>{{end}}
+  <button class="btn btn-primary">Request return</button>
+</form>{{end}}
+{{if .returns}}<h2 class="h5 mt-4">Returns</h2><ul class="list-group">{{range .returns}}<li class="list-group-item">Return #{{.ID}}: {{.Status}}, refund {{.Refund}}</li>{{end}}</ul>{{end}}
+{{end}}

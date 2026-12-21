@@ -1,0 +1,14 @@
+{{define "title"}}Register{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Create an account</h1>
+<div class="form-narrow">
+{{template "summary" .errors}}
+<form method="post" action="/register" novalidate data-validate>
+  <input type="hidden" name="_csrf" value="{{.csrf}}">
+  {{template "field" (dict "errors" .errors "values" .values "name" "name" "label" "Name" "rule" "required" "noun" "your name" "ac" "name")}}
+  {{template "field" (dict "errors" .errors "values" .values "name" "email" "label" "Email" "type" "email" "rule" "email" "ac" "username")}}
+  {{template "field" (dict "errors" .errors "values" .values "name" "password" "label" "Password (8 to 64 digits)" "type" "password" "rule" "password" "mode" "numeric" "ac" "new-password")}}
+  {{template "field" (dict "errors" .errors "values" .values "name" "confirm_password" "label" "Confirm password" "type" "password" "rule" "" "match" "password" "mode" "numeric" "ac" "new-password")}}
+  <button class="btn btn-primary">Register</button>
+</form></div>
+{{end}}

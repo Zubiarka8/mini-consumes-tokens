@@ -1,0 +1,14 @@
+{{define "title"}}Admin orders{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Admin</h1>
+{{template "admin_nav" (dict "user" .user "here" "orders")}}
+<form method="get" action="/admin/orders" class="row g-2 mb-3" role="search">
+  <div class="col-12 col-md-5"><label class="visually-hidden" for="q">Order number or email</label><input class="form-control" id="q" name="q" placeholder="Order number or email" value="{{.filter.q}}"></div>
+  <div class="col-8 col-md-4"><label class="visually-hidden" for="status">Status</label><select class="form-select" id="status" name="status"><option value="">Any status</option>{{range .statuses}}<option{{if eq . $.filter.status}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+  <div class="col-4 col-md-3"><button class="btn btn-outline-primary w-100">Filter</button></div>
+</form>
+{{if not .orders}}<p class="alert alert-info" role="status">No orders match.</p>{{end}}
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Action</th></tr></thead>
+<tbody>{{range .orders}}<tr><td><a href="/orders/{{.ID}}">#{{.ID}}</a></td><td>{{.Status}}</td><td>{{.Total}}</td>
+<td>{{if or (eq .Status "Pending") (eq .Status "Packed") (eq .Status "In transit")}}<form method="post" action="/admin/orders/{{.ID}}/advance"><input type="hidden" name="_csrf" value="{{$.csrf}}"><button class="btn btn-sm btn-outline-primary">Advance</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{end}}

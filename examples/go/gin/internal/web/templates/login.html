@@ -1,0 +1,12 @@
+{{define "title"}}Log in{{end}}
+{{define "content"}}
+<h1 class="h3 mb-3">Log in</h1>
+<div class="form-narrow">
+{{template "summary" .errors}}
+<form method="post" action="/login" novalidate data-validate>
+  <input type="hidden" name="_csrf" value="{{.csrf}}"><input type="hidden" name="next" value="{{.next}}">
+  {{template "field" (dict "errors" .errors "values" .values "name" "email" "label" "Email" "type" "email" "rule" "email" "ac" "username")}}
+  {{template "field" (dict "errors" .errors "values" .values "name" "password" "label" "Password" "type" "password" "rule" "login-password" "mode" "numeric" "ac" "current-password")}}
+  <button class="btn btn-primary">Log in</button> <a class="btn btn-link" href="/register">Create an account</a>
+</form></div>
+{{end}}

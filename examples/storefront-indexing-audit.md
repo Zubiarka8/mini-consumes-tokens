@@ -864,6 +864,42 @@ Gaps for the maintainers: Jinja and MiniJinja control tags make some `.html` fil
 
 `find_files` was run only as `mct-cli files --category source` (total 46 on `46ae7838`: 23 Rust, 18 templates, 2 Markdown, one CSS, one JavaScript; 43 on `a4fdde47`); its template rows were not read. Not run for this framework: `build_context_pack`, `impact_analysis`, `get_project_overview`, `search_symbols_like` and `batch` (⚪).
 
+## Go
+
+### Gin
+
+Source: [`go/gin`](go/gin/). Paths are relative to that root; every query ran against a fresh temporary copy with its own `.mct-index`, never the live worktree. Fixture: Gin 1.12.0, `modernc.org/sqlite` 1.64.0, Go packages `models`, `store` (with `exports.go` as the re-export module) and `web`, plus `internal/store/scope_fixture.go` written only into the copy by `tests/indexing_test.go`. Reproduce: `MCT_CLI=$(command -v mct-cli) go test ./tests/` from `examples/go/gin`; the checker case is `python3 examples/library-indexing/check.py <mct-cli>` (`PASS gin`, run from a temporary copy that held only `check.py` and `go/gin`, so the other cases failed for lack of their directories).
+
+| Feature | Expected from source | Actual MCT result (mct-cli 0.4.0) | Status |
+| --- | --- | --- | --- |
+| Files | Go files in three packages, 18 templates, assets | `init` indexes the Go files; `.html` templates fail the HTML parser on `{{ }}` (five `SyntaxError` lines were read, for example `internal/web/templates/catalog.html [SyntaxError]: line 9`; the full count was not recorded) | ✅ Go / ❌ templates |
+| Skeleton | `inventory.go` has `Adjust`, `Restock`, `SetPrice` | `get_file_skeleton internal/store/inventory.go` prints "3 top-level symbol(s)" with bodies collapsed | ✅ |
+| Functions and signatures | `Adjust(q Querier, productID, delta int64, reason, reference string) error` | `find_symbol Adjust`: `internal/store/inventory.go,6,1,go,function,Adjust,store,,"func Adjust(...) error"` | ✅ |
+| Methods and receivers | `(d *DB) Tx`, `(a *App) catalog` | `find_symbol Tx`: `internal/store/db.go,99,1,go,method,Tx,DB,,...`; `catalog` is a `method` of `App` at `internal/web/shop.go:50` and a `module` row for `catalog.go` | ✅ |
+| Types, interfaces, aliases | `Querier`, `StoreError`, `type User = models.User` | `find_references StoreError` returns resolved `references` rows from `Reject`, `FieldError`, `internal`, `fieldOf` and `fail`; the `Exec` call on `Querier` resolves to `internal/store/db.go:23 in Querier` | ✅ |
+| Calls and callers | `Adjust` is called by `PlaceOrder`, `Restock`, `CancelOrder`, `DecideReturn` and `seedCatalogRows` | `find_callers Adjust` lists exactly those five, `resolved`, `declared`; `find_calls CancelOrder` returns 8 rows, `Sprintf` is `external` | ✅ |
+| Method calls | `user.IsMember()` | `find_references IsMember` resolves to `internal/models/models.go:50 in User` | ✅ |
+| Shadowing | global `scopeLimit`, parameter, local, and a use of the global | `find_symbol scopeLimit` returns `constant` (line 3), `variable` with parent `paramShadows` (5) and `localShadows` (8); `find_references scopeLimit` returns nothing for the use in `globalUsed` | 🟡 |
+| Imports | `web` imports `store` and `gin` | `get_dependency_graph internal/web/server.go` lists only external imports and no edge to `internal/store`; the checker has no import edge for gin | ❌ |
+| Re-exports | `exports.go` aliases | Not queried: aliases are plain declarations | ⚪ |
+| Gin routes | `r.POST("/cart/add", a.csrf, a.cartAdd)` | `find_symbol /cart/add` finds nothing; the handler method is reachable as a normal symbol | ❌ |
+| Templates | `{{ template "card" ... }}` links | No rows: the HTML parser rejects the Go actions | ❌ |
+| Tests | 7 + 10 + 1 test functions | Not queried | ⚪ |
+
+Gaps for the maintainers: Go template actions break the HTML parser, Gin route literals and middleware wiring are not entries, module-local import edges are missing, and a use of a package-level constant is not a reference row. No result above is an application defect.
+
+### Visual and tool matrices
+
+| Check | Width (CSS px) | Result |
+| --- | --- | --- |
+| Guest `/`, `/products/enamel-mug`, `/cart`, `/login`, `/register`, `/membership` (Obscura CDP) | 360, 768, 1024, 1440, 1920 | 30 of 30 without page-wide overflow or oversized images |
+| Empty registration, field feedback | 360 | summary shown, message, `aria-invalid`, `aria-describedby`, focus on first field |
+| Signed-in pages, checkout, returns, admin | - | not measured in a browser (functional tests only) |
+
+| Tool | files | skeleton | symbols | calls | references | dependency graph | routes | templates |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Gin | ✅ | ✅ | ✅ | ✅ | ✅ / 🟡 | ❌ | ❌ | ❌ |
+
 ## MCT tool coverage
 
 Each matrix row names one native tool. In rows with two scopes, cells show the ordinary result first and the framework result second. A check in an ordinary call row establishes that the tool found that particular call. Framework rows test different relationships. Every column uses the storefront linked in its language section. Angular uses the final integration snapshot and all other columns use the frozen storefront snapshot.
