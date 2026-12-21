@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}Admin products{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary %}
+<h1 class="h3 mb-3">Products and stock</h1>
+{{ summary(errors) }}
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Product</th><th scope="col">Stock</th><th scope="col">Restock</th></tr></thead>
+<tbody>{% for p in products %}{% set key = "restock-" ~ p.id %}<tr><td>{{ p.name }}</td><td>{{ p.stock }}</td>
+  <td><form method="post" action="/admin/products/{{ p.id }}/restock" novalidate data-validate class="d-flex flex-wrap gap-2 align-items-center">{{ csrf_field(csrf) }}
+    <label class="visually-hidden" for="{{ key }}">Units to add to {{ p.name }}</label>
+    <input id="{{ key }}" name="quantity" inputmode="numeric" class="form-control quantity-input{% if errors[key] %} is-invalid{% endif %}" data-rule="quantity" value="{{ values.quantity if errors[key] else 10 }}" aria-describedby="{{ key }}-error"{% if errors[key] %} aria-invalid="true"{% endif %}>
+    <button class="btn btn-sm btn-outline-primary">Restock</button>
+    <div id="{{ key }}-error" class="field-error invalid-feedback w-100{% if errors[key] %} d-block{% endif %}"{% if not errors[key] %} hidden{% endif %}>{{ errors[key] }}</div></form></td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

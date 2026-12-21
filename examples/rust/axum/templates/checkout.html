@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary, field %}
+<h1 class="h3 mb-3">Checkout</h1>
+{% if not lines %}<p class="alert alert-info" role="status">Your cart is empty. <a href="/">Browse the catalog</a>.</p>
+{% else %}
+<ul class="list-group mb-3 summary-list">{% for line in lines %}<li class="list-group-item d-flex justify-content-between"><span>{{ line.quantity }} &times; {{ line.name }}</span><span>{{ line.total }}</span></li>{% endfor %}
+  <li class="list-group-item d-flex justify-content-between"><span>Shipping</span><span>{{ quote.shipping }}</span></li>
+  <li class="list-group-item d-flex justify-content-between fw-bold"><span>Total before coupon</span><span>{{ quote.total }}</span></li></ul>
+<div class="form-narrow">
+{{ summary(errors) }}
+<form method="post" action="/checkout" novalidate data-validate>
+  {{ csrf_field(csrf) }}<input type="hidden" name="key" value="{{ key }}">
+  <div class="mb-3"><label class="form-label" for="address">Delivery address</label>
+    <select class="form-select{% if errors.address %} is-invalid{% endif %}" id="address" name="address" aria-describedby="address-error"{% if errors.address %} aria-invalid="true"{% endif %}>{% for a in addresses %}<option value="{{ a.id }}"{% if values.address == (a.id|string) or (not values.address and a.is_default) %} selected{% endif %}>{{ a.line1 }}, {{ a.city }}</option>{% endfor %}</select>
+    <div id="address-error" class="field-error invalid-feedback{% if errors.address %} d-block{% endif %}"{% if not errors.address %} hidden{% endif %}>{{ errors.address }}</div></div>
+  {{ field(errors, values, "coupon", "Coupon code (optional)", rule="optional") }}
+  {{ field(errors, values, "card", "Card number", rule="card", mode="numeric", autocomplete="cc-number") }}
+  <p class="text-muted small">Test cards: 4242 4242 4242 4242 succeeds, 4000 0000 0000 0002 is declined.</p>
+  <button class="btn btn-primary">Place order</button>
+</form></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,3 @@
+/target/
+# Runtime database and mail output.
+/data/

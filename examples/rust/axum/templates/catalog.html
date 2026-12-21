@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block title %}Catalog{% endblock %}
+{% block content %}
+{% from "macros.html" import photo, add_to_cart, favorite %}
+<h1 class="h3 mb-3">Catalog</h1>
+<form method="get" action="/" class="row g-2 mb-4" role="search">
+  <div class="col-12 col-md-4"><label class="visually-hidden" for="q">Search</label><input class="form-control" id="q" name="q" type="search" placeholder="Search products" value="{{ filter.q }}"></div>
+  <div class="col-6 col-md-2"><label class="visually-hidden" for="category">Category</label>
+    <select class="form-select" id="category" name="category"><option value="">All categories</option>{% for slug, name in categories %}<option value="{{ slug }}"{% if filter.category == slug %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="visually-hidden" for="sort">Sort</label>
+    <select class="form-select" id="sort" name="sort"><option value="">Name</option><option value="price_asc"{% if filter.sort == "price_asc" %} selected{% endif %}>Price, low to high</option><option value="price_desc"{% if filter.sort == "price_desc" %} selected{% endif %}>Price, high to low</option></select></div>
+  <div class="col-6 col-md-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" id="in_stock" name="in_stock" value="1"{% if filter.in_stock == "1" %} checked{% endif %}><label class="form-check-label" for="in_stock">In stock</label></div></div>
+  <div class="col-6 col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div>
+</form>
+{% if not products %}<p class="alert alert-info" role="status">No products match your search.</p>{% endif %}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+  {% for p in products %}
+  <div class="col"><div class="card h-100">
+    <a href="/products/{{ p.slug }}">{{ photo(p) }}</a>
+    <div class="card-body d-flex flex-column gap-2">
+      <h2 class="h5 card-title mb-0"><a class="text-decoration-none" href="/products/{{ p.slug }}">{{ p.name }}</a></h2>
+      <p class="mb-0 fw-bold">{{ p.price }}{% if p.members_only %} <span class="badge text-bg-warning">Members only</span>{% endif %}{% if p.stock == 0 %} <span class="badge text-bg-secondary">Out of stock</span>{% endif %}</p>
+      <p class="card-text text-muted">{{ p.short_description }}</p>
+      <div class="mt-auto">{{ add_to_cart(p, errors, values, csrf, uri) }}<div class="mt-2">{{ favorite(p, user, favorites, csrf, uri) }}</div></div>
+    </div></div></div>
+  {% endfor %}
+</div>
+{% if pages > 1 %}
+<nav aria-label="Pages" class="mt-4"><ul class="pagination flex-wrap">
+  {% for n in range(1, pages + 1) %}<li class="page-item{% if n == page %} active{% endif %}"><a class="page-link" href="/?q={{ (filter.q or '')|urlencode }}&amp;category={{ (filter.category or '')|urlencode }}&amp;sort={{ (filter.sort or '')|urlencode }}&amp;in_stock={{ filter.in_stock or '' }}&amp;page={{ n }}">{{ n }}</a></li>{% endfor %}
+</ul></nav>
+{% endif %}
+{% endblock %}

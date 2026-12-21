@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary, field %}
+<div class="form-narrow">
+<h1 class="h3 mb-3">Log in</h1>
+{{ summary(errors) }}
+<form method="post" action="/login" novalidate data-validate>
+  {{ csrf_field(csrf) }}
+  {{ field(errors, values, "email", "Email", type="email", rule="email", autocomplete="username") }}
+  {{ field(errors, values, "password", "Password", type="password", rule="login-password", autocomplete="current-password") }}
+  <button class="btn btn-primary">Log in</button> <a class="btn btn-link" href="/register">Create an account</a>
+</form>
+</div>
+{% endblock %}

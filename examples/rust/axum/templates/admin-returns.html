@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block title %}Admin returns{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field %}
+<h1 class="h3 mb-3">Return requests</h1>
+{% if not returns %}<p class="alert alert-info" role="status">No return requests are waiting.</p>{% endif %}
+<ul class="list-group">{% for r in returns %}<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+  <span>Return #{{ r.id }} for <a href="/orders/{{ r.order_id }}">order #{{ r.order_id }}</a>: {% for l in r.lines %}{{ l.quantity }} &times; {{ l.product_name }}{% if not loop.last %}, {% endif %}{% endfor %}, refund {{ r.refund }}</span>
+  <span class="d-flex gap-2"><form method="post" action="/admin/returns/{{ r.id }}/approve">{{ csrf_field(csrf) }}<button class="btn btn-sm btn-primary">Approve</button></form>
+  <form method="post" action="/admin/returns/{{ r.id }}/reject">{{ csrf_field(csrf) }}<button class="btn btn-sm btn-outline-danger">Reject</button></form></span></li>{% endfor %}</ul>
+{% endblock %}

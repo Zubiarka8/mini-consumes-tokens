@@ -1,0 +1,8 @@
+{% extends "layout.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Your orders</h1>
+{% if not orders %}<p class="alert alert-info" role="status">You have not placed an order yet.</p>{% endif %}
+<div class="table-responsive">{% if orders %}<table class="table"><thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Status</th><th scope="col">Total</th></tr></thead>
+<tbody>{% for o in orders %}<tr><td><a href="/orders/{{ o.id }}">#{{ o.id }}</a></td><td>{{ o.created_at }}</td><td>{{ o.status }}</td><td>{{ o.total }}</td></tr>{% endfor %}</tbody></table>{% endif %}</div>
+{% endblock %}

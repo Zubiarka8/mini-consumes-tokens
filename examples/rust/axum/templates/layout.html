@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Storefront{% endblock %} - Axum Storefront</title>
+  <script>document.documentElement.classList.remove('no-js')</script>
+  <link rel="stylesheet" href="/vendor/bootstrap-5.3.9/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/store.css">
+  <script src="/js/store.js" defer></script>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container page">
+    <a class="navbar-brand" href="/">Axum Storefront</a>
+    <button class="navbar-toggler" type="button" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="/">Catalog</a></li>
+        <li class="nav-item"><a class="nav-link" href="/membership">Membership</a></li>
+        <li class="nav-item"><a class="nav-link" href="/cart">Cart ({{ cart_count }})</a></li>
+        {% if user %}
+          <li class="nav-item"><a class="nav-link" href="/favorites">Favorites</a></li>
+          <li class="nav-item"><a class="nav-link" href="/orders">Orders</a></li>
+          {% if user.role != "customer" %}<li class="nav-item"><a class="nav-link" href="/admin/orders">Admin</a></li>{% endif %}
+        {% endif %}
+      </ul>
+      <ul class="navbar-nav">
+        {% if user %}
+          <li class="nav-item"><a class="nav-link" href="/profile">{{ user.name }}</a></li>
+          <li class="nav-item"><form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn btn-outline-light btn-sm mt-1">Log out</button></form></li>
+        {% else %}
+          <li class="nav-item"><a class="nav-link" href="/login">Log in</a></li>
+          <li class="nav-item"><a class="nav-link" href="/register">Register</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+<main class="container page pb-5">
+  {% if flash %}<div class="alert alert-success" role="status">{{ flash }}</div>{% endif %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

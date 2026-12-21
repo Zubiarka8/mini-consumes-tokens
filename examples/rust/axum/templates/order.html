@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block title %}Order {{ order.id }}{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary %}
+<h1 class="h3 mb-3">Order #{{ order.id }} <span class="badge text-bg-secondary">{{ order.status }}</span></h1>
+{{ summary(errors) }}
+<p>Total {{ order.total }}{% if order.refunded_cents %} &middot; refunded {{ order.refunded }}{% endif %}{% if order.tracking_number %} &middot; tracking {{ order.tracking_number }}{% endif %} &middot; return policy v{{ order.policy_version }}</p>
+<form method="post" action="/orders/{{ order.id }}/returns" novalidate data-validate>
+{{ csrf_field(csrf) }}
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Item</th><th scope="col">Price</th><th scope="col">Ordered</th><th scope="col">Returned</th>{% if own and order.status == "Delivered" %}<th scope="col">Return</th>{% endif %}</tr></thead>
+<tbody>{% for line in order.lines %}{% set key = "qty-" ~ line.id %}<tr><td>{{ line.product_name }}</td><td>${{ "%.2f"|format(line.unit_price_cents / 100) }}</td><td>{{ line.quantity }}</td><td>{{ line.returned_quantity }}</td>
+  {% if own and order.status == "Delivered" %}<td><label class="visually-hidden" for="{{ key }}">Quantity of {{ line.product_name }} to return</label>
+    <input id="{{ key }}" name="{{ key }}" inputmode="numeric" class="form-control quantity-input{% if errors[key] %} is-invalid{% endif %}" data-rule="quantity-zero" value="{{ values[key] or 0 }}" aria-describedby="{{ key }}-error"{% if errors[key] %} aria-invalid="true"{% endif %}>
+    <div id="{{ key }}-error" class="field-error invalid-feedback{% if errors[key] %} d-block{% endif %}"{% if not errors[key] %} hidden{% endif %}>{{ errors[key] }}</div></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% if own and order.status == "Delivered" %}<button class="btn btn-primary">Request return</button>{% endif %}
+</form>
+{% if own and (order.status == "Pending" or order.status == "Packed") %}<form method="post" action="/orders/{{ order.id }}/cancel" class="mt-3">{{ csrf_field(csrf) }}<button class="btn btn-outline-danger">Cancel order</button></form>{% endif %}
+<h2 class="h5 mt-4">Tracking</h2>
+<ul class="list-group mb-3">{% for e in order.events %}<li class="list-group-item">{{ e.occurred_at }} &middot; {{ e.status }} &middot; {{ e.note }}</li>{% endfor %}</ul>
+{% if returns %}<h2 class="h5">Returns</h2><ul class="list-group">{% for r in returns %}<li class="list-group-item">Return #{{ r.id }}: {{ r.status }}, refund {{ r.refund }} ({% for l in r.lines %}{{ l.quantity }} &times; {{ l.product_name }}{% if not loop.last %}, {% endif %}{% endfor %})</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

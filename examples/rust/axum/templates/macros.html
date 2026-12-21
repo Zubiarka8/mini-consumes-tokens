@@ -1,0 +1,52 @@
+{% macro csrf(token) %}<input type="hidden" name="_csrf" value="{{ token }}">{% endmacro %}
+
+{# Server-side twin of the browser summary: store.js fills and clears the same element. #}
+{% macro summary(errors) %}
+<div id="form-summary" role="alert" class="alert alert-danger"{% if not errors %} hidden{% endif %}>
+  <p class="mb-1">Please fix the following:</p>
+  <ul class="mb-0">{% for key, message in errors|items %}<li data-for="{{ key }}">{{ message }}</li>{% endfor %}</ul>
+</div>
+{% endmacro %}
+
+{% macro field(errors, values, name, label, type="text", rule="required", noun="a value", match="", mode="", autocomplete="off") %}
+{% set message = errors[name] %}
+<div class="mb-3">
+  <label for="{{ name }}" class="form-label">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}"{% if type != "password" %} value="{{ values[name] }}"{% endif %} class="form-control{% if message %} is-invalid{% endif %}"
+         data-rule="{{ rule }}" data-noun="{{ noun }}"{% if match %} data-match="{{ match }}"{% endif %}{% if mode %} inputmode="{{ mode }}"{% endif %}
+         aria-describedby="{{ name }}-error"{% if message %} aria-invalid="true"{% endif %} autocomplete="{{ autocomplete }}">
+  <div id="{{ name }}-error" class="field-error invalid-feedback{% if message %} d-block{% endif %}"{% if not message %} hidden{% endif %}>{{ message }}</div>
+</div>
+{% endmacro %}
+
+{% macro photo(p) %}
+{% if p.images %}<img class="product-img" src="{{ p.images[0].path }}" alt="{{ p.images[0].alt_text }}" data-fallback="/img/placeholder.svg" loading="lazy">
+{% else %}<img class="product-img" src="/img/placeholder.svg" alt="No photo of {{ p.name }}">{% endif %}
+{% endmacro %}
+
+{% macro add_to_cart(p, errors, values, csrf, uri) %}
+{% set key = "qty-" ~ p.id %}
+{% set message = errors[key] %}
+{% set kept = values.quantity if values.product_id == (p.id|string) and values.quantity is defined else "1" %}
+<form method="post" action="/cart/add" novalidate data-validate>
+  <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="product_id" value="{{ p.id }}"><input type="hidden" name="next" value="{{ uri }}">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <label class="visually-hidden" for="{{ key }}">Quantity</label>
+    <input type="text" inputmode="numeric" value="{{ kept }}" name="quantity" id="{{ key }}" class="form-control quantity-input{% if message %} is-invalid{% endif %}" data-rule="quantity"
+           aria-describedby="{{ key }}-error"{% if message %} aria-invalid="true"{% endif %}{% if p.stock == 0 %} disabled{% endif %}>
+    <button class="btn btn-primary"{% if p.stock == 0 %} disabled{% endif %}>{% if p.stock == 0 %}Out of stock{% else %}Add to cart{% endif %}</button>
+    {# The slot follows the input as a sibling, so Bootstrap's .is-invalid ~ .invalid-feedback shows it. #}
+    <div id="{{ key }}-error" class="field-error invalid-feedback w-100{% if message %} d-block{% endif %}"{% if not message %} hidden{% endif %}>{{ message }}</div>
+  </div>
+</form>
+{% endmacro %}
+
+{% macro favorite(p, user, favorites, csrf, uri) %}
+{% if not user %}
+  <a class="btn btn-sm btn-outline-secondary" href="/login">Log in to save favorites</a>
+{% elif p.id in favorites %}
+  <form method="post" action="/favorites/{{ p.id }}/remove"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ uri }}"><button class="btn btn-sm btn-outline-secondary">Remove from favorites</button></form>
+{% else %}
+  <form method="post" action="/favorites/{{ p.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ uri }}"><button class="btn btn-sm btn-outline-secondary">Add to favorites</button></form>
+{% endif %}
+{% endmacro %}

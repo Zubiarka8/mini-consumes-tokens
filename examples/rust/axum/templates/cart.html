@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block title %}Cart{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary %}
+<h1 class="h3 mb-3">Your cart</h1>
+{{ summary(errors) }}
+{% if not lines %}<p class="alert alert-info" role="status">Your cart is empty. <a href="/">Browse the catalog</a>.</p>
+{% else %}
+<div class="table-responsive"><table class="table align-middle">
+  <thead><tr><th scope="col">Product</th><th scope="col">Price</th><th scope="col">Quantity</th><th scope="col">Total</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+  <tbody>{% for line in lines %}{% set key = "qty-" ~ line.product_id %}<tr>
+    <td><a href="/products/{{ line.slug }}">{{ line.name }}</a></td><td>{{ line.unit_price }}</td>
+    <td><form method="post" action="/cart/update" novalidate data-validate class="d-flex flex-wrap gap-2 align-items-center">{{ csrf_field(csrf) }}<input type="hidden" name="product_id" value="{{ line.product_id }}">
+      <label class="visually-hidden" for="{{ key }}">Quantity of {{ line.name }}</label>
+      <input id="{{ key }}" name="quantity" inputmode="numeric" class="form-control quantity-input{% if errors[key] %} is-invalid{% endif %}" data-rule="quantity-zero" value="{{ values.quantity if values.product_id == (line.product_id|string) else line.quantity }}" aria-describedby="{{ key }}-error"{% if errors[key] %} aria-invalid="true"{% endif %}>
+      <button class="btn btn-sm btn-outline-secondary">Update</button>
+      <div id="{{ key }}-error" class="field-error invalid-feedback w-100{% if errors[key] %} d-block{% endif %}"{% if not errors[key] %} hidden{% endif %}>{{ errors[key] }}</div></form></td>
+    <td>{{ line.total }}</td>
+    <td><form method="post" action="/cart/remove">{{ csrf_field(csrf) }}<input type="hidden" name="product_id" value="{{ line.product_id }}"><button class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr>{% endfor %}</tbody>
+</table></div>
+<dl class="row summary-list"><dt class="col-6">Subtotal</dt><dd class="col-6">{{ quote.subtotal }}</dd><dt class="col-6">Member discount</dt><dd class="col-6">{{ quote.member_discount }}</dd><dt class="col-6">Shipping</dt><dd class="col-6">{{ quote.shipping }}</dd><dt class="col-6">Total</dt><dd class="col-6 fw-bold">{{ quote.total }}</dd></dl>
+<div class="d-flex flex-wrap gap-2">
+  <a class="btn btn-primary" href="/checkout">Checkout</a>
+  <form method="post" action="/cart/clear">{{ csrf_field(csrf) }}<button class="btn btn-outline-secondary">Empty cart</button></form>
+</div>
+{% endif %}
+{% endblock %}

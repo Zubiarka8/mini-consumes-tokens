@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block title %}Favorites{% endblock %}
+{% block content %}
+{% from "macros.html" import photo, favorite %}
+<h1 class="h3 mb-3">Favorites</h1>
+{% if not products %}<p class="alert alert-info" role="status">You have no favorites yet. Browse the <a href="/">catalog</a>.</p>{% endif %}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+  {% for p in products %}<div class="col"><div class="card h-100"><a href="/products/{{ p.slug }}">{{ photo(p) }}</a>
+    <div class="card-body"><h2 class="h5"><a class="text-decoration-none" href="/products/{{ p.slug }}">{{ p.name }}</a></h2><p class="fw-bold">{{ p.price }}</p>{{ favorite(p, user, [p.id], csrf, uri) }}</div></div></div>{% endfor %}
+</div>
+{% endblock %}

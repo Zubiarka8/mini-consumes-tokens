@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary, field %}
+<h1 class="h3 mb-3">{{ user.name }}</h1>
+<p>{{ user.email }} &middot; {% if user.plan %}{{ user.plan.name }} member{% else %}No membership{% endif %}</p>
+<h2 class="h5">Addresses</h2>
+<ul class="list-group mb-4">
+  {% for a in addresses %}<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+    <span>{{ a.line1 }}, {{ a.city }} {{ a.postal_code }}{% if a.is_default %} <span class="badge text-bg-primary">Default</span>{% endif %}</span>
+    {% if not a.is_default %}<form method="post" action="/profile/addresses/{{ a.id }}/default">{{ csrf_field(csrf) }}<button class="btn btn-sm btn-outline-secondary">Make default</button></form>{% endif %}</li>
+  {% else %}<li class="list-group-item">No addresses yet.</li>{% endfor %}
+</ul>
+<div class="form-narrow">
+<h2 class="h5">Add an address</h2>
+{{ summary(errors) }}
+<form method="post" action="/profile/addresses" novalidate data-validate>
+  {{ csrf_field(csrf) }}
+  {{ field(errors, values, "line1", "Street address", noun="a street address") }}
+  {{ field(errors, values, "city", "City", noun="a city") }}
+  {{ field(errors, values, "postal_code", "Postal code", noun="a postal code") }}
+  <button class="btn btn-primary">Add address</button>
+</form></div>
+{% endblock %}

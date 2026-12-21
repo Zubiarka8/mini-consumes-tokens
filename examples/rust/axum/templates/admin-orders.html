@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}Admin orders{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field %}
+<h1 class="h3 mb-3">Orders</h1>
+<form method="get" action="/admin/orders" class="row g-2 mb-3" role="search">
+  <div class="col-6 col-md-3"><label class="visually-hidden" for="q">Order number</label><input class="form-control" id="q" name="q" placeholder="Order number" value="{{ filter.q }}"></div>
+  <div class="col-6 col-md-3"><label class="visually-hidden" for="status">Status</label><select class="form-select" id="status" name="status"><option value="">Any status</option>{% for s in ["Pending", "Packed", "In transit", "Delivered", "Cancelled"] %}<option{% if filter.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-12 col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div>
+</form>
+{% if not orders %}<p class="alert alert-info" role="status">No orders match.</p>{% endif %}
+<div class="table-responsive">{% if orders %}<table class="table align-middle"><thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Action</th></tr></thead>
+<tbody>{% for o in orders %}<tr><td><a href="/orders/{{ o.id }}">#{{ o.id }}</a></td><td>{{ o.status }}</td><td>{{ o.total }}</td>
+  <td>{% if o.status in ["Pending", "Packed", "In transit"] %}<form method="post" action="/admin/orders/{{ o.id }}/advance">{{ csrf_field(csrf) }}<button class="btn btn-sm btn-outline-primary">Advance shipment</button></form>{% else %}-{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}</div>
+{% endblock %}

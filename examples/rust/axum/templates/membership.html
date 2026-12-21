@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% block title %}Membership{% endblock %}
+{% block content %}
+{% from "macros.html" import csrf as csrf_field, summary, field %}
+<h1 class="h3 mb-3">Membership</h1>
+{% if user and user.plan %}<p class="alert alert-info" role="status">You are on the {{ user.plan.name }} plan.</p>{% endif %}
+<div class="row row-cols-1 row-cols-md-2 g-3 mb-4">
+  {% for plan in plans %}<div class="col"><div class="card h-100"><div class="card-body">
+    <h2 class="h5">{{ plan.name }} <small class="text-muted">{{ plan.fee }} a month</small></h2>
+    <p class="mb-0">{{ plan.discount_percent }}% off every order{% if plan.free_shipping %}, free shipping{% endif %}, members-only products and coupons.</p>
+  </div></div></div>{% endfor %}
+</div>
+{% if user %}
+<div class="form-narrow">
+{{ summary(errors) }}
+<form method="post" action="/membership/join" novalidate data-validate>
+  {{ csrf_field(csrf) }}
+  <div class="mb-3"><label class="form-label" for="plan">Plan</label><select class="form-select" id="plan" name="plan">{% for plan in plans %}<option value="{{ plan.code }}"{% if values.plan == plan.code %} selected{% endif %}>{{ plan.name }}</option>{% endfor %}</select></div>
+  {{ field(errors, values, "card", "Card number", rule="card", mode="numeric", autocomplete="cc-number") }}
+  <button class="btn btn-primary">Join</button>
+</form></div>
+{% else %}<a class="btn btn-outline-primary" href="/login">Log in to join</a>{% endif %}
+{% endblock %}
