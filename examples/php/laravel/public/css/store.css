@@ -42,6 +42,14 @@
 .no-js .navbar-collapse {
   display: block;
 }
+@media (max-width: 991.98px) {
+  .navbar > .container {
+    flex-wrap: wrap;
+  }
+  .navbar-collapse {
+    width: 100%;
+  }
+}
 img,
 table {
   max-width: 100%;

@@ -41,4 +41,4 @@ Laravel 13.x: <https://laravel.com/docs/13.x> (routing, controllers, Blade, vali
 
 ## Verification limits
 
-The Obscura browser blocked `localhost` and `127.0.0.1` (SSRF guard), so the 360 to 1920 px layout checks were not run. Server-rendered error markup was checked over HTTP with `curl`. See [`../../storefront-indexing-audit.md`](../../storefront-indexing-audit.md) for indexing results and gaps.
+An isolated local Obscura CLI session loaded the catalog at 360, 768, 1024, 1440 and 1920 px. At 360 and 768 px the navigation toggle was checked open and closed, with all five guest links visible when open and no horizontal overflow; at 1024 px the desktop navigation was visible. These checks cover the guest catalog, not every page or authenticated navigation. Server-rendered error markup was checked over HTTP with `curl`. See [`../../storefront-indexing-audit.md`](../../storefront-indexing-audit.md) for indexing results and gaps.
