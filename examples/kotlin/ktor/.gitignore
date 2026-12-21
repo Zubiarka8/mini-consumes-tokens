@@ -1,0 +1,5 @@
+.gradle/
+.kotlin/
+build/
+# Runtime database and mail output, only at the example root.
+/data/
