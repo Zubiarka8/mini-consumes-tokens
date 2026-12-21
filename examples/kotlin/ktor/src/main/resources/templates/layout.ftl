@@ -78,13 +78,14 @@
 <#if ((values.productId)!"") == p.id?c><#local kept = (values[key])!"1"></#if>
 <form method="post" action="/cart/add" novalidate data-validate>
   <@csrf/><input type="hidden" name="productId" value="${p.id}"><input type="hidden" name="next" value="${uri}">
-  <div class="d-flex gap-2 align-items-center">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
     <label class="visually-hidden" for="${key}">Quantity</label>
     <input type="text" inputmode="numeric" value="${kept}" name="quantity" id="${key}" class="form-control quantity-input<#if message?has_content> is-invalid</#if>" data-rule="quantity"
            aria-describedby="${key}-error"<#if message?has_content> aria-invalid="true"</#if><#if p.stock == 0> disabled</#if>>
     <button class="btn btn-primary"<#if p.stock == 0> disabled</#if>><#if p.stock == 0>Out of stock<#else>Add to cart</#if></button>
+    <#-- The slot follows the input as a sibling, so Bootstrap's .is-invalid ~ .invalid-feedback shows it. -->
+    <div id="${key}-error" class="field-error invalid-feedback w-100<#if message?has_content> d-block</#if>"<#if !message?has_content> hidden</#if>>${message}</div>
   </div>
-  <div id="${key}-error" class="field-error invalid-feedback<#if message?has_content> d-block</#if>"<#if !message?has_content> hidden</#if>>${message}</div>
 </form>
 </#macro>
 
