@@ -386,3 +386,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-21 ERR-043 rechecked on `415e6ba1`: six of 18 Axum templates fail the HTML parser (`admin-promotions.html` added); no parser change made.
 
 2026-12-21 ERR-043 rechecked on `a4fdde47`: six of 18 Axum templates still fail the HTML parser; two caller argument mistakes in the independent review recorded as caller errors.
+
+2026-12-21 ERR-043 rechecked on `79274b81`: six of 18 Axum templates still fail the HTML parser; no parser change made.
