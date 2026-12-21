@@ -2186,3 +2186,100 @@ fn rows_written_by_the_earlier_snapshot_are_recovered() {
     );
     assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
 }
+
+#[test]
+fn a_directory_sync_failure_after_rename_keeps_the_row_until_a_durable_retry() {
+    let fx = Fixture::new("dir-sync");
+    let id = commit_without_delivery(&fx, "sync-1");
+    let db = fx.db();
+    let mail = fx.mail.clone();
+    let failing =
+        |_: &std::path::Path| Err(std::io::Error::other("injected directory sync failure"));
+    let (orders, movements, stock) = (
+        fx.number("SELECT COUNT(*) FROM orders"),
+        fx.number("SELECT COUNT(*) FROM stock_movements"),
+        fx.stock("enamel-mug"),
+    );
+    // First attempt: the file is written and renamed, then the directory sync fails.
+    let first = axum_storefront::confirmation::deliver_with(
+        &db,
+        &mail,
+        id,
+        "alice@storefront.example",
+        &failing,
+    );
+    assert!(
+        first
+            .unwrap_err()
+            .contains("injected directory sync failure")
+    );
+    assert_eq!(
+        std::fs::read_to_string(mail_file(&fx, id)).unwrap(),
+        expected_mail(id),
+        "the file is visible and complete"
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 1);
+    // Retry while syncing still fails: the matching file must not be trusted, so the row stays.
+    let retry = axum_storefront::confirmation::deliver_with(
+        &db,
+        &mail,
+        id,
+        "alice@storefront.example",
+        &failing,
+    );
+    assert!(retry.is_err(), "a matching file alone is not durable");
+    assert_eq!(
+        fx.number("SELECT COUNT(*) FROM pending_confirmations"),
+        1,
+        "the row stays while the sync fails"
+    );
+    // Concurrent retries with a failing sync keep it too.
+    let handles: Vec<_> = (0..4)
+        .map(|_| {
+            let (path, mail) = (fx.path.clone(), mail.clone());
+            std::thread::spawn(move || {
+                let db = Db::open(&path).unwrap();
+                axum_storefront::confirmation::deliver_with(
+                    &db,
+                    &mail,
+                    id,
+                    "alice@storefront.example",
+                    &|_| Err(std::io::Error::other("still failing")),
+                )
+            })
+        })
+        .collect();
+    assert!(handles.into_iter().all(|h| h.join().unwrap().is_err()));
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 1);
+    // The sync works again: the same matching file is synced and only now the row is cleared.
+    let synced = std::cell::Cell::new(0);
+    let counting = |dir: &std::path::Path| {
+        synced.set(synced.get() + 1);
+        assert_eq!(dir, mail.as_path());
+        Ok(())
+    };
+    axum_storefront::confirmation::deliver_with(
+        &db,
+        &mail,
+        id,
+        "alice@storefront.example",
+        &counting,
+    )
+    .unwrap();
+    assert_eq!(
+        synced.get(),
+        1,
+        "the directory was synced for the existing file"
+    );
+    assert_eq!(fx.number("SELECT COUNT(*) FROM pending_confirmations"), 0);
+    assert_eq!(
+        (
+            fx.number("SELECT COUNT(*) FROM orders"),
+            fx.number("SELECT COUNT(*) FROM stock_movements"),
+            fx.stock("enamel-mug")
+        ),
+        (orders, movements, stock),
+        "no duplicate purchase"
+    );
+    assert_eq!(leftovers(&fx), vec![format!("order-{id}.txt")]);
+}
