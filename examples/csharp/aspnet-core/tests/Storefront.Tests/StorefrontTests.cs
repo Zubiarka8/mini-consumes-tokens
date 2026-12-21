@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,6 +74,21 @@ public sealed class StoreFixture : WebApplicationFactory<Program>
         base.Dispose(disposing);
         try { Directory.Delete(Dir, true); } catch (IOException) { }
     }
+}
+
+/// <summary>A dictionary-backed session so the cart can be exercised without a browser.</summary>
+public sealed class FakeSession : ISession
+{
+    private readonly Dictionary<string, byte[]> _values = new();
+    public bool IsAvailable => true;
+    public string Id => "test";
+    public IEnumerable<string> Keys => _values.Keys;
+    public void Clear() => _values.Clear();
+    public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public void Remove(string key) => _values.Remove(key);
+    public void Set(string key, byte[] value) => _values[key] = value;
+    public bool TryGetValue(string key, out byte[]? value) => _values.TryGetValue(key, out value);
 }
 
 public class StorefrontTests : IDisposable
@@ -490,5 +506,78 @@ public class StorefrontTests : IDisposable
             Assert.Equal(11, db.Products.Count(p => p.Images.Any())); // the saucepan has no photo and shows the placeholder
             return 0;
         });
+    }
+
+    // ---- cart consistency
+
+    private int CartQuantity(int user, string slug) => _store.With(s =>
+        s.GetRequiredService<StoreDb>().CartItems.AsNoTracking().Where(c => c.UserId == user && c.ProductId == _store.Product(slug)).Select(c => c.Quantity).FirstOrDefault());
+
+    [Fact]
+    public void ParallelAddsToTheAccountCartAllCount()
+    {
+        var (user, _) = _store.Customer("dot-grid-notebook", 1);
+        InParallel(20, _ => _store.With(s => s.GetRequiredService<Cart>().Add(s.GetRequiredService<Accounts>().Find(user), new FakeSession(), _store.Product("dot-grid-notebook"), 1)));
+        Assert.Equal(21, CartQuantity(user, "dot-grid-notebook"));
+    }
+
+    [Fact]
+    public void ParallelAddsNeverPassStockOrTheLineCap()
+    {
+        var (user, _) = _store.Customer("dot-grid-notebook", 1); // stock 40
+        var accepted = 0;
+        InParallel(8, _ => { _store.With(s => s.GetRequiredService<Cart>().Add(s.GetRequiredService<Accounts>().Find(user), new FakeSession(), _store.Product("dot-grid-notebook"), 10)); Interlocked.Increment(ref accepted); });
+        Assert.Equal(3, accepted); // 1 + 3 x 10 fits in 40, a fourth would not
+        Assert.Equal(31, CartQuantity(user, "dot-grid-notebook"));
+    }
+
+    private (int User, FakeSession Session) GuestWithTwoItems()
+    {
+        var (user, _) = _store.Customer("fountain-pen", 1);
+        var session = new FakeSession();
+        _store.With(s =>
+        {
+            var cart = s.GetRequiredService<Cart>();
+            cart.Add(null, session, _store.Product("enamel-mug"), 2);
+            cart.Add(null, session, _store.Product("wool-beanie"), 3);
+        });
+        return (user, session);
+    }
+
+    [Fact]
+    public void Merge_AddsEveryGuestLineOnceAndClearsTheGuestCart()
+    {
+        var (user, session) = GuestWithTwoItems();
+        _store.With(s => s.GetRequiredService<Cart>().Merge(s.GetRequiredService<Accounts>().Find(user)!, session));
+        Assert.Equal((2, 3, 1), (CartQuantity(user, "enamel-mug"), CartQuantity(user, "wool-beanie"), CartQuantity(user, "fountain-pen")));
+        Assert.Empty(_store.With(s => s.GetRequiredService<Cart>().Lines(null, session)));
+    }
+
+    [Fact]
+    public void Merge_FailureWritesNothingKeepsTheGuestCartAndCanBeRetried()
+    {
+        var (user, session) = GuestWithTwoItems();
+        var beanie = _store.Product("wool-beanie");
+        void Sql(string sql) => _store.With(s => s.GetRequiredService<StoreDb>().Database.ExecuteSqlRaw(sql));
+        Sql($"CREATE TRIGGER fail_merge BEFORE INSERT ON CartItems WHEN NEW.ProductId = {beanie} BEGIN SELECT RAISE(ABORT, 'boom'); END");
+        Assert.ThrowsAny<Exception>(() => _store.With(s => s.GetRequiredService<Cart>().Merge(s.GetRequiredService<Accounts>().Find(user)!, session)));
+        Assert.Equal((0, 0), (CartQuantity(user, "enamel-mug"), CartQuantity(user, "wool-beanie"))); // the first line was rolled back too
+        Assert.Equal(2, _store.With(s => s.GetRequiredService<Cart>().Lines(null, session)).Count); // nothing lost
+        Sql("DROP TRIGGER fail_merge");
+        _store.With(s => s.GetRequiredService<Cart>().Merge(s.GetRequiredService<Accounts>().Find(user)!, session));
+        Assert.Equal((2, 3), (CartQuantity(user, "enamel-mug"), CartQuantity(user, "wool-beanie")));
+        Assert.Empty(_store.With(s => s.GetRequiredService<Cart>().Lines(null, session)));
+    }
+
+    [Fact]
+    public void Merge_CapsAtStockAndSkipsMembersOnlyLines()
+    {
+        var (user, _) = _store.Customer("compact-tent", 1); // stock 2
+        var session = new FakeSession();
+        _store.With(s => s.GetRequiredService<Cart>().Add(null, session, _store.Product("compact-tent"), 2));
+        _store.With(s => { var db = s.GetRequiredService<StoreDb>(); db.Products.First(p => p.Slug == "copper-saucepan").Stock = 3; db.SaveChanges(); });
+        _store.With(s => { var db = s.GetRequiredService<StoreDb>(); session.Set("cart", System.Text.Encoding.UTF8.GetBytes($"{{\"{_store.Product("compact-tent")}\":2,\"{_store.Product("copper-saucepan")}\":1}}")); });
+        _store.With(s => s.GetRequiredService<Cart>().Merge(s.GetRequiredService<Accounts>().Find(user)!, session));
+        Assert.Equal((2, 0), (CartQuantity(user, "compact-tent"), CartQuantity(user, "copper-saucepan")));
     }
 }

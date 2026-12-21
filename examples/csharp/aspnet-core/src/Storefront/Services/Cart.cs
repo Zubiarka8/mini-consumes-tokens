@@ -33,15 +33,14 @@ public class Cart(StoreDb db, WriteGate gate)
         if (quantity < 1 || quantity > MaxPerLine) throw new StoreException($"Enter a quantity from 1 to {MaxPerLine}.", "quantity");
         if (product.MembersOnly && user?.IsMember != true) throw new StoreException($"{product.Name} is for members only.");
         if (product.Stock == 0) throw new StoreException($"{product.Name} is out of stock.");
-        var current = Quantity(user, session, productId);
-        Set(user, session, product, current + quantity);
+        Change(user, session, productId, current => current + quantity);
     }
 
     public void Update(User? user, ISession session, int productId, int quantity)
     {
-        var product = db.Products.Find(productId) ?? throw new StoreException("That product does not exist.");
+        if (db.Products.Find(productId) is null) throw new StoreException("That product does not exist.");
         if (quantity < 0 || quantity > MaxPerLine) throw new StoreException($"Enter a quantity from 0 to {MaxPerLine}.", "quantity");
-        Set(user, session, product, quantity);
+        Change(user, session, productId, _ => quantity);
     }
 
     public void Clear(User? user, ISession session)
@@ -50,42 +49,60 @@ public class Cart(StoreDb db, WriteGate gate)
         else gate.Run(db, () => db.CartItems.RemoveRange(db.CartItems.Where(c => c.UserId == user.Id)));
     }
 
-    /// <summary>Moves the guest cart into the account cart on login, capped at stock and the per-line limit.</summary>
+    /// <summary>
+    /// Moves the guest cart into the account cart on login, capped at stock and the per-line limit. All lines land in
+    /// one transaction; the guest cart is cleared only after it commits, so a failure loses nothing and can be retried.
+    /// </summary>
     public void Merge(User user, ISession session)
     {
         var guest = Guest(session);
+        if (guest.Count > 0)
+            gate.Run(db, () =>
+            {
+                foreach (var (productId, quantity) in guest)
+                {
+                    var product = db.Products.Find(productId);
+                    if (product is null || (product.MembersOnly && !user.IsMember)) continue;
+                    var item = db.CartItems.FirstOrDefault(c => c.UserId == user.Id && c.ProductId == productId);
+                    var merged = Math.Min(Math.Min(product.Stock, MaxPerLine), (item?.Quantity ?? 0) + quantity);
+                    if (merged > 0) Write(user.Id, product, item, merged);
+                }
+            });
         session.Remove(SessionKey);
-        foreach (var (productId, quantity) in guest)
-        {
-            var product = db.Products.Find(productId);
-            if (product is null || (product.MembersOnly && !user.IsMember)) continue;
-            var cap = Math.Min(product.Stock, MaxPerLine);
-            var merged = Math.Min(cap, Quantity(user, session, productId) + quantity);
-            if (merged > 0) Set(user, session, product, merged);
-        }
     }
 
-    private int Quantity(User? user, ISession session, int productId) =>
-        user is null ? Guest(session).GetValueOrDefault(productId) : db.CartItems.Where(c => c.UserId == user.Id && c.ProductId == productId).Select(c => c.Quantity).FirstOrDefault();
-
-    // The quantity is validated against stock here so every add, update and merge shares one rule.
-    private void Set(User? user, ISession session, Product product, int quantity)
+    // The next quantity is computed from the stored one: for an account cart that read happens inside the gate, so
+    // concurrent increments cannot overwrite each other. The cap and stock rule is shared by add, update and merge.
+    private void Change(User? user, ISession session, int productId, Func<int, int> next)
     {
-        if (quantity > MaxPerLine) throw new StoreException($"You can have at most {MaxPerLine} of one item in the cart.", "quantity");
-        if (quantity > product.Stock) throw new StoreException($"Only {product.Stock} of {product.Name} left in stock.", "quantity");
         if (user is null)
         {
             var guest = Guest(session);
-            if (quantity == 0) guest.Remove(product.Id); else guest[product.Id] = quantity;
+            var product = db.Products.Find(productId)!;
+            var quantity = Check(product, next(guest.GetValueOrDefault(productId)));
+            if (quantity == 0) guest.Remove(productId); else guest[productId] = quantity;
             SaveGuest(session, guest);
             return;
         }
         gate.Run(db, () =>
         {
-            var item = db.CartItems.FirstOrDefault(c => c.UserId == user.Id && c.ProductId == product.Id);
-            if (quantity == 0) { if (item != null) db.CartItems.Remove(item); }
-            else if (item is null) db.CartItems.Add(new CartItem { UserId = user.Id, ProductId = product.Id, Quantity = quantity });
-            else item.Quantity = quantity;
+            var product = db.Products.Find(productId)!;
+            var item = db.CartItems.FirstOrDefault(c => c.UserId == user.Id && c.ProductId == productId);
+            Write(user.Id, product, item, Check(product, next(item?.Quantity ?? 0)));
         });
+    }
+
+    private static int Check(Product product, int quantity)
+    {
+        if (quantity > MaxPerLine) throw new StoreException($"You can have at most {MaxPerLine} of one item in the cart.", "quantity");
+        if (quantity > product.Stock) throw new StoreException($"Only {product.Stock} of {product.Name} left in stock.", "quantity");
+        return quantity;
+    }
+
+    private void Write(int userId, Product product, CartItem? item, int quantity)
+    {
+        if (quantity == 0) { if (item != null) db.CartItems.Remove(item); }
+        else if (item is null) db.CartItems.Add(new CartItem { UserId = userId, ProductId = product.Id, Quantity = quantity });
+        else item.Quantity = quantity;
     }
 }
