@@ -619,7 +619,7 @@ Cells show the ordinary result first and the framework result second where two s
 
 ## C#
 
-ASP.NET Core 9 MVC on SDK 9.0.308 with EF Core SQLite 9.0.23, indexed from commit `cde667a2` (tree of `examples/csharp/aspnet-core`) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory. `init` reported 48 files and 969 symbols (23 C# files and 889 C# symbols; the rest are CSS, one JS file, Markdown and 21 images). The `.cshtml` views, `.csproj` and the SQL migration are catalogued as files but give no symbols. The audit used the indexer and its query API only; the 35 functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index.
+ASP.NET Core 9 MVC on SDK 9.0.308 with EF Core SQLite 9.0.23, indexed from commit `630b8427` (tree of `examples/csharp/aspnet-core`) with `mct-cli 0.4.0` on a fresh `git archive` copy in a temporary directory. `init` reported 50 files and 1,002 symbols (25 C# files and 922 C# symbols; the rest are CSS, one JS file, Markdown and 21 images). The `.cshtml` views, `.csproj` and the SQL migration are catalogued as files but give no symbols. The audit used the indexer and its query API only; the 35 functional tests and the Obscura run in the app README are the behavior checks. No MCT or MCP command touched a live checkout index. An earlier snapshot (`cde667a2`) omitted `src/Storefront/Data/` because a broad `data/` ignore rule excluded it; `630b8427` tracks it, builds from a clean archive and passes the 35 tests, and `examples/library-indexing/check.py` prints `PASS aspnet-core` (the import-edge assertion is skipped on purpose).
 
 | Feature | [ASP.NET Core](#aspnet-core) |
 | --- | --- |
@@ -671,7 +671,7 @@ Source: [`csharp/aspnet-core`](csharp/aspnet-core/). Paths are relative to that 
 | Endpoint literal | `/cart/add` in the `_AddToCart` partial | `find_references /cart/add` returns nothing, and Razor forms are not parsed | ❌ |
 | Dependency injection | `AddScoped<Cart>()` in `Program.cs`; `Cart` as constructor parameter | `find_references Cart` returns six rows, all from primary-constructor parameter lists, each `ambiguous` between the class (line 9) and its module row (line 1). The `AddScoped<Cart>` registration is not a reference. | 🟡 |
 | Hierarchy | `AccountController : StoreController : Controller` | `type_hierarchy StoreController` returns eight resolved children and one parent, `Controller`, `unresolved` | ✅ |
-| Razor views | 28 `.cshtml` files under `Views/` | `find_files` lists them as files (the catalogue shows 80 files in total). | ✅ |
+| Razor views | 28 `.cshtml` files under `Views/` | `find_files` lists them as files (the catalogue shows 82 files in total). | ✅ |
 | View symbols | `@model`, `@await Html.PartialAsync(...)` | `list_symbols Views/Cart/Index.cshtml` returns no symbols | ❌ |
 | Controller to view | `return View("Orders", ...)` | No edge to `Views/Admin/Orders.cshtml`; Razor is not a known language | ❌ |
 | Convention entry points | Controllers, filters and `Program` are used by the host | `find_dead_code` reports 13 candidates, the eight controllers, `Program`, `Seed`, `FieldModel`, `LayoutDataFilter` and `PrincipalExtensions`, although the route-level entry points are listed. `Seed` is run from `Program` by a configuration flag. | 🟡 |
@@ -1682,12 +1682,12 @@ call get_indexing_status '{}'
 
 ### C# replay
 
-Same setup as the Java replay. It uses commit `cde667a2` (`git -C "$REPO" rev-parse cde667a2` must succeed) and its own temporary archive; never point it at a live checkout.
+Same setup as the Java replay. It uses commit `630b8427` (`git -C "$REPO" rev-parse 630b8427` must succeed) and its own temporary archive; never point it at a live checkout.
 
 ```sh
 set -eu
 cs_audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-aspnet.XXXXXX")
-git -C "$REPO" archive cde667a2 examples/csharp/aspnet-core | tar -xf - -C "$cs_audit"
+git -C "$REPO" archive 630b8427 examples/csharp/aspnet-core | tar -xf - -C "$cs_audit"
 root="$cs_audit/examples/csharp/aspnet-core"
 mct() { "$MCT_CLI" --root "$root" "$@"; }
 call() { mct call --tool "$1" --args "$2"; }
