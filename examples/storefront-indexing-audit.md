@@ -1,0 +1,1609 @@
+# Storefront indexing audit
+
+[JavaScript/TypeScript](#javascripttypescript) · [Python](#python) · [MCT tool coverage](#mct-tool-coverage) · [Probe replay appendix](#probe-replay-appendix)
+
+**✅ Indexed** means the named query produced the artifact. **❌ Not indexed** means a relevant source-backed probe was run and the requested artifact was absent. **🟡 Partial** means the results are mixed, or the query captured a weaker artifact such as an unresolved reference or module-only link. **⚪ Unverified** means a conclusive probe is missing. **`-` Not applicable** means the construct is absent at the stated scope.
+
+## JavaScript/TypeScript
+
+| Feature | [Angular](#angular) | [Astro](#astro) | [Express](#express) | [Next.js](#nextjs) | [Nuxt](#nuxt) | [React](#react) | [Svelte](#svelte) | [Vue](#vue) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Module globals and constants | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Function locals | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Named user functions | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| Classes | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Methods | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
+| Class and model fields | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Lambda and arrow symbols | ⚪ | 🟡 | ❌ | ❌ | 🟡 | ❌ | ❌ | ❌ |
+| Inline callback attribution | ⚪ | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 |
+| Parameter names in signatures | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Structured parameter names | ⚪ | 🟡 | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
+| Parameter types in signatures | ✅ | 🟡 | - | ✅ | ✅ | ✅ | - | ✅ |
+| Structured parameter types | ⚪ | 🟡 | - | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
+| Parameter defaults | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Annotated returns in signatures | ✅ | ✅ | - | ✅ | ✅ | ✅ | - | ✅ |
+| Structured annotated returns | ⚪ | 🟡 | - | ✅ | ✅ | ✅ | - | ✅ |
+| Structured JSDoc returns | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ✅ | ⚪ |
+| Inferred return types | ⚪ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| User calls resolved to definitions | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Library calls resolved to definitions | ⚪ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Internal static imports | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| External import references | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| Lazy import targets | ❌ | ⚪ | ⚪ | ⚪ | ⚪ | ✅ | - | ✅ |
+| Named export to definition | ⚪ | ✅ | ✅ | ✅ | ⚪ | ✅ | ✅ | ⚪ |
+| Default export to definition | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | 🟡 | ❌ | ⚪ |
+| Named re-export binding | ⚪ | 🟡 | ✅ | ⚪ | ⚪ | 🟡 | ✅ | ⚪ |
+| Wildcard `export *` binding | ⚪ | - | 🟡 | - | - | 🟡 | ✅ | ⚪ |
+| Decorator-driven relations | 🟡 | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | - | ⚪ |
+| Angular injection relation | ❌ | - | - | - | - | - | - | - |
+| Route declarations and handlers | 🟡 | ✅ | 🟡 | ✅ | ✅ | 🟡 | 🟡 | 🟡 |
+| Literal URL or endpoint resolution | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Nested router or URLconf resolution | ⚪ | - | ✅ | - | - | 🟡 | - | ⚪ |
+| Template or component discovery | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Template or component symbols | 🟡 | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| Component render to definition | ⚪ | 🟡 | - | ✅ | 🟡 | ✅ | ❌ | 🟡 |
+| Server render to template file | - | - | ❌ | - | - | - | - | - |
+| Angular `templateUrl` edge | ✅ | - | - | - | - | - | - | - |
+| Template expression bindings | ❌ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
+| Template include links | - | - | ❌ | - | - | - | - | - |
+| File conventions and discovery | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| JSX and TSX source | - | - | - | ✅ | - | ✅ | - | - |
+| Vue SFC script and template | - | - | - | - | ✅ | - | - | ✅ |
+| Astro pages and frontmatter | - | ✅ | - | - | - | - | - | - |
+| SvelteKit page and handler files | - | - | - | - | - | - | 🟡 | - |
+| Next.js App Router layouts and handlers | - | - | - | ✅ | - | - | - | - |
+| Nuxt pages and `server/api` | - | - | - | - | ✅ | - | - | - |
+| Express EJS view symbols | - | - | ❌ | - | - | - | - | - |
+| Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
+| Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
+
+### JavaScript/TypeScript fixtures
+
+| Framework | Storefront roots |
+|---|---|
+| Angular | [Storefront](javascript-typescript/angular/) |
+| Astro | [Storefront](javascript-typescript/astro/) and [Review routes](javascript-typescript/astro-%61dvanced/) |
+| Express | [Storefront](javascript-typescript/express/) and [Nested routers](javascript-typescript/express-%61dvanced/) |
+| Next.js | [Storefront](javascript-typescript/nextjs/) and [Grouped routes](javascript-typescript/nextjs-%61dvanced/) |
+| Nuxt | [Storefront](javascript-typescript/nuxt/) and [Product API](javascript-typescript/nuxt-%61dvanced/) |
+| React | [Storefront](javascript-typescript/react/) and [Data router](javascript-typescript/react-%61dvanced/) |
+| Svelte | [Storefront](javascript-typescript/svelte/) and [Store and endpoints](javascript-typescript/svelte-%61dvanced/) |
+| Vue | [Storefront](javascript-typescript/vue/) and [Cart composable](javascript-typescript/vue-%61dvanced/) |
+
+### JavaScript/TypeScript evidence
+
+#### Angular
+
+| Snapshot and source | Command | Observed output |
+|---|---|---|
+| Provisional `shared/money.js:2,4`, `src/app/utils/catalog.ts:3–4`, `src/app/core/cart.service.ts:43` | `find_symbol currency`, `term`, `filterProducts`, `slug` | Top-level constant versus parameter variable, local `term`, typed `filterProducts` signature and untyped child `slug` row. `angular-provisional/queries` · `angular-provisional/more` |
+| Final `src/app/core/cart.service.ts:25,27,43–49` | `find_symbol summary`, `add`; `find_calls add`; scoped `find_references message`, `ApiService` | Field row prints `readonly summary`. Method prints `async add(slug: string, quantity = 1): Promise<string>`. `load` resolves, `request` is marked ambiguous, and the returned `message` has no scoped reference. `ApiService` resolves at its import but has no DI reference at line 25. `angular-final/summary` · `angular-final/add` · `angular-final/add-calls` · `angular-final/return-expr` · `angular-final/di` |
+| Final `src/app/app.routes.ts:3–5,13–20`, `src/app/core/cart.service.ts:44–46`, `src/app/shared/header.component.ts:14` and `src/app/shared/header.component.html:17,26–27` | `find_symbol routes`; depth-one `get_dependency_graph` on routes and header; `find_references /cart`, `routerLink`, `menuOpen` | Direct routes graph links guards and catalog. Lazy cart edge absent. No `/cart` ref. Header links its HTML via `templateUrl`. The two binding queries return zero. `angular-final/route-graph` · `angular-final/cart-url` · `angular-final/header` · `angular-final/router-link` · `angular-final/binding` |
+| Final `src/app/core/action.ts:14–25,81–93`, `src/app/pages/cart.component.ts:39–49`, `src/app/pages/checkout.component.ts:134–137` | `list_symbols action.ts`; `find_symbol change`; scoped `find_references load` | Fields `pending` and `singleFlight` and function `reload` indexed. `change` is a field. Checkout's load call at line 136 has two receiver candidates. `angular-final/action` · `angular-final/cart-change` · `angular-final/checkout-load` |
+| Final `src/app/pages/cart.component.html:90`, `admin.component.html:139,146`, `catalog.component.html:125`, `order-detail.component.html:68` | `init --no-obsidian`; template-scoped `list_symbols` | Cart and admin HTML have module and element rows, including coupon and restock inputs. Catalog and order-detail raise syntax errors and give zero symbols. Their deeper template links are unverified. `angular-final/cart-template` · `angular-final/admin-template` · `angular-final/init` |
+
+#### Astro
+
+| Source | Command | Observed output |
+|---|---|---|
+| `src/lib/money.ts:1–2` and, in the review routes fixture, `src/pages/api/reviews/[id].json.ts:6` | `details … formatPrice`; `find_symbol GET`; `details … GET` | `formatPrice` has syntax types, default `"EUR"` and return `string`. The `satisfies APIRoute` handler prints `const GET` with unknown parameters and a null return. `astro/default.metadata` · `astro-reviews/satisfies.signature` · `astro-reviews/satisfies.metadata` |
+| `src/pages/index.astro:4,38` → `src/components/ProductCard.astro:1` | `find_references ProductCard` | Frontmatter import and template render resolve. `astro/render.ref` |
+
+#### Express
+
+| Source | Command | Observed output |
+|---|---|---|
+| Nested routers fixture `src/http/routes/products.js:27` → `src/http/routes/reviews.js:4` | `find_path productsRouter → reviewsRouter` | One resolved hop to the nested router. `express-nested-routers/router.path` |
+| `src/controllers/products.js:34,48` and `views/products/index.ejs:66,83` | `find_calls indexProducts`; `find_files views/products`; `list_symbols` for index EJS | `render` unresolved. Catalogue lists unregistered `.ejs` and the template yields no symbols. `express/controller.calls` · `express/ejs.files` · `express/ejs.symbols` |
+
+#### Next.js
+
+| Source | Command | Observed output |
+|---|---|---|
+| `app/page.tsx:46,48,64` and `app/products/page.tsx` | `find_references ProductCard`; `find_path HomePage → ProductsPage` | ProductCard render resolves to `components/ProductCard.tsx:6`. No path to `ProductsPage` within six hops. `nextjs/render.ref` · `nextjs/route.path` |
+| Grouped routes fixture `app/api/products/[slug]/route.ts:3–6` | `details … GET`; `find_calls GET` | Structured destructured parameter type present, name and return null. The endpoint call to `findProduct` resolves. `nextjs-grouped-routes/handler.metadata` · `nextjs-grouped-routes/endpoint.calls` |
+
+#### Nuxt
+
+| Source | Command | Observed output |
+|---|---|---|
+| `app/pages/index.vue:2–4` → `server/api/products.get.ts:1` | `find_references /api/products`; `find_path index → products.get` | No URL reference or confirmed or possible six-hop path. `nuxt/endpoint.url.ref` · `nuxt/endpoint.path` |
+| Product API fixture `app/pages/index.vue:8` and `server/api/products/index.get.ts:1` | `find_references ProductCard`; `find_references listProducts` | Auto-component render unresolved. Endpoint call resolves by name to `server/utils/db.ts:7`. `nuxt-product-api/render.ref` · `nuxt-product-api/endpoint.service.ref` |
+
+#### React
+
+| Source | Command | Observed output |
+|---|---|---|
+| `server/db.ts:219–220` | `find_symbol openDatabase`; `details … server/db.ts 219 openDatabase` | Signature contains the default. Metadata has `path`, default `":memory:"`, null parameter type and return `Database` from syntax. `react/default.signature` · `react/default.metadata` |
+| `src/App.jsx:30–31` → `src/pages/ProductDetail.tsx:11` | `find_path App → ProductDetail`; `find_references products/:slug` | One resolved reference hop to the rendered component. Zero references for the route string. `react/route.path` · `react/route.url.ref` |
+
+#### Svelte
+
+| Source | Command | Observed output |
+|---|---|---|
+| `src/lib/server/db.js:250–252` | `details … src/lib/server/db.js 252 transaction` | `db: Database`, `work: () => T` and return `T` all have `doc` provenance. `svelte/doc.metadata` |
+| `src/routes/+page.svelte:3,13,91,106` and `src/routes/+page.server.js:17` | `find_files src/routes/+page.svelte`; `list_symbols` on that SFC; `find_calls load` | SFC catalogued as `unregistered extension .svelte` with no symbols. Server-side call resolves to `src/lib/server/products.js:11`. `svelte/sfc.file` · `svelte/symbols.src_routes_+page.svelte` · `svelte/page.load.calls` |
+
+#### Vue
+
+| Source | Command | Observed output |
+|---|---|---|
+| Cart composable fixture `src/state/cart.ts:11,21` | `find_symbol add`; `details … src/state/cart.ts 11 add` | `add` is a function row. Metadata has `product: Product` and `quantity` default `1`. The composable has an explicit `Cart` return. `vue-cart-composable/cart.add.signature` · `vue-cart-composable/cart.add.metadata` · `vue-cart-composable/composable.metadata` |
+| Cart composable fixture `src/views/ProductView.vue:3,20` → `src/components/QuantityInput.vue:1` | `find_references QuantityInput` | Import and render both resolve to the SFC. `vue-cart-composable/render.ref` |
+
+### JavaScript/TypeScript export checks
+
+The documentation pass added export probes in fresh copies of the frozen fixtures. All inputs are real storefront source. A barrel's module dependency and the resolution of symbols imported through it are separate observations.
+
+| Fixture and source | Probe | Observed result |
+|---|---|---|
+| Astro `src/lib/store.ts:35`, `src/lib/money.ts:1`, `src/pages/orders/index.astro:3` | `get_dependency_graph src/lib/store.ts`, `find_references formatPrice` | Module hop and named re-export definition resolve. Consumer import through the barrel is unresolved. |
+| Express `src/domain/services.js:5,11`, `src/domain/errors.js:2`, `src/controllers/checkout.js:2–3,42–43` | `get_dependency_graph src/domain/services.js`, `find_references AppError`, `find_references placeOrder` | The named re-export binding and separate direct import and call resolve to `AppError` at line 2. Wildcard module edge to `checkout.js` resolves, while the consumer's `placeOrder` import and call are unresolved. A consumer through the named re-export is unverified. |
+| React `server/db.ts:219`, `server/main.ts:3,11`, `server/services.ts:2`, `server/seed.ts:9,311` | `find_references openDatabase` scoped by definition | Direct named import and call and the named barrel binding resolve to `server/db.ts:219`. The consumer's import and call through the barrel are unresolved. |
+| React `src/App.jsx:19`, `src/main.jsx:5,8` | `find_references App` | The default import yields a resolved module row and an ambiguous symbol row. Render resolves to `src/App.jsx:19`. |
+| React `server/services.ts:7`, `server/seed.ts:10,294` | `get_dependency_graph server/services.ts`, `find_references placeOrder` | Wildcard module dependency to `server/orders.ts` resolves. Consumer import and call are unresolved. |
+
+For the wildcard row, `-` is fixture-level for Astro, Next.js and Nuxt. Their audited sources contain named re-exports but lack a wildcard re-export in the frozen fixture trees. The source checks matched ESM re-export statements in both fixture trees. Angular's `server/services.js:2–11` contains both forms at the final snapshot. Vue, Next.js, Nuxt and Angular named-barrel behavior and Vue and Angular wildcard behavior remain unverified. The [Svelte follow-up](#svelte-follow-up) verifies both Svelte barrel forms. Next.js and Nuxt rely on their detailed sections for source routes rather than export resolution.
+
+### JavaScript/TypeScript TOON output
+
+`add-calls`
+
+```text
+2 call(s) made by this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/app/core/cart.service.ts,44,40,javascript_typescript,add,calls,request,1,ambiguous,receiver,1,src/app/core/api.service.ts:62 in ApiService
+  src/app/core/cart.service.ts,48,16,javascript_typescript,add,calls,load,1,resolved,declared,1,L34 in CartService
+```
+
+`header`
+
+```text
+dependency graph of `src/app/shared/header.component.ts`
+nodes[4]{path,depth}:
+  src/app/shared/header.component.ts,0
+  src/app/core/cart.service.ts,1
+  src/app/core/session.service.ts,1
+  src/app/shared/header.component.html,1
+…
+```
+
+`astro-reviews.satisfies.metadata`
+
+```text
+parameters_known: false
+return_type: null
+return_source: null
+parameters[0]{name,type,type_source,default,kind}:
+```
+
+`express-nested-routers.router.path`
+
+```text
+Confirmed path from `productsRouter` to `reviewsRouter`: 1 hop(s).
+path[1]{hop,from,path,line,to,target,resolution,candidates}:
+  1,productsRouter,src/http/routes/products.js,27,reviewsRouter,src/http/routes/reviews.js:4,resolved,1
+```
+
+`nextjs-grouped-routes.endpoint.calls`
+
+```text
+3 call(s) made by this function:
+relations[3]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  app/api/products/[slug]/route.ts,4,25,javascript_typescript,GET,calls,findProduct,1,resolved,declared,1,lib/db.ts:16
+  app/api/products/[slug]/route.ts,5,33,javascript_typescript,GET,calls,json,1,unresolved,,0,
+  app/api/products/[slug]/route.ts,6,19,javascript_typescript,GET,calls,json,1,unresolved,,0,
+```
+
+`nuxt-product-api.render.ref`
+
+```text
+1 reference(s):
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  app/pages/index.vue,8,6,javascript_typescript,index,renders,ProductCard,1,unresolved,,0,
+```
+
+`react.default.metadata`
+
+```text
+parameters_known: true
+return_type: "Database"
+return_source: "syntax"
+parameters[1]{name,type,type_source,default,kind}:
+  "path",null,null,"\":memory:\"",positional
+```
+
+`svelte.sfc.file`
+
+```text
+filters: path=src/routes/+page.svelte
+total: 1
+offset: 0
+returned: 1
+next_offset: none
+files[1]{path,category,format,bytes,note}:
+…
+```
+
+`vue-cart-composable.cart.add.metadata`
+
+```text
+parameters_known: true
+return_type: null
+return_source: null
+parameters[2]{name,type,type_source,default,kind}:
+  "product","Product","syntax",null,positional
+  "quantity",null,null,"1",positional
+```
+
+### JavaScript/TypeScript framework detail
+
+<details>
+<summary>JS/TS source and query inventory</summary>
+
+| Framework | Module variables, locals and fields | Functions, parameters and returns |
+|---|---|---|
+| Astro | **Indexed.** `src/lib/payments.ts:40` `gateway` is a module constant, `:19,26` `digits` and `charge` are method locals, and `:15` `charges` is a field. `src/pages/index.astro:8–10` yields its frontmatter constants. Evidence `astro/symbols.src_lib_payments.ts`, `template.symbols`. | **Indexed.** `src/lib/money.ts:1` `formatPrice(cents: number, currency: string = "EUR"): string` stores explicit types, default and `syntax` return separately from body at `:2`. `src/lib/payments.ts:18` `charge` stores three typed names and `Charge`; `:32` returns local `charge`. **Partial.** `src/pages/api/favorites.ts:8` `POST` is a function symbol with printed binding annotation `APIRoute`; structured destructured parameter name/type and return are null. In the review routes fixture, `src/pages/products/[id].astro:8` `getStaticPaths` is a function whose returned map at `:10` has no inferred return metadata or separately listed arrow. In the review routes fixture, `src/pages/api/reviews/[id].json.ts:6` `GET` uses an arrow wrapped in `satisfies APIRoute`; signature is only `const GET`, parameters unknown and return null. Evidence `astro/default.*`, `method.*`, `handler.*`, `astro-reviews/frontmatter.*`, `symbols.src_pages_products_[id].astro`, `satisfies.*`. |
+| Express | **Indexed.** `src/web/http.js:2,7` module constants `COOKIE_OPTIONS` and `DAY_MS`, and `:52` local `status`. In the nested routers fixture, `src/domain/products/repository.js:2–3,14` private fields `#rows` and `#nextId` and local `row`. Evidence `express/symbols.src_web_http.js`, `express-nested-routers/scope.field`, `symbols.src_domain_products_repository.js`. | **Indexed.** `src/web/http.js:24` `safeNext(value, fallback = "/")` stores the names/default and null type/return; `:25–30` returns a ternary. In the nested routers fixture, `src/domain/products/repository.js:13` `insert(fields)` stores the name and null return despite returning `row` at `:16`. **Not indexed.** In the nested routers fixture, the nested named function `validate` at `src/http/middleware/validate.js:5` only matches the file module at `:1` and gives null detail; inline router callbacks `src/http/routes/products.js:9,16,19,23` have calls under `productsRouter` and no standalone symbols. **Not applicable to the fixture** for these selected JS declarations' explicit type and return annotations. Evidence `express/default.*`, `express-nested-routers/method.*`, `nested.*`, `router.calls`, `callback.symbols`. |
+| Next.js | **Indexed.** `lib/money.ts:1,4` distinguishes module `locale` from the same-name parameter; `lib/pricing.ts:42` `coupon` is a field and `:48–49` are method locals; `app/layout.tsx:23` has local `items`. Evidence `nextjs/scope.shadow`, `symbols.lib_pricing.ts`, `symbols.app_layout.tsx`. | **Indexed.** `lib/money.ts:4` stores typed parameter names, default `"en-IE"` and return `string`; body returns formatter result at `:5`. `lib/pricing.ts:47` `rejection` stores both typed parameter names and return `string \| null`, with real returns beginning `:50`. **Partial.** `app/layout.tsx:17` `RootLayout` and the grouped routes fixture's `app/api/products/[slug]/route.ts:3` `GET` have printed destructuring and stored parameter types with null structured destructured names. Both handlers' unannotated returned responses yield null return metadata; the storefront's `app/api/products/route.ts:4–5` includes the response and inline map callback whose calls are attributed to `GET`. Evidence `nextjs/default.*`, `method.*`, `layout.*`, `handler.*`, `endpoint.calls`, `nextjs-grouped-routes/handler.*`. |
+| Nuxt | **Indexed.** `server/lib/pricing.ts:8` `SHIPPING_CENTS` is a module constant, `:94` `db` a field of `CouponValidator` distinguished from same-name parameter records, and `:101` `coupon` a local. Evidence `nuxt/symbols.server_lib_pricing.ts`, `scope.field`. | **Indexed.** `server/lib/pricing.ts:100` `find(code: string): Coupon` and `server/utils/http.ts:31` `idParam(event: H3Event, name = "id"): number` store explicit type/return and default; defaulted `name` has a null type. Named binding `text` at `shared/validation.ts:16` is a function from an assigned arrow with structured `value: unknown` and `string` return. SFC `app/pages/index.vue:12` `search` is a named function, with zero parameters and no return annotation. **Partial.** `server/utils/http.ts:6` `storeHandler<T>` stores the callback parameter type but return null despite returning `defineEventHandler`; the storefront's `server/api/products.get.ts:1` and the product API fixture's `server/api/products/index.get.ts:1` contain anonymous route callbacks with module-level calls and no standalone function. Evidence `nuxt/method.*`, `default.*`, `assigned_arrow.*`, `sfc.*`, `inferred.*`, `symbols.server_api_products.get.ts`, `nuxt-product-api/symbols.server_api_products_index.get.ts`, `handler.ref`. |
+| React | **Indexed.** `server/db.ts:16` `MIGRATIONS` is a module constant, `:220` `db` a variable with parent `openDatabase`, and `server/payments.ts:9` `charges` a field of `SimulatedGateway`. Evidence `react/scope.global`, `scope.local`, `scope.field`. | **Indexed.** Printed and structured `server/db.ts:219` `openDatabase(path = ":memory:"): Database` agree on default and return annotation; structured type for `path` is null. `server/payments.ts:11` `charge` has three named typed parameters and returns annotated `string`. `src/hooks/useApi.ts:16` keeps `<T>` in the signature and the structured union parameter and `Resource<T>` return. **Partial.** `src/Counter.tsx:4` prints the typed destructuring pattern, with its object type stored and structured name and return null; JSX returned at `:13`. Inline callbacks at `:20,30` have their `onChange` calls attributed to `Counter` and unresolved, with no separate declaration in the file inventory. Evidence `react/default.*`, `method.*`, `generic.*`, `inferred.*`, `symbols.src_Counter.tsx`, `callback.ref`. |
+| Svelte | **Indexed in JavaScript.** `src/lib/server/db.js:7` `DEFAULT_DB_PATH` is a constant; `:206,211` the two `db` variable rows distinguish the global from `openDatabase` by parent. In the store and endpoints fixture, `src/lib/cart.svelte.js:3,7,8` has constant `KEY` and rune-backed `items` / `total` class fields. Evidence `svelte/symbols.src_lib_server_db.js`, `scope.shadow`, `svelte-store-and-endpoints/symbols.src_lib_cart.svelte.js`. | **Indexed in JavaScript.** `src/lib/server/db.js:209` stores parameter `path` and default `DEFAULT_DB_PATH`; `:250–252` JSDoc on `transaction(db, work)` stores `Database`, `() => T` and return `T` with source `doc`. `src/lib/server/payments.js:9` base `charge` stores the documented return `{ reference: string }` although its body throws; `:18` override stores names and default empty string, return null despite object at `:25`. **Not indexed in the SFC.** `src/routes/+page.svelte:13` `pageHref` with return expression at `:16` and inline template callbacks have no declaration rows; `sfc.metadata` is null. Evidence `svelte/default.*`, `doc.*`, `doc_payment.*`, `method.*`, `sfc.*`, `symbols.src_routes_+page.svelte`. |
+| Vue | **Indexed.** `shared/money.js:2,4` distinguishes module constant `currency` from the same-name parameter under `formatMoney`; the cart composable fixture's `src/state/cart.ts:6` lists local `lines`. **Not indexed.** The storefront constructor assignment `this.status = status` at `server/errors.js:6` has no field declaration in MCT; the parameter at `:3` is indexed. **Not applicable to the fixture.** That class uses constructor assignments and has no class-field declaration syntax. Evidence `vue/scope.shadow`, `symbols.server_errors.js`, `vue-cart-composable/cart.symbols`. | **Indexed.** `shared/money.js:4` `formatMoney(cents, currency = "EUR")` stores both names and the default; return null despite `:5` returning the result of `format`. `server/errors.js:3` `constructor` stores defaults `400` and `undefined`. In the cart composable fixture, `src/state/cart.ts:11` object method `add(product: Product, quantity = 1)` is indexed as `function`; structured type `Product` and default `1`. `:21` `useCart(): Cart` retains return `Cart` with syntax provenance. **Partial.** In the same fixture, `createCart` at `:5` returns an object at `:7` with no structured return type, and the `computed` and `reduce` arrows at `:9–10` have no standalone declaration. Evidence `vue/default.*`, `method.*`, `money.calls`, `vue-cart-composable/cart.add.*`, `cart.create.*`, `cart.symbols`, `composable.*`. |
+
+#### Routes, imports, references and graph resolution
+
+| Framework | Conventions exercised in source | Observed queries and links |
+|---|---|---|
+| Astro | Storefront `src/pages/index.astro:4,22,37–38` combines frontmatter import, literal href, and template component. File routes include `src/pages/products.astro`, `src/pages/products/[slug].astro` and `src/pages/api/favorites.ts:8` POST. The review routes fixture adds static path generation, content render and a deferred component at `src/pages/products/[id].astro:8,15,23–24` and a dynamic JSON endpoint at `src/pages/api/reviews/[id].json.ts:6`. | **Indexed.** `astro/pages.files` and `astro-reviews/pages.files` expose source files; `astro/template.imports` links store and component modules. `astro/render.ref` links the :38 render to `src/components/ProductCard.astro:1`, and `astro-reviews/reviews.render` links :24 to `src/components/Reviews.astro:1`. **Partial.** `astro-reviews/frontmatter.ref` records unresolved `astro:content` import and :15 call, and `content.render` records unresolved `<Content />` at :23. **Not indexed.** `astro/page.url.ref` and `endpoint.url.ref` give no URL edge for the tested strings. |
+| Express | Storefront `src/app.js:21,37–41` EJS engine and router mounts, `src/routes/products.js:11,14–15` register `/products` and `/products/:slug`, `src/controllers/products.js:34,48` render `products/index` and `products/show`. `views/products/index.ejs:66,83` links to the product route and includes the product-card partial. In the nested routers fixture, `src/http/routes/products.js:9,15–23,27` registers param middleware, fluent handlers and a nested reviews router. | **Indexed.** `express/router.imports` resolves controller module dependency. `express-nested-routers/router.path` confirms `productsRouter` :27 to `reviewsRouter` at `src/http/routes/reviews.js:4`; `router.ref` supports the call. **Partial.** `express/get.ref` and `mount.ref` capture unresolved GET/mount calls; `controller.ref` has the import of `indexProducts` at :5 and no separate route binding at :14. `controller.calls` and `show.calls` capture unresolved `render` calls. In the nested routers fixture, `injected.ref` finds unresolved :11 `forProduct`. **Not indexed.** `ejs.files` and `partial.file` catalogue unregistered `.ejs` files; `ejs.symbols` and `ejs.show.symbols` have no symbols. `include.ref`, both view-name `*.ref` probes, and `view.path` yield no template edge; `route.url.ref` gives no route binding for `/products`. |
+| Next.js | Storefront `app/layout.tsx:17`, `app/page.tsx:48,64`, `app/products/page.tsx`, `app/products/[id]/page.tsx`, `app/api/products/route.ts:3`. The grouped routes fixture includes `app/layout.tsx`, route groups `app/(shop)/` and `app/(admin)/` and a dynamic handler in `app/api/products/[slug]/route.ts:3–6`. **Not applicable to the fixture.** Both roots lack `pages/` and `src/pages/`; the sampled handler convention is App Router. | **Indexed.** `app.files` in both roots exposes the layouts, pages and handlers. `nextjs/page.imports` and `render.ref` resolve ProductCard imports and the :64 render to `components/ProductCard.tsx:6`. `nextjs-grouped-routes/endpoint.calls` resolves `findProduct` to `lib/db.ts:16`; `Response.json` calls mark `json` unresolved. **Partial.** `nextjs/link.component.ref` records the external Link import and :46 render with the :48 href as unresolved. **Not indexed.** `page.url.ref` returns no `/products` reference and `route.path` returns no route link from `HomePage` to the indexed `ProductsPage`. File convention is visible independently of these connections. |
+| Nuxt | Storefront `app/app.vue:2–3` layout and page outlet, `app/pages/index.vue:2–4` `useRoute` and `useFetch("/api/products", …)`, `server/api/products.get.ts:1` handler. The product API fixture has an API fetch and auto-component in `app/pages/index.vue:2,8`, the component in `app/components/Product/Card.vue`, and handlers in `server/api/products/{index.get.ts,[id].get.ts,index.post.ts}`. | **Indexed.** `nuxt/pages.files`, `api.file` and `nuxt-product-api/api.files` expose page and API files. `nuxt-product-api/endpoint.service.ref` resolves the :1 `listProducts` call by name to `server/utils/db.ts:7`, without a source import in that handler. **Partial.** `nuxt/page.shell.ref`, `fetch.ref` and `nuxt-product-api/handler.ref` record framework renders and calls without resolved targets. `nuxt-product-api/render.ref` records unresolved `ProductCard` at :8 despite `auto.component.file` confirming the file. **Not indexed.** `endpoint.url.ref` returns no `/api/products` reference in either root and `nuxt/endpoint.path` returns no link from the index page to the server module. |
+| React | Storefront `src/App.jsx:22,30–31` JSX `BrowserRouter`, route `products/:slug` and `ProductDetail` TSX element. The data router fixture uses `createBrowserRouter`, child routes, a loader and action, and a lazy admin import in `src/router.tsx:7,13–15`. | **Indexed.** `react/route.component` gives a resolved file import at :16, an ambiguous symbol import on the same line, and a resolved render at :31 to `src/pages/ProductDetail.tsx:11`; `route.path` confirms one hop. `render.path` also confirms `src/Counter.tsx:24` to `src/CounterLabel.tsx:1`. **Partial.** `react-data-router/router.imports` links the lazy admin module; `route.component` and `loader.ref` resolve imports to `src/routes/products.tsx:11` and `src/routes/product.tsx:10`, but do not show route-object-to-handler edges at :13–14. `router.ref` records calls to external router API without a local target. **Not indexed.** `route.url.ref` in both roots finds no route string reference. |
+| Svelte | SvelteKit storefront `src/routes/+page.svelte:3,13,91,106,122` imports and renders `ProductCard`, calls `pageHref`, and links to `/`. Route files include the home and dynamic product pages plus companion `+page.server.js` files. In the store and endpoints fixture, `src/routes/api/products/+server.js:4–5` exports GET, which wraps an imported service in `json`. | **Indexed.** `svelte/routes.files` and `svelte-store-and-endpoints/routes.files` catalogue route files. `svelte/page.load.calls` resolves the storefront call from `src/routes/+page.server.js:17` to `src/lib/server/products.js:11`; `svelte-store-and-endpoints/endpoint.imports` and `endpoint.calls` resolve :5 `listProducts` to `src/lib/server/db.js:7`, with `json` unresolved. **Not indexed.** `svelte/sfc.file` identifies unregistered `.svelte`; `sfc.imports` reports no indexed module and `render.ref`, `sfc.calls` and `template.call.ref` do not capture the component or helper. The catalogue path alone supplies no file-route edge. The :106 template call and :122 route link are present in source. |
+| Vue | Storefront `src/router/index.js:8,10,82,89` path `/products/:slug`, lazy `ProductView.vue`, `createRouter`, `beforeEach`. The cart composable fixture uses a route array, lazy `/products/:id` and an admin guard in `src/router.ts:4–13`, plus typed script setup and a template in `src/views/ProductView.vue:6,13,20,23`. | **Indexed.** `vue/router.imports` and `route.component` resolve lazy ProductView file; `router.ref` and `guard.ref` record framework calls with no local target. `vue-cart-composable/router.imports` identifies lazy view modules. `render.ref` links the template's `QuantityInput` to `src/components/QuantityInput.vue:1`; `composable.ref` links import :6 and call :13 to `src/state/cart.ts:21`. **Partial.** `lazy.render.ref` records a resolved lazy import :10 to `src/components/ReviewList.vue:1`, while the render at :23 has two candidates. **Not indexed.** Both `route.url.ref` probes yield no path string binding. |
+
+</details>
+
+### Angular follow-up and remaining coverage
+
+- The final follow-up reports **25 functional tests passed**, **10 MCT indexing tests passed** on a fresh copy and a **passing production build** with four pre-existing Bootstrap selector warnings. The first indexing test attempt used a nonexistent binary path and failed before indexing. Browser checks were not repeated.
+- The fixes keep simultaneous cart quantity changes, restrict single-flight to restock, guard against stale async loads, show removal errors and navigate after an order even when cart refresh fails. The final replay covers changed action, cart, admin and checkout evidence and repeats the route, header, DI and template probes listed above. Provisional-only items include global/local and utility signatures, the separate `slug` row, and the global count of `ApiService` references. Angular's dedicated structured parameter/return metadata and anonymous symbol extraction were not probed.
+- Only the Svelte storefront reported `src/app.css:84` as a syntax error among the 14 JS/TS fixture indexes. The original audits document tested route conventions and the limits of each query.
+
+### JS/TS index totals
+
+| Framework | Storefront files / symbols | Feature fixture | Files / symbols |
+|---|---:|---|---:|
+| Astro | 75 / 875 | Review routes | 18 / 64 |
+| Express | 64 / 981 | Nested routers | 16 / 87 |
+| Next.js | 69 / 907 | Grouped routes | 18 / 80 |
+| Nuxt | 107 / 1017 | Product API | 21 / 54 |
+| React | 67 / 1017 | Data router | 22 / 117 |
+| Svelte | 71 / 761 | Store and endpoints | 14 / 57 |
+| Vue | 79 / 1024 | Cart composable | 21 / 79 |
+
+### JavaScript/TypeScript diagnostics
+
+- The first live JS/TS scoped status and known-symbol query returned `database coordination error: database coordination timeout: another process holds writer access`. The rest of the JS/TS audit ran in temporary roots. The Svelte storefront had a CSS syntax error at `src/app.css:84`. The `.svelte` and `.ejs` unregistered-extension results are independent of that error.
+- Early argument mistakes included `get_tool_schema` needing `name`, `find_files` needing `output_format`, and query `format` accepting `text` or `toon`. Compiling the helper with Rust 1.100.1 produced `E0514` against the existing library. Rust 1.96.0 built it successfully.
+
+## Python
+
+| Feature | [Django](#django) | [Flask](#flask) |
+| --- | --- | --- |
+| Module globals and constants | ✅ | ✅ |
+| Function locals | ✅ | ✅ |
+| Named user functions | ✅ | ✅ |
+| Classes | ✅ | ✅ |
+| Methods | ✅ | ✅ |
+| Class and model fields | ✅ | ✅ |
+| Lambda and arrow symbols | ❌ | ❌ |
+| Inline callback attribution | 🟡 | 🟡 |
+| Parameter names in signatures | ✅ | ✅ |
+| Structured parameter names | ⚪ | ⚪ |
+| Parameter types in signatures | ✅ | ✅ |
+| Structured parameter types | ⚪ | ⚪ |
+| Parameter defaults | ✅ | ✅ |
+| Annotated returns in signatures | ✅ | ✅ |
+| Structured annotated returns | ⚪ | ⚪ |
+| Inferred return types | ❌ | ❌ |
+| User calls resolved to definitions | ✅ | ✅ |
+| Library calls resolved to definitions | ❌ | ❌ |
+| Internal static imports | ✅ | ✅ |
+| External import references | ✅ | ✅ |
+| Lazy import targets | ⚪ | ⚪ |
+| Python `__all__` export surface | 🟡 | 🟡 |
+| Decorator-driven relations | ⚪ | ❌ |
+| Route declarations and handlers | 🟡 | 🟡 |
+| Literal URL or endpoint resolution | ❌ | ❌ |
+| Nested router or URLconf resolution | ❌ | ❌ |
+| Template or component discovery | ✅ | ✅ |
+| Template or component symbols | 🟡 | 🟡 |
+| Server render to template file | ❌ | ❌ |
+| Template expression bindings | ⚪ | ⚪ |
+| Template include links | ❌ | ❌ |
+| Template inheritance links | ❌ | ❌ |
+| File conventions and discovery | 🟡 | 🟡 |
+| Django URLconf include edge | ❌ | - |
+| Flask blueprint endpoint edge | - | ❌ |
+| Jinja macro import edge | - | ❌ |
+| Convention-based entry-point hints | ⚪ | ⚪ |
+
+### Python fixtures
+
+| Framework | Storefront roots |
+|---|---|
+| Django | [Storefront](python/django/) |
+| Flask | [Storefront](python/flask/) |
+
+### Python evidence
+
+#### Django
+
+| Source | Command | Observed output |
+|---|---|---|
+| `products/inventory.py:34,37` | `find_symbol restock`; `find_symbol quantity` scoped to file | Printed `quantity: int`, `reference: str = "manual"` and `-> StockMovement`. The child parameter variable row has no typed metadata. Source returns `_move(...)`. `drestock` · `dquantity` |
+| `products/urls.py:12,15`, `products/models.py:53`, `products/views.py:26,30–32` | `find_references product_detail`; `find_path get_absolute_url → product_detail`; `find_calls product_list`; `list_symbols` for list HTML | View argument ref resolves. Namespace reverse path missing. Service call resolves, render is unresolved, and list HTML has a module row. `dviewdr` · `droutepath` · `dviewc` · `dlist` |
+
+#### Flask
+
+| Source | Command | Observed output |
+|---|---|---|
+| `store/services/shipping.py:36,60,82` | `find_symbol advance_shipment`; `find_symbol cancel_order` | `advance_shipment` prints typed names, defaults and `-> None`. `cancel_order` prints `-> int` and the source returns `amount`. `fdefault` · `fexplicit` |
+| `store/views/catalog.py:13–19`, `store/views/membership.py:23`, `store/templates/membership/plans.html:1` | `find_path home → product_list`; `find_calls plans_page`; `list_symbols` for plans HTML | No endpoint path within six hops. Render call unresolved. Plans template has a module and two element rows. `froutepath` · `fmember` · `fplans` |
+
+### Python export checks
+
+The documentation pass added export probes in fresh copies of the frozen fixtures. All inputs are real storefront source. The probes distinguish a package import from the visibility declaration in `__all__`.
+
+| Fixture and source | Probe | Observed result |
+|---|---|---|
+| Django `orders/workflows.py:8,31`, `orders/signals.py:4,10`, `orders/cart.py:92` | `list_symbols orders/workflows.py`, `find_references merge_session_cart` | `__all__` is a variable row. The barrel import resolves to the definition. Its consumer import and call are unresolved. No export-specific record appears in the probed view. |
+| Flask `store/services/__init__.py:7,12`, `app.py:6,28`, `store/services/pricing.py:11` | `list_symbols store/services/__init__.py`, `find_references format_money` | `__all__` is a variable row. The package import and app reference resolve to the definition. No export-specific record appears in the probed view. |
+
+### Python TOON output
+
+`drestock`
+
+```text
+1 definition(s) of `restock`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  products/inventory.py,34,1,python,function,restock,,,"def restock(product: Product, quantity: int, reference: str = \"manual\") -> StockMovement"
+```
+
+`fmember`
+
+```text
+7 call(s) made by this function:
+relations[7]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  store/views/membership.py,17,10,python,plans_page,calls,get_db,1,resolved,declared,1,store/db.py:18
+  store/views/membership.py,18,16,python,plans_page,calls,execute,1,unresolved,,0,
+  store/views/membership.py,18,85,python,plans_page,calls,fetchall,1,unresolved,,0,
+  store/views/membership.py,19,12,python,plans_page,calls,current_user,1,resolved,declared,1,store/web.py:13
+…
+```
+
+### Python framework detail
+
+<details>
+<summary>Django and Flask source and query inventory</summary>
+
+**Command key.** `S` = `find_symbol` with `name`, `L` = `list_symbols` with `path`, `R` = `find_references` with `symbol`, `C` = `find_calls` with `function`, `G` = `get_dependency_graph` with `module`, `X` = `find_path` with `from` and `to`. These used `call --tool <tool> --args '<args>'` with `format: toon`, and `C`, `R`, `G` used `depth: 1`. The two JSON evidence files use `call --json` with the same TOON payload inside the CLI envelope. `X` checks call reachability, optionally including references, while `G` checks file import dependency edges.
+
+| Probe and surface | Source | Command / evidence ID | Result |
+|---|---|---|---|
+| Module constant, function local, class field and model class (symbols) | `products/models.py:5,28,34,61` | `S FALLBACK_IMAGE, images, stock` and `L products/models.py` / dglobals, dlocal, dfield, dmodels | **Indexed.** Constant is a top-level `variable` without parent. `images` is a `variable` under `gallery`. `stock` is a `field` under `Product`, itself a `class`. |
+| Named function and method (symbols) | `products/views.py:23,43`, `products/models.py:52` | `L products/views.py`, `S get_absolute_url` / dview, dexplicit | **Indexed.** `product_list` and `product_detail` are functions, and `Product.get_absolute_url` is a method with parent `Product`. |
+| Anonymous callback (symbol and call) | `orders/checkout.py:78,151` | `L orders/checkout.py`, `C place_order` / dlambda, dlambdac | **Not indexed** as a lambda symbol in the full 39-row file list. **Found** as the callback body's resolved `_send_confirmation` call at line 78, attributed to `place_order`. `on_commit` is an unresolved call. |
+| Param names, type annotations, default and explicit return (signature text) | `products/inventory.py:34,37`, `products/models.py:52–53` | `S restock, get_absolute_url` / drestock, dexplicit | **Indexed.** `def restock(product: Product, quantity: int, reference: str = "manual") -> StockMovement` and `def get_absolute_url(self) -> str` preserve the annotations as text. Source returns `_move(...)` and `reverse(...)` respectively. |
+| Parameter names (structured symbol rows) | `products/inventory.py:34` | `L products/inventory.py`, file-scoped `S quantity, reference` / dinventory, dquantity, dreference | **Partial.** Parameter names exist as child `variable` rows, with `quantity` at col 31 and `reference` under `restock`. The rows have no parameter-specific kind. |
+| Explicit types/default/return (typed metadata) | `products/inventory.py:34` | file-scoped `S quantity, reference`, `S restock` with `call --json` / dquantity, dreference, djson | **Not indexed** as separate fields in these outputs. The variable rows have empty signatures. The function row has one `signature` string and the JSON envelope only wraps text. |
+| Unannotated return (inference) | `products/views.py:43,48–50` | `S product_detail` / dinferred | **Not indexed** inferred return metadata. Source returns `render(...)` and the signature ends at `(request, slug: str)`. A declared return annotation is **absent from this fixture function**. |
+| Python view import and local call (references and graph) | `products/urls.py:6–7,12,15`, `products/views.py:26`, `products/services.py:18` | `R product_list, product_detail`, `G products/urls.py`, `C product_list`, `X product_list → search_products` / dviewr, dviewdr, durlg, dviewc, dpositivepath | **Indexed.** Two imports and view-argument references resolve to the view definitions. URL module imports the view file, and `search_products` resolves in one call hop. |
+| `path` and `include` (symbols, call refs and route graph) | `store/urls.py:11–19`, `products/urls.py:10–15` | `L store/urls.py, products/urls.py`, `R path, include, products.urls`, `G store/urls.py` / droot, durls, dpath, dinclude, dincludetarget, drootg | **Partial.** `urlpatterns` and `app_name` are symbols. The call at line 17 to `include` and `path` calls are unresolved. The literal `products.urls` has no ref, and the root URL module graph has zero edges. |
+| Namespace, reverse, redirect and template URL tag (references and graph) | `products/urls.py:10–15`, `products/models.py:53`, `store/urls.py:12`, `products/templates/products/_favorite.html:3` | `C get_absolute_url`, `R products:detail, products:list, products:favorite-toggle`, `X get_absolute_url → product_detail` with references / drcall, dnspace, dnamelist, dtemplatetag, droutepath | **Partial.** The `reverse` call exists and is unresolved. The three qualified URL names have zero refs, and the call/reference path to `product_detail` is absent. |
+| Settings and template search paths (symbols and graph) | `store/settings.py:6,11,14,36–40` | `L store/settings.py`, `G store/settings.py`, `R store.urls` / dsettings, dsettingsg, durlconf | **Partial.** `BASE_DIR`, `ROOT_URLCONF`, `INSTALLED_APPS` and `TEMPLATES` are variables. Graph has zero edges. The URLconf string has no reference, and `DIRS` / `APP_DIRS` are source literals in the dict. |
+| `render` → parsed template (call, reference and graph) | `products/views.py:30,32` → `products/templates/products/list.html:1` | `C product_list`, `L products/templates/products/list.html`, `R products/list.html`, `G products/views.py` / dviewc, dlist, dtempl, dviewg | **Partial.** `render` is an unresolved call and list.html is a module symbol. No literal ref or import edge joins them. |
+| Template extends/include (references and graph) | `products/templates/products/list.html:1,44` → `templates/base.html:1`, `products/templates/products/_favorite.html:1` | `L` both target files, `R base.html, products/_favorite.html`, `G products/templates/products/list.html` / dbasefile, dpartialfile, dbase, dpart, dlistg | **Not indexed** as refs or edges even though source and targets have module symbols. |
+| Detail template indexing (symbol) | `products/views.py:48–50`, `products/templates/products/detail.html:15` | `init --no-obsidian`, `L products/templates/products/detail.html` / django.init, ddetail | **Unverified** for links involving the failed target. Init reports a syntax error and the symbol query returns zero. |
+
+#### Flask probe detail
+
+| Probe and surface | Source | Command / evidence ID | Result |
+|---|---|---|---|
+| Module constant, local, model fields (symbols and signature text) | `store/models.py:4,9,13`, `store/services/shipping.py:71` | `S ROLES, stock, amount`, `L store/models.py` / fglobals, ffield, flocal, fmodels | **Found** as scoped symbols. `ROLES` is a top-level variable, `amount` is a variable under `cancel_order`, and `stock` is a field under `Product`. **Partial** as field signature text, which prints `stock: int` without the source default `0`. |
+| Named functions/methods, including a property (symbols) | `app.py:11,22`, `store/services/cart.py:9,26,45`, `store/models.py:18–20` | `L app.py`, `S quantities, price` / fapp, fplainmethod, fmethod | **Indexed.** `create_app` and nested `inject` are functions. `quantities` is a method under each Cart class. `Product.price` is indexed as a field with `def price(self) -> Decimal` signature text. |
+| Anonymous key function (symbol and call) | `store/services/shipping.py:69` | `L store/services/shipping.py`, `C cancel_order` / flambda, flambdac | **Not indexed** as a lambda symbol. **Found** as its enclosing `sorted` call, marked external. |
+| Param names, type annotations, defaults and explicit return (signature text) | `store/services/shipping.py:36,60,82` | `S advance_shipment, cancel_order` / fdefault, fexplicit | **Indexed.** `def advance_shipment(db, order_id: int, status: str, note: str = "", at=None) -> None` prints annotated/unannotated params and defaults. `cancel_order` prints `-> int` while the source expression is `return amount`. |
+| Param names (structured symbol rows) | `store/services/shipping.py:36` | file-scoped `S order_id, note` / forderid, fnote | **Partial.** `order_id` and `note` are children of `advance_shipment` as `variable` rows, without a parameter-specific kind. |
+| Explicit types/default/return (typed metadata) | `store/services/shipping.py:36` | file-scoped `S order_id, note`, `S advance_shipment` with `call --json` / forderid, fnote, fjson | **Not indexed** as separate fields in these outputs. The child rows have empty signatures, the function only has a `signature` string, and the JSON envelope only wraps text. |
+| Unannotated return (inference) | `store/services/shipping.py:85,91` | `S delivered_at` / finferred | **Not indexed** inferred return metadata. Source returns `clock.parse(...) if row else None` and the printed signature ends at `(db, order_id: int)`. A declared return annotation is **absent from this fixture function**. |
+| Python imports and local calls (references and graph) | `app.py:7`, `store/views/__init__.py:4,8`, `store/views/catalog.py:5,10,22`, `store/services/products.py:22` | `R products`, `G app.py, store/views/__init__.py, store/views/catalog.py`, `X product_list → search_products` / fbluepr, fappg, fviews, fviewg, fpositivepath | **Indexed.** Import graph resolves app → views initializer → catalog one step at a time. Both import and list-use refs resolve to the catalog blueprint variable. `search_products` resolves in one call hop. |
+| Blueprint declaration, decorator and registration (symbols, refs and route graph) | `store/views/catalog.py:10,13,18–19,42–43`, `app.py:17–18`, `store/views/__init__.py:8` | `S products`, `L store/views/catalog.py`, `R get, /products, register_blueprint`, `C create_app` / fblue, fview, fdecor, froute, fregister, fappc | **Partial.** Blueprint variable and view functions are present. Decorators yield unresolved `get` refs and registration an unresolved call. No literal `/products` reference establishes a route-to-view link. |
+| Python and Jinja `url_for` (references and graph) | `store/views/catalog.py:15,18–19`, `store/templates/products/favorites.html:7`, `store/templates/membership/plans.html:15`, `store/views/membership.py:31–33` | `C home`, `R products.product_list, membership.join, product_list`, `X home → product_list` with references / fhome, fendpoint, fmemberendpoint, fviewr, froutepath | **Partial.** The Python call is unresolved. Both qualified endpoint refs and the call/reference path from `home` to `product_list` are absent. The generic `product_list` ref found is a test call. |
+| Template folder and `render_template` → parsed template (call, reference and graph) | `app.py:12`, `store/views/catalog.py:10,32–33`, `store/views/membership.py:23` → `store/templates/membership/plans.html:1` | `C product_list, plans_page`, `R membership/plans.html`, `L store/templates/membership/plans.html`, `G store/views/catalog.py` / fviewc, fmember, fmemberrender, fplans, fviewg | **Partial.** The folder literals appear in source, and the catalog and membership render calls are unresolved. Plans has a module symbol but its path gives zero refs. Catalog has ordinary import edges and no template edge. The parsed plans example confirms the missing literal ref independently of the failed catalog template parse. |
+| Jinja extends/include (references and graph) | `store/templates/products/favorites.html:1,17` → `store/templates/base.html:1`, `store/templates/products/_favorite.html:1` | `L` source and targets, `R base.html, products/_favorite.html`, `G store/templates/products/favorites.html` / ffavorites, fbasefile, fpartialfile, fbase, fpart, ffavoritesg | **Not indexed** as literal refs and graph edges. All three files have module symbols. |
+| Jinja macro import (reference and graph) | `store/templates/membership/plans.html:2` and `store/templates/products/favorites.html:2` → `store/templates/_forms.html:1` | `R _forms.html`, `G store/templates/membership/plans.html, store/templates/products/favorites.html`, `init --no-obsidian` / fimport, fplansg, ffavoritesg, flask.init | **Not indexed** as an outgoing literal ref or dependency edge from either parsed template. **Unverified** for resolution with a successfully indexed macro target because `_forms.html` failed indexing. |
+| Catalog template indexing (symbol and link) | `store/views/catalog.py:32–33,60` → `store/templates/products/list.html:16`, `store/templates/products/detail.html:27` | `init --no-obsidian`, `R products/list.html`, `L store/templates/products/detail.html` / flask.init, ftempl, fdetail | **Unverified** for links involving the failed template targets. Init flags both files, the list literal has zero references, and the detail symbol query returns zero. |
+
+</details>
+
+### Python diagnostics
+
+The Python reports verify public symbol output and its JSON envelope. The separate structured metadata API remains unverified for Python. Django's failed template is `products/templates/products/detail.html:15`. Flask's six parse failures are listed under [Python diagnostics](#python-diagnostics).
+
+- Django init reported 110 parsed files and 1,273 symbols. It reported `products/templates/products/detail.html [SyntaxError]: line 15: syntax error`.
+- Flask init reported 73 parsed files and 1,170 symbols. It reported `[SyntaxError]: line N: syntax error` for `store/templates/products/list.html:16`, `store/templates/products/detail.html:27`, `store/templates/_forms.html:1`, `store/templates/admin/dashboard.html:1`, `store/templates/orders/return_form.html:19`, and `store/templates/orders/checkout.html:18`. These are indexer diagnostics for real fixture files.
+
+## MCT tool coverage
+
+Each matrix row names one native tool. In rows with two scopes, cells show the ordinary result first and the framework result second. A check in an ordinary call row establishes that the tool found that particular call. Framework rows test different relationships. Every column uses the storefront linked in its language section. Angular uses the final integration snapshot and all other columns use the frozen storefront snapshot.
+
+| Native tool and scope | Angular | Astro | Express | Next.js | Nuxt | React | Svelte | Vue | Django | Flask |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `get_file_skeleton` · indexed source file / page, component or template | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ❌ |
+| `find_files` · source and companion catalogue rows | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `get_file_tree` · companion directory entries | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `find_symbol` · named declaration | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `list_symbols` · source file and parent directory / page, component or template | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ❌ |
+| `search_symbols_like` · scoped ranked name match | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `find_calls` · ordinary outgoing call / explicit server render or data fetch | ✅ / - | ✅ / - | ✅ / 🟡 | ✅ / - | ✅ / 🟡 | ✅ / - | ✅ / - | ✅ / - | ✅ / 🟡 | ✅ / 🟡 |
+| `find_callers` · ordinary incoming call | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
+| `get_dependency_graph` · source module / component, template or route module | ✅ / ✅ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
+| `find_path` · ordinary call / route, render or page linkage | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ |
+| `build_context_pack` · declaration, source and related symbols | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `get_project_overview` · scoped module digest | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `impact_analysis` · caller and reference summary | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `find_tests` · test discovery by path | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `get_indexing_status` · indexed file and symbol totals | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+The five status definitions at the start of this report also apply here. In the framework scope of `find_calls`, `-` means the fixture has none of the explicit EJS, Django, Jinja or Nuxt calls selected for this row. Astro and React component rendering is measured in the reference and path rows. That scope is 🟡 where the tool emits the call name with an unresolved target. The `find_tests` row verifies test discovery under the requested path. Its results can include helpers and do not establish which test covers a symbol.
+
+The tool names came from `discover_tool_categories` and the input contracts from `get_tool_schema` on the fingerprinted MCT CLI 0.4.0. CLI invocation is `mct-cli --root "$root" call --tool TOOL --args ARGUMENTS`. The [tool replay](#mct-tool-replay) provides exact scoped inputs and the native output format for each case. The registry also advertises `hybrid_search_like`, `semantic_search`, `type_hierarchy`, `diff_impact`, `find_dead_code`, `find_duplicate_code`, `batch` and deprecated aliases `search_symbols` and `hybrid_search`. The [Svelte follow-up](#svelte-follow-up) exercises those optional queries on SvelteKit. Other frameworks did not get this optional replay. `reindex` is a maintenance operation. The audit exercises direct CLI queries rather than MCP transport or attention-mode discovery.
+
+### Ordinary tool controls
+
+Each row identifies the queried declaration and its call site and target. `find_symbol` and `search_symbols_like` returned the caller at the stated definition. `list_symbols` returned it for the file and returned a symbol page for the parent prefix. The 100-row directory limit can omit the selected declaration. For example, Express returned the first 100 of 474 symbols under `src/domain`, with `restock` available in the file-scoped result. `find_calls` returned the resolved call site, and `find_callers` and `find_references` returned the occurrence when scoped to the call-site file. `find_path` confirmed one resolved hop. `build_context_pack` returned the scoped definition and source with related symbols, `get_project_overview` returned a capped module digest, and `impact_analysis` reported callers and references for the target. `get_dependency_graph` returned a module node and depth-one dependencies. Use the framework evidence below to identify which edges reflect a framework convention.
+
+| Storefront | Caller definition and call line | Resolved target | Skeleton declarations | Indexed files / symbols |
+|---|---|---|---:|---:|
+| Angular | `src/app/core/cart.service.ts:43` `add`, call at 48 | `load` in the same file at 34 | 3 | 97 / 1,328 |
+| Astro | `src/pages/api/favorites.ts:8` `POST`, call at 19 | `src/lib/catalog.ts:174` `setFavorite` | 1 | 75 / 875 |
+| Express | `src/domain/catalog.js:148` `restock`, call at 162 | `src/domain/inventory.js:8` `moveStock` | 10 | 64 / 981 |
+| Next.js | `lib/catalog.ts:117` `listProducts`, call at 118 | `withImages` in the same file at 54 | 19 | 69 / 907 |
+| Nuxt | `server/lib/pricing.ts:59` `joinPlan`, call at 78 | `server/lib/payments.ts:6` `chargeCard` | 12 | 107 / 1,017 |
+| React | `server/catalog.ts:191` `restock`, call at 199 | `moveStock` in the same file at 151 | 14 | 67 / 1,017 |
+| Svelte | `src/routes/+page.server.js:5` `load`, call at 17 | `src/lib/server/products.js:11` `listProducts` | 2 | 71 / 761 |
+| Vue | `server/catalog.js:148` `restock`, call at 162 | `server/inventory.js:8` `moveStock` | 10 | 79 / 1,024 |
+| Django | `products/inventory.py:34` `restock`, call at 37 | `_move` in the same file at 40 | 6 | 110 / 1,273 |
+| Flask | `store/views/catalog.py:43` `product_detail`, call at 44 | `detail_page` in the same file at 47 | 7 | 73 / 1,170 |
+
+For cross-file controls in Astro, Express, Nuxt, Svelte and Vue, supplying the destination file as `path` to `find_callers` and `find_references` yielded an empty result for the tested occurrence. Using the source file of the occurrence, or omitting the filter, recovered it. `find_path` scopes both endpoint definitions independently with `from_path` and `to_path`.
+
+`get_file_skeleton` returned collapsed declarations from a single indexed file. It rejected the corresponding parent directory in every fixture and directed the caller to `list_symbols`. The latter returned a prefix-scoped list. Skeleton counts and symbol counts differ because lists can include the file module, nested declarations and other indexed symbols. `find_files` returned a metadata row for each requested source and companion. `get_file_tree` showed the companions in their directories without asserting parser coverage. Scoped `find_tests` reported 40, 12, 18, 6, 23, 16, 24 and 37 matches in the JS/TS column order, plus 12 in Django’s `products/tests.py` and 77 under Flask’s `tests`.
+
+### Framework tool controls
+
+The companion counts below are **top-level skeleton declarations / listed symbols**. The framework queries select the literal URL or component name, the importing module and a specific pair of path endpoints. A component, import or handler reference only supports the relationship identified by its returned kind.
+
+| Storefront | Companion file and result | Framework query result |
+|---|---|---|
+| Angular | `src/app/shared/header.component.html:1` yielded 1 / 2, including the opening `<div` declaration. `src/app/pages/catalog.component.html` yielded no symbol rows and failed the skeleton precondition after its parse error. | `get_dependency_graph` showed the edge from `src/app/shared/header.component.ts:14` to its HTML companion. A scoped `find_references` lookup for `header.component.html` returned no rows. The `/cart` lookup returned no references for the link in `src/app/shared/header.component.html:92`. `find_path` found both endpoints but no edge chain from `routes` in `src/app/app.routes.ts:5,18–20` to `CartComponent`. |
+| Astro | `src/components/ProductCard.astro:6` yielded 1 / 5. The skeleton printed the frontmatter `interface Props` and omitted template markup. | `find_references` returned a resolved `renders` row and `find_path` confirmed `index → ProductCard` from `src/pages/index.astro:38` to `src/components/ProductCard.astro:1`. The dependency graph also returned the import edge. |
+| Express | `views/products/index.ejs:1` appeared as catalogue category `other` with an unregistered extension. There were no symbol rows and the skeleton precondition failed. | `src/routes/products.js:6` produced a resolved `imports` reference and a dependency edge to the controller module. The path from `productsRouter` to `showProduct` at the registration in `src/routes/products.js:15` was absent, and the route URL `/products/:slug` returned no references. `src/controllers/products.js:34` produced an unresolved `render` call for `products/index`. At line 44 the call through the export barrel appeared unresolved and there was no `showProduct → getProduct` call path. The direct `restock → moveStock` control resolved. |
+| Next.js | `app/products/page.tsx:16` yielded 3 / 12, including the page function and metadata declaration. | `/products` from `app/page.tsx:48` had no reference rows or path to `ProductsPage`. The separate JSX control in `app/page.tsx:64` reached `ProductCard` in `components/ProductCard.tsx:6`. The scoped reference query also returned a resolved render row at line 64 and an ambiguous row for the named import. The module dependency graph showed the component import. |
+| Nuxt | `app/pages/index.vue` yielded 3 / 4 from the script surface, including `const route = useRoute()`. | `find_calls` returned an unresolved `useFetch` at `app/pages/index.vue:3`. The `/api/products` lookup was empty. The page dependency graph contained its root node and no edges, and `find_path` found no path to the indexed endpoint module `server/api/products.get.ts`. |
+| React | `src/pages/ProductDetail.tsx:11` yielded 2 / 15, with the function signature in the skeleton. | For `src/App.jsx:16,31`, references included resolved `imports` and `renders` rows and a named import row with two candidates. The dependency graph showed the module import. The reference-mode path confirmed the render edge to `ProductDetail:11`. The tested `find_calls` query for `App` did not return this render edge, which is an expected distinction between relation kinds. |
+| Svelte | `src/routes/+page.svelte` appeared as catalogue category `other` with an unregistered extension. There were no symbol rows and the skeleton precondition failed. | `find_references` returned the imported helper and resolved call at `src/routes/+page.server.js:17`. The dependency graph also reached `src/lib/server/products.js`. The route-to-component path returned `No symbol named '+page'` because the SFC endpoint was unavailable. The [Svelte follow-up](#svelte-follow-up) found normal JS handler-to-service paths and no page or API convention edges in the tested scopes. |
+| Vue | `src/views/ProductView.vue` yielded 4 / 5 from the script surface, including the `defineProps` declaration. | `src/router/index.js:10` produced a resolved import reference and a dependency edge to `ProductView.vue`. The lookup on `/products/:slug` returned no references. The `routes` declaration at line 5 had no path to the component. |
+| Django | `products/templates/products/detail.html:1` was catalogued and had a parse diagnostic at line 15. There were no symbol rows and the skeleton precondition failed. | `products/urls.py:15` yielded a resolved reference to `products/views.py:43` and the URL module's dependency graph showed the view module. The reverse lookup from `products/models.py:53` produced no `products:detail` reference and no path from `get_absolute_url` to `product_detail`. `products/views.py:48` yielded an unresolved `render` call. |
+| Flask | `store/templates/products/detail.html:1` was catalogued and had a parse diagnostic at line 27. There were no symbol rows and the skeleton precondition failed. | The scoped graph reported ordinary dependencies of `store/views/catalog.py`. The handler name had a resolved reference in a test. The `url_for` argument at `store/views/catalog.py:15` yielded no `products.product_list` reference and no `home → product_list` path. Line 60 yielded an unresolved `render_template` call. |
+
+Representative output lines from the replay:
+
+```text
+# astro / framework-path
+Confirmed path from `index` to `ProductCard`: 1 hop(s).
+path[1]{hop,from,path,line,to,target,resolution,candidates}:
+  1,index,src/pages/index.astro,38,ProductCard,src/components/ProductCard.astro:1,resolved,1
+
+# nuxt / route-calls (selected row)
+  app/pages/index.vue,3,39,javascript_typescript,index,calls,useFetch,1,unresolved,,0,
+
+# svelte / companion-files (selected row)
+  src/routes/+page.svelte,other,,3043,unknown: unregistered extension .svelte
+```
+
+A skeleton error of `source revision … is stale or not indexed` was returned for both unregistered files and HTML files with parse failures. The file catalogue, status diagnostics and scoped symbol list separate those cases in this run. Empty URL or route results with known endpoints indicate the sampled relationship was absent from the returned graph. An unavailable endpoint stops the reachability test earlier. The probes did not isolate a query implementation bug. They show specific extraction and resolution gaps, scope behavior and query preconditions.
+
+### Svelte follow-up
+
+The [replay](#svelte-follow-up-replay) runs 55 named CLI queries on two frozen SvelteKit fixtures and a separate temporary Git copy for the diff control. Output IDs use `store` for the storefront and `endpoints` for the endpoint fixture. Each output file starts with the native tool, its scoped arguments and the exit code.
+
+| Source control | Native query and output ID | Expected artifact and observed output |
+|---|---|---|
+| Storefront `src/lib/server/index.js:14,21` → `src/routes/+page.server.js:1,16,18` | `find_references listCategories` and `favoriteIds` scoped to the home loader, `find_path` from `load` to each definition, `get_dependency_graph src/lib/server/index.js`. `store.{named-reexport,wildcard-reexport,named-path,wildcard-path,barrel-imports}` | Both bindings produce resolved import and call rows, to `src/lib/server/products.js:96` and `src/lib/server/favorites.js:29`. Both calls are one-hop paths and the barrel has dependency edges to both modules. |
+| `vite.config.js:6` (storefront) and `:5` (endpoint fixture), inline `export default defineConfig(…)` | `list_symbols` for the file, `find_symbol default`, `find_references defineConfig` in the same file. `{store,endpoints}.default-{symbols,name,call}` | The default export yielded no standalone binding for this inline form. Only the module symbol is listed. The external `defineConfig` import and call are recorded unresolved. No local default consumer is exercised. |
+| `src/routes/products/[id]/+page.server.js:6` (storefront) and `:7` (endpoint fixture) | `find_path load → findProduct` with the loader and service files pinned. `{store,endpoints}.detail-call` | One resolved call hop in each, to `src/lib/server/products.js:75` or `src/lib/server/db.js:12`. |
+| `src/routes/api/products/+server.js:6` (storefront) and `:5` (endpoint fixture) | `find_path GET → listProducts`, `find_callers listProducts` scoped to the endpoint, `get_dependency_graph` on the endpoint file. `{store,endpoints}.api-{call,callers,imports}` | One resolved call hop to `src/lib/server/products.js:11` or `src/lib/server/db.js:7`. The caller and dependency queries corroborate the ordinary JS call and import. |
+| `src/routes/products/[id]/+page.svelte` and its adjacent server loader, both fixtures | `find_files` and `list_symbols` on the SFC, `find_path load → +page` scoped to the loader and SFC. `{store,endpoints}.{detail-page-file,detail-page-symbols,page-target}` | SFC file listed as `other` with `unregistered extension .svelte`. No symbol rows. Exit 0 with `No symbol named '+page'` leaves the SFC graph endpoint unavailable, as for the home page's SFC. |
+| `src/routes/+page.server.js`, the detail loader above, `src/routes/api/products/+server.js`, and `src/hooks.server.js` with `src/routes/+layout.server.js` | `find_path` scoped from the home loader to the detail loader and to `GET`, and from hook `handle` to layout `load`. `{store,endpoints}.{page-companion,api-target,hook-layout}` | The JS endpoint symbols are located, but exit 0 reports no confirmed or possible path within six hops. SvelteKit dispatches these entry points independently. The pairs probe graph reachability for the convention without assuming a direct source call. |
+| Storefront `src/routes/+page.svelte:122` and `src/lib/components/ProductCard.svelte:15,33`. Endpoint fixture `src/routes/+layout.svelte:10` and `src/routes/+page.svelte:12`. | `find_references` with the literal `/` or the displayed dynamic product URL and SFC path. Separate `/api/products` lookup is root-scoped. `{store,endpoints}.{home-url,detail-url,api-url}` | Zero references for the source-backed page links. The API URL is derived from the endpoint filename. There is no client request literal for this endpoint in either fixture, so the empty API lookup checks the convention only. |
+| `src/routes` and `src/hooks.server.js` in both fixtures | `find_dead_code` on both scopes. `{store,endpoints}.{route-hints,hook-hints}` | 17 and 4 route candidates respectively, including `load` and `GET`. The storefront hook `handle` and the endpoint fixture hook `handleError` are also candidates. No entry-point qualifier appears. The tool reports a zero-indexed-reference heuristic. Framework dispatch can still reach these declarations. |
+
+The lazy-import and decorator dashes are fixture-level. Neither tree uses a runtime `import(…)` expression or a decorator in its storefront source. The `import(…)` type references in `src/app.d.ts` and JSDoc do not exercise lazy loading.
+
+| Optional SvelteKit query | Status | Source-backed control and output |
+|---|---|---|
+| `hybrid_search_like` | 🟡 | Scoped to `src/lib/server/products.js`, the name query returned `listProducts:11`. The quoted `"This product does not exist."` returned the literal at `src/routes/products/[id]/+page.server.js:7`. The build reports lexical fallback without embeddings. `store.hybrid-{name,literal}` |
+| `search_symbols`, `hybrid_search` | ✅ | Deprecated aliases returned the same scoped `listProducts` match as `search_symbols_like` and the lexical hybrid query. This tests alias parity on the audited build. `store.{search_symbols,search_symbols_like,old-hybrid,hybrid-name}` |
+| `semantic_search` | ⚪ | Scoped query `filter and paginate products` against `src/lib/server/products.js` exited 0 with `this build has no embedding model`. Semantic matching needs a model-enabled build. `store.semantic` |
+| `type_hierarchy` | ✅ | Parent lookup scoped to `src/lib/server/payments.js` confirmed `SimulatedGateway:17` → `PaymentGateway:7`. `store.hierarchy` |
+| `find_dead_code` | ✅ | Returns scoped candidates for the route handlers and hooks described above. The separate entry-point-hint feature is absent from that output. `{store,endpoints}.{route-hints,hook-hints}` |
+| `find_duplicate_code` | 🟡 | Four candidate groups under storefront `src` with `min_lines:4,min_tokens:20`, including similar query wrappers in `src/lib/server/cart.js` and `src/lib/server/favorites.js`. Scoped `src/routes` returned `no_groups` at both thresholds. The storefront reports `coverage_complete:false` with one whole-index CSS error. Endpoint fixture `+server.js` returned `no_groups` with complete coverage. `store.duplicate{,-short,-src}`, `endpoints.duplicate` |
+| `diff_impact` | ✅ | Against `HEAD` in a temporary Git repository, changing one expression at `src/lib/server/products.js:18` identifies one changed file and one definition, `listProducts:11`, with 12 caller and reference rows including the home loader and API handler. The archive with no Git metadata exits 1 with `could not find repository`, an expected precondition failure. `diff.impact`, `store.diff-no-git` |
+| `batch` | ✅ | Both source-known `find_symbol` subqueries return definitions from the home loader and API file. A URL deliberately passed as a symbol target yields `No symbol named '/'`. Intentionally omitting the required `name` yields a subquery argument error. The batch exits 0 and still returns subsequent results. `store.batch` |
+
+The route rows separate missing graph edges between available JS symbols from missing SFC graph endpoints. No applicable Svelte cell in the two coverage matrices remains unverified. Semantic search is the remaining applicable blocker in the optional checks. See [coverage boundaries](#coverage-boundaries) for contracts outside the fixture probes.
+
+## Methodology
+
+- **Language-level uses of `-`.** Python has no ESM named, default or wildcard export syntax. JS/TS has no Python `__all__` contract. Python probes use syntax annotations, so the JavaScript JSDoc row does not apply.
+- **Framework-level uses of `-`.** The Angular DI and `templateUrl` rows refer to Angular conventions. The nested router row tests explicit router mounts, child router declarations or URLconf includes. File-system route nesting in Astro, SvelteKit, Next.js and Nuxt is covered under file conventions. The component render row tests JSX or component tags, and the server-render row tests an explicit controller/view render call selecting an EJS, Django or Jinja template. The include and inheritance rows refer to template-language includes and inheritance. EJS includes are exercised. No EJS inheritance construct is used. In convention-specific rows, `-` describes fixtures outside the named convention. The JSX and TSX row uses React and Next.js. The other fixtures demonstrate their own component conventions.
+- **Fixture-level uses of `-`.** The sampled Svelte and Express JavaScript declarations have no syntax parameter or return annotations. Svelte JSDoc is measured separately. The Pages Router row applies to Next.js. Neither Next.js fixture has a Pages Router tree. Vue's sampled error class has constructor assignments, and its field cell refers to the tested absence of a field row for `this.status = status`. A separate class-field syntax probe for that class does not apply.
+
+A file catalogue row establishes presence. Parser output establishes symbols. A printed signature is text. Structured types, defaults and annotation provenance are separate data. The source return expression and its call or reference rows are separate again. A route declaration, literal URL and imported view each require their own evidence. A resolved edge names a concrete destination. For external imports, the matrix measures recorded references. The library-call row measures resolution to a concrete definition, with installed dependencies excluded. Angular cells use final evidence where available, and provisional evidence where identified below. Results describe the sampled fixtures and query surfaces. The evidence tables pair source lines and probe IDs. Each language matrix omits rows that are inapplicable to all its fixtures. The replay appendix gives exact arguments.
+
+Links open the integrated checkout directories. The evidence below uses the frozen commits listed in [Snapshots and provenance](#snapshots-and-provenance).
+
+The audit compares each real source construct with a narrowly scoped query in the corresponding fixture. It checks which files were catalogued, which yielded symbols, how declarations were printed, what the structured metadata API returned, and whether a reference or graph edge resolved. The probes use TOON, including the payload of two Python JSON envelope checks. All fixture runs use frozen Git archives and independent temporary indexes. No project server was run. The Svelte diff control alone alters source, changing one expression in a separate temporary Git copy.
+
+Source paths below are relative to the named fixture. Fixture names in probe IDs match the replay directories. The setup pins the feature fixtures by Git tree object ID. In the evidence tables, abbreviated queries expand to `mct-cli --root "$root" call --tool TOOL --args '…'`. The metadata helper is marked `details`. Probe IDs identify exact commands and arguments in the [replay appendix](#probe-replay-appendix). Alias, receiver and direct-declaration evidence describe different strengths of attribution. A successful name search alone never establishes a dependency or call graph edge.
+
+## Coverage boundaries
+
+The [library support contract](../docs/01-architecture/library-support.md) covers additional surfaces. Dependency manifest sections, CommonJS exports, Next.js entry-point hints and special files (middleware, proxy and instrumentation), Astro inline scripts and middleware, Vue event/slot variants and Angular stylesheet URLs were outside these probes. Angular tested the `templateUrl` path, import resolution and two bindings. Generic JS/TS call attribution and template relationships are separate features. No result here establishes runtime URL behavior, framework-wide syntax support or that all parser surfaces were exercised. Go and Java are outside this audit.
+
+## Snapshots and provenance
+
+| Scope | Source and indexing roots |
+|---|---|
+| Seven JS/TS frameworks | Commit `b89717b99668993911db70412b9553940b995d10`. Fourteen independent indexes in a fresh archive under `examples/javascript-typescript/`. |
+| Svelte follow-up | Storefront from `b89717b99668993911db70412b9553940b995d10` under `examples/javascript-typescript/svelte`. Endpoint fixture pinned by tree `29fa5e09f07ac93dbee1dd0033c196520e8cf3f4`. Init reported 71 parsed and 761 symbols with one CSS syntax error at `src/app.css:84` for the storefront, and 14 parsed and 57 symbols for the endpoint fixture. |
+| Angular provisional | Integration commit `915c3b25aaacfacdc8a718d05e6ad9b8dff4ecd1`. Its Angular subtree matches feature commit `f518cbaa43aa7a8df42db26d4137f785b0c3ba49` and cherry-pick `71ef17e9` (tree `43a10b27626b906fcea33e27e8c01413135ff9a4`). Original queries ran in a separate archive under `examples/javascript-typescript/angular`. Init reported 96 parsed, 1,304 symbols and two HTML errors. |
+| Angular final | Integration commit `9291cebba05409fcd6b583555a38c35530e31895` after `745ec413` and the cart-concurrency refinement. Final replay used a fresh archive under `examples/javascript-typescript/angular`. Init reported 97 parsed, 1,328 symbols and the same two HTML errors. The follow-up checks ran separately from this replay. |
+| Django and Flask | Same `b89717b99668993911db70412b9553940b995d10` commit. Two independently indexed fixture roots in a fresh archive under `examples/python/`. Django init reported 110 parsed and 1,273 symbols. Flask reported 73 parsed and 1,170 symbols. |
+
+Fixture probes used MCT CLI 0.4.0, SHA-256 `ad22a7ca3951fe564a8d44852a41a2c0f20feece8af5ddf175b264ec4d87595f`. The JS/TS audit attributes the build to `0bb0e83a` using the Pompano integration build log, reflog and unchanged Cargo and crate sources through the next storefront commit. Angular's original and follow-up reports cite that build revision. The Python auditor marked the exact executable source revision **unverified**. The fingerprint identifies the artifact used across the three reports. The binary has no verified embedded revision ID.
+
+The Python auditor records an accidental checkout-index creation in **hake**. An initial scoped `status` returned zero indexed files and symbols. The following `call --tool find_symbol` for `build_registry` automatically populated the index. The auditor stopped live lookups and left that index in its resulting state. The JS/TS auditor's initial real-checkout status and query hit a writer coordination timeout. Those initial attempts used the installed CLI 0.4.0 with SHA-256 `ed1aac8d14189f7519c84b42c58c1dfc929d84ae234d922965ec4753f922fe1b`. Every fixture result in this report comes from temporary copies. Consolidation used Git reads, the supplied artifacts and the fresh final Angular replay. The real checkout was clean at final integration. The consolidation and this document update left its index untouched. The connected MCP root remains unverified.
+
+## Shared query diagnostics
+
+- On 2026-12-20, exploratory CLI calls supplied `tool` instead of `name` to `get_tool_schema`, or supplied `format: json` and got `format must be one of text, toon — got json`. The replay uses the corrected arguments. A supplemental JSON wrapper attempt put `--json` at the CLI root and returned `error: unexpected argument '--json' found`. The helper correction briefly omitted the `call` subcommand and returned `error: unexpected argument '--tool' found` for TOON commands. Final outputs were regenerated successfully with `call --json` or `call` as applicable. The corrected probe arguments are in the appendix.
+- This audit ran the indexer and its query API. It did not run framework servers or certify runtime route/template behavior.
+
+### Remaining unverified surfaces
+
+The matrix marks untested default bindings in Angular, Astro, Express, Next.js, Nuxt and Vue, unsampled lazy imports and template binding forms, library-call resolution in Angular, and structured Python and Angular annotations. There is no separate Angular inferred-return or anonymous-callback attribution probe. Parsed Angular templates and the two failed templates are accounted for individually. The final replay did not repeat provisional global/local, utility signature or standalone parameter-symbol probes. See the [coverage boundaries](#coverage-boundaries) for framework contracts beyond these samples.
+
+## Reproduce the probes
+
+Keep every indexing command in a fresh archive. Set `REPO` to the absolute path of a Git checkout containing this publication branch and `MCT_CLI` to the absolute path of the matching executable. Check its version and SHA-256 against the provenance above.
+
+The commands below use the publication commits. Each carries the same Git tree for the fixtures archived from its historical audit snapshot. The companion feature trees have the same object IDs in both histories.
+
+| Historical audit snapshot | Publication commit |
+|---|---|
+| `b89717b99668993911db70412b9553940b995d10` | `5b41332b767b7de347b106a2ca0fb83680b9e7b2` |
+| `915c3b25aaacfacdc8a718d05e6ad9b8dff4ecd1` | `a15537bb8211a70a2678a5bd3876016fbddab641` |
+| `9291cebba05409fcd6b583555a38c35530e31895` | `ad5703e1cff98551fa6bc803de9d986dbeac8ebf` |
+
+```sh
+set -eu
+: "${REPO:?Set an absolute checkout path}" "${MCT_CLI:?Set an absolute CLI path}"
+audit=$(mktemp -d "${TMPDIR:-/tmp}/mct-storefront-audit.XXXXXX")
+frozen=5b41332b767b7de347b106a2ca0fb83680b9e7b2
+provisional=a15537bb8211a70a2678a5bd3876016fbddab641
+final=ad5703e1cff98551fa6bc803de9d986dbeac8ebf
+mct() { "$MCT_CLI" --root "$root" "$@"; }
+
+extract() (
+  destination=$1
+  shift
+  mkdir -p "$destination"
+  git -C "$REPO" archive "$@" |
+    tar -xf - -C "$destination" \
+      --exclude=.mct-index --exclude=node_modules --exclude=dist \
+      --exclude=.next --exclude=.nuxt --exclude=.output --exclude=.svelte-kit \
+      --exclude=build --exclude=coverage --exclude=__pycache__ --exclude=.venv
+)
+
+"$MCT_CLI" --version
+shasum -a 256 "$MCT_CLI"
+
+path=examples/javascript-typescript/angular
+extract "$audit/angular-provisional" "$provisional" "$path"
+extract "$audit/angular-final" "$final" "$path"
+for snapshot in angular-provisional angular-final; do
+  root="$audit/$snapshot/$path"
+  mct init --no-obsidian
+done
+for fixture in astro express nextjs nuxt react svelte vue; do
+  path="examples/javascript-typescript/$fixture"
+  extract "$audit/frozen" "$frozen" "$path"
+  root="$audit/frozen/$path"
+  mct init --no-obsidian
+  mct status
+done
+while read -r fixture tree <&3; do
+  root="$audit/frozen/examples/javascript-typescript/$fixture"
+  extract "$root" "$tree"
+  mct init --no-obsidian
+  mct status
+done 3<<'FEATURE_TREES'
+astro-reviews 48b77978d2fe29ddf7779f0d1c9c6fc335b18999
+express-nested-routers b8ecee9de73dae363a2c8ef0e987f5c14074d868
+nextjs-grouped-routes aec732d2194eb898a6935e53d5d5e1e0165bb06d
+nuxt-product-api 46fc7c9f4176ae2d65c41b7ec33ef3b96f793bff
+react-data-router 2d75b6f490f908cc8a38a9c98f5e8a0a6a89cdd3
+svelte-store-and-endpoints 29fa5e09f07ac93dbee1dd0033c196520e8cf3f4
+vue-cart-composable 1f12f1c1039f1513533c15f9822b491602deba74
+FEATURE_TREES
+for fixture in django flask; do
+  path="examples/python/$fixture"
+  extract "$audit/frozen" "$frozen" "$path"
+  root="$audit/frozen/$path"
+  mct init --no-obsidian
+done
+for fixture in javascript-typescript/astro javascript-typescript/express javascript-typescript/react python/django python/flask; do
+  path="examples/$fixture"
+  extract "$audit/exports" "$frozen" "$path"
+  root="$audit/exports/$path"
+  mct init --no-obsidian
+done
+```
+
+The original 14-root JS/TS run used plain `init`. This recipe uses `init --no-obsidian` to omit the optional Obsidian output. The export follow-up uses separate temporary copies for five fixtures.
+
+### Structured metadata helper
+
+The JS/TS reports used the public `Index::open_existing_read_only` and `symbol_details` API against the temporary indexes. The probed CLI's symbol output exposes signatures as text. Use the same crate artifact and dependent libraries built with Rust 1.96.0. Set `MCT_DEPS` to their absolute directory and `MCT_INDEX_RLIB` to the absolute path of the matching `mct_index` artifact. The original used `libmct_index-c1d9f3a62c5bf5db.rlib`. Save the source below to `$audit/details.rs` before compiling.
+
+```sh
+rustc +1.96.0 --edition=2024 -L "dependency=$MCT_DEPS" \
+  --extern "mct_index=$MCT_INDEX_RLIB" "$audit/details.rs" -o "$audit/details"
+```
+
+<details>
+<summary>Source for <code>details.rs</code></summary>
+
+```rust
+use mct_index::{ExcludeSet, Index};
+use std::path::Path;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let [root, path, line, name] = args.as_slice() else {
+        return Err("expected ROOT PATH LINE NAME".into());
+    };
+    let root = Path::new(root);
+    let index = Index::open_existing_read_only(
+        root,
+        &root.join(".mct-index/index.sqlite3"),
+        ExcludeSet::default(),
+    )?;
+    match index.symbol_details(path, line.parse()?, name)? {
+        None => println!("detail: null"),
+        Some(detail) => {
+            println!("parameters_known: {}", detail.parameters_known);
+            println!("return_type: {}", cell(&detail.return_type));
+            println!("return_source: {}", cell(&detail.return_source));
+            println!("parameters[{}]{{name,type,type_source,default,kind}}:", detail.parameters.len());
+            for parameter in detail.parameters {
+                println!("  {},{},{},{},{}", cell(&parameter.name), cell(&parameter.type_text),
+                    cell(&parameter.type_source), cell(&parameter.default_text), parameter.kind);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn cell(value: &Option<String>) -> String {
+    value.as_ref().map_or_else(|| "null".into(), |text| format!("{text:?}"))
+}
+```
+
+</details>
+
+## Probe replay appendix
+
+Run the setup above first. These commands retain the 249 original JS/TS query and metadata probes, the Angular and Python probes, and the additional export checks. Each comment identifies the original probe within its fixture. Status and init are setup commands outside the 249 count. The `angular-final/init` evidence comes from `init --no-obsidian` in the final Angular setup. Paths and IDs in the detail tables use `fixture/probe`. Inline excerpts and the detail tables record representative observations from these commands.
+
+### JavaScript/TypeScript replay
+
+<details>
+<summary>angular-provisional (19 probes)</summary>
+
+```sh
+root="$audit/angular-provisional/examples/javascript-typescript/angular"
+mct call --tool find_symbol --args '{"name":"summary"}'  # more
+mct call --tool find_symbol --args '{"name":"products"}'  # more
+mct call --tool find_symbol --args '{"name":"slug"}'  # more
+mct call --tool find_symbol --args '{"name":"message"}'  # more
+mct call --tool find_calls --args '{"function":"filterProducts"}'  # more
+mct call --tool find_calls --args '{"function":"add"}'  # more
+mct call --tool find_references --args '{"symbol":"menuOpen"}'  # more
+mct call --tool search_symbols_like --args '{"query":"cart"}'  # more
+mct call --tool find_symbol --args '{"name":"currency"}'  # queries
+mct call --tool find_symbol --args '{"name":"filterProducts"}'  # queries
+mct call --tool find_symbol --args '{"name":"term"}'  # queries
+mct call --tool find_symbol --args '{"name":"CartService"}'  # queries
+mct call --tool find_symbol --args '{"name":"add"}'  # queries
+mct call --tool find_symbol --args '{"name":"routes"}'  # queries
+mct call --tool find_symbol --args '{"name":"queryString"}'  # queries
+mct call --tool get_dependency_graph --args '{"module":"src/app/app.routes.ts"}'  # queries
+mct call --tool get_dependency_graph --args '{"module":"src/app/shared/header.component.ts"}'  # queries
+mct call --tool find_references --args '{"symbol":"ApiService"}'  # queries
+mct call --tool find_references --args '{"symbol":"routerLink"}'  # queries
+```
+
+</details>
+
+<details>
+<summary>angular-final (19 probes)</summary>
+
+```sh
+root="$audit/angular-final/examples/javascript-typescript/angular"
+mct call --tool list_symbols --args '{"path":"src/app/core/action.ts","format":"toon"}'  # action
+mct call --tool find_calls --args '{"function":"add","path":"src/app/core/cart.service.ts","format":"toon"}'  # add-calls
+mct call --tool find_symbol --args '{"name":"add","path":"src/app/core/cart.service.ts","format":"toon"}'  # add
+mct call --tool list_symbols --args '{"path":"src/app/pages/admin.component.html","format":"toon"}'  # admin-template
+mct call --tool find_references --args '{"symbol":"menuOpen","format":"toon"}'  # binding
+mct call --tool find_symbol --args '{"name":"change","path":"src/app/pages/cart.component.ts","format":"toon"}'  # cart-change
+mct call --tool list_symbols --args '{"path":"src/app/pages/cart.component.html","format":"toon"}'  # cart-template
+mct call --tool find_references --args '{"symbol":"/cart","format":"toon"}'  # cart-url
+mct call --tool list_symbols --args '{"path":"src/app/pages/catalog.component.html","format":"toon"}'  # catalog-template
+mct call --tool find_references --args '{"symbol":"load","path":"src/app/pages/checkout.component.ts","format":"toon"}'  # checkout-load
+mct call --tool find_references --args '{"symbol":"ApiService","path":"src/app/core/cart.service.ts","format":"toon"}'  # di
+mct call --tool get_dependency_graph --args '{"module":"src/app/shared/header.component.ts","depth":1,"format":"toon"}'  # header
+mct call --tool list_symbols --args '{"path":"src/app/pages/order-detail.component.html","format":"toon"}'  # order-template
+mct call --tool find_references --args '{"symbol":"message","path":"src/app/core/cart.service.ts","format":"toon"}'  # return-expr
+mct call --tool get_dependency_graph --args '{"module":"src/app/app.routes.ts","depth":1,"format":"toon"}'  # route-graph
+mct call --tool find_references --args '{"symbol":"routerLink","format":"toon"}'  # router-link
+mct call --tool find_symbol --args '{"name":"routes","path":"src/app/app.routes.ts","format":"toon"}'  # routes
+mct call --tool find_references --args '{"symbol":"CatalogComponent","path":"src/app/app.routes.ts","format":"toon"}'  # static-import
+mct call --tool find_symbol --args '{"name":"summary","path":"src/app/core/cart.service.ts","format":"toon"}'  # summary
+```
+
+</details>
+
+<details>
+<summary>astro (17 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/astro"
+mct call --tool list_symbols --args '{"path":"src/lib/money.ts","limit":500,"format":"toon"}'  # symbols.src_lib_money.ts
+mct call --tool find_symbol --args '{"path":"src/lib/money.ts","name":"formatPrice","format":"toon"}'  # default.signature
+"$audit/details" "$root" src/lib/money.ts 1 formatPrice  # default.metadata
+mct call --tool list_symbols --args '{"path":"src/lib/payments.ts","limit":500,"format":"toon"}'  # symbols.src_lib_payments.ts
+mct call --tool find_symbol --args '{"path":"src/lib/payments.ts","name":"charge","format":"toon"}'  # method.signature
+"$audit/details" "$root" src/lib/payments.ts 18 charge  # method.metadata
+mct call --tool list_symbols --args '{"path":"src/pages/api/favorites.ts","limit":500,"format":"toon"}'  # symbols.src_pages_api_favorites.ts
+mct call --tool find_symbol --args '{"path":"src/pages/api/favorites.ts","name":"POST","format":"toon"}'  # handler.signature
+"$audit/details" "$root" src/pages/api/favorites.ts 8 POST  # handler.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/pages/index.astro","depth":1,"limit":100,"format":"toon"}'  # template.imports
+mct call --tool find_references --args '{"symbol":"ProductCard","limit":100,"format":"toon"}'  # render.ref
+mct call --tool find_files --args '{"path":"src/pages","limit":120,"output_format":"toon"}'  # pages.files
+mct call --tool find_references --args '{"symbol":"/products","limit":100,"format":"toon"}'  # page.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/products\"","limit":12,"format":"toon"}'  # page.url.literal
+mct call --tool find_references --args '{"symbol":"/api/favorites","limit":100,"format":"toon"}'  # endpoint.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/api/favorites\"","limit":12,"format":"toon"}'  # endpoint.url.literal
+mct call --tool list_symbols --args '{"path":"src/pages/index.astro","limit":500,"format":"toon"}'  # template.symbols
+```
+
+</details>
+
+<details>
+<summary>astro-reviews (12 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/astro-reviews"
+mct call --tool list_symbols --args '{"path":"src/pages/api/reviews/[id].json.ts","limit":500,"format":"toon"}'  # symbols.src_pages_api_reviews_[id].json.ts
+mct call --tool find_symbol --args '{"path":"src/pages/api/reviews/[id].json.ts","name":"GET","format":"toon"}'  # satisfies.signature
+"$audit/details" "$root" 'src/pages/api/reviews/[id].json.ts' 6 GET  # satisfies.metadata
+mct call --tool list_symbols --args '{"path":"src/pages/products/[id].astro","limit":500,"format":"toon"}'  # symbols.src_pages_products_[id].astro
+mct call --tool find_symbol --args '{"path":"src/pages/products/[id].astro","name":"getStaticPaths","format":"toon"}'  # frontmatter.signature
+"$audit/details" "$root" 'src/pages/products/[id].astro' 8 getStaticPaths  # frontmatter.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/pages/products/[id].astro","depth":1,"limit":100,"format":"toon"}'  # page.imports
+mct call --tool find_calls --args '{"path":"src/pages/products/[id].astro","function":"getStaticPaths","limit":100,"format":"toon"}'  # page.calls
+mct call --tool find_references --args '{"symbol":"render","limit":100,"format":"toon"}'  # frontmatter.ref
+mct call --tool find_files --args '{"path":"src/pages","limit":120,"output_format":"toon"}'  # pages.files
+mct call --tool find_references --args '{"symbol":"Content","path":"src/pages/products/[id].astro","format":"toon"}'  # content.render
+mct call --tool find_references --args '{"symbol":"Reviews","path":"src/pages/products/[id].astro","format":"toon"}'  # reviews.render
+```
+
+</details>
+
+<details>
+<summary>astro export checks</summary>
+
+```sh
+root="$audit/exports/examples/javascript-typescript/astro"
+mct call --tool get_dependency_graph --args '{"module":"src/lib/store.ts","format":"toon"}'  # exports/astro
+mct call --tool find_references --args '{"symbol":"formatPrice","format":"toon"}'  # exports/astro
+```
+
+</details>
+
+<details>
+<summary>express (26 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/express"
+mct call --tool list_symbols --args '{"path":"src/web/http.js","limit":500,"format":"toon"}'  # symbols.src_web_http.js
+mct call --tool find_symbol --args '{"path":"src/web/http.js","name":"safeNext","format":"toon"}'  # default.signature
+"$audit/details" "$root" src/web/http.js 24 safeNext  # default.metadata
+mct call --tool list_symbols --args '{"path":"src/app.js","limit":500,"format":"toon"}'  # symbols.src_app.js
+mct call --tool find_symbol --args '{"path":"src/app.js","name":"createApp","format":"toon"}'  # app.signature
+"$audit/details" "$root" src/app.js 18 createApp  # app.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/routes/products.js","depth":1,"limit":100,"format":"toon"}'  # router.imports
+mct call --tool find_calls --args '{"path":"src/controllers/products.js","function":"indexProducts","limit":100,"format":"toon"}'  # controller.calls
+mct call --tool find_calls --args '{"path":"src/controllers/products.js","function":"showProduct","limit":100,"format":"toon"}'  # show.calls
+mct call --tool find_references --args '{"symbol":"productsRouter","limit":100,"format":"toon"}'  # router.ref
+mct call --tool find_references --args '{"symbol":"indexProducts","limit":100,"format":"toon"}'  # controller.ref
+mct call --tool find_references --args '{"symbol":"product-card","limit":100,"format":"toon"}'  # include.ref
+mct call --tool find_files --args '{"path":"views/products","limit":120,"output_format":"toon"}'  # ejs.files
+mct call --tool find_files --args '{"path":"views/partials/product-card.ejs","limit":120,"output_format":"toon"}'  # partial.file
+mct call --tool find_references --args '{"symbol":"/products","limit":100,"format":"toon"}'  # route.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/products\"","limit":12,"format":"toon"}'  # route.url.literal
+mct call --tool find_references --args '{"symbol":"products/index","limit":100,"format":"toon"}'  # view.name.ref
+mct call --tool hybrid_search_like --args '{"query":"\"products/index\"","limit":12,"format":"toon"}'  # view.name.literal
+mct call --tool find_references --args '{"symbol":"products/show","limit":100,"format":"toon"}'  # view.show.ref
+mct call --tool hybrid_search_like --args '{"query":"\"products/show\"","limit":12,"format":"toon"}'  # view.show.literal
+mct call --tool find_path --args '{"from":"showProduct","from_path":"src/controllers/products.js","to":"show","to_path":"views/products/show.ejs","direction":"references","format":"toon"}'  # view.path
+mct call --tool list_symbols --args '{"path":"src/routes/products.js","limit":500,"format":"toon"}'  # router.symbols
+mct call --tool list_symbols --args '{"path":"views/products/index.ejs","limit":500,"format":"toon"}'  # ejs.symbols
+mct call --tool list_symbols --args '{"path":"views/products/show.ejs","limit":500,"format":"toon"}'  # ejs.show.symbols
+mct call --tool find_references --args '{"symbol":"get","limit":100,"path":"src/routes/products.js","format":"toon"}'  # get.ref
+mct call --tool find_references --args '{"symbol":"use","limit":100,"path":"src/app.js","format":"toon"}'  # mount.ref
+```
+
+</details>
+
+<details>
+<summary>express-nested-routers (20 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/express-nested-routers"
+mct call --tool list_symbols --args '{"path":"src/domain/products/repository.js","limit":500,"format":"toon"}'  # symbols.src_domain_products_repository.js
+mct call --tool find_symbol --args '{"path":"src/domain/products/repository.js","name":"insert","format":"toon"}'  # method.signature
+"$audit/details" "$root" src/domain/products/repository.js 13 insert  # method.metadata
+mct call --tool list_symbols --args '{"path":"src/http/middleware/validate.js","limit":500,"format":"toon"}'  # symbols.src_http_middleware_validate.js
+mct call --tool find_symbol --args '{"path":"src/http/middleware/validate.js","name":"validateBody","format":"toon"}'  # outer.signature
+"$audit/details" "$root" src/http/middleware/validate.js 4 validateBody  # outer.metadata
+mct call --tool find_symbol --args '{"path":"src/http/middleware/validate.js","name":"validate","format":"toon"}'  # nested.signature
+"$audit/details" "$root" src/http/middleware/validate.js 5 validate  # nested.metadata
+mct call --tool list_symbols --args '{"path":"src/http/routes/products.js","limit":500,"format":"toon"}'  # symbols.src_http_routes_products.js
+mct call --tool find_symbol --args '{"path":"src/http/routes/products.js","name":"productsRouter","format":"toon"}'  # router.signature
+"$audit/details" "$root" src/http/routes/products.js 5 productsRouter  # router.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/http/routes/products.js","depth":1,"limit":100,"format":"toon"}'  # router.imports
+mct call --tool find_calls --args '{"path":"src/http/routes/products.js","function":"productsRouter","limit":100,"format":"toon"}'  # router.calls
+mct call --tool find_references --args '{"symbol":"reviewsRouter","limit":100,"format":"toon"}'  # router.ref
+mct call --tool find_references --args '{"symbol":"forProduct","limit":100,"format":"toon"}'  # injected.ref
+mct call --tool find_path --args '{"from":"productsRouter","from_path":"src/http/routes/products.js","to":"reviewsRouter","to_path":"src/http/routes/reviews.js","direction":"references","format":"toon"}'  # router.path
+mct call --tool find_references --args '{"symbol":"/:productId/reviews","limit":100,"format":"toon"}'  # nested.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/:productId/reviews\"","limit":12,"format":"toon"}'  # nested.url.literal
+mct call --tool find_symbol --args '{"path":"src/domain/products/repository.js","name":"#rows","format":"toon"}'  # scope.field
+mct call --tool list_symbols --args '{"path":"src/http/routes/products.js","limit":200,"format":"toon"}'  # callback.symbols
+```
+
+</details>
+
+<details>
+<summary>express export checks</summary>
+
+```sh
+root="$audit/exports/examples/javascript-typescript/express"
+mct call --tool get_dependency_graph --args '{"module":"src/domain/services.js","format":"toon"}'  # exports/express
+mct call --tool find_references --args '{"symbol":"placeOrder","format":"toon"}'  # exports/express
+mct call --tool find_references --args '{"symbol":"AppError","format":"toon"}'  # exports/express
+```
+
+</details>
+
+<details>
+<summary>nextjs (23 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/nextjs"
+mct call --tool list_symbols --args '{"path":"lib/money.ts","limit":500,"format":"toon"}'  # symbols.lib_money.ts
+mct call --tool find_symbol --args '{"path":"lib/money.ts","name":"formatPrice","format":"toon"}'  # default.signature
+"$audit/details" "$root" lib/money.ts 4 formatPrice  # default.metadata
+mct call --tool list_symbols --args '{"path":"lib/pricing.ts","limit":500,"format":"toon"}'  # symbols.lib_pricing.ts
+mct call --tool find_symbol --args '{"path":"lib/pricing.ts","name":"rejection","format":"toon"}'  # method.signature
+"$audit/details" "$root" lib/pricing.ts 47 rejection  # method.metadata
+mct call --tool list_symbols --args '{"path":"app/api/products/route.ts","limit":500,"format":"toon"}'  # symbols.app_api_products_route.ts
+mct call --tool find_symbol --args '{"path":"app/api/products/route.ts","name":"GET","format":"toon"}'  # handler.signature
+"$audit/details" "$root" app/api/products/route.ts 3 GET  # handler.metadata
+mct call --tool list_symbols --args '{"path":"app/layout.tsx","limit":500,"format":"toon"}'  # symbols.app_layout.tsx
+mct call --tool find_symbol --args '{"path":"app/layout.tsx","name":"RootLayout","format":"toon"}'  # layout.signature
+"$audit/details" "$root" app/layout.tsx 17 RootLayout  # layout.metadata
+mct call --tool get_dependency_graph --args '{"module":"app/page.tsx","depth":1,"limit":100,"format":"toon"}'  # page.imports
+mct call --tool find_calls --args '{"path":"app/api/products/route.ts","function":"GET","limit":100,"format":"toon"}'  # endpoint.calls
+mct call --tool find_references --args '{"symbol":"ProductCard","limit":100,"format":"toon"}'  # render.ref
+mct call --tool find_references --args '{"symbol":"Link","limit":100,"format":"toon"}'  # link.component.ref
+mct call --tool find_files --args '{"path":"app","limit":120,"output_format":"toon"}'  # app.files
+mct call --tool find_files --args '{"path":"pages","limit":120,"output_format":"toon"}'  # pages.files
+mct call --tool find_references --args '{"symbol":"/products","limit":100,"format":"toon"}'  # page.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/products\"","limit":12,"format":"toon"}'  # page.url.literal
+mct call --tool find_path --args '{"from":"HomePage","from_path":"app/page.tsx","to":"ProductsPage","to_path":"app/products/page.tsx","direction":"references","format":"toon"}'  # route.path
+mct call --tool find_files --args '{"path":"src/pages","limit":120,"output_format":"toon"}'  # src.pages.files
+mct call --tool find_symbol --args '{"path":"lib/money.ts","name":"locale","format":"toon"}'  # scope.shadow
+```
+
+</details>
+
+<details>
+<summary>nextjs-grouped-routes (10 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/nextjs-grouped-routes"
+mct call --tool list_symbols --args '{"path":"app/api/products/[slug]/route.ts","limit":500,"format":"toon"}'  # symbols.app_api_products_[slug]_route.ts
+mct call --tool find_symbol --args '{"path":"app/api/products/[slug]/route.ts","name":"GET","format":"toon"}'  # handler.signature
+"$audit/details" "$root" 'app/api/products/[slug]/route.ts' 3 GET  # handler.metadata
+mct call --tool get_dependency_graph --args '{"module":"app/(shop)/page.tsx","depth":1,"limit":100,"format":"toon"}'  # group.imports
+mct call --tool find_calls --args '{"path":"app/api/products/[slug]/route.ts","function":"GET","limit":100,"format":"toon"}'  # endpoint.calls
+mct call --tool find_files --args '{"path":"app","limit":120,"output_format":"toon"}'  # app.files
+mct call --tool find_files --args '{"path":"pages","limit":120,"output_format":"toon"}'  # pages.files
+mct call --tool find_files --args '{"path":"src/pages","limit":120,"output_format":"toon"}'  # src.pages.files
+mct call --tool find_references --args '{"symbol":"/products/","limit":100,"format":"toon"}'  # dynamic.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/products/\"","limit":12,"format":"toon"}'  # dynamic.url.literal
+```
+
+</details>
+
+<details>
+<summary>nuxt (26 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/nuxt"
+mct call --tool list_symbols --args '{"path":"server/lib/pricing.ts","limit":500,"format":"toon"}'  # symbols.server_lib_pricing.ts
+mct call --tool find_symbol --args '{"path":"server/lib/pricing.ts","name":"find","format":"toon"}'  # method.signature
+"$audit/details" "$root" server/lib/pricing.ts 100 find  # method.metadata
+mct call --tool list_symbols --args '{"path":"server/utils/http.ts","limit":500,"format":"toon"}'  # symbols.server_utils_http.ts
+mct call --tool find_symbol --args '{"path":"server/utils/http.ts","name":"idParam","format":"toon"}'  # default.signature
+"$audit/details" "$root" server/utils/http.ts 31 idParam  # default.metadata
+mct call --tool find_symbol --args '{"path":"server/utils/http.ts","name":"storeHandler","format":"toon"}'  # inferred.signature
+"$audit/details" "$root" server/utils/http.ts 6 storeHandler  # inferred.metadata
+mct call --tool list_symbols --args '{"path":"shared/validation.ts","limit":500,"format":"toon"}'  # symbols.shared_validation.ts
+mct call --tool find_symbol --args '{"path":"shared/validation.ts","name":"text","format":"toon"}'  # assigned_arrow.signature
+"$audit/details" "$root" shared/validation.ts 16 text  # assigned_arrow.metadata
+mct call --tool list_symbols --args '{"path":"server/api/products.get.ts","limit":500,"format":"toon"}'  # symbols.server_api_products.get.ts
+mct call --tool get_dependency_graph --args '{"module":"app/pages/index.vue","depth":1,"limit":100,"format":"toon"}'  # page.imports
+mct call --tool find_calls --args '{"path":"server/utils/http.ts","function":"idParam","limit":100,"format":"toon"}'  # util.calls
+mct call --tool find_references --args '{"symbol":"NuxtPage","limit":100,"format":"toon"}'  # page.shell.ref
+mct call --tool find_references --args '{"symbol":"useFetch","limit":100,"format":"toon"}'  # fetch.ref
+mct call --tool find_files --args '{"path":"app/pages","limit":120,"output_format":"toon"}'  # pages.files
+mct call --tool find_references --args '{"symbol":"/api/products","limit":100,"format":"toon"}'  # endpoint.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/api/products\"","limit":12,"format":"toon"}'  # endpoint.url.literal
+mct call --tool find_path --args '{"from":"index","from_path":"app/pages/index.vue","to":"products.get","to_path":"server/api/products.get.ts","direction":"references","format":"toon"}'  # endpoint.path
+mct call --tool list_symbols --args '{"path":"app/pages/index.vue","limit":500,"format":"toon"}'  # sfc.symbols
+mct call --tool find_files --args '{"path":"server/api/products.get.ts","limit":120,"output_format":"toon"}'  # api.file
+mct call --tool find_symbol --args '{"path":"app/pages/index.vue","name":"search","format":"toon"}'  # sfc.signature
+"$audit/details" "$root" app/pages/index.vue 12 search  # sfc.metadata
+mct call --tool find_symbol --args '{"path":"server/lib/pricing.ts","name":"db","format":"toon"}'  # scope.field
+mct call --tool list_symbols --args '{"path":"app/app.vue","limit":100,"format":"toon"}'  # shell.symbols
+```
+
+</details>
+
+<details>
+<summary>nuxt-product-api (11 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/nuxt-product-api"
+mct call --tool list_symbols --args '{"path":"server/api/products/index.get.ts","limit":500,"format":"toon"}'  # symbols.server_api_products_index.get.ts
+mct call --tool get_dependency_graph --args '{"module":"app/pages/index.vue","depth":1,"limit":100,"format":"toon"}'  # page.imports
+mct call --tool find_references --args '{"symbol":"defineEventHandler","limit":100,"format":"toon"}'  # handler.ref
+mct call --tool find_references --args '{"symbol":"ProductCard","limit":100,"format":"toon"}'  # render.ref
+mct call --tool find_files --args '{"path":"server/api/products","limit":120,"output_format":"toon"}'  # api.files
+mct call --tool find_references --args '{"symbol":"/api/products","limit":100,"format":"toon"}'  # endpoint.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/api/products\"","limit":12,"format":"toon"}'  # endpoint.url.literal
+mct call --tool list_symbols --args '{"path":"app/pages/index.vue","limit":500,"format":"toon"}'  # sfc.symbols
+mct call --tool find_files --args '{"path":"app/components/Product/Card.vue","limit":120,"output_format":"toon"}'  # auto.component.file
+mct call --tool get_dependency_graph --args '{"module":"server/api/products/index.get.ts","depth":1,"limit":100,"format":"toon"}'  # endpoint.imports
+mct call --tool find_references --args '{"symbol":"listProducts","limit":100,"format":"toon"}'  # endpoint.service.ref
+```
+
+</details>
+
+<details>
+<summary>react (28 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/react"
+mct call --tool list_symbols --args '{"path":"server/db.ts","limit":500,"format":"toon"}'  # symbols.server_db.ts
+mct call --tool find_symbol --args '{"path":"server/db.ts","name":"openDatabase","format":"toon"}'  # default.signature
+"$audit/details" "$root" server/db.ts 219 openDatabase  # default.metadata
+mct call --tool list_symbols --args '{"path":"server/payments.ts","limit":500,"format":"toon"}'  # symbols.server_payments.ts
+mct call --tool find_symbol --args '{"path":"server/payments.ts","name":"charge","format":"toon"}'  # method.signature
+"$audit/details" "$root" server/payments.ts 11 charge  # method.metadata
+mct call --tool list_symbols --args '{"path":"src/hooks/useApi.ts","limit":500,"format":"toon"}'  # symbols.src_hooks_useApi.ts
+mct call --tool find_symbol --args '{"path":"src/hooks/useApi.ts","name":"useApi","format":"toon"}'  # generic.signature
+"$audit/details" "$root" src/hooks/useApi.ts 16 useApi  # generic.metadata
+mct call --tool list_symbols --args '{"path":"src/Counter.tsx","limit":500,"format":"toon"}'  # symbols.src_Counter.tsx
+mct call --tool find_symbol --args '{"path":"src/Counter.tsx","name":"Counter","format":"toon"}'  # inferred.signature
+"$audit/details" "$root" src/Counter.tsx 4 Counter  # inferred.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/App.jsx","depth":1,"limit":100,"format":"toon"}'  # router.imports
+mct call --tool find_calls --args '{"path":"src/App.jsx","function":"App","limit":100,"format":"toon"}'  # app.calls
+mct call --tool find_calls --args '{"path":"src/Counter.tsx","function":"Counter","limit":100,"format":"toon"}'  # counter.calls
+mct call --tool find_references --args '{"symbol":"BrowserRouter","limit":100,"format":"toon"}'  # router.ref
+mct call --tool find_references --args '{"symbol":"CounterLabel","limit":100,"format":"toon"}'  # render.ref
+mct call --tool find_references --args '{"symbol":"ProductDetail","limit":100,"format":"toon"}'  # route.component
+mct call --tool find_files --args '{"path":"src/App.jsx","limit":120,"output_format":"toon"}'  # jsx.file
+mct call --tool find_references --args '{"symbol":"products/:slug","limit":100,"format":"toon"}'  # route.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"products/:slug\"","limit":12,"format":"toon"}'  # route.url.literal
+mct call --tool find_path --args '{"from":"Counter","from_path":"src/Counter.tsx","to":"CounterLabel","to_path":"src/CounterLabel.tsx","direction":"references","format":"toon"}'  # render.path
+mct call --tool list_symbols --args '{"path":"src/App.jsx","limit":500,"format":"toon"}'  # router.symbols
+mct call --tool find_references --args '{"symbol":"onChange","limit":100,"path":"src/Counter.tsx","format":"toon"}'  # callback.ref
+mct call --tool find_symbol --args '{"path":"server/db.ts","name":"MIGRATIONS","format":"toon"}'  # scope.global
+mct call --tool find_symbol --args '{"path":"server/db.ts","name":"db","format":"toon"}'  # scope.local
+mct call --tool find_symbol --args '{"path":"server/payments.ts","name":"charges","format":"toon"}'  # scope.field
+mct call --tool find_path --args '{"from":"App","from_path":"src/App.jsx","to":"ProductDetail","to_path":"src/pages/ProductDetail.tsx","direction":"references","format":"toon"}'  # route.path
+```
+
+</details>
+
+<details>
+<summary>react-data-router (7 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/react-data-router"
+mct call --tool get_dependency_graph --args '{"module":"src/router.tsx","depth":1,"limit":100,"format":"toon"}'  # router.imports
+mct call --tool find_references --args '{"symbol":"createBrowserRouter","limit":100,"format":"toon"}'  # router.ref
+mct call --tool find_references --args '{"symbol":"ProductsPage","limit":100,"format":"toon"}'  # route.component
+mct call --tool list_symbols --args '{"path":"src/router.tsx","limit":500,"format":"toon"}'  # router.symbols
+mct call --tool find_references --args '{"symbol":"productLoader","limit":100,"format":"toon"}'  # loader.ref
+mct call --tool find_references --args '{"symbol":"products/:id","limit":100,"format":"toon"}'  # route.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"products/:id\"","limit":12,"format":"toon"}'  # route.url.literal
+```
+
+</details>
+
+<details>
+<summary>react export checks</summary>
+
+```sh
+root="$audit/exports/examples/javascript-typescript/react"
+mct call --tool get_dependency_graph --args '{"module":"server/services.ts","format":"toon"}'  # exports/react
+mct call --tool find_references --args '{"symbol":"openDatabase","definition_path":"server/db.ts","format":"toon"}'  # exports/react
+mct call --tool find_references --args '{"symbol":"placeOrder","format":"toon"}'  # exports/react
+mct call --tool find_references --args '{"symbol":"App","format":"toon"}'  # exports/react
+```
+
+</details>
+
+<details>
+<summary>svelte (25 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/svelte"
+mct call --tool list_symbols --args '{"path":"src/lib/server/db.js","limit":500,"format":"toon"}'  # symbols.src_lib_server_db.js
+mct call --tool find_symbol --args '{"path":"src/lib/server/db.js","name":"openDatabase","format":"toon"}'  # default.signature
+"$audit/details" "$root" src/lib/server/db.js 209 openDatabase  # default.metadata
+mct call --tool list_symbols --args '{"path":"src/lib/server/payments.js","limit":500,"format":"toon"}'  # symbols.src_lib_server_payments.js
+mct call --tool find_symbol --args '{"path":"src/lib/server/payments.js","name":"charge","format":"toon"}'  # method.signature
+"$audit/details" "$root" src/lib/server/payments.js 18 charge  # method.metadata
+mct call --tool list_symbols --args '{"path":"src/routes/+page.svelte","limit":500,"format":"toon"}'  # symbols.src_routes_+page.svelte
+mct call --tool find_symbol --args '{"path":"src/routes/+page.svelte","name":"pageHref","format":"toon"}'  # sfc.signature
+"$audit/details" "$root" src/routes/+page.svelte 13 pageHref  # sfc.metadata
+mct call --tool list_symbols --args '{"path":"src/routes/+page.server.js","limit":500,"format":"toon"}'  # symbols.src_routes_+page.server.js
+mct call --tool get_dependency_graph --args '{"module":"src/routes/+page.svelte","depth":1,"limit":100,"format":"toon"}'  # sfc.imports
+mct call --tool find_calls --args '{"path":"src/routes/+page.svelte","function":"pageHref","limit":100,"format":"toon"}'  # sfc.calls
+mct call --tool find_references --args '{"symbol":"ProductCard","limit":100,"format":"toon"}'  # render.ref
+mct call --tool find_references --args '{"symbol":"pageHref","limit":100,"format":"toon"}'  # template.call.ref
+mct call --tool find_files --args '{"path":"src/routes","limit":120,"output_format":"toon"}'  # routes.files
+mct call --tool find_references --args '{"symbol":"/","limit":100,"format":"toon"}'  # page.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/\"","limit":12,"format":"toon"}'  # page.url.literal
+mct call --tool find_files --args '{"path":"src/routes/+page.svelte","limit":120,"output_format":"toon"}'  # sfc.file
+mct call --tool find_symbol --args '{"path":"src/lib/server/db.js","name":"transaction","format":"toon"}'  # doc.signature
+"$audit/details" "$root" src/lib/server/db.js 252 transaction  # doc.metadata
+mct call --tool find_symbol --args '{"path":"src/lib/server/payments.js","name":"charge","format":"toon"}'  # doc_payment.signature
+"$audit/details" "$root" src/lib/server/payments.js 9 charge  # doc_payment.metadata
+mct call --tool find_symbol --args '{"path":"src/lib/server/db.js","name":"db","format":"toon"}'  # scope.shadow
+mct call --tool find_calls --args '{"path":"src/routes/+page.server.js","function":"load","format":"toon"}'  # page.load.calls
+"$audit/details" "$root" src/routes/+page.server.js 5 load  # page.load.metadata
+```
+
+</details>
+
+<details>
+<summary>svelte-store-and-endpoints (12 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/svelte-store-and-endpoints"
+mct call --tool list_symbols --args '{"path":"src/lib/cart.svelte.js","limit":500,"format":"toon"}'  # symbols.src_lib_cart.svelte.js
+mct call --tool find_symbol --args '{"path":"src/lib/cart.svelte.js","name":"setCart","format":"toon"}'  # runes.signature
+"$audit/details" "$root" src/lib/cart.svelte.js 16 setCart  # runes.metadata
+mct call --tool list_symbols --args '{"path":"src/routes/api/products/+server.js","limit":500,"format":"toon"}'  # symbols.src_routes_api_products_+server.js
+mct call --tool find_symbol --args '{"path":"src/routes/api/products/+server.js","name":"GET","format":"toon"}'  # handler.signature
+"$audit/details" "$root" src/routes/api/products/+server.js 4 GET  # handler.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/routes/api/products/+server.js","depth":1,"limit":100,"format":"toon"}'  # endpoint.imports
+mct call --tool find_calls --args '{"path":"src/routes/api/products/+server.js","function":"GET","limit":100,"format":"toon"}'  # endpoint.calls
+mct call --tool find_files --args '{"path":"src/routes","limit":120,"output_format":"toon"}'  # routes.files
+mct call --tool find_references --args '{"symbol":"state","limit":100,"format":"toon"}'  # rune.ref
+mct call --tool find_references --args '{"symbol":"/api/products","limit":100,"format":"toon"}'  # endpoint.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/api/products\"","limit":12,"format":"toon"}'  # endpoint.url.literal
+```
+
+</details>
+
+<details>
+<summary>vue (16 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/vue"
+mct call --tool list_symbols --args '{"path":"shared/money.js","limit":500,"format":"toon"}'  # symbols.shared_money.js
+mct call --tool find_symbol --args '{"path":"shared/money.js","name":"formatMoney","format":"toon"}'  # default.signature
+"$audit/details" "$root" shared/money.js 4 formatMoney  # default.metadata
+mct call --tool list_symbols --args '{"path":"server/errors.js","limit":500,"format":"toon"}'  # symbols.server_errors.js
+mct call --tool find_symbol --args '{"path":"server/errors.js","name":"constructor","format":"toon"}'  # method.signature
+"$audit/details" "$root" server/errors.js 3 constructor  # method.metadata
+mct call --tool get_dependency_graph --args '{"module":"src/router/index.js","depth":1,"limit":100,"format":"toon"}'  # router.imports
+mct call --tool find_calls --args '{"path":"shared/money.js","function":"formatMoney","limit":100,"format":"toon"}'  # money.calls
+mct call --tool find_references --args '{"symbol":"createRouter","limit":100,"format":"toon"}'  # router.ref
+mct call --tool find_references --args '{"symbol":"ProductView","limit":100,"format":"toon"}'  # route.component
+mct call --tool find_files --args '{"path":"src/views/ProductView.vue","limit":120,"output_format":"toon"}'  # sfc.file
+mct call --tool find_references --args '{"symbol":"/products/:slug","limit":100,"format":"toon"}'  # route.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/products/:slug\"","limit":12,"format":"toon"}'  # route.url.literal
+mct call --tool list_symbols --args '{"path":"src/router/index.js","limit":500,"format":"toon"}'  # router.symbols
+mct call --tool find_references --args '{"symbol":"beforeEach","limit":100,"path":"src/router/index.js","format":"toon"}'  # guard.ref
+mct call --tool find_symbol --args '{"path":"shared/money.js","name":"currency","format":"toon"}'  # scope.shadow
+```
+
+</details>
+
+<details>
+<summary>vue-cart-composable (16 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/javascript-typescript/vue-cart-composable"
+mct call --tool list_symbols --args '{"path":"src/views/ProductView.vue","limit":500,"format":"toon"}'  # symbols.src_views_ProductView.vue
+mct call --tool list_symbols --args '{"path":"src/router.ts","limit":500,"format":"toon"}'  # symbols.src_router.ts
+mct call --tool get_dependency_graph --args '{"module":"src/views/ProductView.vue","depth":1,"limit":100,"format":"toon"}'  # sfc.imports
+mct call --tool find_references --args '{"symbol":"QuantityInput","limit":100,"format":"toon"}'  # render.ref
+mct call --tool find_references --args '{"symbol":"ReviewList","limit":100,"format":"toon"}'  # lazy.render.ref
+mct call --tool find_references --args '{"symbol":"useCart","limit":100,"format":"toon"}'  # composable.ref
+mct call --tool get_dependency_graph --args '{"module":"src/router.ts","depth":1,"limit":100,"format":"toon"}'  # router.imports
+mct call --tool find_references --args '{"symbol":"/products/:id","limit":100,"format":"toon"}'  # route.url.ref
+mct call --tool hybrid_search_like --args '{"query":"\"/products/:id\"","limit":12,"format":"toon"}'  # route.url.literal
+mct call --tool find_symbol --args '{"path":"src/state/cart.ts","name":"useCart","format":"toon"}'  # composable.signature
+"$audit/details" "$root" src/state/cart.ts 21 useCart  # composable.metadata
+mct call --tool list_symbols --args '{"path":"src/state/cart.ts","limit":200,"format":"toon"}'  # cart.symbols
+mct call --tool find_symbol --args '{"path":"src/state/cart.ts","name":"add","format":"toon"}'  # cart.add.signature
+mct call --tool find_symbol --args '{"path":"src/state/cart.ts","name":"createCart","format":"toon"}'  # cart.create.signature
+"$audit/details" "$root" src/state/cart.ts 11 add  # cart.add.metadata
+"$audit/details" "$root" src/state/cart.ts 5 createCart  # cart.create.metadata
+```
+
+</details>
+
+### Python replay
+
+<details>
+<summary>django (47 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/python/django"
+mct call --tool find_references --args '{"symbol": "base.html", "format": "toon", "depth": 1}'  # dbase
+mct call --tool list_symbols --args '{"path": "templates/base.html", "format": "toon"}'  # dbasefile
+mct call --tool list_symbols --args '{"path": "products/templates/products/detail.html", "format": "toon"}'  # ddetail
+mct call --tool find_symbol --args '{"name": "get_absolute_url", "format": "toon"}'  # dexplicit
+mct call --tool find_symbol --args '{"name": "stock", "format": "toon"}'  # dfield
+mct call --tool find_symbol --args '{"name": "FALLBACK_IMAGE", "format": "toon"}'  # dglobals
+mct call --tool find_references --args '{"symbol": "include", "format": "toon", "depth": 1}'  # dinclude
+mct call --tool find_references --args '{"symbol": "products.urls", "format": "toon"}'  # dincludetarget
+mct call --tool find_symbol --args '{"name": "product_detail", "format": "toon"}'  # dinferred
+mct call --tool list_symbols --args '{"path": "products/inventory.py", "limit": 100, "format": "toon"}'  # dinventory
+mct call --json --tool find_symbol --args '{"name": "restock", "format": "toon"}'  # djson.json
+mct call --tool list_symbols --args '{"path": "orders/checkout.py", "format": "toon", "limit": 100}'  # dlambda
+mct call --tool find_calls --args '{"function": "place_order", "format": "toon", "depth": 1}'  # dlambdac
+mct call --tool list_symbols --args '{"path": "products/templates/products/list.html", "format": "toon"}'  # dlist
+mct call --tool get_dependency_graph --args '{"module": "products/templates/products/list.html", "format": "toon", "depth": 1}'  # dlistg
+mct call --tool find_symbol --args '{"name": "images", "format": "toon"}'  # dlocal
+mct call --tool list_symbols --args '{"path": "products/models.py", "format": "toon"}'  # dmodels
+mct call --tool find_references --args '{"symbol": "products:list", "format": "toon"}'  # dnamelist
+mct call --tool find_references --args '{"symbol": "products:detail", "format": "toon", "depth": 1}'  # dnspace
+mct call --tool find_references --args '{"symbol": "products/_favorite.html", "format": "toon", "depth": 1}'  # dpart
+mct call --tool list_symbols --args '{"path": "products/templates/products/_favorite.html", "format": "toon"}'  # dpartialfile
+mct call --tool find_references --args '{"symbol": "path", "format": "toon", "depth": 1}'  # dpath
+mct call --tool find_path --args '{"from": "product_list", "to": "search_products", "format": "toon"}'  # dpositivepath
+mct call --tool find_symbol --args '{"name": "quantity", "path": "products/inventory.py", "format": "toon"}'  # dquantity
+mct call --tool find_calls --args '{"function": "get_absolute_url", "format": "toon", "depth": 1}'  # drcall
+mct call --tool find_symbol --args '{"name": "reference", "path": "products/inventory.py", "format": "toon"}'  # dreference
+mct call --tool find_symbol --args '{"name": "restock", "format": "toon"}'  # drestock
+mct call --tool find_references --args '{"symbol": "reverse", "format": "toon", "depth": 1}'  # dreverse
+mct call --tool list_symbols --args '{"path": "store/urls.py", "format": "toon", "limit": 100}'  # droot
+mct call --tool get_dependency_graph --args '{"module": "store/urls.py", "format": "toon", "depth": 1}'  # drootg
+mct call --tool find_path --args '{"from": "get_absolute_url", "to": "product_detail", "direction": "references", "format": "toon"}'  # droutepath
+mct call --tool list_symbols --args '{"path": "store/settings.py", "format": "toon"}'  # dsettings
+mct call --tool get_dependency_graph --args '{"module": "store/settings.py", "format": "toon", "depth": 1}'  # dsettingsg
+mct call --tool get_file_skeleton --args '{"path": "products/inventory.py"}'  # dshape
+mct call --tool find_references --args '{"symbol": "products/list.html", "format": "toon", "depth": 1}'  # dtempl
+mct call --tool find_references --args '{"symbol": "products:favorite-toggle", "format": "toon"}'  # dtemplatetag
+mct call --tool find_references --args '{"symbol": "store.urls", "format": "toon"}'  # durlconf
+mct call --tool get_dependency_graph --args '{"module": "products/urls.py", "format": "toon", "depth": 1}'  # durlg
+mct call --tool list_symbols --args '{"path": "products/urls.py", "format": "toon", "limit": 100}'  # durls
+mct call --tool list_symbols --args '{"path": "products/views.py", "format": "toon", "limit": 100}'  # dview
+mct call --tool find_calls --args '{"function": "product_list", "format": "toon", "depth": 1}'  # dviewc
+mct call --tool find_references --args '{"symbol": "product_detail", "format": "toon", "depth": 1}'  # dviewdr
+mct call --tool get_dependency_graph --args '{"module": "products/views.py", "format": "toon", "depth": 1}'  # dviewg
+mct call --tool find_references --args '{"symbol": "product_list", "format": "toon", "depth": 1}'  # dviewr
+mct call --tool get_tool_schema --args '{"name": "list_symbols"}'  # schemaL
+mct call --tool get_tool_schema --args '{"name": "find_symbol"}'  # schemaS
+mct call --tool get_tool_schema --args '{"name": "find_path"}'  # schemaX
+```
+
+</details>
+
+<details>
+<summary>django export checks</summary>
+
+```sh
+root="$audit/exports/examples/python/django"
+mct call --tool list_symbols --args '{"path":"orders/workflows.py","format":"toon"}'  # exports/django
+mct call --tool find_references --args '{"symbol":"merge_session_cart","format":"toon"}'  # exports/django
+```
+
+</details>
+
+<details>
+<summary>flask (49 probes)</summary>
+
+```sh
+root="$audit/frozen/examples/python/flask"
+mct call --tool list_symbols --args '{"path": "app.py", "format": "toon"}'  # fapp
+mct call --tool find_calls --args '{"function": "create_app", "format": "toon", "depth": 1}'  # fappc
+mct call --tool get_dependency_graph --args '{"module": "app.py", "format": "toon", "depth": 1}'  # fappg
+mct call --tool find_references --args '{"symbol": "base.html", "format": "toon", "depth": 1}'  # fbase
+mct call --tool list_symbols --args '{"path": "store/templates/base.html", "format": "toon"}'  # fbasefile
+mct call --tool find_symbol --args '{"name": "products", "format": "toon"}'  # fblue
+mct call --tool find_references --args '{"symbol": "products", "format": "toon", "depth": 1}'  # fbluepr
+mct call --tool find_references --args '{"symbol": "get", "format": "toon", "depth": 1}'  # fdecor
+mct call --tool find_symbol --args '{"name": "advance_shipment", "format": "toon"}'  # fdefault
+mct call --tool list_symbols --args '{"path": "store/templates/products/detail.html", "format": "toon"}'  # fdetail
+mct call --tool find_references --args '{"symbol": "products.product_list", "format": "toon", "depth": 1}'  # fendpoint
+mct call --tool find_symbol --args '{"name": "cancel_order", "format": "toon"}'  # fexplicit
+mct call --tool list_symbols --args '{"path": "store/templates/products/favorites.html", "format": "toon"}'  # ffavorites
+mct call --tool get_dependency_graph --args '{"module": "store/templates/products/favorites.html", "depth": 1, "format": "toon"}'  # ffavoritesg
+mct call --tool find_symbol --args '{"name": "stock", "format": "toon"}'  # ffield
+mct call --tool find_symbol --args '{"name": "ROLES", "format": "toon"}'  # fglobals
+mct call --tool find_calls --args '{"function": "home", "format": "toon", "depth": 1}'  # fhome
+mct call --tool find_references --args '{"symbol": "_forms.html", "format": "toon", "depth": 1}'  # fimport
+mct call --tool find_symbol --args '{"name": "delivered_at", "format": "toon"}'  # finferred
+mct call --json --tool find_symbol --args '{"name": "advance_shipment", "format": "toon"}'  # fjson.json
+mct call --tool list_symbols --args '{"path": "store/services/shipping.py", "format": "toon", "limit": 100}'  # flambda
+mct call --tool find_calls --args '{"function": "cancel_order", "format": "toon", "depth": 1}'  # flambdac
+mct call --tool find_symbol --args '{"name": "amount", "format": "toon"}'  # flocal
+mct call --tool list_symbols --args '{"path": "store/templates/accounts/login.html", "format": "toon"}'  # flogin
+mct call --tool find_calls --args '{"function": "plans_page", "depth": 1, "format": "toon"}'  # fmember
+mct call --tool find_references --args '{"symbol": "membership.join", "format": "toon"}'  # fmemberendpoint
+mct call --tool find_references --args '{"symbol": "membership/plans.html", "format": "toon"}'  # fmemberrender
+mct call --tool find_symbol --args '{"name": "price", "format": "toon"}'  # fmethod
+mct call --tool list_symbols --args '{"path": "store/models.py", "format": "toon"}'  # fmodels
+mct call --tool find_symbol --args '{"name": "note", "path": "store/services/shipping.py", "format": "toon"}'  # fnote
+mct call --tool find_symbol --args '{"name": "order_id", "path": "store/services/shipping.py", "format": "toon"}'  # forderid
+mct call --tool find_references --args '{"symbol": "products/_favorite.html", "format": "toon", "depth": 1}'  # fpart
+mct call --tool list_symbols --args '{"path": "store/templates/products/_favorite.html", "format": "toon"}'  # fpartialfile
+mct call --tool find_symbol --args '{"name": "quantities", "format": "toon"}'  # fplainmethod
+mct call --tool list_symbols --args '{"path": "store/templates/membership/plans.html", "format": "toon"}'  # fplans
+mct call --tool get_dependency_graph --args '{"module": "store/templates/membership/plans.html", "format": "toon", "depth": 1}'  # fplansg
+mct call --tool find_path --args '{"from": "product_list", "to": "search_products", "format": "toon"}'  # fpositivepath
+mct call --tool find_references --args '{"symbol": "register_blueprint", "format": "toon", "depth": 1}'  # fregister
+mct call --tool find_references --args '{"symbol": "render_template", "format": "toon", "depth": 1}'  # frender
+mct call --tool find_references --args '{"symbol": "/products", "format": "toon"}'  # froute
+mct call --tool find_path --args '{"from": "home", "to": "product_list", "direction": "references", "format": "toon"}'  # froutepath
+mct call --tool get_file_skeleton --args '{"path": "store/services/shipping.py"}'  # fshape
+mct call --tool find_references --args '{"symbol": "products/list.html", "format": "toon", "depth": 1}'  # ftempl
+mct call --tool find_references --args '{"symbol": "url_for", "format": "toon", "depth": 1}'  # furl
+mct call --tool list_symbols --args '{"path": "store/views/catalog.py", "format": "toon", "limit": 100}'  # fview
+mct call --tool find_calls --args '{"function": "product_list", "format": "toon", "depth": 1}'  # fviewc
+mct call --tool get_dependency_graph --args '{"module": "store/views/catalog.py", "format": "toon", "depth": 1}'  # fviewg
+mct call --tool find_references --args '{"symbol": "product_list", "format": "toon", "depth": 1}'  # fviewr
+mct call --tool get_dependency_graph --args '{"module": "store/views/__init__.py", "format": "toon", "depth": 1}'  # fviews
+```
+
+</details>
+
+<details>
+<summary>flask export checks</summary>
+
+```sh
+root="$audit/exports/examples/python/flask"
+mct call --tool list_symbols --args '{"path":"store/services/__init__.py","format":"toon"}'  # exports/flask
+mct call --tool find_references --args '{"symbol":"format_money","format":"toon"}'  # exports/flask
+```
+
+</details>
+
+### MCT tool replay
+
+Run this section in the shell initialized under [Reproduce the probes](#reproduce-the-probes). It creates a separate archive root for each tool-matrix column, using the final Angular tree and the frozen tree for all other storefronts. The archives for the preceding probes can remain in place.
+
+```sh
+tool_roots="$audit/tool-roots"
+for fixture in angular astro express nextjs nuxt react svelte vue django flask; do
+  language=javascript-typescript
+  snapshot=$frozen
+  case "$fixture" in
+    angular) snapshot=$final ;;
+    django|flask) language=python ;;
+  esac
+  path="examples/$language/$fixture"
+  root="$tool_roots/$fixture"
+  extract "$root" "$snapshot:$path"
+  (cd "$root" && mct init --no-obsidian)
+done
+
+root="$tool_roots/angular"
+(
+  cd "$root"
+  mct call --help
+  mct call --tool discover_tool_categories --args '{}'
+  mct call --tool get_tool_schema --args '{"name":"get_file_skeleton"}'
+  mct call --tool get_tool_schema --args '{"name":"find_path"}'
+)
+```
+
+Save the following rows as `$audit/tool-inputs`. The columns are fixture, caller file and name, callee file and name, companion file, framework dependency module, framework reference term, and the from-file/name and to-file/name for the framework path.
+
+```text
+angular|src/app/core/cart.service.ts|add|src/app/core/cart.service.ts|load|src/app/shared/header.component.html|src/app/shared/header.component.ts|/cart|src/app/app.routes.ts|routes|src/app/pages/cart.component.ts|CartComponent
+astro|src/pages/api/favorites.ts|POST|src/lib/catalog.ts|setFavorite|src/components/ProductCard.astro|src/pages/index.astro|ProductCard|src/pages/index.astro|index|src/components/ProductCard.astro|ProductCard
+express|src/domain/catalog.js|restock|src/domain/inventory.js|moveStock|views/products/index.ejs|src/routes/products.js|/products/:slug|src/routes/products.js|productsRouter|src/controllers/products.js|showProduct
+nextjs|lib/catalog.ts|listProducts|lib/catalog.ts|withImages|app/products/page.tsx|app/page.tsx|/products|app/page.tsx|HomePage|app/products/page.tsx|ProductsPage
+nuxt|server/lib/pricing.ts|joinPlan|server/lib/payments.ts|chargeCard|app/pages/index.vue|app/pages/index.vue|/api/products|app/pages/index.vue|index|server/api/products.get.ts|products.get
+react|server/catalog.ts|restock|server/catalog.ts|moveStock|src/pages/ProductDetail.tsx|src/App.jsx|ProductDetail|src/App.jsx|App|src/pages/ProductDetail.tsx|ProductDetail
+svelte|src/routes/+page.server.js|load|src/lib/server/products.js|listProducts|src/routes/+page.svelte|src/routes/+page.server.js|listProducts|src/routes/+page.server.js|load|src/routes/+page.svelte|+page
+vue|server/catalog.js|restock|server/inventory.js|moveStock|src/views/ProductView.vue|src/router/index.js|/products/:slug|src/router/index.js|routes|src/views/ProductView.vue|ProductView
+django|products/inventory.py|restock|products/inventory.py|_move|products/templates/products/detail.html|products/urls.py|products:detail|products/models.py|get_absolute_url|products/views.py|product_detail
+flask|store/views/catalog.py|product_detail|store/views/catalog.py|detail_page|store/templates/products/detail.html|store/views/catalog.py|products.product_list|store/views/catalog.py|home|store/views/catalog.py|product_list
+```
+
+Save this driver as `$audit/tool-replay.py`. Each tool runs with the matching temporary root as its working directory. Arguments are serialized for the CLI's input protocol. Outputs stay in the CLI's native format, with TOON selected on tools that expose that option.
+
+```python
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+cli, source_root, inputs, output = map(Path, sys.argv[1:])
+output.mkdir(exist_ok=True)
+
+def probe(row):
+    name, file, caller, target, callee, companion, module, term, route_file, route, end_file, end = row.split("|")
+    root = source_root / name
+    out = output / name
+    out.mkdir(exist_ok=True)
+    directory = str(Path(file).parent)
+    toon = {"format": "toon"}
+    cases = {
+        "tests": ("find_tests", {"path": "products/tests.py" if name == "django" else "tests", "limit": 20, **toon}),
+        "skeleton": ("get_file_skeleton", {"path": file}),
+        "directory": ("get_file_skeleton", {"path": directory}),
+        "companion": ("get_file_skeleton", {"path": companion}),
+        "files": ("find_files", {"path": file, "output_format": "toon"}),
+        "companion-files": ("find_files", {"path": companion, "output_format": "toon"}),
+        "symbol": ("find_symbol", {"name": caller, "path": file, **toon}),
+        "listed": ("list_symbols", {"path": file, "limit": 100, **toon}),
+        "dir-listed": ("list_symbols", {"path": directory, "limit": 100, **toon}),
+        "companion-listed": ("list_symbols", {"path": companion, "limit": 100, **toon}),
+        "caller-site": ("find_callers", {"function": callee, "path": file, "depth": 1, **toon}),
+        "caller-any": ("find_callers", {"function": callee, "depth": 1, **toon}),
+        "ref-site": ("find_references", {"symbol": callee, "path": file, "depth": 1, **toon}),
+        "ref-any": ("find_references", {"symbol": callee, "depth": 1, **toon}),
+        "impact-any": ("impact_analysis", {"symbol": callee, "depth": 1, **toon}),
+        "route-symbol": ("find_symbol", {"name": route, "path": route_file, **toon}),
+        "endpoint-symbol": ("find_symbol", {"name": end, "path": end_file, **toon}),
+        "route-calls": ("find_calls", {"function": route, "path": route_file, "depth": 1, **toon}),
+        "endpoint-refs": ("find_references", {"symbol": end, "depth": 1, **toon}),
+        "calls": ("find_calls", {"function": caller, "path": file, "depth": 1, **toon}),
+        "callers": ("find_callers", {"function": callee, "path": target, "depth": 1, **toon}),
+        "refs": ("find_references", {"symbol": callee, "path": target, "depth": 1, **toon}),
+        "framework-refs": ("find_references", {"symbol": term, "depth": 1, **toon}),
+        "dependencies": ("get_dependency_graph", {"module": file, "depth": 1, **toon}),
+        "framework-deps": ("get_dependency_graph", {"module": module, "depth": 1, **toon}),
+        "path": ("find_path", {"from": caller, "from_path": file, "to": callee, "to_path": target, **toon}),
+        "framework-path": ("find_path", {"from": route, "from_path": route_file, "to": end, "to_path": end_file, "direction": "references", **toon}),
+        "context": ("build_context_pack", {"symbol": caller, "path": file, "depth": 1, **toon}),
+        "tree": ("get_file_tree", {"path": str(Path(companion).parent), "depth": 1}),
+        "overview": ("get_project_overview", {"path": file, "max_symbols_per_module": 5}),
+        "search": ("search_symbols_like", {"query": caller, "path": file, "limit": 5, **toon}),
+        "impact": ("impact_analysis", {"symbol": callee, "path": target, "depth": 1, **toon}),
+        "status": ("get_indexing_status", {}),
+    }
+    if name == "express":
+        cases["reexport-call"] = ("find_calls", {"function": "showProduct", "path": end_file, **toon})
+        cases["reexport-path"] = ("find_path", {"from": "showProduct", "from_path": end_file, "to": "getProduct", "to_path": file, **toon})
+        cases["render"] = ("find_calls", {"function": "indexProducts", "path": end_file, **toon})
+    if name == "nextjs":
+        cases["jsx-refs"] = ("find_references", {"symbol": "ProductCard", "path": route_file, "depth": 1, **toon})
+        cases["jsx-path"] = ("find_path", {"from": route, "from_path": route_file, "to": "ProductCard", "to_path": "components/ProductCard.tsx", "direction": "references", **toon})
+    if name in {"django", "flask"}:
+        render_file, render_fun = (end_file, end) if name == "django" else (file, callee)
+        cases["render"] = ("find_calls", {"function": render_fun, "path": render_file, **toon})
+    if name == "angular":
+        cases["template-refs"] = (
+            "find_references", {"symbol": "header.component.html", "path": module, "depth": 1, **toon}
+        )
+        cases["failed-html"] = ("get_file_skeleton", {"path": "src/app/pages/catalog.component.html"})
+        cases["failed-html-list"] = ("list_symbols", {"path": "src/app/pages/catalog.component.html", **toon})
+    for key, (tool, args) in cases.items():
+        finished = subprocess.run(
+            [cli, "--root", root, "call", "--tool", tool, "--args", json.dumps(args)],
+            cwd=root, text=True, capture_output=True, timeout=60,
+        )
+        (out / (key + ".toon")).write_text(finished.stdout + finished.stderr)
+        if finished.returncode:
+            print(name, key, finished.returncode, finished.stderr.splitlines()[:1])
+
+with ThreadPoolExecutor(max_workers=5) as pool:
+    list(pool.map(probe, inputs.read_text().splitlines()))
+```
+
+```sh
+python3 "$audit/tool-replay.py" "$MCT_CLI" "$tool_roots" \
+  "$audit/tool-inputs" "$audit/tool-results"
+```
+
+Results are written under `$audit/tool-results/<fixture>/` by case name. Directory skeleton rejection and the companion skeleton failures described above are expected. Empty query replies, unresolved rows and tool errors remain visible in the captured output.
+
+### Svelte follow-up replay
+
+Use the same `REPO` and `MCT_CLI` as above. The replay writes named output and init logs under one new scratch directory.
+
+```sh
+set -eu
+: "${REPO:?Set REPO to the Git checkout’s absolute path}"
+repo=$(git -C "$REPO" rev-parse --show-toplevel)
+: "${MCT_CLI:?Set MCT_CLI to the audited executable’s absolute path}"
+case "$MCT_CLI" in /*) ;; *) exit 2 ;; esac
+expected=ad22a7ca3951fe564a8d44852a41a2c0f20feece8af5ddf175b264ec4d87595f
+test "$(shasum -a 256 "$MCT_CLI" | cut -d ' ' -f 1)" = "$expected"
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/mct-svelte-followup.XXXXXX")
+mkdir "$scratch/store" "$scratch/endpoints" "$scratch/diff" "$scratch/out"
+store=5b41332b767b7de347b106a2ca0fb83680b9e7b2:examples/javascript-typescript/svelte
+endpoints=29fa5e09f07ac93dbee1dd0033c196520e8cf3f4
+for fixture in store endpoints diff; do
+  tree=$store
+  if [ "$fixture" = endpoints ]; then tree=$endpoints; fi
+  git -C "$repo" archive "$tree" > "$scratch/fixture.tar"
+  tar -xf "$scratch/fixture.tar" -C "$scratch/$fixture" \
+    --exclude=.mct-index --exclude=node_modules --exclude=.svelte-kit \
+    --exclude=dist --exclude=build
+done
+# Only this temporary repository is used for the working-tree diff control.
+diff_root="$scratch/diff"
+git -C "$diff_root" init -q
+git -C "$diff_root" add -f -- .
+git -C "$diff_root" -c core.hooksPath=/dev/null -c user.name=Audit \
+  -c user.email=audit@example.invalid commit -qm 'Track source for diff control'
+python3 - "$diff_root/src/lib/server/products.js" <<'PYTHON'
+from pathlib import Path
+import sys
+
+file = Path(sys.argv[1])
+source = file.read_text()
+old = 'const needle = String(q).trim().toLowerCase();'
+assert source.count(old) == 1
+file.write_text(source.replace(old, 'const needle = String(q).toLowerCase().trim();'))
+PYTHON
+for fixture in store endpoints diff; do
+  root="$scratch/$fixture"
+  (cd "$root" && "$MCT_CLI" --root "$root" init --no-obsidian) \
+    > "$scratch/out/$fixture.init" 2>&1
+done
+python3 - "$MCT_CLI" "$scratch" <<'PYTHON'
+import json
+import pathlib
+import subprocess
+import sys
+
+binary, scratch = map(pathlib.Path, sys.argv[1:])
+home = 'src/routes/+page.server.js'
+detail = 'src/routes/products/[id]/+page.server.js'
+api = 'src/routes/api/products/+server.js'
+products = 'src/lib/server/products.js'
+db = 'src/lib/server/db.js'
+page = 'src/routes/+page.svelte'
+detail_page = 'src/routes/products/[id]/+page.svelte'
+layout = 'src/routes/+layout.server.js'
+hooks = 'src/hooks.server.js'
+payments = 'src/lib/server/payments.js'
+
+def query(fixture, key, tool, args, toon=True):
+    root = scratch / fixture
+    args = {'format': 'toon', **args} if toon else args
+    result = subprocess.run(
+        [str(binary), '--root', str(root), 'call', '--tool', tool, '--args', json.dumps(args)],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    (scratch / 'out' / f'{fixture}.{key}').write_text(
+        f'{tool} {json.dumps(args)}\nexit={result.returncode}\n'
+        + result.stdout + result.stderr
+    )
+
+def path(fixture, key, start, start_file, end, end_file, direction='references'):
+    query(fixture, key, 'find_path', {
+        'from': start, 'from_path': start_file, 'to': end,
+        'to_path': end_file, 'direction': direction,
+    })
+
+for fixture, service in [('store', products), ('endpoints', db)]:
+    path(fixture, 'api-call', 'GET', api, 'listProducts', service, 'calls')
+    path(fixture, 'detail-call', 'load', detail, 'findProduct', service, 'calls')
+    path(fixture, 'page-target', 'load', detail, '+page', detail_page)
+    path(fixture, 'page-companion', 'load', home, 'load', detail)
+    path(fixture, 'api-target', 'load', home, 'GET', api)
+    path(fixture, 'hook-layout', 'handle', hooks, 'load', layout)
+    query(fixture, 'detail-page-file', 'find_files', {'path': detail_page, 'output_format': 'toon'}, toon=False)
+    query(fixture, 'detail-page-symbols', 'list_symbols', {'path': detail_page})
+    for key, literal, source in [
+        ('home-url', '/', page if fixture == 'store' else 'src/routes/+layout.svelte'),
+        ('detail-url', '/products/{product.id}' if fixture == 'endpoints'
+         else '/products/{product.slug}', page if fixture == 'endpoints'
+         else 'src/lib/components/ProductCard.svelte'),
+        ('api-url', '/api/products', None),
+    ]:
+        query(fixture, key, 'find_references', {
+            'symbol': literal, **({'path': source} if source else {}),
+        })
+    query(fixture, 'api-callers', 'find_callers', {'function': 'listProducts', 'path': api})
+    query(fixture, 'api-imports', 'get_dependency_graph', {'module': api, 'depth': 1})
+    query(fixture, 'default-symbols', 'list_symbols', {'path': 'vite.config.js'})
+    query(fixture, 'default-name', 'find_symbol', {'name': 'default', 'path': 'vite.config.js'})
+    query(fixture, 'default-call', 'find_references', {'symbol': 'defineConfig', 'path': 'vite.config.js'})
+    query(fixture, 'route-hints', 'find_dead_code', {'path': 'src/routes', 'limit': 100})
+    query(fixture, 'hook-hints', 'find_dead_code', {'path': hooks})
+
+query('store', 'named-reexport', 'find_references', {'symbol': 'listCategories', 'path': home})
+query('store', 'wildcard-reexport', 'find_references', {'symbol': 'favoriteIds', 'path': home})
+path('store', 'named-path', 'load', home, 'listCategories', products, 'calls')
+path('store', 'wildcard-path', 'load', home, 'favoriteIds', 'src/lib/server/favorites.js', 'calls')
+query('store', 'barrel-imports', 'get_dependency_graph', {'module': 'src/lib/server/index.js', 'depth': 1})
+
+search = {'query': 'listProducts', 'path': products, 'top_k': 3}
+query('store', 'hybrid-name', 'hybrid_search_like', search)
+query('store', 'old-hybrid', 'hybrid_search', search)
+for name in ['search_symbols_like', 'search_symbols']:
+    query('store', name, name, search)
+phrase = {'query': '"This product does not exist."', 'path': detail}
+query('store', 'hybrid-literal', 'hybrid_search_like', phrase)
+query('store', 'semantic', 'semantic_search', {**search, 'query': 'filter and paginate products'}, toon=False)
+query('store', 'hierarchy', 'type_hierarchy', {
+    'symbol': 'SimulatedGateway', 'path': payments, 'direction': 'parents',
+})
+query('store', 'duplicate', 'find_duplicate_code', {'path': 'src/routes', 'limit': 5}, toon=False)
+query('endpoints', 'duplicate', 'find_duplicate_code', {'path': api, 'limit': 5}, toon=False)
+query('store', 'duplicate-short', 'find_duplicate_code', {
+    'path': 'src/routes', 'limit': 5, 'min_lines': 4, 'min_tokens': 20,
+}, toon=False)
+query('store', 'duplicate-src', 'find_duplicate_code', {
+    'path': 'src', 'limit': 5, 'min_lines': 4, 'min_tokens': 20,
+}, toon=False)
+query('diff', 'impact', 'diff_impact', {'base': 'HEAD'})
+query('store', 'diff-no-git', 'diff_impact', {'base': 'HEAD'})
+query('store', 'batch', 'batch', {'queries': [
+    {'tool': 'find_symbol', 'args': {'name': 'load', 'path': home}},
+    {'tool': 'find_path', 'args': {'from': 'load', 'from_path': home, 'to': '/', 'to_path': page}},
+    {'tool': 'find_symbol', 'args': {}},
+    {'tool': 'find_symbol', 'args': {'name': 'GET', 'path': api}},
+]}, toon=False)
+PYTHON
+printf 'Replay outputs: %s\n' "$scratch/out"
+```
