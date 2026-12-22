@@ -98,7 +98,7 @@ here (`test:server` covers the routes).
 ## Tests
 
 ```sh
-npm test                    # 14 functional tests on the domain layer
+npm test                    # 14 domain tests and 2 favorites-gate tests
 # 5 HTTP tests against the built server and a temporary database
 npm run build && npm run test:server
 MCT_CLI=../../../target/debug/mct-cli npm run test:index
@@ -120,6 +120,28 @@ purpose.
 | `class StoreError extends Error`                                                 | `unresolved` | `external` (built-in)                |
 | `db.prepare(...)` on `node:sqlite`'s `DatabaseSync`                              | `unresolved` | `external` to `node:sqlite`          |
 
+## Modernizr feature gate
+
+The favorites toggle in `src/components/FavoriteButton.astro` posts with `fetch` and updates the
+button in place. That script now registers its `submit` listener only when `Modernizr.fetch` is
+true (`canToggleInPlace` in `src/lib/favorites-client.ts`). Without it, or without JavaScript, the
+form keeps its plain POST and redirect, so saving a favorite works either way. Before this change a
+browser lacking `fetch` would have had its submit cancelled and then thrown.
+
+Modernizr 3.13.1 (MIT) is a pinned `devDependency` with a lockfile entry. The browser bundle is a
+custom build with the single `network/fetch` detect, committed as `src/vendor/modernizr-custom.js`
+(about 1.2 kB, ignored by Prettier). Regenerate it with `npm run build:modernizr`
+(`scripts/build-modernizr.mjs`, which calls `modernizr.build`); the output must not change unless the
+pin does. Astro bundles the file, whose side effect sets `window.Modernizr`; no CSS classes are set
+and no other detection is added (the page has none of its own).
+
+`tests/favorites-client.test.ts` covers the helper and runs the committed bundle in a `vm` sandbox
+with and without a stubbed `fetch`. Obscura check against the production build: with its real
+`fetch`, saving toggled the button in place (a page marker survived); with `fetch` removed through
+`Page.addScriptToEvaluateOnNewDocument` (a simulation, not a real old browser) the form posted,
+the page reloaded and the saved state was correct. A real JavaScript-disabled run was not done;
+that path is the same plain form post.
+
 ## Images
 
 Product photos are freely licensed images from Wikimedia Commons, shared with the Django
@@ -129,7 +151,7 @@ The copper saucepan has no photo and falls back to `/icon.svg` with descriptive 
 
 ## Official documentation
 
-Pinned: `astro` 5.1.0, `@astrojs/node` 9.0.0, `bootstrap` 5.3.9 (`package.json`, exact versions
+Pinned: `astro` 5.1.0, `@astrojs/node` 9.0.0, `bootstrap` 5.3.9, `modernizr` 3.13.1 (dev) (`package.json`, exact versions
 in `package-lock.json`).
 Astro links point at the archived v5 docs site; Astro does not publish per-minor docs.
 
@@ -147,3 +169,8 @@ Astro links point at the archived v5 docs site; Astro does not publish per-minor
   [forms](https://getbootstrap.com/docs/5.3/forms/overview/)
 - [Node 24 `node:sqlite`](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) and [TypeScript
   type stripping](https://nodejs.org/docs/latest-v24.x/api/typescript.html)
+- Modernizr 3.13.1: [documentation](https://modernizr.com/docs), [custom
+  build](https://modernizr.com/download), [`fetch` detect
+  source](https://github.com/Modernizr/Modernizr/blob/v3.13.1/feature-detects/network/fetch.js) and
+  [package](https://www.npmjs.com/package/modernizr/v/3.13.1). Context7 was unavailable; the detect
+  name, the `build` config shape and the MIT license were checked in the installed package.

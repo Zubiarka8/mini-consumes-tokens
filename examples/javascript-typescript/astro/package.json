@@ -11,7 +11,8 @@
     "build": "astro build",
     "start": "node dist/server/entry.mjs",
     "seed": "node scripts/seed.ts",
-    "test": "node --test tests/store.test.ts",
+    "build:modernizr": "node scripts/build-modernizr.mjs",
+    "test": "node --test tests/store.test.ts tests/favorites-client.test.ts",
     "test:server": "node --test tests/server.test.mjs",
     "test:index": "node --test indexing.test.mjs"
   },
@@ -21,6 +22,7 @@
     "bootstrap": "5.3.9"
   },
   "devDependencies": {
+    "modernizr": "3.13.1",
     "prettier": "3.9.10",
     "prettier-plugin-astro": "0.14.1"
   }

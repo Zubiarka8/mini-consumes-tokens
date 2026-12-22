@@ -121,6 +121,33 @@ test("import edges include the re-export module and page to component links", ()
   );
 });
 
+test("the Modernizr gate helper resolves from the .astro script, while the library itself leaves no edge", () => {
+  const helper = `src/lib/favorites-client.ts:3`;
+  has(
+    call("find_references", { symbol: "canToggleInPlace" }),
+    `src/components/FavoriteButton.astro,52,12,${TS},FavoriteButton,imports,canToggleInPlace,1,resolved,declared,1,${helper}`,
+    `src/components/FavoriteButton.astro,56,7,${TS},FavoriteButton,calls,canToggleInPlace,1,resolved,declared,1,${helper}`,
+  );
+  // The page's global `fetch` call is not captured by the test stub that only sets a property.
+  has(
+    call("find_references", { symbol: "fetch" }),
+    `src/components/FavoriteButton.astro,65,30,${TS},FavoriteButton,calls,fetch,1,unresolved,,0,`,
+  );
+  // `Modernizr.fetch` is a property read inside the helper: no call, reference or import is recorded.
+  has(
+    call("find_references", { symbol: "Modernizr" }),
+    "No reference(s) found for `Modernizr`.",
+  );
+  has(
+    call("get_dependency_graph", { module: "scripts/build-modernizr.mjs" }),
+    "  modernizr\n",
+  );
+  has(
+    call("get_indexing_status", {}),
+    "Dependencies: 1 manifests, 6 declared (6 unique external).",
+  );
+});
+
 test("KNOWN GAPS: behaviour pinned until MCT supports these cases", () => {
   // Intended: resolved to src/lib/checkout.ts:30 through the re-export in src/lib/store.ts.
   has(

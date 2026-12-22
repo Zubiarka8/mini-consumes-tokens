@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 # Storefront examples that live outside this directory.
-STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core", "ktor": ROOT.parent / "kotlin" / "ktor", "axum": ROOT.parent / "rust" / "axum", "gin": ROOT.parent / "go" / "gin", "express-jquery": ROOT.parent / "javascript-typescript" / "express", "express-lodash": ROOT.parent / "javascript-typescript" / "express", "angular-underscore": ROOT.parent / "javascript-typescript" / "angular", "svelte-gsap": ROOT.parent / "javascript-typescript" / "svelte"}
+STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core", "ktor": ROOT.parent / "kotlin" / "ktor", "axum": ROOT.parent / "rust" / "axum", "gin": ROOT.parent / "go" / "gin", "express-jquery": ROOT.parent / "javascript-typescript" / "express", "express-lodash": ROOT.parent / "javascript-typescript" / "express", "angular-underscore": ROOT.parent / "javascript-typescript" / "angular", "svelte-gsap": ROOT.parent / "javascript-typescript" / "svelte", "astro-modernizr": ROOT.parent / "javascript-typescript" / "astro"}
 
 # Expected snippets are from the compact TOON output. They assert a target and,
 # where relevant, its resolution; the accompanying progress record states scope.
@@ -57,6 +57,7 @@ CASES = {
     "express-lodash": ("find_references", {"symbol": "map"}, "src/domain/catalog.js,63,14,javascript_typescript,listProducts,calls,map,1,external,"),
     "angular-underscore": ("find_references", {"symbol": "reduce"}, "server/promotions.js,117,22,javascript_typescript,priceLines,calls,reduce,1,external,"),
     "svelte-gsap": ("find_references", {"symbol": "from"}, "src/lib/motion.js,12,10,javascript_typescript,popIn,calls,from,1,external,"),
+    "astro-modernizr": ("find_references", {"symbol": "canToggleInPlace"}, "src/components/FavoriteButton.astro,56,7,javascript_typescript,FavoriteButton,calls,canToggleInPlace,1,resolved,declared,1,src/lib/favorites-client.ts:3"),
     "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
     "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
     "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),
