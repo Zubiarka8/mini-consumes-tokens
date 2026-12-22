@@ -9,6 +9,9 @@
     const $input = $(
       'form[action="/cart/add"] input[name="quantity"][data-max]',
     );
+    const $form = $input.closest("form");
+    const $add = $form.find('button:not([type="button"])');
+    const $badge = $("[data-stock-badge]");
     const slug = $input.closest("form").find('input[name="slug"]').val();
     if (!slug) return;
     const $status = $('<span class="ms-2" role="status"></span>');
@@ -17,9 +20,23 @@
     ).on("click", () => {
       checkStock(slug)
         .done((level) => {
-          // Keep the quantity buttons' cap in step with what was just read.
-          $input.data("max", level.stock);
-          $status.text(`${level.stock} in stock right now`);
+          const stock = level.stock;
+          // Keep the cap, the Add button and the badge in step with what was just read.
+          $input.data("max", stock);
+          $add.prop("disabled", stock === 0);
+          $badge
+            .toggleClass("text-bg-danger", stock === 0)
+            .toggleClass("text-bg-success", stock > 0)
+            .text(stock === 0 ? "Out of stock" : `${stock} in stock`);
+          const lowered = stock > 0 && Number($input.val()) > stock;
+          if (lowered) $input.val(stock);
+          $status.text(
+            stock === 0
+              ? "Out of stock right now."
+              : lowered
+                ? `Only ${stock} in stock right now. Quantity set to ${stock}.`
+                : `${stock} in stock right now`,
+          );
         })
         .fail(() =>
           $status.text(

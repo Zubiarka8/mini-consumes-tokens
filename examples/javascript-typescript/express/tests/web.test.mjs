@@ -379,6 +379,7 @@ test("the stock endpoint reads one product's stock and the script is served", as
   assert.ok(Number.isInteger(body.stock) && body.stock >= 0);
   const page = await guest.get("/products/enamel-mug");
   assert.match(page.html, /\/js\/stock-check\.js/);
+  assert.match(page.html, /data-stock-badge/);
   assert.equal((await fetch(base + "/stock/no-such-thing")).status, 404);
   // Read-only: a POST has no such route.
   const post = await fetch(base + "/stock/enamel-mug", { method: "POST" });

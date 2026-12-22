@@ -37,8 +37,8 @@
     <p><%= product.description %></p>
     <p class="fs-4 fw-bold"><%= money(product.price_cents) %></p>
     <p>
-      <% if (product.stock === 0) { %><span class="badge text-bg-danger">Out of stock</span>
-      <% } else { %><span class="badge text-bg-success"><%= product.stock %> in stock</span><% } %>
+      <% if (product.stock === 0) { %><span class="badge text-bg-danger" data-stock-badge>Out of stock</span>
+      <% } else { %><span class="badge text-bg-success" data-stock-badge><%= product.stock %> in stock</span><% } %>
       <% if (product.members_only) { %><span class="badge text-bg-info">Members only</span><% } %>
     </p>
     <% const here = '/products/' + product.slug; %>

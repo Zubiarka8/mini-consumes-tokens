@@ -319,6 +319,61 @@ expect(
   "failed stock check keeps the loaded count and says so",
 );
 
+// Each successful stock result must move the cap, the stepper, the Add button and the badge
+// together: reduced cap, sold out, restocked, and a field with no cap at all.
+const level = async (stock, value) => {
+  await evaluate(`(() => {
+    $.getJSON = () => $.Deferred().resolve({ slug: 'enamel-mug', stock: ${stock} }).promise();
+    document.getElementById('quantity').value = '${value}';
+    document.querySelector('form[action="/cart/add"] + p button').click(); })()`);
+  await sleep(150);
+  return evaluate(`(() => {
+    const input = document.getElementById('quantity');
+    const add = document.querySelector('form[action="/cart/add"] button:not([type=button])');
+    const badge = document.querySelector('[data-stock-badge]');
+    const plus = input.nextElementSibling;
+    const results = {};
+    for (let i = 0; i < 6; i += 1) plus.click();
+    results.afterPlus = input.value;
+    input.previousElementSibling.click(); results.afterMinus = input.value;
+    return { value: results, add: add.disabled, badge: badge.textContent.trim(),
+      danger: badge.classList.contains('text-bg-danger'),
+      status: document.querySelector('[role=status]').textContent }; })()`);
+};
+const reduced = await level(3, 5);
+expect(
+  reduced.status === "Only 3 in stock right now. Quantity set to 3." &&
+    !reduced.add &&
+    reduced.badge === "3 in stock" &&
+    reduced.value.afterPlus === "3" &&
+    reduced.value.afterMinus === "2",
+  "reduced stock lowers the quantity and the stepper cap",
+);
+const soldOut = await level(0, 2);
+expect(
+  soldOut.status === "Out of stock right now." &&
+    soldOut.add &&
+    soldOut.danger &&
+    soldOut.badge === "Out of stock" &&
+    soldOut.value.afterPlus === "1",
+  "sold out disables Add to cart and keeps the stepper at 1",
+);
+const restocked = await level(4, 1);
+expect(
+  restocked.status === "4 in stock right now" &&
+    !restocked.add &&
+    !restocked.danger &&
+    restocked.badge === "4 in stock" &&
+    restocked.value.afterPlus === "4" &&
+    restocked.value.afterMinus === "3",
+  "restock re-enables Add to cart and the stepper caps at the new stock",
+);
+const uncapped = await evaluate(`(() => {
+  const input = document.getElementById('quantity');
+  $(input).removeData('max').removeAttr('data-max'); input.value = '7';
+  input.nextElementSibling.click(); return input.value; })()`);
+expect(uncapped === "8", "a field without a cap is not capped by the stepper");
+
 socket.close();
 const total = failures.length + formProblems.length;
 console.log(
