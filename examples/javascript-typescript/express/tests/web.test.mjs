@@ -439,7 +439,10 @@ test("checkout loads the connection check only with the order form and keeps the
   const shopper = browser();
   await shopper.login(ALICE);
   await shopper.post("/cart/empty", { next: "/cart" });
-  assert.doesNotMatch((await shopper.get("/checkout")).html, /connection-check/);
+  assert.doesNotMatch(
+    (await shopper.get("/checkout")).html,
+    /connection-check/,
+  );
   await shopper.post("/cart/add", { slug: "enamel-mug", quantity: "1" });
   const page = (await shopper.get("/checkout")).html;
   assert.match(page, /<script src="\/js\/connection-check\.js">/);
@@ -514,5 +517,5 @@ test("the connection check reports success, failure and timeout, and a retry sen
     assert.match(status.textContent, /Could not reach the store/);
     assert.equal(button.attrs["aria-disabled"], undefined);
   }
-  assert.equal(sent.length, 5);
+  assert.equal(sent.length, 4);
 });

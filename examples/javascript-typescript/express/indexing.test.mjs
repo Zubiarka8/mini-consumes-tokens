@@ -176,3 +176,20 @@ test("an Axios axios.get call joins the same route; the Axios method stays unres
     "public/js/cart-stock.js,37,27,javascript_typescript,cart-stock,calls,readStock,1,resolved,declared,1,L7",
   ]);
 });
+
+test("an XMLHttpRequest xhr.open call joins the Express /health route declared in app.js", () => {
+  // `xhr.open("GET", "/health")` and `app.get("/health", health)` share the endpoint `GET /health`.
+  // `open` and `send` are never linked to the browser API, and `new XMLHttpRequest()` stays unresolved.
+  rows(call("find_callers", { function: "health" }), [
+    "1 caller(s) of this function:",
+    "public/js/connection-check.js,9,5,javascript_typescript,checkConnection,calls,health,1,resolved,declared,1,src/app.js:14",
+  ]);
+  rows(call("find_calls", { function: "checkConnection" }), [
+    "public/js/connection-check.js,8,21,javascript_typescript,checkConnection,calls,XMLHttpRequest,1,unresolved,,0,",
+    "public/js/connection-check.js,9,5,javascript_typescript,checkConnection,calls,health,1,resolved,declared,1,src/app.js:14",
+    "public/js/connection-check.js,9,9,javascript_typescript,checkConnection,calls,open,1,unresolved,,0,",
+    "public/js/connection-check.js,11,24,javascript_typescript,checkConnection,calls,onResult,1,unresolved,,0,",
+    "public/js/connection-check.js,12,55,javascript_typescript,checkConnection,calls,onResult,1,unresolved,,0,",
+    "public/js/connection-check.js,13,9,javascript_typescript,checkConnection,calls,send,1,unresolved,,0,",
+  ]);
+});
