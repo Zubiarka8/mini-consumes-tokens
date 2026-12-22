@@ -60,6 +60,8 @@
 | Axios call (`axios.get` with a template path) joined to an Express route handler | - | - | ✅ | - | - | - | - | - |
 | Axios method (`axios.get`) linked to a definition | - | - | ❌ | - | - | - | - | - |
 | `XMLHttpRequest` call (`xhr.open("GET", "/health")`) joined to an Express route handler | - | - | ✅ | - | - | - | - | - |
+| jQuery HTTP forms (`$.get`, `jQuery.get`, `$.getJSON` with a template path, `$.ajax` with `method` or `type`) joined to Express handlers in a synthetic test fixture, not in the storefront | - | - | ✅ | - | - | - | - | - |
+| Valid jQuery calls the walker does not read (`$.ajax(url, settings)`, `$.get({ url })`) in the same fixture | - | - | ❌ | - | - | - | - | - |
 | `XMLHttpRequest` methods (`open`, `send`) linked to a definition | - | - | ❌ | - | - | - | - | - |
 | Lodash namespace call (`_.map`) classified `external` | - | - | ✅ | - | - | - | - | - |
 | Lodash namespace call linked to a project definition | - | - | - | - | - | - | - | - |
@@ -946,6 +948,8 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_callers` and `find_references` · jQuery AJAX call joined to the route handler declared in the same file (`stockLevel`) | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_callers` and `find_references` · Axios call joined to the same handler (`stockLevel`, second caller) | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_callers` and `find_references` · `XMLHttpRequest` `xhr.open` call joined to the route handler declared in the same file (`health`) | - | - | ✅ | - | - | - | - | - | - | - |
+| `find_callers` · jQuery `$.get`, `jQuery.get`, `$.getJSON` and `$.ajax` calls joined to five Express handlers (`list`, `create`, `show`, `update`, `remove`) in a synthetic fixture (Item 93) | - | - | ✅ | - | - | - | - | - | - | - |
+| `find_callers` · valid jQuery calls not read: `$.ajax(url, settings)` and `$.get({ url })` give no caller (Item 93) | - | - | ❌ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Lodash `_.map`) classified `external` | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Underscore `_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (GSAP `gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - | - | - |
@@ -1252,6 +1256,30 @@ Behavior: `npm test` 18 of 18 (the gate tests, the new control run and the produ
 Fresh-archive replay. Each step ran from a new directory extracted with `git archive ca67b52f6891e1b8f8296646ed1fce78878de24b examples`; the CLI came from a separate archive of `4fe85428c584f974ec61423f91e7cecbb98b5c9e`, whose `crates`, `Cargo.toml` and `Cargo.lock` are identical to the published base `3b944c5a2db46f5010ba05f6b5065d0d8bdd3967`. Astro: `npm ci` clean, `npm test` 18 of 18, `npm run build` succeeded, `npm run build:modernizr` byte-identical to the committed bundle, `npm audit` 6 vulnerabilities (1 moderate, 4 high, 1 critical), the same set as the base and none in `modernizr`, `markdown-it` or `linkify-it` (the lockfile is unchanged, so no new dependency or advisory). `MCT_CLI=<mct-cli> node --test indexing.test.mjs` 9 of 9. `mct-cli --root . init --force` before the build reported 80 parsed and 897 symbols (the base had 78 parsed; the two new files are the control and its test); after `npm run build`, `.astro` and `dist` output was also indexed (146 parsed), so that count is not comparable. From `examples/library-indexing`, `python3 -I check.py <mct-cli>` exited 0 with 79 `PASS` lines and no `FAIL`. CLI identity: name `mct-cli`, version `0.4.0`, built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile), SHA-256 `c0eb6e9ee40e213931bad880e2a8b90059d46e3375f8e2ef3eb72d5d7895d62b` (machine and path specific; no authenticated build provenance). No live checkout index or existing app database was used.
 
 Limits: the control proves only that the walker classifies the four calls as `external`; it does not show that a real browser reports the same `mq` or `prefixed` result, and the bundle with those options is built in memory by the test, never shipped. Context7 was unavailable. Not run: Obscura (no visible change), `npm run test:server`, and the Rust test suite (no indexer edit). Replacing the fetch gate with `Modernizr.on` and shipping `addTest`, `mq` or `prefixed` in production were not done because nothing in the storefront needs them.
+
+### jQuery HTTP form coverage (Item 93)
+
+Scope: the jQuery HTTP forms that Item 89 left without a probe, in regular same-origin calls, and the tool result for each. No storefront, production file, indexer code, dependency or authorization changed; this is one test-only change. Item 89 (`$.getJSON` in `public/js/stock-check.js`) is not duplicated.
+
+Registration inspected in `crates/mct-lang-js-ts/src/walker/http.rs` (`legacy_request`, `ajax_request`, `literal_path`) and `crates/mct-core/src/join_point.rs` (`http_use_endpoint`). Official contract (3.7.1 API, read through the `ctx7` CLI, `/websites/api_jquery`, because the Context7 MCP tools were not available): `jQuery.get(url [, data] [, success])`, `jQuery.get([settings])` (added 1.12), `jQuery.post`, `jQuery.getJSON(url ...)`, `jQuery.ajax([settings])` and `jQuery.ajax(url [, settings])`; `method` (1.9) and `type` are aliases.
+
+Test: `jquery_http_forms_link_only_the_shapes_the_walker_reads` in `crates/mct-mcp-server/tests/http_join.rs`. Synthetic paths only (`/api/items`); one Express file declares five same-file handlers.
+
+| Case (in the fixture) | `find_callers` result | Status |
+|---|---|---|
+| `$.get('/api/items', cb)`, `jQuery.get('/api/items?page=2')` (query dropped), `$.get('http://localhost:3000/api/items')` (own host) | all three call `list` (`resolved,declared`) | ✅ test fixture |
+| `$.getJSON(`/api/items/${id}`)` | `showOne` calls `show` | ✅ test fixture |
+| `$.ajax({ url, method: 'POST' })`, `method: 'put'` (case-insensitive) with a template path, `type: 'DELETE'` | `make` calls `create`, `change` calls `update`, `drop` calls `remove` | ✅ test fixture |
+| `$.ajax('/api/items/9', { method: 'DELETE' })` (url string first) | no caller | ❌ missing resolver behavior: valid jQuery 3.7.1, the first argument must be an object |
+| `$.get({ url: '/api/items' })` (settings form) | no caller | ❌ missing resolver behavior: the first argument must be a string |
+| `$.ajax({ url, method: verb })`, `$.get(url)`, `$.getJSON('/api/items/7')` (a fixed segment is not a `:id`), `$.get('https://example.com/...')` | no caller | ⚪ control: no guess when the value is not a literal or the host is foreign |
+| `$('#row').get('/api/items')`, `jq.get(...)` after `const jq = $`, `$.put(...)` (not a jQuery method) | no caller | ⚪ control: only the objects `$` and `jQuery` are read |
+
+Production usage: the storefront uses only `$.getJSON` (Item 89); none of the other forms appears in a production file, so this is test-fixture evidence only. Not covered: `$.ajaxSetup` defaults, `baseURL`-like prefixes, and the data argument (a plain object is ignored by design).
+
+Fresh-archive replay. CLI: `git archive 33de50fecc41eeb6bda8c0366aee237c1453260e` extracted in an empty temporary directory and built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) gives `mct-cli 0.4.0`, SHA-256 `98480b8c2c4e3dcbe830b3c4ace6153f3603feceb4623e6d64aee3e3475e5325` (machine and path specific; no authenticated build provenance). The same fixture files written to a new empty Git directory and indexed with `init --force` (4 files, 42 symbols), then `mct-cli --root . call --tool find_callers --args '{"function":"list","format":"toon"}'`, gave exactly the rows above: `list` has `getAll` (`web/read.js,1,28`), `viaJQuery` (`2,31`) and `absolute` (`3,30`); `create` has `make` (`web/write.js,1,26`); `show` has `showOne` (`web/read.js,4,31`); `update` has `change` (`web/write.js,2,30`); `remove` has `drop` (`web/write.js,3,28`); each `resolved,declared,1` with the target in `server/app.js`. `find_calls` on each of the nine negative functions returned no joined edge. Full checker `scripts/unix/check.sh` in that archive: fmt ok, 3634 tests passed (36 ignored), clippy ok, eval no regressions (accuracy 1.000), `all checks passed`. No live checkout index was used.
+
+Limits: the link is by literal path and method, never by proving the receiver is jQuery; the ❌ rows are accurate to this walker version and would change if `ajax_request` or `legacy_request` learned the other shapes.
 
 ## Methodology
 
