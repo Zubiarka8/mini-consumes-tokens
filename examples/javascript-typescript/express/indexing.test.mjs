@@ -121,17 +121,18 @@ test("known gaps", () => {
 
 test("the jQuery quantity plugin is a method of jQuery.fn and its call links by receiver", () => {
   rows(call("find_symbol", { name: "quantityField" }), [
-    "public/js/quantity-field.js,14,24,javascript_typescript,method,quantityField,jQuery.fn,,",
+    "public/js/quantity-field.js,23,24,javascript_typescript,method,quantityField,jQuery.fn,,",
   ]);
   // The call is on a jQuery object, which no parser proves, so the single candidate stays ambiguous.
   rows(call("find_references", { symbol: "quantityField" }), [
-    "public/js/quantity-field.js,34,33,javascript_typescript,quantity-field,calls,quantityField,1,ambiguous,receiver,1,L14 in jQuery.fn",
+    "public/js/quantity-field.js,43,33,javascript_typescript,quantity-field,calls,quantityField,1,ambiguous,receiver,1,L23 in jQuery.fn",
   ]);
   // Project helpers resolve; jQuery's own calls stay unresolved, never linked to project code.
   rows(call("find_calls", { function: "step" }), [
-    "public/js/quantity-field.js,11,16,javascript_typescript,step,calls,clamp,1,resolved,declared,1,L4",
-    "public/js/quantity-field.js,11,12,javascript_typescript,step,calls,val,1,unresolved,,0,",
-    "public/js/quantity-field.js,11,58,javascript_typescript,step,calls,trigger,1,unresolved,,0,",
+    "public/js/quantity-field.js,20,16,javascript_typescript,step,calls,clamp,1,resolved,declared,1,L12",
+    "public/js/quantity-field.js,19,17,javascript_typescript,step,calls,capOf,1,resolved,declared,1,L6",
+    "public/js/quantity-field.js,20,12,javascript_typescript,step,calls,val,1,unresolved,,0,",
+    "public/js/quantity-field.js,20,58,javascript_typescript,step,calls,trigger,1,unresolved,,0,",
   ]);
 });
 
