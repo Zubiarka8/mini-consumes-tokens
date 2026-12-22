@@ -65,7 +65,7 @@ test("routes reach their handlers through import edges", () => {
   ]);
   // A handler used in the file that defines it is a `references` value.
   rows(call("find_references", { symbol: "health" }), [
-    "src/app.js,39,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L14",
+    "src/app.js,40,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L14",
   ]);
   // Middleware shared by several routers resolves once per router.
   rows(call("find_references", { symbol: "requireLogin" }), [
