@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import vm from "node:vm";
 import axios from "axios";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/domain/db.js";
@@ -432,4 +433,86 @@ test("Axios rejects a stalled request at its timeout and the cart script bounds 
   const script = await (await fetch(base + "/js/cart-stock.js")).text();
   assert.match(script, /TIMEOUT_MS = 5000/);
   assert.match(script, /timeout: TIMEOUT_MS/);
+});
+
+test("checkout loads the connection check only with the order form and keeps the native form", async () => {
+  const shopper = browser();
+  await shopper.login(ALICE);
+  await shopper.post("/cart/empty", { next: "/cart" });
+  assert.doesNotMatch((await shopper.get("/checkout")).html, /connection-check/);
+  await shopper.post("/cart/add", { slug: "enamel-mug", quantity: "1" });
+  const page = (await shopper.get("/checkout")).html;
+  assert.match(page, /<script src="\/js\/connection-check\.js">/);
+  assert.match(page, /method="post"\s+action="\/checkout"/);
+  // The script only reads the existing public route, and /health is unchanged.
+  assert.deepEqual(await (await fetch(base + "/health")).json(), {
+    status: "ok",
+  });
+  const script = await (await fetch(base + "/js/connection-check.js")).text();
+  assert.match(script, /xhr\.open\("GET", "\/health"\)/);
+  assert.match(script, /TIMEOUT_MS = 5000/);
+  assert.match(script, /xhr\.timeout = TIMEOUT_MS/);
+});
+
+test("the connection check reports success, failure and timeout, and a retry sends a new request", async () => {
+  const script = await (await fetch(base + "/js/connection-check.js")).text();
+  const el = () => ({
+    attrs: {},
+    children: [],
+    setAttribute(k, v) {
+      this.attrs[k] = v;
+    },
+    removeAttribute(k) {
+      delete this.attrs[k];
+    },
+    append(...c) {
+      this.children.push(...c);
+    },
+    addEventListener(_, fn) {
+      this.click = fn;
+    },
+  });
+  const sent = [];
+  class FakeXhr {
+    open(method, url) {
+      this.request = { method, url };
+    }
+    send() {
+      sent.push(this);
+    }
+  }
+  const nodes = [];
+  const document = {
+    querySelector: (selector) =>
+      selector === 'form[action="/checkout"]'
+        ? { after: (n) => nodes.push(n) }
+        : null,
+    createElement: el,
+  };
+  vm.runInNewContext(script, { document, XMLHttpRequest: FakeXhr });
+  const [button, status] = nodes[0].children;
+  button.click();
+  assert.equal(status.textContent, "Checking\u2026");
+  assert.equal(button.attrs["aria-disabled"], "true");
+  assert.deepEqual(sent[0].request, { method: "GET", url: "/health" });
+  assert.equal(sent[0].timeout, 5000);
+  button.click(); // a second click while pending sends nothing
+  assert.equal(sent.length, 1);
+  sent[0].status = 200;
+  sent[0].onload();
+  assert.equal(status.textContent, "The store is reachable.");
+  assert.equal(button.attrs["aria-disabled"], undefined);
+  for (const [event, extra] of [
+    ["ontimeout", {}],
+    ["onerror", {}],
+    ["onload", { status: 503 }],
+  ]) {
+    button.click();
+    const xhr = sent.at(-1);
+    Object.assign(xhr, extra);
+    xhr[event]();
+    assert.match(status.textContent, /Could not reach the store/);
+    assert.equal(button.attrs["aria-disabled"], undefined);
+  }
+  assert.equal(sent.length, 5);
 });
