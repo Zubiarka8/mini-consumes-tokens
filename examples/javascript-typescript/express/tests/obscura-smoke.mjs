@@ -514,6 +514,67 @@ expect(
   "the cart stock check works again after a timeout (real /stock)",
 );
 
+// Checkout connection check (XMLHttpRequest, read-only GET /health): the first click uses the real
+// request. The failure and the stall are simulated by replacing XMLHttpRequest in the page, because
+// the server cannot be stopped during the run and Obscura's XMLHttpRequest ignores `timeout`; the
+// fake stalls until the `timeout` the script set, then fires `ontimeout` as a browser does.
+await open("/checkout");
+const connState = `(() => {
+  const button = document.querySelector('form[action="/checkout"] + p > button');
+  return { status: document.querySelector('form + p > [role=status]').textContent,
+    busy: button.getAttribute('aria-disabled'),
+    key: document.querySelector('[name=idempotency_key]').value,
+    action: document.querySelector('form[action="/checkout"]').method }; })()`;
+const connClick = `document.querySelector('form[action="/checkout"] + p > button').click()`;
+const connBefore = await evaluate(connState);
+await evaluate(connClick);
+await sleep(800);
+const connReal = await evaluate(connState);
+expect(
+  connBefore.status === "" &&
+    connReal.status === "The store is reachable." &&
+    connReal.busy === null &&
+    connReal.key === connBefore.key &&
+    connReal.action === "post",
+  "checkout connection check reads the real /health and leaves the order form alone",
+);
+await evaluate(`(() => {
+  window.__RealXhr = XMLHttpRequest;
+  window.XMLHttpRequest = function () {
+    const x = { open() {}, send() { window.__sent = (window.__sent || 0) + 1;
+      if (window.__mode === 'error') setTimeout(() => x.onerror(), 10);
+      else setTimeout(() => x.ontimeout(), x.timeout); } };
+    window.__timeouts = (window.__timeouts || []); 
+    Object.defineProperty(x, 'timeout', { set(v) { window.__timeouts.push(v); this._t = v; },
+      get() { return this._t; } });
+    return x; };
+  window.__mode = 'error'; ${connClick}; })()`);
+await sleep(300);
+const connFailed = await evaluate(connState);
+await evaluate(`window.__mode = 'stall'; ${connClick}`);
+await sleep(1000);
+const connWaiting = await evaluate(connState);
+await sleep(4600);
+const connTimedOut = await evaluate(connState);
+const connBounds = await evaluate("window.__timeouts.join()");
+expect(
+  connFailed.status ===
+    "Could not reach the store. Your order has not been placed." &&
+    connFailed.busy === null &&
+    connWaiting.status === "Checking\u2026" &&
+    connWaiting.busy === "true" &&
+    connBounds === "5000,5000" &&
+    connTimedOut.status === connFailed.status &&
+    connTimedOut.busy === null,
+  "a failed or stalled checkout connection check is bounded, says so and releases the button",
+);
+await evaluate(`window.XMLHttpRequest = window.__RealXhr; ${connClick}`);
+await sleep(800);
+expect(
+  (await evaluate(connState)).status === "The store is reachable.",
+  "the checkout connection check works again after a timeout (real /health)",
+);
+
 socket.close();
 const total = failures.length + formProblems.length;
 console.log(
