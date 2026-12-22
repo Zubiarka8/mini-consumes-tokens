@@ -117,6 +117,34 @@ test("catalog search, filters, pagination and placeholder image", () => {
   assert.throws(() => store.getProduct(db, "missing"), store.AppError);
 });
 
+test("the catalog page keeps the row order and the product shape", () => {
+  const { db } = seededStore();
+  const { items } = store.listProducts(db);
+  assert.deepEqual(
+    items.map((product) => product.slug),
+    [
+      "archival-ink-set",
+      "brass-pencil-case",
+      "compact-tent",
+      "copper-saucepan",
+      "dot-grid-notebook",
+      "enamel-mug",
+    ],
+  );
+  assert.deepEqual(Object.keys(items[0]), [
+    "id",
+    "slug",
+    "name",
+    "description",
+    "category",
+    "price_cents",
+    "stock",
+    "members_only",
+    "images",
+    "favorite",
+  ]);
+});
+
 test("favorites are per account and require login", () => {
   const { db, users } = seededStore();
   assert.throws(() => store.setFavorite(db, null, "fountain-pen"), /log in/);
