@@ -39,20 +39,20 @@ Test card `4242 4242 4242 4242`; a card ending in `0002` is declined.
 
 ## Layout
 
-| Path                          | Responsibility                                                                                                                    |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app.js`                  | `createApp(db)`: view engine, static files, session middleware, routers, 404/500                                                  |
-| `src/routes/*.js`             | One router per area; each route passes an imported controller function                                                            |
-| `src/controllers/*.js`        | Read the form or query, call the domain, render a view or redirect (303)                                                          |
-| `src/middleware/`             | Session and cart loading, login and role guards, error pages                                                                      |
-| `src/domain/*.js`             | `node:sqlite` store, migrations, accounts, catalog, cart, checkout, orders, returns                                               |
-| `src/domain/services.js`      | Re-export module the controllers and tests import from                                                                            |
-| `src/shared/`                 | Field rules and money formatting, also served to the browser                                                                      |
-| `views/`, `views/partials/`   | EJS pages; `field.ejs` and `summary.ejs` render labelled inputs and error summaries                                               |
-| `public/js/forms.js`          | Browser-side validation with the same rules as the server                                                                         |
-| `public/js/quantity-field.js` | jQuery plugin `$.fn.quantityField`: minus and plus buttons around quantity inputs (progressive enhancement, capped by `data-max`) |
+| Path                          | Responsibility                                                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app.js`                  | `createApp(db)`: view engine, static files, session middleware, routers, 404/500                                                              |
+| `src/routes/*.js`             | One router per area; each route passes an imported controller function                                                                        |
+| `src/controllers/*.js`        | Read the form or query, call the domain, render a view or redirect (303)                                                                      |
+| `src/middleware/`             | Session and cart loading, login and role guards, error pages                                                                                  |
+| `src/domain/*.js`             | `node:sqlite` store, migrations, accounts, catalog, cart, checkout, orders, returns                                                           |
+| `src/domain/services.js`      | Re-export module the controllers and tests import from                                                                                        |
+| `src/shared/`                 | Field rules and money formatting, also served to the browser                                                                                  |
+| `views/`, `views/partials/`   | EJS pages; `field.ejs` and `summary.ejs` render labelled inputs and error summaries                                                           |
+| `public/js/forms.js`          | Browser-side validation with the same rules as the server                                                                                     |
+| `public/js/quantity-field.js` | jQuery plugin `$.fn.quantityField`: minus and plus buttons around quantity inputs (progressive enhancement, capped by `data-max`)             |
 | `public/js/stock-check.js`    | Optional "Check stock now" button on the product page: `$.getJSON` of read-only `GET /stock/:slug` (`stockLevel` in `src/routes/products.js`) |
-| `src/server.js`               | Starts the server, or seeds with `seed`                                                                                           |
+| `src/server.js`               | Starts the server, or seeds with `seed`                                                                                                       |
 
 Checkout takes SQLite's write lock (`BEGIN IMMEDIATE`), reserves stock in product-id order and
 charges last, so a declined card rolls everything back. A hidden idempotency key makes a resubmitted
@@ -115,16 +115,16 @@ The last test in `indexing.test.mjs` pins how these behave today; a fix in MCT m
 purpose. Routes pass handlers as values (`cartRouter.get("/", showCart)`), so the route-to-handler
 link is the resolved import edge, not a call.
 
-| Case                                                                  | Today                                           | Intended                                |
-| --------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------- |
-| `placeOrder` called through `export *` in `src/domain/services.js`    | `unresolved`                                    | Resolved to `src/domain/checkout.js:18` |
-| `include('partials/...')` and `res.render('...')` to `views/**/*.ejs` | No edge; `.ejs` is an unregistered `other` file | Template link from handler or view      |
-| `class AppError extends Error`                                        | `unresolved`                                    | `external` (built-in)                   |
-| `$.getJSON(`/stock/${…}`)` in `checkStock` to `GET /stock/:slug` | `resolved` call to `stockLevel` (handler in the same file only) | Same |
-| `$('input').quantityField()` in `public/js/quantity-field.js`         | `ambiguous` (one candidate, `jQuery.fn`)        | Same: jQuery objects are not proven     |
-| `_.map(rows, …)` in `src/domain/catalog.js` (`listProducts`)          | `external` (Lodash namespace call)              | Same: never linked to project code      |
-| `slugs.map(…)` in `listFavorites` (native array, the control)         | `unresolved`                                    | Same: receiver type is not proven       |
-| `express()` and `router.get(...)` member calls                        | `unresolved`                                    | `external` to `express`                 |
+| Case                                                                  | Today                                                           | Intended                                |
+| --------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------- |
+| `placeOrder` called through `export *` in `src/domain/services.js`    | `unresolved`                                                    | Resolved to `src/domain/checkout.js:18` |
+| `include('partials/...')` and `res.render('...')` to `views/**/*.ejs` | No edge; `.ejs` is an unregistered `other` file                 | Template link from handler or view      |
+| `class AppError extends Error`                                        | `unresolved`                                                    | `external` (built-in)                   |
+| `$.getJSON(`/stock/${…}`)` in `checkStock` to `GET /stock/:slug`      | `resolved` call to `stockLevel` (handler in the same file only) | Same                                    |
+| `$('input').quantityField()` in `public/js/quantity-field.js`         | `ambiguous` (one candidate, `jQuery.fn`)                        | Same: jQuery objects are not proven     |
+| `_.map(rows, …)` in `src/domain/catalog.js` (`listProducts`)          | `external` (Lodash namespace call)                              | Same: never linked to project code      |
+| `slugs.map(…)` in `listFavorites` (native array, the control)         | `unresolved`                                                    | Same: receiver type is not proven       |
+| `express()` and `router.get(...)` member calls                        | `unresolved`                                                    | `external` to `express`                 |
 
 ## Official documentation
 
