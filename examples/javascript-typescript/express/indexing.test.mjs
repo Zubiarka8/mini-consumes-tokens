@@ -143,3 +143,21 @@ test("a Lodash namespace call is external while a native array map stays unresol
   ]);
   assert.match(call("find_symbol", { name: "map" }), /No symbol named `map`/);
 });
+
+test("a jQuery $.getJSON call joins the Express route whose handler is in the same file", () => {
+  // `$.getJSON(`/stock/${..}`)` and `productsRouter.get("/stock/:slug", stockLevel)` share the
+  // endpoint `GET /stock/{}`, so the call resolves to the handler, which is the only caller edge.
+  const callers = call("find_callers", { function: "stockLevel" });
+  rows(callers, [
+    "1 caller(s) of this function:",
+    "public/js/stock-check.js,5,12,javascript_typescript,checkStock,calls,stockLevel,1,resolved,declared,1,src/routes/products.js:16",
+  ]);
+  // The jQuery method itself stays an unresolved library call.
+  rows(call("find_calls", { function: "checkStock" }), [
+    "public/js/stock-check.js,5,14,javascript_typescript,checkStock,calls,getJSON,1,unresolved,,0,",
+  ]);
+  // Handlers imported from a controller are not joined (same-file limit): no caller edge.
+  rows(call("find_callers", { function: "showProduct" }), [
+    "No caller(s) of this function found for `showProduct`.",
+  ]);
+});
