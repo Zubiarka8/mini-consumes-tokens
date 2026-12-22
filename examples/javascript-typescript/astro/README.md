@@ -128,7 +128,7 @@ true (`canToggleInPlace` in `src/lib/favorites-client.ts`). Without it, or witho
 form keeps its plain POST and redirect, so saving a favorite works either way. Before this change a
 browser lacking `fetch` would have had its submit cancelled and then thrown.
 
-Modernizr 3.13.1 (MIT) is a pinned `devDependency` with a lockfile entry. The browser bundle is a
+Modernizr 3.13.1 (MIT) is a pinned `devDependency` with a lockfile entry. Its `markdown-it` ^13.0.2 and `linkify-it` 4.0.1 had open `npm audit` advisories, so `package.json` carries `overrides: { modernizr: { markdown-it: 14.3.4 } }` (which brings `linkify-it` 5.0.4); these packages only run when the bundle is regenerated, never in the browser or the server, and the regenerated bundle is byte for byte the same. The browser bundle is a
 custom build with the single `network/fetch` detect, committed as `src/vendor/modernizr-custom.js`
 (about 1.2 kB, ignored by Prettier). Regenerate it with `npm run build:modernizr`
 (`scripts/build-modernizr.mjs`, which calls `modernizr.build`); the output must not change unless the
