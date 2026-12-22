@@ -54,6 +54,8 @@
 | Next.js App Router layouts and handlers | - | - | - | ✅ | - | - | - | - |
 | Nuxt pages and `server/api` | - | - | - | - | ✅ | - | - | - |
 | Express EJS view symbols | - | - | ❌ | - | - | - | - | - |
+| jQuery plugin method (`jQuery.fn`) | - | - | ✅ | - | - | - | - | - |
+| jQuery plugin call linked to its method | - | - | 🟡 | - | - | - | - | - |
 | Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
 | Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
 
@@ -276,7 +278,7 @@ parameters[2]{name,type,type_source,default,kind}:
 | Framework | Storefront files / symbols | Feature fixture | Files / symbols |
 |---|---:|---|---:|
 | Astro | 75 / 875 | Review routes | 18 / 64 |
-| Express | 64 / 981 | Nested routers | 16 / 87 |
+| Express | 65 / 995 | Nested routers | 16 / 87 |
 | Next.js | 69 / 907 | Grouped routes | 18 / 80 |
 | Nuxt | 107 / 1017 | Product API | 21 / 54 |
 | React | 67 / 1017 | Data router | 22 / 117 |
@@ -514,6 +516,7 @@ Cells show the ordinary result first and the framework result second where two s
 | `search_symbols_like` · route name | ✅ |
 | `find_calls` · ordinary outgoing call / route file | 🟡 / 🟡 |
 | `find_callers` · ordinary incoming call | 🟡 |
+| `find_symbol` and `find_references` · library plugin method and its call (jQuery `jQuery.fn`) | - | - | ✅ / 🟡 | - | - | - | - | - | - | - |
 | `find_references` · class / route name from Blade | ✅ / ✅ |
 | `get_dependency_graph` · source module / Blade view | ✅ / ✅ |
 | `find_path` · ordinary call / controller to service | 🟡 / ❌ |
@@ -1022,6 +1025,20 @@ The lazy-import and decorator dashes are fixture-level. Neither tree uses a runt
 | `batch` | ✅ | Both source-known `find_symbol` subqueries return definitions from the home loader and API file. A URL deliberately passed as a symbol target yields `No symbol named '/'`. Intentionally omitting the required `name` yields a subquery argument error. The batch exits 0 and still returns subsequent results. `store.batch` |
 
 The route rows separate missing graph edges between available JS symbols from missing SFC graph endpoints. No applicable Svelte cell in the two coverage matrices remains unverified. Semantic search is the remaining applicable blocker in the optional checks. See [coverage boundaries](#coverage-boundaries) for contracts outside the fixture probes.
+
+## jQuery plugin in the Express storefront
+
+Library-specific support in `mct-lang-js-ts` was inventoried from `crates/mct-lang-js-ts/src/libraries/` and its tests: jQuery plugins (`jQuery.fn`), the global-object libraries Lodash, Underscore, GSAP and Modernizr, and the Angular, Vue, React, Astro and Next.js extractors. The storefronts already cover the framework extractors. Lodash, Underscore, GSAP, Modernizr and jQuery were verified only in the standalone `library-indexing` fixtures, in no storefront. jQuery is the first one added to a storefront: `public/js/quantity-field.js` defines `$.fn.quantityField` (minus and plus buttons around quantity inputs, capped by the stock in `data-max`), loaded from the locally served `jquery` 3.7.1 on every page. Generic package imports were not counted as dedicated support, and no parser scope was changed.
+
+| Probe | Command | Observed output (commit of this change, fresh `git archive` copy, own index) | Status |
+|---|---|---|---|
+| Plugin definition | `find_symbol quantityField` | `public/js/quantity-field.js,14,24,javascript_typescript,method,quantityField,jQuery.fn` | ✅ |
+| Plugin call | `find_references quantityField` | `public/js/quantity-field.js,34,33,...,quantity-field,calls,quantityField,1,ambiguous,receiver,1,L14 in jQuery.fn`: one candidate, never `resolved`, because the receiver is a jQuery object | 🟡 |
+| Helper call inside the plugin | `find_calls step` | `clamp` is `resolved,declared` (`L4`); `val`, `data` and `trigger` are `unresolved` | ✅ |
+| `$(...)` and jQuery methods resolved to jQuery | `find_calls step` | Not linked: library calls stay `unresolved` (same limit as the matrix row "Library calls resolved to definitions") | ❌ |
+| `$.ajax`/`$.post` endpoint join with an Express route | not used | The storefront has no jQuery HTTP call and its routers pass handlers as values, so the route join was not exercised | ⚪ |
+
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/express` run `npm ci`, `npm test` (22 tests, includes the served plugin and the `data-max` cap) and `MCT_CLI=<mct-cli> npm run test:index` (9 tests, exact rows above); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (75 `PASS`, including `PASS express-jquery`, no `FAIL`). For the browser flow run the seeded server as in the app README and `node tests/obscura-smoke.mjs <url> <digits>`: the smoke run ends with `quantity-field plugin steps, floors at 1 and caps at stock` and `all responsive and forms checks passed`. `init --force` on the archive copy without `node_modules` reported 65 files and 995 symbols (947 JavaScript/TypeScript in 41 files); the previous Express snapshot had 64 and 981. The earlier Express line references in this audit (for example `src/app.js:37–41`) belong to that earlier snapshot; the `static` mount for jQuery moved later lines in `src/app.js` by four. Limits: the pinned contract is the official [basic plugin guide](https://learn.jquery.com/plugins/basic-plugin-creation/), because Context7 was unavailable in this session; plugins added through `$.fn.extend({...})` or another alias of `jQuery` are not read; no MCT or MCP command touched a live checkout index.
 
 ## Methodology
 

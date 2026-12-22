@@ -270,6 +270,24 @@ expect(
 );
 expect(register.kept === "Zed", "register keeps the name");
 
+await open("/products/enamel-mug");
+const stepper = await evaluate(`(() => {
+  const input = document.getElementById('quantity');
+  const [minus, plus] = [input.previousElementSibling, input.nextElementSibling];
+  const max = Number(input.dataset.max);
+  const out = { buttons: [minus.textContent, plus.textContent], start: input.value };
+  minus.click(); out.belowOne = input.value;
+  plus.click(); plus.click(); out.afterTwo = input.value;
+  input.value = String(max); plus.click(); out.cap = input.value; out.max = max;
+  return out; })()`);
+expect(
+  stepper.buttons.join() === "\u2212,+" &&
+    stepper.belowOne === "1" &&
+    stepper.afterTwo === "3" &&
+    stepper.cap === String(stepper.max),
+  "quantity-field plugin steps, floors at 1 and caps at stock",
+);
+
 socket.close();
 const total = failures.length + formProblems.length;
 console.log(

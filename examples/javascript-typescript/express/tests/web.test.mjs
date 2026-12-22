@@ -349,3 +349,23 @@ test("restock validates on the server and unknown pages return 404", async () =>
   assert.equal((await manager.get("/missing")).status, 404);
   assert.equal((await manager.get("/products/no-such-thing")).status, 404);
 });
+
+test("the quantity-field plugin and its local jQuery are served, with the stock cap", async () => {
+  const guest = browser();
+  const page = await guest.get("/products/enamel-mug");
+  assert.equal(page.status, 200);
+  assert.match(page.html, /name="quantity"\s+value="1"\s+data-max="\d+"/);
+  assert.match(page.html, /\/vendor\/jquery\/jquery\.min\.js/);
+  for (const path of [
+    "/vendor/jquery/jquery.min.js",
+    "/js/quantity-field.js",
+  ]) {
+    const asset = await fetch(base + path);
+    assert.equal(asset.status, 200, path);
+    assert.match(asset.headers.get("content-type"), /javascript/);
+  }
+  assert.match(
+    await (await fetch(base + "/js/quantity-field.js")).text(),
+    /\$\.fn\.quantityField = function/,
+  );
+});

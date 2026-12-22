@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 # Storefront examples that live outside this directory.
-STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core", "ktor": ROOT.parent / "kotlin" / "ktor", "axum": ROOT.parent / "rust" / "axum", "gin": ROOT.parent / "go" / "gin"}
+STOREFRONTS = {"laravel": ROOT.parent / "php" / "laravel", "spring-boot": ROOT.parent / "java" / "spring-boot", "aspnet-core": ROOT.parent / "csharp" / "aspnet-core", "ktor": ROOT.parent / "kotlin" / "ktor", "axum": ROOT.parent / "rust" / "axum", "gin": ROOT.parent / "go" / "gin", "express-jquery": ROOT.parent / "javascript-typescript" / "express"}
 
 # Expected snippets are from the compact TOON output. They assert a target and,
 # where relevant, its resolution; the accompanying progress record states scope.
@@ -53,6 +53,7 @@ CASES = {
     "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
     "ejs": ("find_references", {"symbol": "render"}, ",products,calls,render,1,unresolved,"),
     "pug": ("find_references", {"symbol": "compileFile"}, ",receipt,calls,compileFile,1,unresolved,"),
+    "express-jquery": ("find_symbol", {"name": "quantityField"}, ",method,quantityField,jQuery.fn,"),
     "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
     "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
     "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),

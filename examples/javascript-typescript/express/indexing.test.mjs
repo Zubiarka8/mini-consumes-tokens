@@ -65,7 +65,7 @@ test("routes reach their handlers through import edges", () => {
   ]);
   // A handler used in the file that defines it is a `references` value.
   rows(call("find_references", { symbol: "health" }), [
-    "src/app.js,35,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L14",
+    "src/app.js,39,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L14",
   ]);
   // Middleware shared by several routers resolves once per router.
   rows(call("find_references", { symbol: "requireLogin" }), [
@@ -117,4 +117,20 @@ test("known gaps", () => {
     call("find_references", { symbol: "product-card" }),
     /No reference\(s\) found for `product-card`/,
   );
+});
+
+test("the jQuery quantity plugin is a method of jQuery.fn and its call links by receiver", () => {
+  rows(call("find_symbol", { name: "quantityField" }), [
+    "public/js/quantity-field.js,14,24,javascript_typescript,method,quantityField,jQuery.fn,,",
+  ]);
+  // The call is on a jQuery object, which no parser proves, so the single candidate stays ambiguous.
+  rows(call("find_references", { symbol: "quantityField" }), [
+    "public/js/quantity-field.js,34,33,javascript_typescript,quantity-field,calls,quantityField,1,ambiguous,receiver,1,L14 in jQuery.fn",
+  ]);
+  // Project helpers resolve; jQuery's own calls stay unresolved, never linked to project code.
+  rows(call("find_calls", { function: "step" }), [
+    "public/js/quantity-field.js,11,16,javascript_typescript,step,calls,clamp,1,resolved,declared,1,L4",
+    "public/js/quantity-field.js,11,12,javascript_typescript,step,calls,val,1,unresolved,,0,",
+    "public/js/quantity-field.js,11,58,javascript_typescript,step,calls,trigger,1,unresolved,,0,",
+  ]);
 });

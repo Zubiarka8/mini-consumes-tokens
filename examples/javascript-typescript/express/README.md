@@ -39,18 +39,19 @@ Test card `4242 4242 4242 4242`; a card ending in `0002` is declined.
 
 ## Layout
 
-| Path                        | Responsibility                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| `src/app.js`                | `createApp(db)`: view engine, static files, session middleware, routers, 404/500    |
-| `src/routes/*.js`           | One router per area; each route passes an imported controller function              |
-| `src/controllers/*.js`      | Read the form or query, call the domain, render a view or redirect (303)            |
-| `src/middleware/`           | Session and cart loading, login and role guards, error pages                        |
-| `src/domain/*.js`           | `node:sqlite` store, migrations, accounts, catalog, cart, checkout, orders, returns |
-| `src/domain/services.js`    | Re-export module the controllers and tests import from                              |
-| `src/shared/`               | Field rules and money formatting, also served to the browser                        |
-| `views/`, `views/partials/` | EJS pages; `field.ejs` and `summary.ejs` render labelled inputs and error summaries |
-| `public/js/forms.js`        | Browser-side validation with the same rules as the server                           |
-| `src/server.js`             | Starts the server, or seeds with `seed`                                             |
+| Path                          | Responsibility                                                                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app.js`                  | `createApp(db)`: view engine, static files, session middleware, routers, 404/500                                                  |
+| `src/routes/*.js`             | One router per area; each route passes an imported controller function                                                            |
+| `src/controllers/*.js`        | Read the form or query, call the domain, render a view or redirect (303)                                                          |
+| `src/middleware/`             | Session and cart loading, login and role guards, error pages                                                                      |
+| `src/domain/*.js`             | `node:sqlite` store, migrations, accounts, catalog, cart, checkout, orders, returns                                               |
+| `src/domain/services.js`      | Re-export module the controllers and tests import from                                                                            |
+| `src/shared/`                 | Field rules and money formatting, also served to the browser                                                                      |
+| `views/`, `views/partials/`   | EJS pages; `field.ejs` and `summary.ejs` render labelled inputs and error summaries                                               |
+| `public/js/forms.js`          | Browser-side validation with the same rules as the server                                                                         |
+| `public/js/quantity-field.js` | jQuery plugin `$.fn.quantityField`: minus and plus buttons around quantity inputs (progressive enhancement, capped by `data-max`) |
+| `src/server.js`               | Starts the server, or seeds with `seed`                                                                                           |
 
 Checkout takes SQLite's write lock (`BEGIN IMMEDIATE`), reserves stock in product-id order and
 charges last, so a declined card rolls everything back. A hidden idempotency key makes a resubmitted
@@ -118,11 +119,12 @@ link is the resolved import edge, not a call.
 | `placeOrder` called through `export *` in `src/domain/services.js`    | `unresolved`                                    | Resolved to `src/domain/checkout.js:18` |
 | `include('partials/...')` and `res.render('...')` to `views/**/*.ejs` | No edge; `.ejs` is an unregistered `other` file | Template link from handler or view      |
 | `class AppError extends Error`                                        | `unresolved`                                    | `external` (built-in)                   |
+| `$('input').quantityField()` in `public/js/quantity-field.js`         | `ambiguous` (one candidate, `jQuery.fn`)        | Same: jQuery objects are not proven     |
 | `express()` and `router.get(...)` member calls                        | `unresolved`                                    | `external` to `express`                 |
 
 ## Official documentation
 
-Pinned: `express` 5.3.0, `ejs` 3.1.10, `bootstrap` 5.3.9 (exact versions in `package-lock.json`).
+Pinned: `express` 5.3.0, `ejs` 3.1.10, `bootstrap` 5.3.9, `jquery` 3.7.1 (plugin contract: <https://learn.jquery.com/plugins/basic-plugin-creation/>; Context7 was unavailable in this session, so the official guide is the source) (exact versions in `package-lock.json`).
 Looked up on the publishers' sites; Context7 was not used for this example.
 
 - [Express 5 API reference](https://expressjs.com/en/5x/api.html),

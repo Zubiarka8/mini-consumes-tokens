@@ -29,6 +29,10 @@ export function createApp(db) {
     "/vendor/bootstrap",
     express.static(here("../node_modules/bootstrap/dist")),
   );
+  app.use(
+    "/vendor/jquery",
+    express.static(here("../node_modules/jquery/dist")),
+  );
   app.use("/shared", express.static(here("./shared")));
   app.use(express.static(here("../public")));
   app.use(express.urlencoded({ extended: false, limit: "64kb" }));
