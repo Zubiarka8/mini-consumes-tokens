@@ -148,6 +148,23 @@ test("the Modernizr gate helper resolves from the .astro script, while the libra
   );
 });
 
+test("the Modernizr methods in the test control are recorded as external calls", () => {
+  const control = "tests/controls/modernizr-methods.js";
+  for (const [method, line, column] of [
+    ["addTest", 5, 11],
+    ["mq", 9, 34],
+    ["prefixed", 10, 31],
+  ])
+    has(
+      call("find_references", { symbol: method }),
+      `${control},${line},${column},${TS},modernizr-methods,calls,${method},1,external,,0,`,
+    );
+  has(
+    call("find_references", { symbol: "on" }),
+    `${control},6,11,${TS},modernizr-methods,calls,on,1,external,,0,`,
+  );
+});
+
 test("KNOWN GAPS: behaviour pinned until MCT supports these cases", () => {
   // Intended: resolved to src/lib/checkout.ts:30 through the re-export in src/lib/store.ts.
   has(
