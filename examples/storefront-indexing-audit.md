@@ -60,6 +60,8 @@
 | Lodash namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | Underscore namespace call (`_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - |
 | Underscore namespace call linked to a project definition | - | - | - | - | - | - | - | - |
+| GSAP namespace call (`gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - |
+| GSAP namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
 | Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
 
@@ -934,6 +936,7 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_symbol` and `find_references` · library plugin method and its call (jQuery `jQuery.fn`) | - | - | ✅ / 🟡 | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Lodash `_.map`) classified `external` | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Underscore `_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - | - | - |
+| `find_references` · library namespace call (GSAP `gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `get_dependency_graph` · source module / component, template or route module | ✅ / ✅ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `find_path` · ordinary call / route, render or page linkage | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ |
@@ -1086,6 +1089,31 @@ How the indexer separates the two libraries: it does not. `crates/mct-lang-js-ts
 Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/angular` run `npm ci`, `npm test` (25 tests) and `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (11 tests, includes the rows above); `mct-cli --root . init --force` reported 97 parsed and 1,329 symbols (the two known HTML parse errors remain); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS angular-underscore`). Rows come from `mct-cli --root . call --tool find_references --args '{"symbol":"reduce"}'`; `find_callers` takes `{"function":"reduce"}`, and `find_calls`, `find_symbol` and `find_references` likewise. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of the Underscore working tree on top of `516bc5b0f9ac68eb0779c045ea6143c6bec52325` (crates identical to that commit; only `examples/` differs), SHA-256 `2fa7430aa76732b90fe06887cfeaaa066c3a7924ebcdab0856ef1fc38f51692d` (machine and path specific; no authenticated build provenance). Indexes lived only in extracted archive copies; no live checkout index or existing app database was used.
 
 Limits: Context7 was unavailable, so the contract comes from underscorejs.org and npm; Underscore functions are not resolved to `node_modules`; behavior equivalence rests on the existing `priceLines` store tests, not on a before/after byte comparison; the Angular tool-matrix column uses this change's tree, not the frozen final snapshot, for the new row only.
+
+## GSAP toast animation in the Svelte storefront
+
+The status toast in `src/routes/+layout.svelte` now uses the `popIn` Svelte action from `src/lib/motion.js` (`use:popIn`): `gsap.matchMedia()` runs `gsap.from(node, { y: 16, opacity: 0, duration: 0.25 })` only for `(prefers-reduced-motion: no-preference)`, and `mm.revert()` on destroy kills a running tween. GSAP 3.15.1 is a pinned `devDependency` (Vite bundles it, like the other packages) with a lockfile entry. The `role="status"` live region, the message text and the five-second timer are unchanged, so the toast is announced and works with no animation; with `reduce` it appears at once. A message replaced while the toast is visible is not re-animated.
+
+Library support inspected in `crates/mct-lang-js-ts/src/libraries/namespaces.rs` and its tests: `gsap`, `TweenMax`, `TweenLite`, `TimelineMax` and `TimelineLite` are global objects, imported from the `gsap` package (default or named) or left unbound. A call on them is `external`; a call on a timeline or a `matchMedia` context (`tl.to`, `mm.add`) is a member call on an unproven receiver; `gsap.effects.*` is not linked; a `gsap` imported from another path is the project's.
+
+| Item | Query | Observed | Status |
+|---|---|---|---|
+| Namespace call | `find_references from` | `src/lib/motion.js,12,10,...,popIn,calls,from,1,external,,0,` | ✅ (`external`, never a project target) |
+| Namespace call | `find_references matchMedia` | `src/lib/motion.js,10,19,...,popIn,calls,matchMedia,1,external,,0,` | ✅ |
+| Callees of the wrapper | `find_calls popIn` | `matchMedia` and `from` external; `add` (11) and `revert` (14) `unresolved` | ✅ / 🟡 (context methods) |
+| Ordinary control | `find_references from` | `src/lib/server/accounts.js,19,12,...,verifyPassword,calls,from,1,unresolved,,0,` (`Buffer.from`) | ✅ (unproven receiver stays `unresolved`) |
+| Import edge | `find_references gsap` | `src/lib/motion.js,1,8,...,motion,imports,gsap,1,unresolved,,0,` | 🟡 (recorded, no target) |
+| Dependency graph | `get_dependency_graph` `{"module":"src/lib/motion.js"}` | one node, no edges, external imports: `gsap` | ✅ |
+| Definition | `find_symbol popIn` | `src/lib/motion.js,9,8,...,function,popIn` | ✅ |
+| Callers of `popIn` | `find_callers popIn` | Only the two `tests/motion.test.mjs` calls (22, 33), `resolved` to `src/lib/motion.js:9`; the `use:popIn` in `+layout.svelte` is absent | 🟡 (`.svelte` files are unregistered) |
+| Project definition of the library call | `find_symbol from` | Two unrelated local variables (`products.js:28` in `listProducts`, `shipping.js:20` in `assertTransition`); the GSAP call does not link to them | `-` (no linked project definition) |
+| Timeline methods, `gsap.effects`, ScrollTrigger | not used | Only `matchMedia` and `from` appear | ⚪ |
+
+Behavior: `tests/motion.test.mjs` (in `npm test`, 21 tests) stubs `window.matchMedia` and tweens a plain object: with motion allowed one tween with `y: 16, opacity: 0` exists and `destroy()` removes it; with `reduce` no tween is created. Obscura check, partial: against the production build with a throwaway database, Obscura hydrated the page (client navigation kept page state), served the GSAP chunk (the entry modules imported cleanly) and reflected `Emulation.setEmulatedMedia` for `prefers-reduced-motion` in `matchMedia`. It did not surface the toast: a button click submitted the form natively (also on a build without `use:popIn`, so not caused by this change), a dispatched `submit` event produced no toast, and calling the built `notify` chunk directly also produced none. So the visible tween and the reduced-motion branch were **not** observed in a browser; the evidence is the stubbed unit tests only. A real browser check of the fade (and of the `reduce` case) remains open.
+
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/svelte` run `npm ci`, `npm test` (21 tests) and `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (7 tests, includes the rows above and the updated dependency count, 10 declared); `mct-cli --root . init --force` reported 73 parsed and 772 symbols (the known `src/app.css` parse error remains); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS svelte-gsap`). Rows come from `mct-cli --root . call --tool find_references --args '{"symbol":"from"}'`; `find_callers` and `find_calls` take `{"function":"popIn"}`. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of `c745c6ee1679785af8e0d4999b072603e61ba7ca` (crates identical to that commit; only `examples/` differs in the archive under test), SHA-256 `a190ebf12c1ee3aea8b3ff0388b12f5afa45eef2543a06232d003c5d97bb298b` (machine and path specific; no authenticated build provenance). Indexes lived only in extracted archive copies; no live checkout index or existing app database was used.
+
+Limits: Context7 was unavailable, so the contract comes from gsap.com and the installed `gsap/types` (`matchMedia`, `from`); the GSAP package is not indexed from `node_modules`; the Svelte tool-matrix column uses this change's tree, not the frozen follow-up snapshot, for the new row only; Lodash vs GSAP-style effects, ScrollTrigger and timelines are not exercised.
 
 ## Methodology
 

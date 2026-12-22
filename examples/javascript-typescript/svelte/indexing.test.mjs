@@ -140,7 +140,7 @@ test("re-export module edges, rune call and uncatalogued .svelte files", () => {
   assert.match(other, /total: 25/);
   has(
     call("get_indexing_status", {}),
-    "Dependencies: 1 manifests, 9 declared (9 unique external).",
+    "Dependencies: 1 manifests, 10 declared (10 unique external).",
   );
 });
 
@@ -189,4 +189,28 @@ test("coupon and policy admin: in-file, cross-file and re-exported calls resolve
       "load,calls,listCoupons,1,resolved,declared,1," +
       "src/lib/server/coupons.js:57",
   );
+});
+
+test("GSAP calls are external, timeline-style member calls stay unresolved, and the .svelte caller is not indexed", () => {
+  const refs = call("find_calls", { function: "popIn" });
+  for (const row of [
+    "src/lib/motion.js,10,19,javascript_typescript,popIn,calls,matchMedia,1,external,,0,",
+    "src/lib/motion.js,11,6,javascript_typescript,popIn,calls,add,1,unresolved,,0,",
+    "src/lib/motion.js,12,10,javascript_typescript,popIn,calls,from,1,external,,0,",
+    "src/lib/motion.js,14,30,javascript_typescript,popIn,calls,revert,1,unresolved,,0,",
+  ])
+    has(refs, row);
+  // `Buffer.from` elsewhere is not the library's call.
+  has(
+    call("find_references", { symbol: "from" }),
+    "src/lib/server/accounts.js,19,12,javascript_typescript,verifyPassword,calls,from,1,unresolved,,0,",
+  );
+  has(
+    call("find_references", { symbol: "gsap" }),
+    "src/lib/motion.js,1,8,javascript_typescript,motion,imports,gsap,1,unresolved,,0,",
+  );
+  // `use:popIn` lives in a .svelte file, which is unregistered: only the unit tests call it.
+  const callers = call("find_callers", { function: "popIn" });
+  assert.ok(!callers.includes("+layout.svelte"), callers);
+  has(callers, "tests/motion.test.mjs,22,18,");
 });

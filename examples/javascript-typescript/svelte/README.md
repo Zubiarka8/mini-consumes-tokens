@@ -80,7 +80,7 @@ Card `4000 0000 0000 0002` is declined; any other 12 to 19 digits pay.
 ## Tests
 
 ```sh
-# domain functional tests (19), in-memory and file databases
+# domain functional tests (19) and toast motion tests (2)
 npm test
 # index assertions (defaults to ../../../target/debug/mct-cli)
 MCT_CLI=/path/to/mct-cli node --test indexing.test.mjs
@@ -114,6 +114,17 @@ does not reflect.
 Obscura also appends to the current query string when submitting a GET form with no `action`, so the
 cart's coupon form sets `action="/cart"` explicitly.
 
+## GSAP toast motion
+
+The status toast in `src/routes/+layout.svelte` fades and slides in with GSAP 3.15.1 (`gsap`, exact pin
+and lockfile entry) through the `popIn` action in `src/lib/motion.js`. The live region
+(`role="status"`, `aria-live="polite"`) and the five-second timer are unchanged, so the message is
+announced and works with no animation. The tween runs inside `gsap.matchMedia()` only for
+`(prefers-reduced-motion: no-preference)`; with `reduce` the toast appears at once. On destroy
+`mm.revert()` kills a running tween and restores inline styles. A message replaced while the toast is
+visible is not re-animated (same element). `tests/motion.test.mjs` covers both preferences and the
+cleanup with a stubbed `matchMedia`; it does not render a DOM.
+
 ## Indexing results and gaps
 
 `indexing.test.mjs` copies the sources (without `node_modules`, `.svelte-kit`, `data`) to a temp
@@ -130,8 +141,13 @@ directory and asserts exact rows:
   `admin/coupons` route's `listCoupons`, imported through the re-export module, lands on its
   definition.
 
+`src/lib/motion.js` calls GSAP: `gsap.matchMedia` and `gsap.from` are `external`, `mm.add` and
+`mm.revert` are `unresolved` member calls, and `import gsap` is recorded without a target.
+
 Known gaps, asserted as they behave today:
 
+- `use:popIn` in `+layout.svelte` is not a call edge: `.svelte` files are unregistered, so `find_callers popIn`
+  lists only the unit tests.
 - `class DomainError extends Error` resolves `Error` to the ambient `App.Error` interface in
   `src/app.d.ts` instead of the JavaScript built-in.
 - `.svelte` files are listed as unregistered (`other`), so component imports, props and template
@@ -155,5 +171,10 @@ here (checked against the installed package sources).
 - Tailwind CSS v4: [Vite install](https://tailwindcss.com/docs/installation/using-vite), [theme
   variables](https://tailwindcss.com/docs/theme), [custom
   utilities](https://tailwindcss.com/docs/adding-custom-styles#adding-custom-utilities)
+- GSAP 3.15.1: [`gsap.from()`](https://gsap.com/docs/v3/GSAP/gsap.from()),
+  [`gsap.matchMedia()`](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()) (reduced-motion
+  conditions and `revert()`), [installation](https://gsap.com/docs/v3/Installation/); Svelte
+  [actions](https://svelte.dev/docs/svelte/use). Context7 was unavailable; the `matchMedia` and `from`
+  signatures were checked in the installed `gsap/types`.
 - Node.js 24: [`node:sqlite`](https://nodejs.org/docs/latest-v24.x/api/sqlite.html), [test
   runner](https://nodejs.org/docs/latest-v24.x/api/test.html)
