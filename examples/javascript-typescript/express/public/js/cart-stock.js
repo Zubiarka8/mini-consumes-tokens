@@ -32,8 +32,10 @@
         rows.map((row) => readStock(row.dataset.slug)),
       );
       const short = rows.flatMap((row, i) => {
+        // The saved quantity (the value attribute), not text typed but not yet submitted.
+        // The saved quantity (value attribute), not text typed but not yet submitted.
         const wanted = Number(
-          row.querySelector("input[name=quantity]").defaultValue,
+          row.querySelector("input[name=quantity]").getAttribute("value"),
         );
         const have = levels[i].data.stock;
         return wanted > have
