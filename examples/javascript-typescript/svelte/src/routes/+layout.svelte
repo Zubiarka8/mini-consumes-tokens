@@ -2,6 +2,7 @@
   import "../app.css";
   import { page } from "$app/state";
   import { feedback } from "#lib/feedback.svelte.js";
+  import { popIn } from "#lib/motion.js";
 
   let { data, children } = $props();
   let menuOpen = $state(false);
@@ -116,6 +117,7 @@
 >
   {#if feedback.message}
     <p
+      use:popIn
       class="pointer-events-auto rounded-md px-4 py-2 text-sm shadow-lg {feedback.tone ===
       'error'
         ? 'bg-destructive text-white'
