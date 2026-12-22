@@ -150,7 +150,8 @@ test("a jQuery $.getJSON call joins the Express route whose handler is in the sa
   // endpoint `GET /stock/{}`, so the call resolves to the handler, which is the only caller edge.
   const callers = call("find_callers", { function: "stockLevel" });
   rows(callers, [
-    "1 caller(s) of this function:",
+    "2 caller(s) of this function:",
+    "public/js/cart-stock.js,5,12,javascript_typescript,readStock,calls,stockLevel,1,resolved,declared,1,src/routes/products.js:16",
     "public/js/stock-check.js,5,12,javascript_typescript,checkStock,calls,stockLevel,1,resolved,declared,1,src/routes/products.js:16",
   ]);
   // The jQuery method itself stays an unresolved library call.
@@ -160,5 +161,18 @@ test("a jQuery $.getJSON call joins the Express route whose handler is in the sa
   // Handlers imported from a controller are not joined (same-file limit): no caller edge.
   rows(call("find_callers", { function: "showProduct" }), [
     "No caller(s) of this function found for `showProduct`.",
+  ]);
+});
+
+test("an Axios axios.get call joins the same route; the Axios method stays unresolved", () => {
+  // `axios.get(`/stock/${..}`)` in `readStock` shares the endpoint `GET /stock/{}` with the jQuery
+  // call, so `stockLevel` has two caller edges. `get` is not linked to Axios (no definition).
+  rows(call("find_calls", { function: "readStock" }), [
+    "public/js/cart-stock.js,5,12,javascript_typescript,readStock,calls,stockLevel,1,resolved,declared,1,src/routes/products.js:16",
+    "public/js/cart-stock.js,5,18,javascript_typescript,readStock,calls,get,1,unresolved,,0,",
+    "public/js/cart-stock.js,5,32,javascript_typescript,readStock,calls,encodeURIComponent,1,external,,0,",
+  ]);
+  rows(call("find_callers", { function: "readStock" }), [
+    "public/js/cart-stock.js,32,27,javascript_typescript,cart-stock,calls,readStock,1,resolved,declared,1,L4",
   ]);
 });
