@@ -8,7 +8,7 @@
       <thead><tr><th>Item</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr></thead>
       <tbody>
         <% for (const line of summary.lines) { %>
-          <tr>
+          <tr data-slug="<%= line.slug %>">
             <td><a href="/products/<%= line.slug %>"><%= line.name %></a></td>
             <td><%= money(line.unit_price_cents) %></td>
             <td>
@@ -80,5 +80,7 @@
       >Checkout</a>
     </div>
   </div>
+  <script src="/vendor/axios/axios.min.js"></script>
+  <script src="/js/cart-stock.js"></script>
 <% } %>
 <%- include('partials/foot') %>

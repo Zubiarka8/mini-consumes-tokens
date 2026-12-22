@@ -33,6 +33,7 @@ export function createApp(db) {
     "/vendor/jquery",
     express.static(here("../node_modules/jquery/dist")),
   );
+  app.use("/vendor/axios", express.static(here("../node_modules/axios/dist")));
   app.use("/shared", express.static(here("./shared")));
   app.use(express.static(here("../public")));
   app.use(express.urlencoded({ extended: false, limit: "64kb" }));

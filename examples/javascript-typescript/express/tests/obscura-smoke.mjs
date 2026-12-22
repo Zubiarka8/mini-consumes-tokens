@@ -430,6 +430,48 @@ const uncapped = await evaluate(`(() => {
   input.nextElementSibling.click(); return input.value; })()`);
 expect(uncapped === "8", "a field without a cap is not capped by the stepper");
 
+// Cart stock check (Axios, read-only): the real /stock answer is used first; the shortage and the
+// failure are simulated by replacing axios.get in the page, because the demo data cannot change
+// during the run. The cart itself is never modified.
+await open("/cart");
+const cartCheck = (mock) =>
+  evaluate(`(async () => {
+    ${mock}
+    document.querySelector('table').closest('.table-responsive').nextElementSibling
+      .querySelector('button').click();
+    await new Promise((r) => setTimeout(r, 300));
+    const button = document.querySelector('p > button');
+    return { status: document.querySelector('p > [role=status]').textContent,
+      busy: button.getAttribute('aria-disabled'),
+      qty: document.querySelector('input[name=quantity]').value,
+      methods: [...document.forms].map((f) => f.method).join() }; })()`);
+const cartReal = await cartCheck("");
+expect(
+  cartReal.status === "Everything in your cart is in stock." &&
+    cartReal.busy === null &&
+    cartReal.qty === "1",
+  "cart stock check reads the real /stock answer and changes nothing",
+);
+const cartShort = await cartCheck(
+  "axios.get = () => Promise.resolve({ data: { stock: 0 } });",
+);
+expect(
+  cartShort.status ===
+    "Not enough stock for: Enamel Mug (0 in stock, 1 in cart)." &&
+    cartShort.qty === "1" &&
+    cartShort.methods === cartReal.methods,
+  "cart stock check names the short line and leaves the native forms alone",
+);
+const cartFailed = await cartCheck(
+  "axios.get = () => Promise.reject(new Error('offline'));",
+);
+expect(
+  cartFailed.status === "Could not check stock. Your cart is unchanged." &&
+    cartFailed.busy === null &&
+    cartFailed.qty === "1",
+  "a failed cart stock check says so and re-enables the button",
+);
+
 socket.close();
 const total = failures.length + formProblems.length;
 console.log(

@@ -389,3 +389,24 @@ test("the stock endpoint reads one product's stock and the script is served", as
     /\$\.getJSON\(`\/stock\/\$\{encodeURIComponent\(slug\)\}`\)/,
   );
 });
+
+test("the cart loads the pinned local Axios and its stock check only when it has lines", async () => {
+  const guest = browser();
+  const empty = await guest.get("/cart");
+  assert.doesNotMatch(empty.html, /axios/);
+  await guest.post("/cart/add", { slug: "enamel-mug", quantity: "1" });
+  const page = await guest.get("/cart");
+  assert.match(page.html, /<tr data-slug="enamel-mug">/);
+  assert.match(page.html, /\/vendor\/axios\/axios\.min\.js/);
+  assert.match(page.html, /\/js\/cart-stock\.js/);
+  // The native forms stay: the script only reads stock and never submits anything.
+  assert.match(page.html, /action="\/cart\/enamel-mug"/);
+  const axios = await fetch(base + "/vendor/axios/axios.min.js");
+  assert.equal(axios.status, 200);
+  assert.match(axios.headers.get("content-type"), /javascript/);
+  assert.match((await axios.text()).slice(0, 200), /Axios v1\.22\.0/);
+  assert.match(
+    await (await fetch(base + "/js/cart-stock.js")).text(),
+    /axios\.get\(`\/stock\/\$\{encodeURIComponent\(slug\)\}`\)/,
+  );
+});
