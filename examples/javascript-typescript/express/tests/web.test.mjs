@@ -1,5 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
+import axios from "axios";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/domain/db.js";
 import { seed, TEST_CARD } from "../src/domain/seed.js";
@@ -407,6 +409,27 @@ test("the cart loads the pinned local Axios and its stock check only when it has
   assert.match((await axios.text()).slice(0, 200), /Axios v1\.22\.0/);
   assert.match(
     await (await fetch(base + "/js/cart-stock.js")).text(),
-    /axios\.get\(`\/stock\/\$\{encodeURIComponent\(slug\)\}`\)/,
+    /axios\.get\(`\/stock\/\$\{encodeURIComponent\(slug\)\}`, \{/,
   );
+});
+
+test("Axios rejects a stalled request at its timeout and the cart script bounds its request", async () => {
+  // Real Axios against a local server that accepts the request and never answers.
+  const held = new Set();
+  const stalled = http.createServer((req, res) => held.add(res));
+  await new Promise((resolve) => stalled.listen(0, "127.0.0.1", resolve));
+  const started = Date.now();
+  await assert.rejects(
+    axios.get(`http://127.0.0.1:${stalled.address().port}/stock/enamel-mug`, {
+      timeout: 300,
+    }),
+    (error) => error.code === "ECONNABORTED" && axios.isAxiosError(error),
+  );
+  assert.ok(Date.now() - started < 3000);
+  for (const res of held) res.destroy();
+  stalled.close();
+  // The page script passes a bounded timeout to the same call.
+  const script = await (await fetch(base + "/js/cart-stock.js")).text();
+  assert.match(script, /TIMEOUT_MS = 5000/);
+  assert.match(script, /timeout: TIMEOUT_MS/);
 });
