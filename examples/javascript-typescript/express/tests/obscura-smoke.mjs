@@ -288,6 +288,37 @@ expect(
   "quantity-field plugin steps, floors at 1 and caps at stock",
 );
 
+// Same-origin stock check: the button reads /stock/<slug> with $.getJSON and, when the request
+// fails, leaves the page's own stock count in place.
+await open("/products/enamel-mug");
+await evaluate(`(() => {
+  const input = document.getElementById('quantity');
+  input.dataset.max = '1'; $(input).removeData('max');
+  document.querySelector('form[action="/cart/add"] + p button').click(); })()`);
+await sleep(600);
+const stock = await evaluate(`({
+  status: document.querySelector('[role=status]').textContent,
+  badge: document.querySelector('.badge.text-bg-success').textContent.trim(),
+  cap: $('#quantity').data('max'),
+  form: document.querySelector('form[action="/cart/add"]').method })`);
+expect(
+  stock.status === `${stock.cap} in stock right now` &&
+    stock.badge === `${stock.cap} in stock` &&
+    stock.form === "post",
+  "stock check reads the live stock and the cart form stays native",
+);
+await evaluate(`(() => {
+  $.ajaxPrefilter((options) => { options.url = '/stock/no-such-thing'; });
+  document.querySelector('form[action="/cart/add"] + p button').click(); })()`);
+await sleep(600);
+const failed = await evaluate(
+  `document.querySelector('[role=status]').textContent`,
+);
+expect(
+  failed.startsWith("Could not check stock."),
+  "failed stock check keeps the loaded count and says so",
+);
+
 socket.close();
 const total = failures.length + formProblems.length;
 console.log(

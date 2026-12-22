@@ -369,3 +369,22 @@ test("the quantity-field plugin and its local jQuery are served, with the stock 
     /\$\.fn\.quantityField = function/,
   );
 });
+
+test("the stock endpoint reads one product's stock and the script is served", async () => {
+  const guest = browser();
+  const level = await fetch(base + "/stock/enamel-mug");
+  assert.equal(level.status, 200);
+  const body = await level.json();
+  assert.equal(body.slug, "enamel-mug");
+  assert.ok(Number.isInteger(body.stock) && body.stock >= 0);
+  const page = await guest.get("/products/enamel-mug");
+  assert.match(page.html, /\/js\/stock-check\.js/);
+  assert.equal((await fetch(base + "/stock/no-such-thing")).status, 404);
+  // Read-only: a POST has no such route.
+  const post = await fetch(base + "/stock/enamel-mug", { method: "POST" });
+  assert.equal(post.status, 404);
+  assert.match(
+    await (await fetch(base + "/js/stock-check.js")).text(),
+    /\$\.getJSON\(`\/stock\/\$\{encodeURIComponent\(slug\)\}`\)/,
+  );
+});
