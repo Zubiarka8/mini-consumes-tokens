@@ -76,6 +76,9 @@ Covered: function and method signatures with defaults, a global shadowed by a pa
 resolved in a file and across files, the `ApiError` hierarchy, imports through the re-export
 module and routes file, and `templateUrl` edges from components to their HTML.
 
+`_.reduce(lines, ...)` in `priceLines` is `external` (the library's call), while the two native
+`.reduce` calls stay `unresolved`; `find_callers priceLines` still resolves to the project function.
+
 Known gaps, asserted as they behave today:
 
 - `inject(CartService)` is not a relation; only the import of the service is recorded.
@@ -84,6 +87,13 @@ Known gaps, asserted as they behave today:
   `@if (...; as x)` control-flow syntax) and contribute no symbols.
 - A method name shared by two services (`load`) is an ambiguous receiver call.
 - Template expressions and bindings (`(click)`, `[value]`) are not linked to class members.
+
+## Underscore
+
+`priceLines` in `server/promotions.js` sums the cart subtotal with `_.reduce(lines, (sum, line) => ..., 0)`
+(`import _ from "underscore"`). Behavior is identical to `lines.reduce(...)`: nothing changes in the
+browser. The native `.reduce` calls in `cart.service.ts` and `utils/catalog.ts` stay as the control for the
+index. `underscore` is a server dependency only; the Angular bundle does not import it.
 
 ## Images
 
@@ -107,3 +117,7 @@ templates compile under `strictTemplates`, and the APIs below were taken from th
   [route guards](https://v19.angular.dev/guide/routing/route-guards)
 - [Application builder](https://v19.angular.dev/tools/cli/build-system-migration)
 - [Bootstrap 5.3](https://getbootstrap.com/docs/5.3/getting-started/introduction/)
+- `underscore` 1.13.8 (npm `stable` tag, 2026-02-19, MIT; 1.13.9 was published the day this was added and was not
+  used): [`_.reduce`](https://underscorejs.org/#reduce), [package](https://www.npmjs.com/package/underscore),
+  [source](https://github.com/jashkenas/underscore). Context7 was unavailable in this session, so the official site
+  is the source.

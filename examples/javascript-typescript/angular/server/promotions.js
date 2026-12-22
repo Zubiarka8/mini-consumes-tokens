@@ -1,3 +1,4 @@
+import _ from "underscore";
 import { percentOf } from "../shared/money.js";
 import { requireRole, requireUser } from "./accounts.js";
 import { nowIso, transaction } from "./db.js";
@@ -113,7 +114,8 @@ export function validateCoupon(
 }
 
 export function priceLines(db, lines, user, couponCode = "", now = new Date()) {
-  const subtotal = lines.reduce(
+  const subtotal = _.reduce(
+    lines,
     (sum, line) => sum + line.unit_price_cents * line.quantity,
     0,
   );

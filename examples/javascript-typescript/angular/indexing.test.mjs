@@ -164,3 +164,21 @@ test("counter component template and stylesheet resolve", () => {
     "src/counter.component.ts,src/counter.component.css,1",
   ]);
 });
+
+test("an Underscore namespace call is external while native reduce calls stay unresolved", () => {
+  // `_.reduce(lines, ...)` is the library's; the two native `.reduce` calls are unproven receivers.
+  rows(call("find_references", { symbol: "reduce" }), [
+    "server/promotions.js,117,22,javascript_typescript,priceLines,calls,reduce,1,external,,0,",
+    "src/app/core/cart.service.ts,31,29,javascript_typescript,count,calls,reduce,1,unresolved,,0,",
+    "src/app/utils/catalog.ts,13,15,javascript_typescript,cartTotal,calls,reduce,1,unresolved,,0,",
+  ]);
+  assert.match(
+    call("find_symbol", { name: "reduce" }),
+    /No symbol named `reduce`/,
+  );
+  // The wrapped function stays a resolved project call for its callers.
+  rows(call("find_callers", { function: "priceLines" }), [
+    "server/cart.js,69,29,javascript_typescript,cartSummary,calls,priceLines,1,resolved,declared,1,server/promotions.js:116",
+    "server/checkout.js,49,20,javascript_typescript,placeOrder,calls,priceLines,1,resolved,declared,1,server/promotions.js:116",
+  ]);
+});

@@ -58,6 +58,8 @@
 | jQuery plugin call linked to its method | - | - | 🟡 | - | - | - | - | - |
 | Lodash namespace call (`_.map`) classified `external` | - | - | ✅ | - | - | - | - | - |
 | Lodash namespace call linked to a project definition | - | - | - | - | - | - | - | - |
+| Underscore namespace call (`_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - |
+| Underscore namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
 | Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
 
@@ -931,6 +933,7 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_callers` · ordinary incoming call | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `find_symbol` and `find_references` · library plugin method and its call (jQuery `jQuery.fn`) | - | - | ✅ / 🟡 | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Lodash `_.map`) classified `external` | - | - | ✅ | - | - | - | - | - | - | - |
+| `find_references` · library namespace call (Underscore `_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `get_dependency_graph` · source module / component, template or route module | ✅ / ✅ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `find_path` · ordinary call / route, render or page linkage | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ |
@@ -1031,7 +1034,7 @@ The route rows separate missing graph edges between available JS symbols from mi
 
 ## jQuery plugin in the Express storefront
 
-Library-specific support in `mct-lang-js-ts` was inventoried from `crates/mct-lang-js-ts/src/libraries/` and its tests: jQuery plugins (`jQuery.fn`), the global-object libraries Lodash, Underscore, GSAP and Modernizr, and the Angular, Vue, React, Astro and Next.js extractors. The storefronts already cover the framework extractors. Lodash, Underscore, GSAP, Modernizr and jQuery were verified only in the standalone `library-indexing` fixtures, in no storefront. jQuery was the first one added to a storefront (Lodash is the second, see the next section): `public/js/quantity-field.js` defines `$.fn.quantityField` (minus and plus buttons around quantity inputs, capped by the stock in `data-max`), loaded from the locally served `jquery` 3.7.1 on every page. Generic package imports were not counted as dedicated support, and no parser scope was changed.
+Library-specific support in `mct-lang-js-ts` was inventoried from `crates/mct-lang-js-ts/src/libraries/` and its tests: jQuery plugins (`jQuery.fn`), the global-object libraries Lodash, Underscore, GSAP and Modernizr, and the Angular, Vue, React, Astro and Next.js extractors. The storefronts already cover the framework extractors. Lodash, Underscore, GSAP, Modernizr and jQuery were verified only in the standalone `library-indexing` fixtures, in no storefront. jQuery was the first one added to a storefront (Lodash is the second and Underscore the third, see the next two sections): `public/js/quantity-field.js` defines `$.fn.quantityField` (minus and plus buttons around quantity inputs, capped by the stock in `data-max`), loaded from the locally served `jquery` 3.7.1 on every page. Generic package imports were not counted as dedicated support, and no parser scope was changed.
 
 | Probe | Command | Observed output (commit of this change, fresh `git archive` copy, own index) | Status |
 |---|---|---|---|
@@ -1061,6 +1064,28 @@ Limits: the pinned contract is the official [jQuery plugin guide](https://learn.
 Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/express` run `npm ci`, `npm test` (23 tests) and `MCT_CLI=<mct-cli> npm run test:index` (10 tests, includes the rows above); `mct-cli --root . init --force` reported 65 files and 995 symbols (the import adds no symbol); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS express-lodash`). Rows are from `mct-cli --root . call --tool find_references --args '{"symbol":"map"}'` and `find_callers`/`find_symbol` likewise. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from `git archive e22242f20255ac9c6e932f9894ed5ae97630a8e3` (crates identical to the commit that adds the example, which changes only `examples/`), SHA-256 `2ccc7152b2616a4d3658f60e7b377c5a6e3e5efe478cd97c1e456a4537fc746a` (machine and path specific; no authenticated build provenance). The index lived in the extracted archive copy only.
 
 Order and shape: `listProducts` returned byte-identical JSON before (`e22242f2`) and after the change for 12 calls (six option sets, anonymous and signed-in), checked with an in-memory seeded database in two separate archives; `tests/store.test.mjs` now pins the first page slug order and the product key order (`npm test` is 23 tests). Callers: `find_callers` with `{"function":"map"}` returns 18 rows, including `src/domain/catalog.js,63,14,...,listProducts,calls,map,1,external,,0,`; a first `mct-cli call` attempt without `--tool` ended in a CLI usage error (`unexpected argument`); that is an invalid invocation, not index behavior, and no row comes from it. Limits: Context7 was unavailable, so the contract comes from the official lodash.com docs (now 4.18.1), the GitHub release and the npm package; Lodash functions are not resolved to `node_modules`.
+
+## Underscore namespace call in the Angular storefront
+
+`server/promotions.js` imports `_` from `underscore` 1.13.8 and `priceLines` sums the cart subtotal with `_.reduce(lines, (sum, line) => sum + line.unit_price_cents * line.quantity, 0)`. It is a plain array reduction in the shared pricing path used by the cart summary and checkout, so the call is natural and the result is identical to the native `lines.reduce(...)` (`npm test` runs `priceLines` through `store.test.mjs`: 25 tests). There is no browser change, so no Obscura check was needed. Angular was chosen because it has no Lodash and its `server/` is plain JavaScript (no type stubs for Underscore). The native `.reduce` calls in `cart.service.ts` and `utils/catalog.ts` stay as the ordinary controls. Version 1.13.8 is the npm `stable` tag; 1.13.9 was published on the day of this change and was not used. No indexer code, no GSAP and no second library were touched.
+
+How the indexer separates the two libraries: it does not. `crates/mct-lang-js-ts/src/libraries/namespaces.rs` gives the global `_` one entry whose packages are `lodash`, `lodash_es` and `underscore`, so `_.reduce` from either package is classified identically (`external`). A differently named alias (`import U from 'underscore'`) is not the library's object and is not classified; the storefront does not use one, so that case is not exercised here (the crate tests cover `import R from 'lodash'`). A mixin defined in the same file stays the project's.
+
+| Item | Query | Observed | Status |
+|---|---|---|---|
+| Namespace call | `find_references reduce` | `server/promotions.js,117,22,...,priceLines,calls,reduce,1,external,,0,` | ✅ (`external`, never a project target) |
+| Same call through callers | `find_callers reduce` (`function`) | The same row, among 3 callers | ✅ |
+| Same call through callees | `find_calls priceLines` | `reduce` external at 117; `activeMembership`, `percentOf` and `validateCoupon` stay `resolved` | ✅ |
+| Ordinary controls | `find_references reduce` | `src/app/core/cart.service.ts,31,29,...,count,calls,reduce,1,unresolved,,0,` and `src/app/utils/catalog.ts,13,15,...,cartTotal,calls,reduce,1,unresolved,,0,` | ✅ (unproven receivers stay `unresolved`) |
+| Callers of the edited function | `find_callers priceLines` | `cartSummary` (`server/cart.js:69`, `74`) and `placeOrder` (`server/checkout.js:49`) resolve to `server/promotions.js:116`; two `tests/store.test.mjs` calls are `unresolved` (`import * as store`) | ✅ / 🟡 (tests) |
+| Import edge | `find_references _` | `server/promotions.js,1,8,...,promotions,imports,_,1,unresolved,,0,` | 🟡 (recorded, no target, `node_modules` is not indexed) |
+| Project definition of `reduce` | `find_symbol reduce` | `No symbol named reduce found in the index.` | `-` |
+| Lodash vs Underscore distinction | not probed | Same namespace entry for both packages (source inspection only) | ⚪ |
+| Other Underscore calls (`_.chain`, mixins, aliases) | not used | Only `_.reduce` is used | ⚪ |
+
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/angular` run `npm ci`, `npm test` (25 tests) and `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (11 tests, includes the rows above); `mct-cli --root . init --force` reported 97 parsed and 1,329 symbols (the two known HTML parse errors remain); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS angular-underscore`). Rows come from `mct-cli --root . call --tool find_references --args '{"symbol":"reduce"}'`; `find_callers` takes `{"function":"reduce"}`, and `find_calls`, `find_symbol` and `find_references` likewise. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of the Underscore working tree on top of `516bc5b0f9ac68eb0779c045ea6143c6bec52325` (crates identical to that commit; only `examples/` differs), SHA-256 `2fa7430aa76732b90fe06887cfeaaa066c3a7924ebcdab0856ef1fc38f51692d` (machine and path specific; no authenticated build provenance). Indexes lived only in extracted archive copies; no live checkout index or existing app database was used.
+
+Limits: Context7 was unavailable, so the contract comes from underscorejs.org and npm; Underscore functions are not resolved to `node_modules`; behavior equivalence rests on the existing `priceLines` store tests, not on a before/after byte comparison; the Angular tool-matrix column uses this change's tree, not the frozen final snapshot, for the new row only.
 
 ## Methodology
 
