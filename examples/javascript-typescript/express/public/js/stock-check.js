@@ -14,10 +14,17 @@
     const $badge = $("[data-stock-badge]");
     const slug = $input.closest("form").find('input[name="slug"]').val();
     if (!slug) return;
+    let pending = false;
     const $status = $('<span class="ms-2" role="status"></span>');
     const $button = $(
       '<button type="button" class="btn btn-outline-secondary">Check stock now</button>',
     ).on("click", () => {
+      // One request at a time, so a slower older answer can never overwrite a newer one.
+      // aria-disabled keeps the button focusable for keyboard and screen reader users.
+      if (pending) return;
+      pending = true;
+      $button.attr("aria-disabled", "true");
+      $status.text("Checking stock\u2026");
       checkStock(slug)
         .done((level) => {
           const stock = level.stock;
@@ -40,9 +47,13 @@
         })
         .fail(() =>
           $status.text(
-            "Could not check stock. The count above is from when the page loaded.",
+            "Could not check stock. The count above is the last one shown.",
           ),
-        );
+        )
+        .always(() => {
+          pending = false;
+          $button.removeAttr("aria-disabled");
+        });
     });
     $input
       .closest("form")

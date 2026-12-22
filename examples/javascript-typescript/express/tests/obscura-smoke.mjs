@@ -315,7 +315,7 @@ const failed = await evaluate(
   `document.querySelector('[role=status]').textContent`,
 );
 expect(
-  failed.startsWith("Could not check stock."),
+  failed === "Could not check stock. The count above is the last one shown.",
   "failed stock check keeps the loaded count and says so",
 );
 
@@ -368,6 +368,62 @@ expect(
     restocked.value.afterMinus === "3",
   "restock re-enables Add to cart and the stepper caps at the new stock",
 );
+// A failed refresh after a changed successful one keeps that result and says the count is the
+// last one shown, not the one from page load.
+const click = `document.querySelector('form[action="/cart/add"] + p button').click()`;
+const snapshot = `(() => {
+  const input = document.getElementById('quantity');
+  const check = document.querySelector('form[action="/cart/add"] + p button');
+  return { status: document.querySelector('[role=status]').textContent,
+    badge: document.querySelector('[data-stock-badge]').textContent.trim(),
+    add: document.querySelector('form[action="/cart/add"] button:not([type=button])').disabled,
+    cap: $(input).data('max'), value: input.value,
+    busy: check.getAttribute('aria-disabled'), calls: window.__calls || 0 }; })()`;
+await evaluate(`(() => {
+  $.getJSON = () => $.Deferred().reject().promise();
+  document.getElementById('quantity').value = '2'; ${click}; })()`);
+await sleep(150);
+const afterFailure = await evaluate(snapshot);
+expect(
+  afterFailure.status ===
+    "Could not check stock. The count above is the last one shown." &&
+    afterFailure.badge === "4 in stock" &&
+    !afterFailure.add &&
+    afterFailure.cap === 4 &&
+    afterFailure.value === "2" &&
+    afterFailure.busy === null,
+  "a failed refresh keeps the last successful result and its controls",
+);
+
+// Repeated clicks while a request is pending send one request; its answer is the one shown.
+await evaluate(`(() => {
+  window.__calls = 0; window.__pending = [];
+  $.getJSON = () => { window.__calls += 1; const d = $.Deferred(); window.__pending.push(d);
+    return d.promise(); };
+  ${click}; ${click}; ${click}; })()`);
+const pendingState = await evaluate(snapshot);
+await evaluate(`window.__pending[0].resolve({ slug: 'enamel-mug', stock: 2 })`);
+await sleep(150);
+const settled = await evaluate(snapshot);
+await evaluate(`${click}`);
+const second = await evaluate(snapshot);
+await evaluate(`window.__pending[1].resolve({ slug: 'enamel-mug', stock: 6 })`);
+await sleep(150);
+const last = await evaluate(snapshot);
+expect(
+  pendingState.calls === 1 &&
+    pendingState.busy === "true" &&
+    pendingState.status === "Checking stock\u2026" &&
+    settled.calls === 1 &&
+    settled.badge === "2 in stock" &&
+    settled.cap === 2 &&
+    settled.busy === null &&
+    second.calls === 2 &&
+    last.badge === "6 in stock" &&
+    last.cap === 6,
+  "repeated clicks send one request at a time and keep the latest answer",
+);
+
 const uncapped = await evaluate(`(() => {
   const input = document.getElementById('quantity');
   $(input).removeData('max').removeAttr('data-max'); input.value = '7';
