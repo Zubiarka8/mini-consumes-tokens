@@ -1,8 +1,13 @@
 // Adds a "Check stock now" button to the cart. It only reads and reports: the cart is never
 // changed, and checkout still validates stock on the server, so without JavaScript nothing is lost.
 (function () {
+  // A stalled request must settle: without a timeout the status would stay "Checking stock…"
+  // and the pending guard would block every retry.
+  const TIMEOUT_MS = 5000;
   function readStock(slug) {
-    return axios.get(`/stock/${encodeURIComponent(slug)}`);
+    return axios.get(`/stock/${encodeURIComponent(slug)}`, {
+      timeout: TIMEOUT_MS,
+    });
   }
 
   const rows = [...document.querySelectorAll("tr[data-slug]")];

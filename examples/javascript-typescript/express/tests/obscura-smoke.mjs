@@ -4,6 +4,7 @@
 //        STORE_DB=<tmp db> PORT=4331 npm start, then
 //        node tests/obscura-smoke.mjs http://127.0.0.1:4331 <digits>
 import { spawn } from "node:child_process";
+import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const [
@@ -471,6 +472,64 @@ expect(
     cartFailed.qty === "1",
   "a failed cart stock check says so and re-enables the button",
 );
+
+// Stalled request, with the real Axios timeout: a disposable local proxy forwards everything to the
+// app but never answers /stock/* while `stall` is set. This is test infrastructure; the page, the
+// script, Axios and the browser's XMLHttpRequest are the real ones, and the click is scripted.
+let stall = true;
+const held = new Set();
+const proxy = http.createServer((req, res) => {
+  if (stall && req.url.startsWith("/stock/")) return void held.add(res);
+  const upstream = http.request(
+    base + req.url,
+    { method: req.method, headers: req.headers },
+    (answer) => {
+      res.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(res);
+    },
+  );
+  req.pipe(upstream);
+});
+await new Promise((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+const proxyBase = `http://127.0.0.1:${proxy.address().port}`;
+await page("Page.navigate", { url: `${proxyBase}/products/enamel-mug` });
+await sleep(800);
+await evaluate(`(async () => {
+  await fetch('/account/login', { method: 'POST',
+    body: new URLSearchParams({ email: 'alice@storefront.example',
+  password: ${JSON.stringify(password)} }) });
+})()`);
+await page("Page.navigate", { url: `${proxyBase}/cart` });
+await sleep(1000);
+const stalledClick = `document.querySelector('p > button').click()`;
+const stalledState = `(() => ({
+  status: document.querySelector('p > [role=status]').textContent,
+  busy: document.querySelector('p > button').getAttribute('aria-disabled'),
+  qty: document.querySelector('input[name=quantity]').value }))()`;
+await evaluate(stalledClick);
+await sleep(1000);
+const waiting = await evaluate(stalledState);
+await sleep(5500);
+const timedOut = await evaluate(stalledState);
+expect(
+  waiting.status === "Checking stock\u2026" &&
+    waiting.busy === "true" &&
+    timedOut.status === "Could not check stock. Your cart is unchanged." &&
+    timedOut.busy === null &&
+    timedOut.qty === "1",
+  "a stalled cart stock check times out, says so and releases the button",
+);
+stall = false;
+for (const res of held) res.destroy();
+await evaluate(stalledClick);
+await sleep(800);
+const retried = await evaluate(stalledState);
+expect(
+  retried.status === "Everything in your cart is in stock." &&
+    retried.busy === null,
+  "the cart stock check works again after a timeout",
+);
+proxy.close();
 
 socket.close();
 const total = failures.length + formProblems.length;
