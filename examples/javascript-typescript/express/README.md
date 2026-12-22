@@ -120,12 +120,17 @@ link is the resolved import edge, not a call.
 | `include('partials/...')` and `res.render('...')` to `views/**/*.ejs` | No edge; `.ejs` is an unregistered `other` file | Template link from handler or view      |
 | `class AppError extends Error`                                        | `unresolved`                                    | `external` (built-in)                   |
 | `$('input').quantityField()` in `public/js/quantity-field.js`         | `ambiguous` (one candidate, `jQuery.fn`)        | Same: jQuery objects are not proven     |
+| `_.map(rows, …)` in `src/domain/catalog.js` (`listProducts`)          | `external` (Lodash namespace call)              | Same: never linked to project code      |
+| `slugs.map(…)` in `listFavorites` (native array, the control)         | `unresolved`                                    | Same: receiver type is not proven       |
 | `express()` and `router.get(...)` member calls                        | `unresolved`                                    | `external` to `express`                 |
 
 ## Official documentation
 
 Pinned: `express` 5.3.0, `ejs` 3.1.10, `bootstrap` 5.3.9, `jquery` 3.7.1 (plugin contract: <https://learn.jquery.com/plugins/basic-plugin-creation/>; Context7 was unavailable in this session, so the official guide is the source) (exact versions in `package-lock.json`).
+`lodash` 4.18.1 (latest release, 2026-04-01, MIT; official `_.map` reference: <https://lodash.com/docs#map>; the page is versioned 4.17.15 and was not re-diffed against 4.18.1). Context7 was unavailable in this session, so lodash.com and the package page <https://www.npmjs.com/package/lodash> are the sources.
 Looked up on the publishers' sites; Context7 was not used for this example.
+
+`listProducts` in `src/domain/catalog.js` builds the product list with `_.map(rows, (row) => decorate(db, row, user))` (`import _ from "lodash"`). It sits where rows become product objects, and behavior is identical to `rows.map(...)`: nothing changes in the browser. `listFavorites` keeps the native `slugs.map(...)` as the ordinary control for the index.
 
 - [Express 5 API reference](https://expressjs.com/en/5x/api.html),
   [routing](https://expressjs.com/en/guide/routing.html),

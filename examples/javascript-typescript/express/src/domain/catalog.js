@@ -1,3 +1,4 @@
+import _ from "lodash";
 import { requireRole, requireUser } from "./accounts.js";
 import { transaction } from "./db.js";
 import { NotFound, ValidationError } from "./errors.js";
@@ -59,7 +60,7 @@ export function listProducts(
     )
     .all(...params, PAGE_SIZE, (current - 1) * PAGE_SIZE);
   return {
-    items: rows.map((row) => decorate(db, row, user)),
+    items: _.map(rows, (row) => decorate(db, row, user)),
     page: current,
     pages,
     total,

@@ -134,3 +134,12 @@ test("the jQuery quantity plugin is a method of jQuery.fn and its call links by 
     "public/js/quantity-field.js,11,58,javascript_typescript,step,calls,trigger,1,unresolved,,0,",
   ]);
 });
+
+test("a Lodash namespace call is external while a native array map stays unresolved", () => {
+  // `_.map(rows, ...)` is the library's: external, no project `map` exists to link to.
+  rows(call("find_references", { symbol: "map" }), [
+    "src/domain/catalog.js,63,14,javascript_typescript,listProducts,calls,map,1,external,,0,",
+    "src/domain/catalog.js,136,16,javascript_typescript,listFavorites,calls,map,1,unresolved,,0,",
+  ]);
+  assert.match(call("find_symbol", { name: "map" }), /No symbol named `map`/);
+});

@@ -56,6 +56,8 @@
 | Express EJS view symbols | - | - | ❌ | - | - | - | - | - |
 | jQuery plugin method (`jQuery.fn`) | - | - | ✅ | - | - | - | - | - |
 | jQuery plugin call linked to its method | - | - | 🟡 | - | - | - | - | - |
+| Lodash namespace call (`_.map`) classified `external` | - | - | ✅ | - | - | - | - | - |
+| Lodash namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
 | Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
 
@@ -949,7 +951,7 @@ Each row identifies the queried declaration and its call site and target. `find_
 |---|---|---|---:|---:|
 | Angular | `src/app/core/cart.service.ts:43` `add`, call at 48 | `load` in the same file at 34 | 3 | 97 / 1,328 |
 | Astro | `src/pages/api/favorites.ts:8` `POST`, call at 19 | `src/lib/catalog.ts:174` `setFavorite` | 1 | 75 / 875 |
-| Express | `src/domain/catalog.js:148` `restock`, call at 162 | `src/domain/inventory.js:8` `moveStock` | 10 | 64 / 981 |
+| Express | `src/domain/catalog.js:149` `restock`, call at 163 | `src/domain/inventory.js:8` `moveStock` | 10 | 64 / 981 |
 | Next.js | `lib/catalog.ts:117` `listProducts`, call at 118 | `withImages` in the same file at 54 | 19 | 69 / 907 |
 | Nuxt | `server/lib/pricing.ts:59` `joinPlan`, call at 78 | `server/lib/payments.ts:6` `chargeCard` | 12 | 107 / 1,017 |
 | React | `server/catalog.ts:191` `restock`, call at 199 | `moveStock` in the same file at 151 | 14 | 67 / 1,017 |
@@ -1028,7 +1030,7 @@ The route rows separate missing graph edges between available JS symbols from mi
 
 ## jQuery plugin in the Express storefront
 
-Library-specific support in `mct-lang-js-ts` was inventoried from `crates/mct-lang-js-ts/src/libraries/` and its tests: jQuery plugins (`jQuery.fn`), the global-object libraries Lodash, Underscore, GSAP and Modernizr, and the Angular, Vue, React, Astro and Next.js extractors. The storefronts already cover the framework extractors. Lodash, Underscore, GSAP, Modernizr and jQuery were verified only in the standalone `library-indexing` fixtures, in no storefront. jQuery is the first one added to a storefront: `public/js/quantity-field.js` defines `$.fn.quantityField` (minus and plus buttons around quantity inputs, capped by the stock in `data-max`), loaded from the locally served `jquery` 3.7.1 on every page. Generic package imports were not counted as dedicated support, and no parser scope was changed.
+Library-specific support in `mct-lang-js-ts` was inventoried from `crates/mct-lang-js-ts/src/libraries/` and its tests: jQuery plugins (`jQuery.fn`), the global-object libraries Lodash, Underscore, GSAP and Modernizr, and the Angular, Vue, React, Astro and Next.js extractors. The storefronts already cover the framework extractors. Lodash, Underscore, GSAP, Modernizr and jQuery were verified only in the standalone `library-indexing` fixtures, in no storefront. jQuery was the first one added to a storefront (Lodash is the second, see the next section): `public/js/quantity-field.js` defines `$.fn.quantityField` (minus and plus buttons around quantity inputs, capped by the stock in `data-max`), loaded from the locally served `jquery` 3.7.1 on every page. Generic package imports were not counted as dedicated support, and no parser scope was changed.
 
 | Probe | Command | Observed output (commit of this change, fresh `git archive` copy, own index) | Status |
 |---|---|---|---|
@@ -1041,6 +1043,23 @@ Library-specific support in `mct-lang-js-ts` was inventoried from `crates/mct-la
 Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/express` run `npm ci`, `npm test` (22 tests, includes the served plugin and the `data-max` cap) and `MCT_CLI=<mct-cli> npm run test:index` (9 tests, exact rows above); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (75 `PASS`, including `PASS express-jquery`, no `FAIL`). For the browser flow run the seeded server as in the app README and `node tests/obscura-smoke.mjs <url> <digits>`: the smoke run ends with `quantity-field plugin steps, floors at 1 and caps at stock` and `all responsive and forms checks passed`. `init --force` on the archive copy without `node_modules` reported 65 files and 995 symbols (947 JavaScript/TypeScript in 41 files); the previous Express snapshot had 64 and 981. The earlier Express line references in this audit (for example `src/app.js:37–41`) belong to that earlier snapshot; the `static` mount for jQuery moved later lines in `src/app.js` by four. CLI identity for these observations: the numbers and rows above were first taken with the installed `mct-cli 0.4.0` (SHA-256 `ed1aac8d14189f7519c84b42c58c1dfc929d84ae234d922965ec4753f922fe1b`, file dated 2026-12-10), a binary **without source attribution**. They were replayed with a binary built from an archive of an unpublished follow-up commit extracted into an empty temporary directory; that commit differs from `9f8382e3` only in this audit file, so its CLI source is equivalent. The build command was `RUSTUP_TOOLCHAIN=1.96.0 CARGO_TARGET_DIR=<temp>/target cargo build --locked -p mct-cli` (dev profile), producing `mct-cli 0.4.0` with SHA-256 `70360d2c748983dc0d7ec3d28e483bc3a73a1d65ebf6567c9433a1c306438294` (the hash is specific to that machine and build path). With that binary on a second fresh archive: `npm test` 22 pass, `test:index` 9 pass, `check.py` 75 `PASS` and no `FAIL`, `init --force` 65 files and 995 symbols, and the same `find_references quantityField` row. No authenticated build provenance was available. To reproduce, build from the named SHA the same way and run the commands above with that binary.
 
 Limits: the pinned contract is the official [jQuery plugin guide](https://learn.jquery.com/plugins/basic-plugin-creation/), because Context7 was unavailable in this session; plugins added through `$.fn.extend({...})` or another alias of `jQuery` are not read; no MCT or MCP command touched a live checkout index.
+
+## Lodash namespace call in the Express storefront
+
+`src/domain/catalog.js` imports `_` from `lodash` 4.18.1 and `listProducts` builds its items with `_.map(rows, (row) => decorate(db, row, user))`, the product transformation step. Behavior is identical to the native call, so there is no browser change and no Obscura check was needed (`npm test` covers `listProducts` through the product pages). The native `slugs.map(...)` in `listFavorites` stays as the ordinary control. No indexer code, no Underscore and no second library were touched.
+
+| Item | Query | Observed | Status |
+|---|---|---|---|
+| Namespace call | `find_references map` | `src/domain/catalog.js,63,14,...,listProducts,calls,map,1,external,,0,` | ✅ (`external`, never a project target) |
+| Same call through callers | `find_callers map` | The same row, among 18 callers | ✅ |
+| Ordinary control | `find_references map` | `src/domain/catalog.js,136,16,...,listFavorites,calls,map,1,unresolved,,0,` (native array member call) | ✅ (unproven receiver stays `unresolved`) |
+| Project definition of `map` | `find_symbol map` | `No symbol named map found in the index.` The project declares no `map`, so there is nothing for a definition or link to point at | `-` |
+| Lodash function resolved to its library source | not used | `node_modules` is not indexed; the call carries no target | ⚪ |
+| Other namespace calls (`_.chain`, mixins) | not used | The storefront uses only `_.map` | ⚪ |
+
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/express` run `npm ci`, `npm test` (22 tests) and `MCT_CLI=<mct-cli> npm run test:index` (10 tests, includes the rows above); `mct-cli --root . init --force` reported 65 files and 995 symbols (the import adds no symbol); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS express-lodash`). Rows are from `mct-cli --root . call --tool find_references --args '{"symbol":"map"}'` and `find_callers`/`find_symbol` likewise. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from `git archive e22242f20255ac9c6e932f9894ed5ae97630a8e3` (crates identical to the commit that adds the example, which changes only `examples/`), SHA-256 `2ccc7152b2616a4d3658f60e7b377c5a6e3e5efe478cd97c1e456a4537fc746a` (machine and path specific; no authenticated build provenance). The index lived in the extracted archive copy only.
+
+Limits: Context7 was unavailable, so the contract comes from lodash.com and npm; `lodash` 4.18.1 (2026-04-01) is the newest 4.x release, CommonJS imported with a default import; Lodash functions are not resolved to `node_modules`.
 
 ## Methodology
 
