@@ -25,5 +25,10 @@
     "modernizr": "3.13.1",
     "prettier": "3.9.10",
     "prettier-plugin-astro": "0.14.1"
+  },
+  "overrides": {
+    "modernizr": {
+      "markdown-it": "14.3.4"
+    }
   }
 }
