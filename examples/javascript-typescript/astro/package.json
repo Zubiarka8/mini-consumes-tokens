@@ -12,7 +12,7 @@
     "start": "node dist/server/entry.mjs",
     "seed": "node scripts/seed.ts",
     "build:modernizr": "node scripts/build-modernizr.mjs",
-    "test": "node --test tests/store.test.ts tests/favorites-client.test.ts",
+    "test": "node --test tests/store.test.ts tests/favorites-client.test.ts tests/modernizr-methods.test.ts",
     "test:server": "node --test tests/server.test.mjs",
     "test:index": "node --test indexing.test.mjs"
   },
