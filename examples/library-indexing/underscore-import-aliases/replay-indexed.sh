@@ -48,4 +48,6 @@ for case in excluded arrow method; do
     node --experimental-transform-types run.mjs >"$work/run.txt"
     echo "$case: $(grep '^helpers.js' "$work/run.txt")" >&2
   fi
-done
+done >"$work/rows.txt"
+# The last query ends with a blank line, which `git diff --check` rejects at EOF.
+printf '%s\n' "$(cat "$work/rows.txt")"
