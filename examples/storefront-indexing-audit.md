@@ -78,6 +78,9 @@
 | GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
 | GSAP 2 alias member call linked to a project definition (Item 94) | - | - | - | - | - | - | - | - |
 | GSAP 2 alias constructors (`new TimelineMax()`, the only `TimelineMax` call form in the control, and `new TimelineLite()`) classified `external` (Item 94) | - | - | - | - | - | - | ❌ | - |
+| `gsap.from` on a default import of a project `./lib/gsap.js` linked to its definition (Item 97) | - | - | - | - | - | - | ❌ | - |
+| The same call on a default import of a project `./lib/helpers.js` linked to its definition, alone in the index (Item 97 control) | - | - | - | - | - | - | ✅ | - |
+| npm `import gsap from "gsap"` kept off a project `gsap.js` (Item 97) | - | - | - | - | - | - | ❌ | - |
 | Modernizr feature read (`Modernizr.fetch`) recorded as a reference | - | ❌ | - | - | - | - | - | - |
 | Modernizr gate helper called from a `.astro` script linked to its definition | - | ✅ | - | - | - | - | - | - |
 | Modernizr method calls (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - |
@@ -970,6 +973,9 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_references` · library namespace call (GSAP `gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_calls` and `find_references` · GSAP 2 alias member calls in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_calls` · GSAP 2 alias constructors in a test control: `unresolved`, not `external` (Item 94) | - | - | - | - | - | - | ❌ | - | - | - |
+| `find_calls`, `find_callers` and `find_references` · call on a project module named `gsap.js`: `external` (false positive, Item 97) | - | - | - | - | - | - | ❌ | - | - | - |
+| `find_calls` · call on a project module named `helpers.js`, alone in the index: `resolved` by name (Item 97 control) | - | - | - | - | - | - | ✅ | - | - | - |
+| `find_references` and `get_dependency_graph` · npm `gsap` import linked to a project `gsap.js` (false edge, Item 97) | - | - | - | - | - | - | ❌ | - | - | - |
 | `find_references` · Modernizr gate helper call from an `.astro` script / `Modernizr` feature read | - | ✅ / ❌ | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr method call (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
@@ -1402,6 +1408,50 @@ cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
 ```
 
 The recorded run used `mct-cli` 0.4.0 built from that source SHA (debug, `rustc` 1.100.1, SHA-256 `38c212c15a490cd2962fa6f029fb921ecb3e201519db98e77f0b29e6f6f63294`; the hash depends on the build directory). Context7 had no entry for `/jashkenas/underscore`, so the package contract comes from the published 1.13.8 `exports` map and the runtime run.
+
+## Project module named `gsap.js` in a resolver fixture (Item 97)
+
+This tests the sentence "a `gsap` imported from another path is the project's" in the [GSAP storefront section](#gsap-toast-animation-in-the-svelte-storefront). It does not hold for a path whose file name is `gsap`. No storefront, resolver or runtime code changed. The fixture is [`library-indexing/gsap-relative-import`](library-indexing/gsap-relative-import): `src/lib/gsap.js` and `src/lib/helpers.js` are identical (`const local = { from(node) { return node; } }`), `src/relative.js`, `src/plain.js` and `src/control.js` differ only in the import path (`./lib/gsap.js`, `./lib/helpers.js`, `gsap`), and `replay.sh` indexes four separate temporary copies: `relative`, `plain`, `npm` and `combined` (all files, so `from` has a same-name decoy). `expected-output.txt` is its exact output, absences included. `run.mjs` with the published `gsap` 3.15.1 on Node 24.12.0 printed `relative project`, `plain project` (both ran the local `from`) and `control function` (`gsap.from` returned a tween). The fixture is not part of `check.py`. The folder is `lib/` because indexing excludes `vendor/` by default.
+
+Exact `find_calls` rows (columns `path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets`; `js` = `javascript_typescript`):
+
+| Case | Call | Observed | Result |
+|---|---|---|---|
+| `relative` | `./lib/gsap.js`, `gsap.from` | `src/relative.js,4,15,js,viaRelative,calls,from,1,external,,0,` | ❌ (the target is `src/lib/gsap.js:2`) |
+| `plain` | `./lib/helpers.js`, `gsap.from` | `src/plain.js,4,15,js,viaPlain,calls,from,1,resolved,name,1,src/lib/helpers.js:2` | ✅ (linked by name, not by the import) |
+| `npm` | `gsap`, `gsap.from` | `src/control.js,4,15,js,viaControl,calls,from,1,external,,0,` | ✅ |
+| `combined` | `relative` and `control` calls | the same `external` rows | ❌ / ✅ |
+| `combined` | `plain` call | `src/plain.js,4,15,js,viaPlain,calls,from,1,ambiguous,candidates,2,"src/lib/gsap.js:2, src/lib/helpers.js:2"` | 🟡 (the import does not pick `helpers.js`) |
+
+`find_callers from` and `find_references from` return the same rows. `find_symbol from` lists the local definitions (`src/lib/gsap.js`, line 2; `src/lib/helpers.js`, line 2) and returns ``No symbol named `from` found in the index.`` in `npm`.
+
+Imports, `find_references gsap` and `get_dependency_graph`:
+
+| Case | Observed | Result |
+|---|---|---|
+| `relative` | Two `imports` rows (columns 1 and 8), `resolved,declared` to `src/lib/gsap.js:1`; file edge to `src/lib/gsap.js` | ✅ (the file is found although its call is `external`) |
+| `plain` | `unresolved`; file edge to `src/lib/helpers.js`, and `gsap` also listed under external imports | 🟡 (no package is imported) |
+| `npm` | `unresolved`; no edge; `gsap` external | ✅ |
+| `combined`, `control.js` | `src/control.js,1,8,js,control,imports,gsap,1,resolved,declared,1,src/lib/gsap.js:1`; file edge `src/control.js → src/lib/gsap.js`, no external import | ❌ (the npm package is linked to the project file) |
+
+`get_indexing_status` reports the manifest version `3.15.1`; the declaration does not prevent the false edge.
+
+No fallback: every row above comes from the MCT CLI. By source inspection, `module_name` in `walker/globals.rs` reduces a specifier to its last segment without extension, so `./lib/gsap.js` and `gsap` are both `gsap`, and `is_package` in `libraries/namespaces.rs` accepts it. The `lodash.js` result of Item 95 has the same shape. Fixing it is a later item. Not probed: named or namespace imports, `require`, an extensionless `./gsap`, a `gsap/index.js` directory and the GSAP 2 aliases.
+
+Reproduce from the repository root, with `HEAD` at a commit that holds this section; nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/run"
+git archive 185da0655d5f6c3283e54e19efd11d690ee40807 | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/gsap-relative-import"
+sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
+cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
+(cd "$W/run" && npm install && node run.mjs)
+```
+
+The recorded run used `mct-cli` 0.4.0 built from that source SHA (debug, `rustc` 1.100.1, SHA-256 `baf24c6e4636cd7fa227ecb9103e792e35623e15ce6517f0792138ca295b1681`; the hash depends on the build directory). Context7 `/greensock/gsap/3.15.0` shows the default import `import gsap from "gsap"`.
 
 ## Methodology
 
