@@ -1,0 +1,192 @@
+== case isolated
+Reindex complete: 1 parsed, 0 unchanged, 0 removed, 3 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+isolated/
+  src/
+    scoped.js
+  package.json
+
+-- find_symbol {"name":"signal"}
+No symbol named `signal` found in the index.
+-- find_calls {"function":"viaScoped"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,unresolved,,0,
+
+-- find_calls {"function":"viaLocal"}
+No call(s) made by this function found for `viaLocal`.
+-- find_callers {"function":"signal"}
+1 caller(s) of this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,unresolved,,0,
+
+-- find_references {"symbol":"signal"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,1,10,javascript_typescript,scoped,imports,signal,1,unresolved,,0,
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,unresolved,,0,
+
+-- get_dependency_graph {"module":"src/scoped.js"}
+dependency graph of `src/scoped.js`
+nodes[1]{path,depth}:
+  src/scoped.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  signal
+truncated: false
+
+== case decoy
+Reindex complete: 2 parsed, 0 unchanged, 0 removed, 6 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+decoy/
+  src/
+    core.js
+    scoped.js
+  package.json
+
+-- find_symbol {"name":"signal"}
+1 definition(s) of `signal`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/core.js,2,8,javascript_typescript,function,signal,,,function signal(value)
+
+-- find_calls {"function":"viaScoped"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_calls {"function":"viaLocal"}
+No call(s) made by this function found for `viaLocal`.
+-- find_callers {"function":"signal"}
+1 caller(s) of this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_references {"symbol":"signal"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,1,10,javascript_typescript,scoped,imports,signal,1,resolved,declared,1,src/core.js:2
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- get_dependency_graph {"module":"src/scoped.js"}
+dependency graph of `src/scoped.js`
+nodes[2]{path,depth}:
+  src/scoped.js,0
+  src/core.js,1
+edges[1]{from,to,depth}:
+  src/scoped.js,src/core.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== case local
+Reindex complete: 2 parsed, 0 unchanged, 0 removed, 6 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+local/
+  src/
+    core.js
+    local.js
+  package.json
+
+-- find_symbol {"name":"signal"}
+1 definition(s) of `signal`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/core.js,2,8,javascript_typescript,function,signal,,,function signal(value)
+
+-- find_calls {"function":"viaScoped"}
+No call(s) made by this function found for `viaScoped`.
+-- find_calls {"function":"viaLocal"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_callers {"function":"signal"}
+1 caller(s) of this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_references {"symbol":"signal"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,1,10,javascript_typescript,local,imports,signal,1,resolved,declared,1,src/core.js:2
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/core.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/core.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== case combined
+Reindex complete: 3 parsed, 0 unchanged, 0 removed, 9 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+combined/
+  src/
+    core.js
+    local.js
+    scoped.js
+  package.json
+
+-- find_symbol {"name":"signal"}
+1 definition(s) of `signal`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/core.js,2,8,javascript_typescript,function,signal,,,function signal(value)
+
+-- find_calls {"function":"viaScoped"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_calls {"function":"viaLocal"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_callers {"function":"signal"}
+2 caller(s) of this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,signal,1,resolved,declared,1,src/core.js:2
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- find_references {"symbol":"signal"}
+4 reference(s):
+relations[4]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,1,10,javascript_typescript,local,imports,signal,1,resolved,declared,1,src/core.js:2
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,signal,1,resolved,declared,1,src/core.js:2
+  src/scoped.js,1,10,javascript_typescript,scoped,imports,signal,1,resolved,declared,1,src/core.js:2
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,signal,1,resolved,declared,1,src/core.js:2
+
+-- get_dependency_graph {"module":"src/scoped.js"}
+dependency graph of `src/scoped.js`
+nodes[2]{path,depth}:
+  src/scoped.js,0
+  src/core.js,1
+edges[1]{from,to,depth}:
+  src/scoped.js,src/core.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+-- get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/core.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/core.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== get_indexing_status {"dependency":"@angular/core"} (dependency lines only)
+Dependency `@angular/core` declared by 1 manifest(s):
+  package.json (javascript_typescript): 19.2.25

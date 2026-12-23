@@ -85,6 +85,8 @@
 | `gsap.from` on a default import of a project `./lib/gsap.js` linked to its definition (Item 97) | - | - | - | - | - | - | ❌ | - |
 | The same call on a default import of a project `./lib/helpers.js` linked to its definition, alone in the index (Item 97 control) | - | - | - | - | - | - | ✅ | - |
 | npm `import gsap from "gsap"` kept off a project `gsap.js` (Item 97) | - | - | - | - | - | - | ❌ | - |
+| npm `import { signal } from "@angular/core"` kept off a project `core.js` (Item 106) | ❌ | - | - | - | - | - | - | - |
+| `signal` imported from a project `./core.js` linked to its definition (Item 106 control) | ✅ | - | - | - | - | - | - | - |
 | Modernizr feature read (`Modernizr.fetch`) recorded as a reference | - | ❌ | - | - | - | - | - | - |
 | Modernizr gate helper called from a `.astro` script linked to its definition | - | ✅ | - | - | - | - | - | - |
 | Modernizr method calls (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - |
@@ -984,6 +986,9 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_calls`, `find_callers` and `find_references` · call on a project module named `gsap.js`: `external` (false positive, Item 97) | - | - | - | - | - | - | ❌ | - | - | - |
 | `find_calls` · call on a project module named `helpers.js`, alone in the index: `resolved` by name (Item 97 control) | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_references` and `get_dependency_graph` · npm `gsap` import linked to a project `gsap.js` (false edge, Item 97) | - | - | - | - | - | - | ❌ | - | - | - |
+| `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · npm `@angular/core` import linked to a project `core.js` (false link, Item 106) | ❌ | - | - | - | - | - | - | - | - | - |
+| `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · explicit `./core.js` import linked to it (Item 106 control) | ✅ | - | - | - | - | - | - | - | - | - |
+| `find_calls` · `@angular/core` call with no project `core.js`: `unresolved`, not `external` (Item 106 control) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr gate helper call from an `.astro` script / `Modernizr` feature read | - | ✅ / ❌ | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr method call (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
@@ -1524,6 +1529,43 @@ cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
 ```
 
 The recorded run used `mct-cli` 0.4.0 built from that source SHA (debug, `rustc` 1.100.1, SHA-256 `baf24c6e4636cd7fa227ecb9103e792e35623e15ce6517f0792138ca295b1681`; the hash depends on the build directory). Context7 `/greensock/gsap/3.15.0` shows the default import `import gsap from "gsap"`.
+
+## Scoped package `@angular/core` and a project `core.js` (Item 106)
+
+A scoped specifier does not keep its scope. With a project `core.js` in the index, `import { signal } from "@angular/core"` is linked to that file, both the call and the file dependency. No parser, storefront, resolver or runtime code changed.
+
+`@angular/core` is the scoped package with a registration in `mct-lang-js-ts` (`PACKAGE` in `libraries/angular/mod.rs`, which reads `@Component` resource URLs), and the Angular storefront already imports it at 19.2.25 (`package.json` and lockfile). It is a different package from the Lodash, Underscore and GSAP items. The fixture is [`library-indexing/angular-scoped-import`](library-indexing/angular-scoped-import): `src/scoped.js` imports `signal` from `@angular/core`, `src/local.js` imports it from `./core.js`, and `src/core.js` defines a project `signal`. `replay.sh` indexes four temporary copies and `expected-output.txt` is its exact output, with each file tree, symbol list and absence. It is not part of `check.py`. On Node 24.12.0 with the published `@angular/core` 19.2.25 and `rxjs` 7.8.2, `run.mjs` printed `scoped @angular/core` and `local project`, so the two imports run different functions.
+
+| Copy | `src/` files | Symbols | `find_symbol signal` |
+|---|---|---|---|
+| `isolated` | `scoped.js` | 3 | none |
+| `decoy` | `scoped.js`, `core.js` | 6 | `src/core.js:2` |
+| `local` | `local.js`, `core.js` | 6 | `src/core.js:2` |
+| `combined` | all three | 9 | `src/core.js:2` |
+
+| Copy | Import and call | `find_calls` | Import row and file edge | Result |
+|---|---|---|---|---|
+| `isolated` | `@angular/core`, `signal()` | `unresolved`, no target | `unresolved`; no edge; external import listed as `signal` | ❌ (not `external`; no false link) |
+| `decoy` | `@angular/core`, `signal()` | `resolved` (`declared`) to `src/core.js:2` | `resolved` to `src/core.js:2`; edge `src/scoped.js → src/core.js`; no external import | ❌ (false link) |
+| `local` | `./core.js`, `signal()` | `resolved` (`declared`) to `src/core.js:2` | `resolved` to `src/core.js:2`; edge `src/local.js → src/core.js` | ✅ |
+| `combined` | both | both `resolved` to `src/core.js:2` | both edges | ❌ for `scoped.js`, ✅ for `local.js` |
+
+`find_callers signal` and `find_references signal` agree: in `combined` they return the scoped and the local call with the same target and the same `declared` evidence, so the output does not tell them apart. `get_indexing_status` reports the manifest version `19.2.25`; the declared dependency does not prevent the false link.
+
+By source inspection, `module_name` in `walker/globals.rs` keeps only the last segment of a specifier, so `@angular/core` and `./core.js` are both `core`; its unit test expects `@scope/pkg` to give `pkg`. Fixing it is a later item. Not probed: namespace or default imports, `require`, subpaths such as `@angular/core/rxjs-interop`, a `core/index.js` directory, TypeScript sources, other scoped packages and the storefront itself.
+
+The run used `mct-cli` 0.4.0 built from `git archive 4035aaffbc1e77156053099be11108c783f3ec8b` with `rustc` 1.96.0 (debug, `--locked`), SHA-256 `863a724f48896cd82a4e210915023e9eed0dcc1f9761c0d5835cb40763499247` (the hash depends on the build directory). Context7 (`ctx7`, `/angular/angular/v19.2.25`) shows `signal` imported by name from `@angular/core`. Reproduce from the repository root, with `HEAD` at a commit that holds this section; nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/run"
+git archive 4035aaffbc1e77156053099be11108c783f3ec8b | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo +1.96.0 build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/angular-scoped-import"
+sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
+cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
+(cd "$W/run" && npm install --ignore-scripts && node run.mjs)
+```
 
 ## Methodology
 
