@@ -70,6 +70,9 @@
 | Project module named `lodash.js` or `lodash-es.js`: its `_.map` wrongly classified `external` (Item 95) | - | - | ❌ | - | - | - | - | - |
 | Underscore namespace call (`_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - |
 | Underscore namespace call linked to a project definition | - | - | - | - | - | - | - | - |
+| Underscore default, namespace, `default`-specifier, dynamic-import or `require` alias (`U.map`) in a resolver fixture classified `external` (Item 96) | ✅ | - | - | - | - | - | - | - | - |
+| TypeScript `import U = require("underscore")` alias in the same fixture classified `external`; observed a false project link (Item 96) | ❌ | - | - | - | - | - | - | - | - |
+| Aliased Underscore function (`map as collect`) in the same fixture classified `external` (Item 96) | ❌ | - | - | - | - | - | - | - | - |
 | GSAP namespace call (`gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - |
 | GSAP namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
@@ -961,6 +964,9 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_callers` · named and per-method `lodash-es` calls: `unresolved`, not `external` (Item 95) | - | - | ❌ | - | - | - | - | - | - | - |
 | `find_calls` · call on a project module named `lodash.js` or `lodash-es.js`: `external` (false positive, Item 95) | - | - | ❌ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Underscore `_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - | - | - |
+| `find_calls` and `find_callers` · Underscore object aliases (`U.map`) in a resolver fixture classified `external` (Item 96) | ✅ | - | - | - | - | - | - | - | - | - |
+| `find_calls` · TypeScript `import U = require()` alias: linked by name to a project method, not `external` (Item 96) | ❌ | - | - | - | - | - | - | - | - | - |
+| `find_calls` · aliased function import (`collect()`): `unresolved`, not `external` (Item 96) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (GSAP `gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_calls` and `find_references` · GSAP 2 alias member calls in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_calls` · GSAP 2 alias constructors in a test control: `unresolved`, not `external` (Item 94) | - | - | - | - | - | - | ❌ | - | - | - |
@@ -1169,7 +1175,7 @@ Order and shape: `listProducts` returned byte-identical JSON before (`e22242f2`)
 
 `server/promotions.js` imports `_` from `underscore` 1.13.8 and `priceLines` sums the cart subtotal with `_.reduce(lines, (sum, line) => sum + line.unit_price_cents * line.quantity, 0)`. It is a plain array reduction in the shared pricing path used by the cart summary and checkout, so the call is natural and the result is identical to the native `lines.reduce(...)` (`npm test` runs `priceLines` through `store.test.mjs`: 25 tests). There is no browser change, so no Obscura check was needed. Angular was chosen because it has no Lodash and its `server/` is plain JavaScript (no type stubs for Underscore). The native `.reduce` calls in `cart.service.ts` and `utils/catalog.ts` stay as the ordinary controls. Version 1.13.8 is the npm `stable` tag; 1.13.9 was published on the day of this change and was not used. No indexer code, no GSAP and no second library were touched.
 
-How the indexer separates the two libraries: it does not. `crates/mct-lang-js-ts/src/libraries/namespaces.rs` gives the global `_` one entry whose packages are `lodash`, `lodash_es` and `underscore`, so `_.reduce` from either package is classified identically (`external`). A differently named alias (`import U from 'underscore'`) is not the library's object and is not classified; the storefront does not use one, so that case is not exercised here (the crate tests cover `import R from 'lodash'`). A mixin defined in the same file stays the project's.
+How the indexer separates the two libraries: it does not. `crates/mct-lang-js-ts/src/libraries/namespaces.rs` gives the global `_` one entry whose packages are `lodash`, `lodash_es` and `underscore`, so `_.reduce` from either package is classified identically (`external`). The Underscore storefront section first said here: "A differently named alias (`import U from 'underscore'`) is not the library's object and is not classified; the storefront does not use one, so that case is not exercised here (the crate tests cover `import R from 'lodash'`)." Item 96 corrects it: `U.map` through that import, and through the other JavaScript alias forms probed, is classified `external`; only the TypeScript `import U = require('underscore')` probe was not (see [Underscore import aliases](#underscore-import-aliases-in-a-resolver-fixture-item-96)). The cited crate test imports `R` and never calls it (source inspection). A mixin defined in the same file stays the project's.
 
 | Item | Query | Observed | Status |
 |---|---|---|---|
@@ -1182,6 +1188,8 @@ How the indexer separates the two libraries: it does not. `crates/mct-lang-js-ts
 | Project definition of `reduce` | `find_symbol reduce` | `No symbol named reduce found in the index.` | `-` |
 | Lodash vs Underscore distinction | not probed | Same namespace entry for both packages (source inspection only) | ⚪ |
 | Other Underscore calls (`_.chain`, mixins, aliases) | not used | Only `_.reduce` is used | ⚪ |
+
+The row above is about the storefront. Item 96 later probed import aliases in a resolver fixture; `_.chain` and mixins on Underscore stay unprobed by this audit.
 
 Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/angular` run `npm ci`, `npm test` (25 tests) and `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (11 tests, includes the rows above); `mct-cli --root . init --force` reported 97 parsed and 1,329 symbols (the two known HTML parse errors remain); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS angular-underscore`). Rows come from `mct-cli --root . call --tool find_references --args '{"symbol":"reduce"}'`; `find_callers` takes `{"function":"reduce"}`, and `find_calls`, `find_symbol` and `find_references` likewise. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of the Underscore working tree on top of `516bc5b0f9ac68eb0779c045ea6143c6bec52325` (crates identical to that commit; only `examples/` differs), SHA-256 `2fa7430aa76732b90fe06887cfeaaa066c3a7924ebcdab0856ef1fc38f51692d` (machine and path specific; no authenticated build provenance). Indexes lived only in extracted archive copies; no live checkout index or existing app database was used.
 
@@ -1355,6 +1363,45 @@ cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
 ```
 
 `diff` prints nothing when the rows match. The recorded run used `mct-cli` 0.4.0, a debug build with `rustc` 1.100.1, SHA-256 `4de74b57a96a7654a0ea8705de58438bed307e1bb5bc706b8d79c7ac49dbbeaf` (the hash depends on the build directory). Context7 (`/lodash/lodash/4.18.1`) names `lodash-es` but returned no import examples, so the export shapes come from the published 4.18.1 tarball.
+
+## Underscore import aliases in a resolver fixture (Item 96)
+
+This tests the alias sentence in the [Underscore storefront section](#underscore-namespace-call-in-the-angular-storefront). No storefront, resolver or runtime code changed. The fixture is [`library-indexing/underscore-import-aliases`](library-indexing/underscore-import-aliases): one file per form in `src/`, `src/list.js` declaring `class List { map(f) }` so that a wrong link has a target, `replay.sh` (indexes a temporary copy), `expected-output.txt` (its exact output, absences included) and `run.mjs`. It is not part of `check.py`. On Node 24.12.0 with `underscore` 1.13.8, `node --experimental-transform-types run.mjs` returned `["1","2"]` for every alias, control and other-module file, and `function` for `project.js`. `unbound.js` is only indexed.
+
+| `src/` file | Import and call | Observed row (`find_calls`) | Result |
+|---|---|---|---|
+| `control.js` | Positive control: `import _ from "underscore"`; `_.map` | `external`, no target | ✅ |
+| `default.js` | `import U from "underscore"`; `U.map` (the form named by the old sentence) | `external`, no target | ✅ |
+| `namespace.js` | `import * as U from "underscore"`; `U.map` | `external`, no target | ✅ |
+| `specifier.js` | `import { default as U } from "underscore"`; `U.map` | `external`, no target | ✅ |
+| `dynamic.js` | `const U = await import("underscore")`; `U.map` | `external`, no target | ✅ |
+| `required.cjs` | `const U = require("underscore")`; `U.map` | `external`, no target | ✅ |
+| `equals.cts` | TypeScript `import U = require("underscore")`; `U.map` | `resolved` by name to `src/list.js:2` | ❌ (false link) |
+| `function.js` | Function alias, not an object alias: `import { map as collect }`; `collect()` | `unresolved`, no target; recorded as `map` | ❌ (not `external`) |
+| `unbound.js` | Absence control: `U.map` with no binding for `U` | `resolved` by name to `src/list.js:2` | - (not `external`; the name link is unproven) |
+| `helpers.js` | Control: `import U from "./vendor/helpers.js"`; `U.map` | `resolved` by name to `src/list.js:2` | ❌ (not `external`, but the wrong target) |
+| `project.js` | Project control: `new List().map()` | `resolved` to `src/list.js:2` | ✅ |
+
+Project links: `find_callers map` lists 11 callers; no `external` row has a definition link. `find_symbol map` lists only `List.map`. Import rows exist for `_` and for `U` in `default.js`, `namespace.js`, `specifier.js` and `helpers.js`, all `unresolved`; `find_references U` has none for `dynamic.js`, `required.cjs` or `equals.cts`. `get_dependency_graph` lists no file edge; `required.cjs` lists `underscore` as an external import and `equals.cts` lists none. `get_indexing_status` reports the manifest version `1.13.8`.
+
+By source inspection, `FileGlobals::is_library_call` in `walker/globals.rs` decides by the module bound to the object, not by the name `_`, and `import` binds default, namespace and specifier aliases to that module. A TypeScript `import x = require()` is documented there as a plain binding. Fixing that is a later item.
+
+Pinned storefront check: on the Angular example at `f4beb8b1fa3ba9372bee78cad050396f4560dafa` (`underscore` 1.13.8 in `package.json` and the lockfile), `init` parsed 97 files and wrote 1,329 symbols, and `find_references reduce` returned `server/promotions.js,117,22,...,priceLines,calls,reduce,1,external` plus the two `unresolved` native controls, as recorded above.
+
+Reproduce from the repository root, with `HEAD` at a commit that holds this section; nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/run"
+git archive f4beb8b1fa3ba9372bee78cad050396f4560dafa | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/underscore-import-aliases"
+sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
+cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
+(cd "$W/run" && npm install && node --experimental-transform-types run.mjs)
+```
+
+The recorded run used `mct-cli` 0.4.0 built from that source SHA (debug, `rustc` 1.100.1, SHA-256 `38c212c15a490cd2962fa6f029fb921ecb3e201519db98e77f0b29e6f6f63294`; the hash depends on the build directory). Context7 had no entry for `/jashkenas/underscore`, so the package contract comes from the published 1.13.8 `exports` map and the runtime run.
 
 ## Methodology
 
