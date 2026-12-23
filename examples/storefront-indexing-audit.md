@@ -70,9 +70,9 @@
 | Project module named `lodash.js` or `lodash-es.js`: its `_.map` wrongly classified `external` (Item 95) | - | - | ❌ | - | - | - | - | - |
 | Underscore namespace call (`_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - |
 | Underscore namespace call linked to a project definition | - | - | - | - | - | - | - | - |
-| Underscore default, namespace, `default`-specifier, dynamic-import or `require` alias (`U.map`) in a resolver fixture classified `external` (Item 96) | ✅ | - | - | - | - | - | - | - | - |
-| TypeScript `import U = require("underscore")` alias in the same fixture classified `external`; observed a false project link (Item 96) | ❌ | - | - | - | - | - | - | - | - |
-| Aliased Underscore function (`map as collect`) in the same fixture classified `external` (Item 96) | ❌ | - | - | - | - | - | - | - | - |
+| Underscore default, namespace, `default`-specifier, dynamic-import or `require` alias (`U.map`) in a resolver fixture classified `external` (Item 96) | ✅ | - | - | - | - | - | - | - |
+| TypeScript `import U = require("underscore")` alias in the same fixture classified `external`; observed a false project link (Item 96) | ❌ | - | - | - | - | - | - | - |
+| Aliased Underscore function (`map as collect`) in the same fixture classified `external` (Item 96) | ❌ | - | - | - | - | - | - | - |
 | GSAP namespace call (`gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - |
 | GSAP namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
