@@ -65,7 +65,7 @@
 | `XMLHttpRequest` methods (`open`, `send`) linked to a definition | - | - | ❌ | - | - | - | - | - |
 | Lodash namespace call (`_.map`) classified `external` | - | - | ✅ | - | - | - | - | - |
 | Lodash namespace call linked to a project definition | - | - | - | - | - | - | - | - |
-| `_.map` from `lodash-es` (default, namespace or aliased import) in a temporary fixture classified `external` (Item 95) | - | - | ✅ | - | - | - | - | - |
+| `_.map` from `lodash-es` (default, namespace or aliased import) in a resolver fixture classified `external` (Item 95) | - | - | ✅ | - | - | - | - | - |
 | Named and per-method `lodash-es` imports (`map()`) in the same fixture classified `external` (Item 95) | - | - | ❌ | - | - | - | - | - |
 | Project module named `lodash.js` or `lodash-es.js`: its `_.map` wrongly classified `external` (Item 95) | - | - | ❌ | - | - | - | - | - |
 | Underscore namespace call (`_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - |
@@ -957,7 +957,7 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_callers` · jQuery `$.get`, `jQuery.get`, `$.getJSON` and `$.ajax` calls joined to five Express handlers (`list`, `create`, `show`, `update`, `remove`) in a synthetic fixture (Item 93) | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_callers` · valid jQuery calls not read: `$.ajax(url, settings)` and `$.get({ url })` give no caller (Item 93) | - | - | ❌ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Lodash `_.map`) classified `external` | - | - | ✅ | - | - | - | - | - | - | - |
-| `find_callers` and `find_calls` · `lodash-es` namespace-object calls in a temporary fixture classified `external` (Item 95) | - | - | ✅ | - | - | - | - | - | - | - |
+| `find_callers` and `find_calls` · `lodash-es` namespace-object calls in a resolver fixture classified `external` (Item 95) | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_callers` · named and per-method `lodash-es` calls: `unresolved`, not `external` (Item 95) | - | - | ❌ | - | - | - | - | - | - | - |
 | `find_calls` · call on a project module named `lodash.js` or `lodash-es.js`: `external` (false positive, Item 95) | - | - | ❌ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Underscore `_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - | - | - |
@@ -1314,34 +1314,47 @@ Fresh-archive replay. CLI: `git archive 33de50fecc41eeb6bda8c0366aee237c1453260e
 
 Limits: the link is by literal path and method, never by proving the receiver is jQuery; the ❌ rows are accurate to this walker version and would change if `ajax_request` or `legacy_request` learned the other shapes.
 
-## `lodash-es` resolver name in a temporary fixture (Item 95)
+## `lodash-es` resolver name in a resolver fixture (Item 95)
 
 `lodash_es` is not a package or an alias a project is meant to write. It is the indexer's normalized spelling of the npm package `lodash-es`: `module_name` in `walker/globals.rs` keeps the last specifier segment, drops a script extension and writes `-` as `_`, and `libraries/namespaces.rs` compares that result with `lodash`, `lodash_es` and `underscore`. `npm view lodash_es` returns 404. The source spelling `from 'lodash_es'` is accepted too, as a side effect of the normalization. `lodash-es` 4.18.1 (MIT, ES modules) exports each method by name, a `default` wrapper (`export { default } from './lodash.default.js'`) and one module per method (`lodash-es/map.js`). The name has been in the resolver since `c47d17f6` (2026-11-28), and the Lodash section above did not probe it: the Express storefront imports `lodash`.
 
-The fixture is temporary and nothing in any storefront changed. `src/list.js` declares `class List { map(f) }` so that a wrong link has a target. Each row is one file whose function calls `map` (or the named method) on two items. The `lodash` control, the namespace, default, named, per-method, `R` alias, chain and mixin forms, `new List().map` and `./vendor/lodash.js` ran on Node 24.12.0 with `lodash` and `lodash-es` 4.18.1 and returned the expected values (`List.map` returns its argument); the other rows were only indexed.
+No storefront changed. The fixture is [`library-indexing/lodash-es-resolver`](library-indexing/lodash-es-resolver): `src/` holds one file per form below, with the three identical vendor modules in `src/vendor/`; `src/list.js` declares `class List { map(f) }` so that a wrong link has a target; `replay.sh` indexes a temporary copy and prints the rows; `expected-output.txt` is its exact output, absences included; `run.mjs` runs the forms. It is not part of `check.py`. On Node 24.12.0 with `lodash` and `lodash-es` 4.18.1, `run.mjs` printed `["1","2"]` for `control`, `namespace`, `default`, `alias`, `defalias`, `named`, `method` and `chain`, `"1"` for `mixin`, `function` for `project` (`List.map` returns its argument), `[1,2]` for `local`, `locales` and `localother`, and `parameter` for `shadow`, called with `{ map: () => "parameter" }`. `spelled.js` is only indexed.
 
-| Import and call | Observed row (`find_calls`) | Result |
-|---|---|---|
-| Positive control: `import _ from 'lodash'`; `_.map` | `external`, no target | ✅ |
-| `import * as _ from 'lodash-es'`; `_.map` | `external`, no target | ✅ |
-| `import _ from 'lodash-es'`; `_.map` | `external`, no target | ✅ |
-| `import * as R from 'lodash-es'`; `R.map` and `import U from 'lodash-es'`; `U.map` | `external`, no target | ✅ |
-| `_.chain(rows).map(String).value()` | `chain` `external`; `map` `ambiguous` to `List.map`; `value` `unresolved` | 🟡 (wrapper calls are not modeled) |
-| `function viaShadow(_, rows)`; `_.map` | `ambiguous` to `List.map` | ✅ (a parameter is not the library) |
-| `_.mixin({ title })`; `_.title(1)` | `unresolved`, no target | ✅ (not `external`; the object-literal arrow is not a symbol) |
-| `import { map } from 'lodash-es'`; `map()` | `unresolved`, no target | ❌ |
-| `import map from 'lodash-es/map.js'`; `map()` | `unresolved`, no target (normalized module is `map`) | ❌ |
-| Project control: `new List().map()` | `resolved` to `src/list.js:2` | ✅ |
-| Non-npm spelling probe: `from 'lodash_es'` (not runnable) | `external`, no target | - (accepted, not a package) |
-| Project file `./vendor/lodash.js`, default-exported object with `map`; `_.map` | `external`, no target | ❌ (false positive) |
-| Same, file named `./vendor/lodash-es.js` | `external`, no target | ❌ (false positive) |
-| Control: the same file named `./vendor/helpers.js` | `resolved` by name to `List.map` | ❌ (also the wrong target: the object-literal `map` is not a symbol) |
+| `src/` file | Import and call | Observed row (`find_calls`) | Result |
+|---|---|---|---|
+| `control` | Positive control: `import _ from 'lodash'`; `_.map` | `external`, no target | ✅ |
+| `namespace` | `import * as _ from 'lodash-es'`; `_.map` | `external`, no target | ✅ |
+| `default` | `import _ from 'lodash-es'`; `_.map` | `external`, no target | ✅ |
+| `alias`, `defalias` | `import * as R from 'lodash-es'`; `R.map` and `import U from 'lodash-es'`; `U.map` | `external`, no target | ✅ |
+| `chain` | `_.chain(rows).map(String).value()` | `chain` `external`; `map` `ambiguous` to `List.map`; `value` `unresolved` | 🟡 (wrapper calls are not modeled) |
+| `shadow` | `function viaShadow(_, rows)`; `_.map` | `ambiguous` to `List.map` | ✅ (a parameter is not the library) |
+| `mixin` | `_.mixin({ title })`; `_.title(1)` | `unresolved`, no target | ✅ (not `external`; the object-literal arrow is not a symbol) |
+| `named` | `import { map } from 'lodash-es'`; `map()` | `unresolved`, no target | ❌ |
+| `method` | `import map from 'lodash-es/map.js'`; `map()` | `unresolved`, no target (normalized module is `map`) | ❌ |
+| `project` | Project control: `new List().map()` | `resolved` to `src/list.js:2` | ✅ |
+| `spelled` | Non-npm spelling probe: `from 'lodash_es'` (not runnable) | `external`, no target | - (accepted, not a package) |
+| `local` | Project file `./vendor/lodash.js`, default-exported object with `map`; `_.map` | `external`, no target | ❌ (false positive) |
+| `locales` | Same, file named `./vendor/lodash-es.js` | `external`, no target | ❌ (false positive) |
+| `localother` | Control: the same file named `./vendor/helpers.js` | `resolved` by name to `List.map` | ❌ (also the wrong target: the object-literal `map` is not a symbol) |
 
 No `external` row carries a definition link, neither into `node_modules` (not indexed) nor into the project. `find_symbol map` lists only `List.map`. The import row (`find_references _`) is `unresolved`, and `get_dependency_graph` lists the binding `_` as an external import with no file edge, in `default.js` as in the `lodash` control. `get_indexing_status` with `{"dependency":"lodash-es"}` reports the manifest version `4.18.1`.
 
-Two findings for later items, not fixed here. The false positive comes from comparing only the last specifier segment, so a relative import named like a library package is read as that package; the same code serves the other names in `NAMESPACES`, but only `lodash.js` and `lodash-es.js` were probed. The Underscore section says an alias such as `import U from 'underscore'` is not classified; `is_library_call` accepts any local name bound by an import of a listed package, and the `lodash-es` alias rows above show it. That sentence is wrong for imported aliases; the `underscore` form itself was not probed here.
+A finding for a later item, not fixed here: the false positive comes from comparing only the last specifier segment, so a relative import named like a library package is read as that package. The same code serves the other names in `NAMESPACES`, but only `lodash.js` and `lodash-es.js` were probed.
 
-Reproduce: build `mct-cli` 0.4.0 from `git archive 2b1e7e0940ddf8b277d211ea0555a2412e88b89b` with `cargo build -p mct-cli --locked` and its own `CARGO_TARGET_DIR` (debug build used here: SHA-256 `47f839f4dd99dcd7ad318677187459bf3782ecf46491af9538cf697981d9e551`). In an empty directory write `package.json` (`"type":"module"`, `lodash` and `lodash-es` 4.18.1), `src/list.js` and one file per table row, each with the import shown and `export function f(rows) { return <call shown>; }` under a distinct function name. Run `mct-cli --root . init --no-obsidian`, then `mct-cli --root . call --tool find_calls --args '{"function":"<name>"}'`. Context7 (`/lodash/lodash/4.18.1`) names `lodash-es` but returned no import examples, so the export shapes come from the published 4.18.1 tarball.
+Reproduce from the repository root, with `HEAD` at a commit that holds this section. The CLI is built from `2b1e7e0940ddf8b277d211ea0555a2412e88b89b` and nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/run"
+git archive 2b1e7e0940ddf8b277d211ea0555a2412e88b89b | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/lodash-es-resolver"
+sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
+cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
+(cd "$W/run" && npm install && node run.mjs)
+```
+
+`diff` prints nothing when the rows match. The recorded run used `mct-cli` 0.4.0, a debug build with `rustc` 1.100.1, SHA-256 `4de74b57a96a7654a0ea8705de58438bed307e1bb5bc706b8d79c7ac49dbbeaf` (the hash depends on the build directory). Context7 (`/lodash/lodash/4.18.1`) names `lodash-es` but returned no import examples, so the export shapes come from the published 4.18.1 tarball.
 
 ## Methodology
 
