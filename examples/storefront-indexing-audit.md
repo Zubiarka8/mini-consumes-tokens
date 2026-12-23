@@ -75,6 +75,8 @@
 | Underscore default, namespace, `default`-specifier, dynamic-import or `require` alias (`U.map`) in a resolver fixture classified `external` (Item 96) | ✅ | - | - | - | - | - | - | - |
 | TypeScript `import U = require("underscore")` alias in the same fixture classified `external`; observed a false project link (Item 96) | ❌ | - | - | - | - | - | - | - |
 | Aliased Underscore function (`map as collect`) in the same fixture classified `external` (Item 96) | ❌ | - | - | - | - | - | - | - |
+| `U.map` on an indexed project `helpers.js` with an arrow-property `map` linked to that file; observed a false `List.map` link (Item 103) | ❌ | - | - | - | - | - | - | - |
+| The same call with the helper's `map` as a method shorthand linked to that file; observed `ambiguous` (Item 103 control) | ❌ | - | - | - | - | - | - | - |
 | GSAP namespace call (`gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - |
 | GSAP namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
@@ -974,6 +976,8 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_calls` and `find_callers` · Underscore object aliases (`U.map`) in a resolver fixture classified `external` (Item 96) | ✅ | - | - | - | - | - | - | - | - | - |
 | `find_calls` · TypeScript `import U = require()` alias: linked by name to a project method, not `external` (Item 96) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_calls` · aliased function import (`collect()`): `unresolved`, not `external` (Item 96) | ❌ | - | - | - | - | - | - | - | - | - |
+| `find_calls` and `find_callers` · call on an indexed project `helpers.js` with an arrow-property `map`: no `map` symbol, linked by name to `List.map` (false link, Item 103) | ❌ | - | - | - | - | - | - | - | - | - |
+| `find_calls` and `find_callers` · same call, method-shorthand `map`: `ambiguous` with `List.map`, not linked to the imported file (Item 103 control) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (GSAP `gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_calls` and `find_references` · GSAP 2 alias member calls in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - | - | - |
 | `find_calls` · GSAP 2 alias constructors in a test control: `unresolved`, not `external` (Item 94) | - | - | - | - | - | - | ❌ | - | - | - |
@@ -1445,6 +1449,37 @@ cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
 ```
 
 The recorded run used `mct-cli` 0.4.0 built from that source SHA (debug, `rustc` 1.100.1, SHA-256 `38c212c15a490cd2962fa6f029fb921ecb3e201519db98e77f0b29e6f6f63294`; the hash depends on the build directory). Context7 had no entry for `/jashkenas/underscore`, so the package contract comes from the published 1.13.8 `exports` map and the runtime run.
+
+## Underscore local helper in an indexed directory (Item 103)
+
+In [Item 96](#underscore-import-aliases-in-a-resolver-fixture-item-96), the `helpers.js` control imported `./vendor/helpers.js`, which indexing excludes by default. Its row therefore describes a call whose target file was not indexed, and says nothing about an indexed target. The Item 96 record above is unchanged. No parser, storefront or runtime code changed here.
+
+[`replay-indexed.sh`](library-indexing/underscore-import-aliases/replay-indexed.sh) indexes three temporary copies of the same fixture: `excluded` (as committed), `arrow` (the helper moved byte for byte to `src/localcopy/`, with the import path updated) and `method` (as `arrow`, changing only `map: (rows, f) => rows.map(f)` into the method shorthand `map(rows, f) { return rows.map(f); }`). [`expected-indexed-output.txt`](library-indexing/underscore-import-aliases/expected-indexed-output.txt) is its exact output, absences included.
+
+| Observed | `excluded` | `arrow` | `method` |
+|---|---|---|---|
+| Parsed files / symbols written | 12 / 37 | 13 / 38 | 13 / 41 |
+| Helper file in `get_file_tree` | no | yes | yes |
+| `map` symbol in the helper (`find_symbol map`) | no (only `List.map`) | no (only `List.map`) | yes, `src/localcopy/helpers.js:2`, kind `function` |
+| `find_calls viaOtherModule` | `resolved` by name to `src/list.js:2` | `resolved` by name to `src/list.js:2` | `ambiguous`: `src/list.js:2`, `src/localcopy/helpers.js:2` |
+| File edge from `src/helpers.js` | none; `helpers` listed as external | to `src/localcopy/helpers.js` | to `src/localcopy/helpers.js` |
+| Result | ❌ (false link, target excluded) | ❌ (false link, target indexed) | ❌ (not linked to the imported file) |
+
+So excluding the directory is not the only cause of the false link: with the file indexed, the arrow property yields no `map` symbol and `List.map` stays the sole candidate. The `method` control attributes that to the definition form. It does not fix the link: the import finds the file, but the call still matches by name. In `method`, `viaImportEquals` and `viaUnbound` also become `ambiguous`, because the project now has two `map` definitions. `find_callers map` also gains the helper's own `rows.map(f)` call in both indexed copies.
+
+The `U` import row in `src/helpers.js` is `unresolved` in all three copies. With `underscore` 1.13.8 installed on Node 24.12.0, `run.mjs` returned `["1","2"]` for `helpers.js` in all three. Probed only for this default import and these two definition forms.
+
+The run used `mct-cli` 0.4.0 built from `git archive 23a090108029ce9ad91fec975b391b8a563e5da6` with `rustc` 1.96.0 (debug, `--locked`), SHA-256 `4a71c8bb542a00f262480e24bdcc5d6d4bd48214287296f3cd47a863374be5c5` (the hash depends on the build directory). Reproduce from the repository root, with `HEAD` at a commit that holds this section; nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/npm"
+git archive 23a090108029ce9ad91fec975b391b8a563e5da6 | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo +1.96.0 build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/underscore-import-aliases"
+cp "$F/package.json" "$W/npm" && (cd "$W/npm" && npm install --ignore-scripts)
+sh "$F/replay-indexed.sh" "$W/target/debug/mct-cli" "$W/npm/node_modules" | diff - "$F/expected-indexed-output.txt"
+```
 
 ## Project module named `gsap.js` in a resolver fixture (Item 97)
 
