@@ -93,6 +93,10 @@
 | Modernizr gate helper called from a `.astro` script linked to its definition | - | ✅ | - | - | - | - | - | - |
 | Modernizr method calls (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - |
 | Modernizr method call linked to a project definition | - | - | - | - | - | - | - | - |
+| npm `import { build } from "modernizr"` kept off a project `modernizr.js` (Item 110) | - | ❌ | - | - | - | - | - | - |
+| `build` imported from a project `./lib/modernizr.js` linked to its definition (Item 110 control) | - | ✅ | - | - | - | - | - | - |
+| `Modernizr.build` on the npm builder's default import classified `external` (Item 110) | - | ✅ | - | - | - | - | - | - |
+| `Modernizr.build` on a default import of a project `./lib/modernizr.js` linked to its definition (Item 110 control) | - | ❌ | - | - | - | - | - | - |
 | Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
 | Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
 
@@ -996,6 +1000,11 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_calls` · `@angular/core/rxjs-interop` call with no project `rxjs-interop.js`: `unresolved`, not `external` (Item 108 control) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr gate helper call from an `.astro` script / `Modernizr` feature read | - | ✅ / ❌ | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr method call (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - | - | - |
+| `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · npm named `build` import from `modernizr` linked to a project `modernizr.js` (false link, Item 110) | - | ❌ | - | - | - | - | - | - | - | - |
+| `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · explicit `./lib/modernizr.js` named import linked to it (Item 110 control) | - | ✅ | - | - | - | - | - | - | - | - |
+| `find_calls` · npm named `build` call with no project `modernizr.js`: `unresolved`, not `external` (Item 110 control) | - | ❌ | - | - | - | - | - | - | - | - |
+| `find_calls` · `Modernizr.build` on the npm default import: `external` (Item 110) | - | ✅ | - | - | - | - | - | - | - | - |
+| `find_calls` · `Modernizr.build` on a project `./lib/modernizr.js` default import: `external` (false positive, Item 110) | - | ❌ | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `get_dependency_graph` · source module / component, template or route module | ✅ / ✅ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `find_path` · ordinary call / route, render or page linkage | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ |
@@ -1606,6 +1615,50 @@ git archive c394d0937b3e76d556299893f8eec51916e1ebc0 | tar -x -C "$W/cli"
 git archive HEAD examples | tar -x -C "$W/repo"
 (cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo +1.96.0 build -p mct-cli --locked)
 F="$W/repo/examples/library-indexing/angular-scoped-subpath-import"
+sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
+cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
+(cd "$W/run" && npm install --ignore-scripts && node run.mjs)
+```
+
+## Modernizr npm builder and a project `modernizr.js` (Item 110)
+
+With a project `modernizr.js` in the index, `import { build } from "modernizr"` is linked to that file, both the call and the file dependency. In the other direction, `Modernizr.build` on a default import of the project file is classified `external`. No parser, storefront, resolver or runtime code changed, and earlier observations are unchanged.
+
+`modernizr` is one of the packages registered in `mct-lang-js-ts` (`libraries/namespaces.rs`, global object `Modernizr`). The registration describes the browser global (`Modernizr.addTest`, `on`, `mq`, `prefixed`). The published npm package is something else: a Node builder whose `lib/cli.js` exports `build`, `metadata` and `options`. `build(config, callback)` passes the generated browser script to the callback as a string. This fixture calls only the builder. No generated build was indexed or run, and the browser global is not measured here (see the [Modernizr storefront section](#modernizr-feature-gate-in-the-astro-storefront)).
+
+The fixture is [`library-indexing/modernizr-package-homonym`](library-indexing/modernizr-package-homonym): `src/member.js` calls `Modernizr.build` on the package's default import, `src/named.js` calls the named `build`, `src/local.js` does both on `./lib/modernizr.js`, and `src/lib/modernizr.js` defines a project `build` and a default object holding it. `replay.sh` indexes four temporary copies and `expected-output.txt` is its exact output, with each file tree, symbol list and absence. It is not part of `check.py`.
+
+With `modernizr` 3.13.1 on Node 24.12.0, `run.mjs` printed `member modernizr`, `named modernizr`, `localNamed project` and `localMember project`: the package calls return JavaScript source, both local calls run the project function. The evidence for the API is the installed package and that run; no Context7 tool was available.
+
+| Copy | `src/` files | Symbols | `find_symbol build` |
+|---|---|---|---|
+| `isolated` | `member.js`, `named.js` | 6 | none |
+| `decoy` | `member.js`, `named.js`, `lib/modernizr.js` | 10 | `src/lib/modernizr.js:2` |
+| `local` | `local.js`, `lib/modernizr.js` | 9 | `src/lib/modernizr.js:2` |
+| `combined` | all four | 15 | `src/lib/modernizr.js:2` |
+
+| Copy | Import and call | `find_calls` | Import rows and file edge | Result |
+|---|---|---|---|---|
+| `isolated`, `decoy`, `combined` | npm default, `Modernizr.build()` | `external`, no target | `Modernizr` `unresolved`; no edge; external import `Modernizr` | ✅ |
+| `isolated` | npm named, `build()` | `unresolved`, no target | `build` `unresolved`; no edge; external import `build` | ❌ (not `external`; no false link) |
+| `decoy`, `combined` | npm named, `build()` | `resolved` (`declared`) to `src/lib/modernizr.js:2` | `build` `resolved` to the same line; edge `src/named.js → src/lib/modernizr.js`; no external import | ❌ (false link) |
+| `local`, `combined` | `./lib/modernizr.js` named, `build()` | `resolved` (`declared`) to `src/lib/modernizr.js:2` | `build` `resolved` to the same line; edge `src/local.js → src/lib/modernizr.js` | ✅ |
+| `local`, `combined` | `./lib/modernizr.js` default, `Modernizr.build()` | `external`, no target | `Modernizr` `unresolved`; the file edge comes from the named import; `Modernizr` also listed under external imports | ❌ (runs the project `build`) |
+
+`find_callers build` and `find_references build` return the same call rows. In `combined`, the npm named call and the local named call have the same target and the same `declared` evidence, and the npm member call and the local member call are both `external`, so the output does not tell package from project. `get_indexing_status` reports `modernizr` `3.13.1` from the manifest; the declared dependency does not prevent either result.
+
+Cause of the `external` local call: renaming the project file to `lib/flags.js`, in a one-off copy outside the fixture, gave `resolved` (`name`) to `src/lib/flags.js:2`. By source inspection, `module_name` in `walker/globals.rs` reduces `./lib/modernizr.js` to `modernizr`, which `is_package` accepts (the shape of Items 95 and 97).
+
+Inferred cause of the false link, not isolated by a control: the same last-segment reduction, as in Items 106 and 108. Fixing both is a later item. Not probed: `require`, namespace imports, dynamic `import()`, an extensionless or `index.js` path, TypeScript sources, a generated browser build and the storefront itself.
+
+The run used `mct-cli` 0.4.0 built from `git archive d092e1f85fc8a4fc0358479ed09b630a0e118b2c` with `rustc` 1.96.0 (debug, `--locked`), SHA-256 `6d448a4763b9dfb3cce03bfb3846c5ae3a7629873c887b889585b6cdebde4ebb` (the hash depends on the build directory). Reproduce from the repository root, with `HEAD` at a commit that holds this section; nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/run"
+git archive d092e1f85fc8a4fc0358479ed09b630a0e118b2c | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo +1.96.0 build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/modernizr-package-homonym"
 sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
 cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
 (cd "$W/run" && npm install --ignore-scripts && node run.mjs)

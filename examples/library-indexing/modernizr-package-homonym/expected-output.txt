@@ -1,0 +1,284 @@
+== case isolated
+Reindex complete: 2 parsed, 0 unchanged, 0 removed, 6 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+isolated/
+  src/
+    lib/
+    member.js
+    named.js
+  package.json
+
+-- find_symbol {"name":"build"}
+No symbol named `build` found in the index.
+-- find_calls {"function":"viaMember"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+
+-- find_calls {"function":"viaNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,unresolved,,0,
+
+-- find_callers {"function":"build"}
+2 caller(s) of this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,unresolved,,0,
+
+-- find_references {"symbol":"build"}
+3 reference(s):
+relations[3]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+  src/named.js,1,10,javascript_typescript,named,imports,build,1,unresolved,,0,
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,unresolved,,0,
+
+-- find_references {"symbol":"Modernizr"}
+1 reference(s):
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,2,8,javascript_typescript,member,imports,Modernizr,1,unresolved,,0,
+
+-- get_dependency_graph {"module":"src/member.js"}
+dependency graph of `src/member.js`
+nodes[1]{path,depth}:
+  src/member.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  Modernizr
+truncated: false
+
+-- get_dependency_graph {"module":"src/named.js"}
+dependency graph of `src/named.js`
+nodes[1]{path,depth}:
+  src/named.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  build
+truncated: false
+
+== case decoy
+Reindex complete: 3 parsed, 0 unchanged, 0 removed, 10 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+decoy/
+  src/
+    lib/
+      modernizr.js
+    member.js
+    named.js
+  package.json
+
+-- find_symbol {"name":"build"}
+1 definition(s) of `build`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/lib/modernizr.js,2,8,javascript_typescript,function,build,,,"function build(options, done)"
+
+-- find_calls {"function":"viaMember"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+
+-- find_calls {"function":"viaNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_callers {"function":"build"}
+2 caller(s) of this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_references {"symbol":"build"}
+4 reference(s):
+relations[4]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/lib/modernizr.js,6,18,javascript_typescript,modernizr,references,build,1,resolved,declared,1,L2
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+  src/named.js,1,10,javascript_typescript,named,imports,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_references {"symbol":"Modernizr"}
+1 reference(s):
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,2,8,javascript_typescript,member,imports,Modernizr,1,unresolved,,0,
+
+-- get_dependency_graph {"module":"src/member.js"}
+dependency graph of `src/member.js`
+nodes[1]{path,depth}:
+  src/member.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  Modernizr
+truncated: false
+
+-- get_dependency_graph {"module":"src/named.js"}
+dependency graph of `src/named.js`
+nodes[2]{path,depth}:
+  src/named.js,0
+  src/lib/modernizr.js,1
+edges[1]{from,to,depth}:
+  src/named.js,src/lib/modernizr.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== case local
+Reindex complete: 2 parsed, 0 unchanged, 0 removed, 9 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+local/
+  src/
+    lib/
+      modernizr.js
+    local.js
+  package.json
+
+-- find_symbol {"name":"build"}
+1 definition(s) of `build`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/lib/modernizr.js,2,8,javascript_typescript,function,build,,,"function build(options, done)"
+
+-- find_calls {"function":"viaLocalNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,3,javascript_typescript,viaLocalNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_calls {"function":"viaLocalMember"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,8,13,javascript_typescript,viaLocalMember,calls,build,1,external,,0,
+
+-- find_callers {"function":"build"}
+2 caller(s) of this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,3,javascript_typescript,viaLocalNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/local.js,8,13,javascript_typescript,viaLocalMember,calls,build,1,external,,0,
+
+-- find_references {"symbol":"build"}
+4 reference(s):
+relations[4]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/lib/modernizr.js,6,18,javascript_typescript,modernizr,references,build,1,resolved,declared,1,L2
+  src/local.js,1,21,javascript_typescript,local,imports,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/local.js,4,3,javascript_typescript,viaLocalNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/local.js,8,13,javascript_typescript,viaLocalMember,calls,build,1,external,,0,
+
+-- find_references {"symbol":"Modernizr"}
+1 reference(s):
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,1,8,javascript_typescript,local,imports,Modernizr,1,unresolved,,0,
+
+-- get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/lib/modernizr.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/lib/modernizr.js,1
+circular dependencies: none
+external imports (1):
+  Modernizr
+truncated: false
+
+== case combined
+Reindex complete: 4 parsed, 0 unchanged, 0 removed, 15 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+combined/
+  src/
+    lib/
+      modernizr.js
+    local.js
+    member.js
+    named.js
+  package.json
+
+-- find_symbol {"name":"build"}
+1 definition(s) of `build`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/lib/modernizr.js,2,8,javascript_typescript,function,build,,,"function build(options, done)"
+
+-- find_calls {"function":"viaMember"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+
+-- find_calls {"function":"viaNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_calls {"function":"viaLocalNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,3,javascript_typescript,viaLocalNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_calls {"function":"viaLocalMember"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,8,13,javascript_typescript,viaLocalMember,calls,build,1,external,,0,
+
+-- find_callers {"function":"build"}
+4 caller(s) of this function:
+relations[4]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,3,javascript_typescript,viaLocalNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/local.js,8,13,javascript_typescript,viaLocalMember,calls,build,1,external,,0,
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_references {"symbol":"build"}
+7 reference(s):
+relations[7]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/lib/modernizr.js,6,18,javascript_typescript,modernizr,references,build,1,resolved,declared,1,L2
+  src/local.js,1,21,javascript_typescript,local,imports,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/local.js,4,3,javascript_typescript,viaLocalNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/local.js,8,13,javascript_typescript,viaLocalMember,calls,build,1,external,,0,
+  src/member.js,5,13,javascript_typescript,viaMember,calls,build,1,external,,0,
+  src/named.js,1,10,javascript_typescript,named,imports,build,1,resolved,declared,1,src/lib/modernizr.js:2
+  src/named.js,4,3,javascript_typescript,viaNamed,calls,build,1,resolved,declared,1,src/lib/modernizr.js:2
+
+-- find_references {"symbol":"Modernizr"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,1,8,javascript_typescript,local,imports,Modernizr,1,unresolved,,0,
+  src/member.js,2,8,javascript_typescript,member,imports,Modernizr,1,unresolved,,0,
+
+-- get_dependency_graph {"module":"src/member.js"}
+dependency graph of `src/member.js`
+nodes[1]{path,depth}:
+  src/member.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  Modernizr
+truncated: false
+
+-- get_dependency_graph {"module":"src/named.js"}
+dependency graph of `src/named.js`
+nodes[2]{path,depth}:
+  src/named.js,0
+  src/lib/modernizr.js,1
+edges[1]{from,to,depth}:
+  src/named.js,src/lib/modernizr.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+-- get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/lib/modernizr.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/lib/modernizr.js,1
+circular dependencies: none
+external imports (1):
+  Modernizr
+truncated: false
+
+== get_indexing_status {"dependency":"modernizr"} (dependency lines only)
+Dependency `modernizr` declared by 1 manifest(s):
+  package.json (javascript_typescript): 3.13.1
