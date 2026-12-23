@@ -1,0 +1,593 @@
+#### excluded
+Reindex complete: 16 parsed, 0 unchanged, 0 removed, 48 symbols written.
+== get_file_tree {}
+File tree of `.` (depth 3):
+excluded/
+  src/
+    alias.js
+    chain.js
+    control.js
+    defalias.js
+    default.js
+    list.js
+    local.js
+    locales.js
+    localother.js
+    method.js
+    mixin.js
+    named.js
+    namespace.js
+    project.js
+    shadow.js
+    spelled.js
+  package.json
+
+== list_symbols {"path":"src","limit":100}
+48 symbol(s) under `src`:
+symbols[48]{kind,name,path,line,end_line,level}:
+  module,alias,src/alias.js,1,5,
+  function,viaAlias,src/alias.js,3,5,
+  variable,rows,src/alias.js,3,3,
+  module,chain,src/chain.js,1,5,
+  function,viaChain,src/chain.js,3,5,
+  variable,rows,src/chain.js,3,3,
+  module,control,src/control.js,1,5,
+  function,control,src/control.js,3,5,
+  variable,rows,src/control.js,3,3,
+  module,defalias,src/defalias.js,1,5,
+  function,viaDefaultAlias,src/defalias.js,3,5,
+  variable,rows,src/defalias.js,3,3,
+  module,default,src/default.js,1,5,
+  function,viaDefault,src/default.js,3,5,
+  variable,rows,src/default.js,3,3,
+  module,list,src/list.js,1,5,
+  class,List,src/list.js,1,5,
+  method,map,src/list.js,2,4,
+  variable,f,src/list.js,2,2,
+  module,local,src/local.js,1,5,
+  function,viaLocal,src/local.js,3,5,
+  variable,rows,src/local.js,3,3,
+  module,locales,src/locales.js,1,5,
+  function,viaLocalEs,src/locales.js,3,5,
+  variable,rows,src/locales.js,3,3,
+  module,localother,src/localother.js,1,5,
+  function,viaLocalOther,src/localother.js,3,5,
+  variable,rows,src/localother.js,3,3,
+  module,method,src/method.js,1,5,
+  function,viaMethod,src/method.js,3,5,
+  variable,rows,src/method.js,3,3,
+  module,mixin,src/mixin.js,1,7,
+  function,viaMixin,src/mixin.js,5,7,
+  module,named,src/named.js,1,5,
+  function,viaNamed,src/named.js,3,5,
+  variable,rows,src/named.js,3,3,
+  module,namespace,src/namespace.js,1,5,
+  function,viaNamespace,src/namespace.js,3,5,
+  variable,rows,src/namespace.js,3,3,
+  module,project,src/project.js,1,5,
+  function,viaProject,src/project.js,3,5,
+  module,shadow,src/shadow.js,1,5,
+  function,viaShadow,src/shadow.js,3,5,
+  variable,_,src/shadow.js,3,3,
+  variable,rows,src/shadow.js,3,3,
+  module,spelled,src/spelled.js,1,5,
+  function,viaSpelled,src/spelled.js,3,5,
+  variable,rows,src/spelled.js,3,3,
+
+== find_symbol {"name":"map"}
+1 definition(s) of `map`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/list.js,2,3,javascript_typescript,method,map,List,,map(f)
+
+== find_calls {"function":"control"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/control.js,4,12,javascript_typescript,control,calls,map,1,external,,0,
+
+== find_calls {"function":"viaNamespace"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/namespace.js,4,12,javascript_typescript,viaNamespace,calls,map,1,external,,0,
+
+== find_calls {"function":"viaDefault"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/default.js,4,12,javascript_typescript,viaDefault,calls,map,1,external,,0,
+
+== find_calls {"function":"viaAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/alias.js,4,12,javascript_typescript,viaAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaDefaultAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/defalias.js,4,12,javascript_typescript,viaDefaultAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/named.js,4,10,javascript_typescript,viaNamed,calls,map,1,unresolved,,0,
+
+== find_calls {"function":"viaMethod"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/method.js,4,10,javascript_typescript,viaMethod,calls,map,1,unresolved,,0,
+
+== find_calls {"function":"viaChain"}
+3 call(s) made by this function:
+relations[3]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/chain.js,4,12,javascript_typescript,viaChain,calls,chain,1,external,,0,
+  src/chain.js,4,24,javascript_typescript,viaChain,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+  src/chain.js,4,36,javascript_typescript,viaChain,calls,value,1,unresolved,,0,
+
+== find_calls {"function":"viaShadow"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/shadow.js,4,12,javascript_typescript,viaShadow,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+
+== find_calls {"function":"viaMixin"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/mixin.js,6,12,javascript_typescript,viaMixin,calls,title,1,unresolved,,0,
+
+== find_calls {"function":"viaProject"}
+2 call(s) made by this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/project.js,4,14,javascript_typescript,viaProject,calls,List,1,resolved,declared,1,src/list.js:1
+  src/project.js,4,21,javascript_typescript,viaProject,calls,map,1,resolved,declared,1,src/list.js:2 in List
+
+== find_calls {"function":"viaSpelled"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/spelled.js,4,12,javascript_typescript,viaSpelled,calls,map,1,external,,0,
+
+== find_calls {"function":"viaLocal"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,12,javascript_typescript,viaLocal,calls,map,1,external,,0,
+
+== find_calls {"function":"viaLocalEs"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/locales.js,4,12,javascript_typescript,viaLocalEs,calls,map,1,external,,0,
+
+== find_calls {"function":"viaLocalOther"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/localother.js,4,12,javascript_typescript,viaLocalOther,calls,map,1,resolved,name,1,src/list.js:2 in List
+
+== find_callers {"function":"map"}
+14 caller(s) of this function:
+relations[14]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/alias.js,4,12,javascript_typescript,viaAlias,calls,map,1,external,,0,
+  src/chain.js,4,24,javascript_typescript,viaChain,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+  src/control.js,4,12,javascript_typescript,control,calls,map,1,external,,0,
+  src/defalias.js,4,12,javascript_typescript,viaDefaultAlias,calls,map,1,external,,0,
+  src/default.js,4,12,javascript_typescript,viaDefault,calls,map,1,external,,0,
+  src/local.js,4,12,javascript_typescript,viaLocal,calls,map,1,external,,0,
+  src/locales.js,4,12,javascript_typescript,viaLocalEs,calls,map,1,external,,0,
+  src/localother.js,4,12,javascript_typescript,viaLocalOther,calls,map,1,resolved,name,1,src/list.js:2 in List
+  src/method.js,4,10,javascript_typescript,viaMethod,calls,map,1,unresolved,,0,
+  src/named.js,4,10,javascript_typescript,viaNamed,calls,map,1,unresolved,,0,
+  src/namespace.js,4,12,javascript_typescript,viaNamespace,calls,map,1,external,,0,
+  src/project.js,4,21,javascript_typescript,viaProject,calls,map,1,resolved,declared,1,src/list.js:2 in List
+  src/shadow.js,4,12,javascript_typescript,viaShadow,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+  src/spelled.js,4,12,javascript_typescript,viaSpelled,calls,map,1,external,,0,
+
+== find_references {"symbol":"_"}
+10 reference(s):
+relations[10]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/chain.js,1,8,javascript_typescript,chain,imports,_,1,unresolved,,0,
+  src/control.js,1,8,javascript_typescript,control,imports,_,1,unresolved,,0,
+  src/default.js,1,8,javascript_typescript,default,imports,_,1,unresolved,,0,
+  src/local.js,1,8,javascript_typescript,local,imports,_,1,unresolved,,0,
+  src/locales.js,1,8,javascript_typescript,locales,imports,_,1,unresolved,,0,
+  src/localother.js,1,8,javascript_typescript,localother,imports,_,1,unresolved,,0,
+  src/mixin.js,1,8,javascript_typescript,mixin,imports,_,1,unresolved,,0,
+  src/namespace.js,1,8,javascript_typescript,namespace,imports,_,1,unresolved,,0,
+  src/shadow.js,1,8,javascript_typescript,shadow,imports,_,1,unresolved,,0,
+  src/spelled.js,1,8,javascript_typescript,spelled,imports,_,1,unresolved,,0,
+
+== get_dependency_graph {"module":"src/control.js"}
+dependency graph of `src/control.js`
+nodes[1]{path,depth}:
+  src/control.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/default.js"}
+dependency graph of `src/default.js`
+nodes[1]{path,depth}:
+  src/default.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/named.js"}
+dependency graph of `src/named.js`
+nodes[1]{path,depth}:
+  src/named.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  map
+truncated: false
+
+== get_dependency_graph {"module":"src/namespace.js"}
+dependency graph of `src/namespace.js`
+nodes[1]{path,depth}:
+  src/namespace.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/method.js"}
+dependency graph of `src/method.js`
+nodes[1]{path,depth}:
+  src/method.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  map
+truncated: false
+
+== get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[1]{path,depth}:
+  src/local.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (2):
+  _
+  lodash
+truncated: false
+
+== get_dependency_graph {"module":"src/locales.js"}
+dependency graph of `src/locales.js`
+nodes[1]{path,depth}:
+  src/locales.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (2):
+  _
+  lodash-es
+truncated: false
+
+== get_dependency_graph {"module":"src/localother.js"}
+dependency graph of `src/localother.js`
+nodes[1]{path,depth}:
+  src/localother.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (2):
+  _
+  helpers
+truncated: false
+
+== get_dependency_graph {"module":"src/project.js"}
+dependency graph of `src/project.js`
+nodes[2]{path,depth}:
+  src/project.js,0
+  src/list.js,1
+edges[1]{from,to,depth}:
+  src/project.js,src/list.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+#### indexed
+Reindex complete: 19 parsed, 0 unchanged, 0 removed, 60 symbols written.
+== get_file_tree {}
+File tree of `.` (depth 3):
+indexed/
+  src/
+    localcopy/
+      helpers.js
+      lodash-es.js
+      lodash.js
+    alias.js
+    chain.js
+    control.js
+    defalias.js
+    default.js
+    list.js
+    local.js
+    locales.js
+    localother.js
+    method.js
+    mixin.js
+    named.js
+    namespace.js
+    project.js
+    shadow.js
+    spelled.js
+  package.json
+
+== list_symbols {"path":"src","limit":100}
+60 symbol(s) under `src`:
+symbols[60]{kind,name,path,line,end_line,level}:
+  module,alias,src/alias.js,1,5,
+  function,viaAlias,src/alias.js,3,5,
+  variable,rows,src/alias.js,3,3,
+  module,chain,src/chain.js,1,5,
+  function,viaChain,src/chain.js,3,5,
+  variable,rows,src/chain.js,3,3,
+  module,control,src/control.js,1,5,
+  function,control,src/control.js,3,5,
+  variable,rows,src/control.js,3,3,
+  module,defalias,src/defalias.js,1,5,
+  function,viaDefaultAlias,src/defalias.js,3,5,
+  variable,rows,src/defalias.js,3,3,
+  module,default,src/default.js,1,5,
+  function,viaDefault,src/default.js,3,5,
+  variable,rows,src/default.js,3,3,
+  module,list,src/list.js,1,5,
+  class,List,src/list.js,1,5,
+  method,map,src/list.js,2,4,
+  variable,f,src/list.js,2,2,
+  module,local,src/local.js,1,5,
+  function,viaLocal,src/local.js,3,5,
+  variable,rows,src/local.js,3,3,
+  module,helpers,src/localcopy/helpers.js,1,7,
+  constant,helpers,src/localcopy/helpers.js,1,5,
+  function,map,src/localcopy/helpers.js,2,4,
+  variable,rows,src/localcopy/helpers.js,2,2,
+  module,lodash-es,src/localcopy/lodash-es.js,1,7,
+  constant,helpers,src/localcopy/lodash-es.js,1,5,
+  function,map,src/localcopy/lodash-es.js,2,4,
+  variable,rows,src/localcopy/lodash-es.js,2,2,
+  module,lodash,src/localcopy/lodash.js,1,7,
+  constant,helpers,src/localcopy/lodash.js,1,5,
+  function,map,src/localcopy/lodash.js,2,4,
+  variable,rows,src/localcopy/lodash.js,2,2,
+  module,locales,src/locales.js,1,5,
+  function,viaLocalEs,src/locales.js,3,5,
+  variable,rows,src/locales.js,3,3,
+  module,localother,src/localother.js,1,5,
+  function,viaLocalOther,src/localother.js,3,5,
+  variable,rows,src/localother.js,3,3,
+  module,method,src/method.js,1,5,
+  function,viaMethod,src/method.js,3,5,
+  variable,rows,src/method.js,3,3,
+  module,mixin,src/mixin.js,1,7,
+  function,viaMixin,src/mixin.js,5,7,
+  module,named,src/named.js,1,5,
+  function,viaNamed,src/named.js,3,5,
+  variable,rows,src/named.js,3,3,
+  module,namespace,src/namespace.js,1,5,
+  function,viaNamespace,src/namespace.js,3,5,
+  variable,rows,src/namespace.js,3,3,
+  module,project,src/project.js,1,5,
+  function,viaProject,src/project.js,3,5,
+  module,shadow,src/shadow.js,1,5,
+  function,viaShadow,src/shadow.js,3,5,
+  variable,_,src/shadow.js,3,3,
+  variable,rows,src/shadow.js,3,3,
+  module,spelled,src/spelled.js,1,5,
+  function,viaSpelled,src/spelled.js,3,5,
+  variable,rows,src/spelled.js,3,3,
+
+== find_symbol {"name":"map"}
+4 definition(s) of `map`:
+symbols[4]{path,line,column,language,kind,name,parent,level,signature}:
+  src/list.js,2,3,javascript_typescript,method,map,List,,map(f)
+  src/localcopy/helpers.js,2,3,javascript_typescript,function,map,,,map(rows)
+  src/localcopy/lodash-es.js,2,3,javascript_typescript,function,map,,,map(rows)
+  src/localcopy/lodash.js,2,3,javascript_typescript,function,map,,,map(rows)
+
+== find_calls {"function":"control"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/control.js,4,12,javascript_typescript,control,calls,map,1,external,,0,
+
+== find_calls {"function":"viaNamespace"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/namespace.js,4,12,javascript_typescript,viaNamespace,calls,map,1,external,,0,
+
+== find_calls {"function":"viaDefault"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/default.js,4,12,javascript_typescript,viaDefault,calls,map,1,external,,0,
+
+== find_calls {"function":"viaAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/alias.js,4,12,javascript_typescript,viaAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaDefaultAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/defalias.js,4,12,javascript_typescript,viaDefaultAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaNamed"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/named.js,4,10,javascript_typescript,viaNamed,calls,map,1,resolved,declared,1,src/localcopy/lodash-es.js:2
+
+== find_calls {"function":"viaMethod"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/method.js,4,10,javascript_typescript,viaMethod,calls,map,1,unresolved,,0,
+
+== find_calls {"function":"viaChain"}
+3 call(s) made by this function:
+relations[3]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/chain.js,4,12,javascript_typescript,viaChain,calls,chain,1,external,,0,
+  src/chain.js,4,24,javascript_typescript,viaChain,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+  src/chain.js,4,36,javascript_typescript,viaChain,calls,value,1,unresolved,,0,
+
+== find_calls {"function":"viaShadow"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/shadow.js,4,12,javascript_typescript,viaShadow,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+
+== find_calls {"function":"viaMixin"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/mixin.js,6,12,javascript_typescript,viaMixin,calls,title,1,unresolved,,0,
+
+== find_calls {"function":"viaProject"}
+2 call(s) made by this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/project.js,4,14,javascript_typescript,viaProject,calls,List,1,resolved,declared,1,src/list.js:1
+  src/project.js,4,21,javascript_typescript,viaProject,calls,map,1,resolved,declared,1,src/list.js:2 in List
+
+== find_calls {"function":"viaSpelled"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/spelled.js,4,12,javascript_typescript,viaSpelled,calls,map,1,external,,0,
+
+== find_calls {"function":"viaLocal"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,12,javascript_typescript,viaLocal,calls,map,1,external,,0,
+
+== find_calls {"function":"viaLocalEs"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/locales.js,4,12,javascript_typescript,viaLocalEs,calls,map,1,external,,0,
+
+== find_calls {"function":"viaLocalOther"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/localother.js,4,12,javascript_typescript,viaLocalOther,calls,map,1,ambiguous,candidates,4,"src/list.js:2 in List, src/localcopy/helpers.js:2, src/localcopy/lodash-es.js:2, +1 more"
+
+== find_callers {"function":"map"}
+14 caller(s) of this function:
+relations[14]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/alias.js,4,12,javascript_typescript,viaAlias,calls,map,1,external,,0,
+  src/chain.js,4,24,javascript_typescript,viaChain,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+  src/control.js,4,12,javascript_typescript,control,calls,map,1,external,,0,
+  src/defalias.js,4,12,javascript_typescript,viaDefaultAlias,calls,map,1,external,,0,
+  src/default.js,4,12,javascript_typescript,viaDefault,calls,map,1,external,,0,
+  src/local.js,4,12,javascript_typescript,viaLocal,calls,map,1,external,,0,
+  src/locales.js,4,12,javascript_typescript,viaLocalEs,calls,map,1,external,,0,
+  src/localother.js,4,12,javascript_typescript,viaLocalOther,calls,map,1,ambiguous,candidates,4,"src/list.js:2 in List, src/localcopy/helpers.js:2, src/localcopy/lodash-es.js:2, +1 more"
+  src/method.js,4,10,javascript_typescript,viaMethod,calls,map,1,unresolved,,0,
+  src/named.js,4,10,javascript_typescript,viaNamed,calls,map,1,resolved,declared,1,src/localcopy/lodash-es.js:2
+  src/namespace.js,4,12,javascript_typescript,viaNamespace,calls,map,1,external,,0,
+  src/project.js,4,21,javascript_typescript,viaProject,calls,map,1,resolved,declared,1,src/list.js:2 in List
+  src/shadow.js,4,12,javascript_typescript,viaShadow,calls,map,1,ambiguous,receiver,1,src/list.js:2 in List
+  src/spelled.js,4,12,javascript_typescript,viaSpelled,calls,map,1,external,,0,
+
+== find_references {"symbol":"_"}
+10 reference(s):
+relations[10]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/chain.js,1,8,javascript_typescript,chain,imports,_,1,unresolved,,0,
+  src/control.js,1,8,javascript_typescript,control,imports,_,1,unresolved,,0,
+  src/default.js,1,8,javascript_typescript,default,imports,_,1,unresolved,,0,
+  src/local.js,1,8,javascript_typescript,local,imports,_,1,unresolved,,0,
+  src/locales.js,1,8,javascript_typescript,locales,imports,_,1,unresolved,,0,
+  src/localother.js,1,8,javascript_typescript,localother,imports,_,1,unresolved,,0,
+  src/mixin.js,1,8,javascript_typescript,mixin,imports,_,1,unresolved,,0,
+  src/namespace.js,1,8,javascript_typescript,namespace,imports,_,1,unresolved,,0,
+  src/shadow.js,1,8,javascript_typescript,shadow,imports,_,1,unresolved,,0,
+  src/spelled.js,1,8,javascript_typescript,spelled,imports,_,1,unresolved,,0,
+
+== get_dependency_graph {"module":"src/control.js"}
+dependency graph of `src/control.js`
+nodes[1]{path,depth}:
+  src/control.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/default.js"}
+dependency graph of `src/default.js`
+nodes[1]{path,depth}:
+  src/default.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/named.js"}
+dependency graph of `src/named.js`
+nodes[2]{path,depth}:
+  src/named.js,0
+  src/localcopy/lodash-es.js,1
+edges[1]{from,to,depth}:
+  src/named.js,src/localcopy/lodash-es.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== get_dependency_graph {"module":"src/namespace.js"}
+dependency graph of `src/namespace.js`
+nodes[1]{path,depth}:
+  src/namespace.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/method.js"}
+dependency graph of `src/method.js`
+nodes[1]{path,depth}:
+  src/method.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  map
+truncated: false
+
+== get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/localcopy/lodash.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/localcopy/lodash.js,1
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/locales.js"}
+dependency graph of `src/locales.js`
+nodes[2]{path,depth}:
+  src/locales.js,0
+  src/localcopy/lodash-es.js,1
+edges[1]{from,to,depth}:
+  src/locales.js,src/localcopy/lodash-es.js,1
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/localother.js"}
+dependency graph of `src/localother.js`
+nodes[2]{path,depth}:
+  src/localother.js,0
+  src/localcopy/helpers.js,1
+edges[1]{from,to,depth}:
+  src/localother.js,src/localcopy/helpers.js,1
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/project.js"}
+dependency graph of `src/project.js`
+nodes[2]{path,depth}:
+  src/project.js,0
+  src/list.js,1
+edges[1]{from,to,depth}:
+  src/project.js,src/list.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
