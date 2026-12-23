@@ -1,0 +1,192 @@
+== case isolated
+Reindex complete: 1 parsed, 0 unchanged, 0 removed, 3 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+isolated/
+  src/
+    scoped.js
+  package.json
+
+-- find_symbol {"name":"toSignal"}
+No symbol named `toSignal` found in the index.
+-- find_calls {"function":"viaScoped"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,unresolved,,0,
+
+-- find_calls {"function":"viaLocal"}
+No call(s) made by this function found for `viaLocal`.
+-- find_callers {"function":"toSignal"}
+1 caller(s) of this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,unresolved,,0,
+
+-- find_references {"symbol":"toSignal"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,1,10,javascript_typescript,scoped,imports,toSignal,1,unresolved,,0,
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,unresolved,,0,
+
+-- get_dependency_graph {"module":"src/scoped.js"}
+dependency graph of `src/scoped.js`
+nodes[1]{path,depth}:
+  src/scoped.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  toSignal
+truncated: false
+
+== case decoy
+Reindex complete: 2 parsed, 0 unchanged, 0 removed, 6 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+decoy/
+  src/
+    rxjs-interop.js
+    scoped.js
+  package.json
+
+-- find_symbol {"name":"toSignal"}
+1 definition(s) of `toSignal`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/rxjs-interop.js,2,8,javascript_typescript,function,toSignal,,,function toSignal(value)
+
+-- find_calls {"function":"viaScoped"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_calls {"function":"viaLocal"}
+No call(s) made by this function found for `viaLocal`.
+-- find_callers {"function":"toSignal"}
+1 caller(s) of this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_references {"symbol":"toSignal"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,1,10,javascript_typescript,scoped,imports,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- get_dependency_graph {"module":"src/scoped.js"}
+dependency graph of `src/scoped.js`
+nodes[2]{path,depth}:
+  src/scoped.js,0
+  src/rxjs-interop.js,1
+edges[1]{from,to,depth}:
+  src/scoped.js,src/rxjs-interop.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== case local
+Reindex complete: 2 parsed, 0 unchanged, 0 removed, 6 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+local/
+  src/
+    local.js
+    rxjs-interop.js
+  package.json
+
+-- find_symbol {"name":"toSignal"}
+1 definition(s) of `toSignal`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/rxjs-interop.js,2,8,javascript_typescript,function,toSignal,,,function toSignal(value)
+
+-- find_calls {"function":"viaScoped"}
+No call(s) made by this function found for `viaScoped`.
+-- find_calls {"function":"viaLocal"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_callers {"function":"toSignal"}
+1 caller(s) of this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_references {"symbol":"toSignal"}
+2 reference(s):
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,1,10,javascript_typescript,local,imports,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/rxjs-interop.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/rxjs-interop.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== case combined
+Reindex complete: 3 parsed, 0 unchanged, 0 removed, 9 symbols written.
+-- get_file_tree {}
+File tree of `.` (depth 3):
+combined/
+  src/
+    local.js
+    rxjs-interop.js
+    scoped.js
+  package.json
+
+-- find_symbol {"name":"toSignal"}
+1 definition(s) of `toSignal`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/rxjs-interop.js,2,8,javascript_typescript,function,toSignal,,,function toSignal(value)
+
+-- find_calls {"function":"viaScoped"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_calls {"function":"viaLocal"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_callers {"function":"toSignal"}
+2 caller(s) of this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- find_references {"symbol":"toSignal"}
+4 reference(s):
+relations[4]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/local.js,1,10,javascript_typescript,local,imports,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+  src/local.js,4,10,javascript_typescript,viaLocal,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+  src/scoped.js,1,10,javascript_typescript,scoped,imports,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+  src/scoped.js,4,10,javascript_typescript,viaScoped,calls,toSignal,1,resolved,declared,1,src/rxjs-interop.js:2
+
+-- get_dependency_graph {"module":"src/scoped.js"}
+dependency graph of `src/scoped.js`
+nodes[2]{path,depth}:
+  src/scoped.js,0
+  src/rxjs-interop.js,1
+edges[1]{from,to,depth}:
+  src/scoped.js,src/rxjs-interop.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+-- get_dependency_graph {"module":"src/local.js"}
+dependency graph of `src/local.js`
+nodes[2]{path,depth}:
+  src/local.js,0
+  src/rxjs-interop.js,1
+edges[1]{from,to,depth}:
+  src/local.js,src/rxjs-interop.js,1
+circular dependencies: none
+external imports: none
+truncated: false
+
+== get_indexing_status {"dependency":"@angular/core"} (dependency lines only)
+Dependency `@angular/core` declared by 1 manifest(s):
+  package.json (javascript_typescript): 19.2.25

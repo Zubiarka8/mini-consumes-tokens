@@ -87,6 +87,8 @@
 | npm `import gsap from "gsap"` kept off a project `gsap.js` (Item 97) | - | - | - | - | - | - | ❌ | - |
 | npm `import { signal } from "@angular/core"` kept off a project `core.js` (Item 106) | ❌ | - | - | - | - | - | - | - |
 | `signal` imported from a project `./core.js` linked to its definition (Item 106 control) | ✅ | - | - | - | - | - | - | - |
+| npm `import { toSignal } from "@angular/core/rxjs-interop"` kept off a project `rxjs-interop.js` (Item 108) | ❌ | - | - | - | - | - | - | - |
+| `toSignal` imported from a project `./rxjs-interop.js` linked to its definition (Item 108 control) | ✅ | - | - | - | - | - | - | - |
 | Modernizr feature read (`Modernizr.fetch`) recorded as a reference | - | ❌ | - | - | - | - | - | - |
 | Modernizr gate helper called from a `.astro` script linked to its definition | - | ✅ | - | - | - | - | - | - |
 | Modernizr method calls (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - |
@@ -989,6 +991,9 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · npm `@angular/core` import linked to a project `core.js` (false link, Item 106) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · explicit `./core.js` import linked to it (Item 106 control) | ✅ | - | - | - | - | - | - | - | - | - |
 | `find_calls` · `@angular/core` call with no project `core.js`: `unresolved`, not `external` (Item 106 control) | ❌ | - | - | - | - | - | - | - | - | - |
+| `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · npm `@angular/core/rxjs-interop` import linked to a project `rxjs-interop.js` (false link, Item 108) | ❌ | - | - | - | - | - | - | - | - | - |
+| `find_calls`, `find_callers`, `find_references` and `get_dependency_graph` · explicit `./rxjs-interop.js` import linked to it (Item 108 control) | ✅ | - | - | - | - | - | - | - | - | - |
+| `find_calls` · `@angular/core/rxjs-interop` call with no project `rxjs-interop.js`: `unresolved`, not `external` (Item 108 control) | ❌ | - | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr gate helper call from an `.astro` script / `Modernizr` feature read | - | ✅ / ❌ | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr method call (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
@@ -1562,6 +1567,45 @@ git archive 4035aaffbc1e77156053099be11108c783f3ec8b | tar -x -C "$W/cli"
 git archive HEAD examples | tar -x -C "$W/repo"
 (cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo +1.96.0 build -p mct-cli --locked)
 F="$W/repo/examples/library-indexing/angular-scoped-import"
+sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
+cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
+(cd "$W/run" && npm install --ignore-scripts && node run.mjs)
+```
+
+## Scoped subpath `@angular/core/rxjs-interop` and a project `rxjs-interop.js` (Item 108)
+
+With a project `rxjs-interop.js` in the index, `import { toSignal } from "@angular/core/rxjs-interop"` is linked to that file, both the call and the file dependency. No parser, storefront, resolver or runtime code changed, and the Item 106 observations above are unchanged.
+
+The fixture is [`library-indexing/angular-scoped-subpath-import`](library-indexing/angular-scoped-subpath-import): `src/scoped.js` imports `toSignal` from the subpath, `src/local.js` imports it from `./rxjs-interop.js`, and `src/rxjs-interop.js` defines a project `toSignal`. `replay.sh` indexes four temporary copies and `expected-output.txt` is its exact output, with each file tree, symbol list and absence. It is not part of `check.py`.
+
+The published `@angular/core` 19.2.25 (the version the Angular storefront pins) exports `./rxjs-interop` from `fesm2022/rxjs-interop.mjs`, which exports `toSignal`. It accepts a call outside an injection context with `manualCleanup: true`. On Node 24.12.0, with that package and `rxjs` 7.8.2, `run.mjs` printed `scoped @angular/core/rxjs-interop` and `local project`: the scoped import returns an Angular signal holding the source value, the relative import returns the project object. Context7 (`ctx7`, `/angular/angular/v19.2.25`) shows `toSignal` calls in its NG0602 page but returned no snippet of the import line; the published `exports` map and the run are the evidence for the subpath.
+
+| Copy | `src/` files | Symbols | `find_symbol toSignal` |
+|---|---|---|---|
+| `isolated` | `scoped.js` | 3 | none |
+| `decoy` | `scoped.js`, `rxjs-interop.js` | 6 | `src/rxjs-interop.js:2` |
+| `local` | `local.js`, `rxjs-interop.js` | 6 | `src/rxjs-interop.js:2` |
+| `combined` | all three | 9 | `src/rxjs-interop.js:2` |
+
+| Copy | Import and call | `find_calls` | Import row and file edge | Result |
+|---|---|---|---|---|
+| `isolated` | subpath, `toSignal()` | `unresolved`, no target | `unresolved`; no edge; external import listed as `toSignal` | ❌ (not `external`; no false link) |
+| `decoy` | subpath, `toSignal()` | `resolved` (`declared`) to `src/rxjs-interop.js:2` | `resolved` to the same line; edge `src/scoped.js → src/rxjs-interop.js`; no external import | ❌ (false link) |
+| `local` | `./rxjs-interop.js`, `toSignal()` | `resolved` (`declared`) to `src/rxjs-interop.js:2` | `resolved` to the same line; edge `src/local.js → src/rxjs-interop.js` | ✅ |
+| `combined` | both | both `resolved` to `src/rxjs-interop.js:2` | both edges | ❌ for `scoped.js`, ✅ for `local.js` |
+
+In `combined`, `find_callers toSignal` and `find_references toSignal` return the scoped and the local rows with the same target and the same `declared` evidence, so the output does not tell them apart. `get_indexing_status` reports `@angular/core` `19.2.25` from the manifest; the declared dependency does not prevent the false link.
+
+Inferred cause, not isolated by a control: `module_name` in `walker/globals.rs` keeps only the last segment of a specifier and writes `-` as `_`, so the subpath and `./rxjs-interop.js` are both `rxjs_interop`. Fixing it is a later item. Not probed: namespace or default imports, `require`, dynamic `import()`, an `rxjs-interop/index.js` directory, TypeScript sources, other exports or subpaths, other scoped packages and the storefront itself.
+
+The run used `mct-cli` 0.4.0 built from `git archive c394d0937b3e76d556299893f8eec51916e1ebc0` with `rustc` 1.96.0 (debug, `--locked`), SHA-256 `b1082ba947f4fca0c6517d8a60b1a0df85c5bacd1d331925e53fe4481f25bbd8` (the hash depends on the build directory). Reproduce from the repository root, with `HEAD` at a commit that holds this section; nothing is indexed inside the checkout:
+
+```sh
+W=$(mktemp -d) && mkdir "$W/cli" "$W/repo" "$W/run"
+git archive c394d0937b3e76d556299893f8eec51916e1ebc0 | tar -x -C "$W/cli"
+git archive HEAD examples | tar -x -C "$W/repo"
+(cd "$W/cli" && CARGO_TARGET_DIR="$W/target" cargo +1.96.0 build -p mct-cli --locked)
+F="$W/repo/examples/library-indexing/angular-scoped-subpath-import"
 sh "$F/replay.sh" "$W/target/debug/mct-cli" | diff - "$F/expected-output.txt"
 cp -R "$F/package.json" "$F/src" "$F/run.mjs" "$W/run"
 (cd "$W/run" && npm install --ignore-scripts && node run.mjs)

@@ -1,0 +1,9 @@
+{
+  "name": "mct-angular-scoped-subpath-import-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@angular/core": "19.2.25",
+    "rxjs": "7.8.2"
+  }
+}
