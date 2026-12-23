@@ -69,6 +69,9 @@
 | Underscore namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | GSAP namespace call (`gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - |
 | GSAP namespace call linked to a project definition | - | - | - | - | - | - | - | - |
+| GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineMax.exportRoot`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
+| GSAP 2 alias member call linked to a project definition (Item 94) | - | - | - | - | - | - | - | - |
+| GSAP 2 alias constructors (`new TimelineMax()`, `new TimelineLite()`) classified `external` (Item 94) | - | - | - | - | - | - | ❌ | - |
 | Modernizr feature read (`Modernizr.fetch`) recorded as a reference | - | ❌ | - | - | - | - | - | - |
 | Modernizr gate helper called from a `.astro` script linked to its definition | - | ✅ | - | - | - | - | - | - |
 | Modernizr method calls (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - |
@@ -953,6 +956,8 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_references` · library namespace call (Lodash `_.map`) classified `external` | - | - | ✅ | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (Underscore `_.reduce`) classified `external` | ✅ | - | - | - | - | - | - | - | - | - |
 | `find_references` · library namespace call (GSAP `gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - | - | - |
+| `find_calls` and `find_references` · GSAP 2 alias member calls in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - | - | - |
+| `find_calls` · GSAP 2 alias constructors in a test control: `unresolved`, not `external` (Item 94) | - | - | - | - | - | - | ❌ | - | - | - |
 | `find_references` · Modernizr gate helper call from an `.astro` script / `Modernizr` feature read | - | ✅ / ❌ | - | - | - | - | - | - | - | - |
 | `find_references` · Modernizr method call (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
@@ -1200,6 +1205,27 @@ Behavior: `tests/motion.test.mjs` (in `npm test`, 21 tests) stubs `window.matchM
 Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/svelte` run `npm ci`, `npm test` (21 tests) and `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (7 tests, includes the rows above and the updated dependency count, 10 declared); `mct-cli --root . init --force` reported 73 parsed and 772 symbols (the known `src/app.css` parse error remains); from `examples/library-indexing` run `python3 -I check.py <mct-cli>` (includes `PASS svelte-gsap`). Rows come from `mct-cli --root . call --tool find_references --args '{"symbol":"from"}'`; `find_callers` and `find_calls` take `{"function":"popIn"}`. Identity: `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of `c745c6ee1679785af8e0d4999b072603e61ba7ca` (crates identical to that commit; only `examples/` differs in the archive under test), SHA-256 `a190ebf12c1ee3aea8b3ff0388b12f5afa45eef2543a06232d003c5d97bb298b` (machine and path specific; no authenticated build provenance). Indexes lived only in extracted archive copies; no live checkout index or existing app database was used.
 
 Limits: Context7 was unavailable, so the contract comes from gsap.com and the installed `gsap/types` (`matchMedia`, `from`); the GSAP package is not indexed from `node_modules`; the Svelte tool-matrix column uses this change's tree, not the frozen follow-up snapshot, for the new row only; Lodash vs GSAP-style effects, ScrollTrigger and timelines are not exercised.
+
+### GSAP 2 alias control (Item 94)
+
+`indexing.test.mjs` writes two files into its temporary copy only, so the storefront runtime is unchanged: `src/lib/gsap-legacy-control.js` (named imports of the four aliases from `gsap`, one function per call) and `src/lib/gsap-legacy-decoy.js` (project functions `to` and `exportRoot`, so that a link to a project definition would be possible). `gsap@3.15.1` exports the four aliases (`TweenMax`/`TweenLite` are `Tween`, `TimelineMax`/`TimelineLite` are `Timeline`). `exportRoot()` as a static timeline call is the GSAP 2 spelling and is **not** in the 3.15.1 types: the control is indexed, never executed. The 3.15.1 way to use the timeline aliases is `new`, so the constructors are recorded too.
+
+Exact `find_calls` rows (`{"function":"<from>"}`; columns `path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets`), with `P` = `src/lib/gsap-legacy-control.js,` and `js` = `javascript_typescript`:
+
+| Call | Query `from` | Observed | Status | Link to a project definition |
+|---|---|---|---|---|
+| `TweenMax.to(node, {})` | `tweenMax` | `P2,43,js,tweenMax,calls,to,1,external,,0,` | ✅ | - |
+| `TweenLite.to(node, {})` | `tweenLite` | `P3,45,js,tweenLite,calls,to,1,external,,0,` | ✅ | - |
+| `TimelineMax.exportRoot()` | `timelineMax` | `P4,45,js,timelineMax,calls,exportRoot,1,external,,0,` | ✅ | - |
+| `TimelineLite.exportRoot()` | `timelineLite` | `P5,47,js,timelineLite,calls,exportRoot,1,external,,0,` | ✅ | - |
+| `new TimelineMax()` | `newTimelineMax` | `P6,47,js,newTimelineMax,calls,TimelineMax,1,unresolved,,0,` | ❌ (not `external`) | - |
+| `new TimelineLite()` | `newTimelineLite` | `P7,48,js,newTimelineLite,calls,TimelineLite,1,unresolved,,0,` | ❌ (not `external`) | - |
+
+Classification is not a link. All six rows have `candidates` 0 and empty `targets`. `find_callers` matches by name, so `{"function":"to"}` returns the `tweenMax` and `tweenLite` rows above and `{"function":"exportRoot"}` returns the two timeline rows, all `external` and none `resolved`; `find_symbol` for `to` and `exportRoot` does list the decoy definitions (`src/lib/gsap-legacy-decoy.js`, lines 1 and 2). `find_symbol` for `TweenMax`, `TweenLite`, `TimelineMax` and `TimelineLite` returns `No symbol named ... found in the index.`: there is no project definition to link to. The imported names are recorded as `imports` rows, `unresolved`.
+
+Positive controls from `motion.js`, same index: `find_references matchMedia` gives `src/lib/motion.js,10,19,js,popIn,calls,matchMedia,1,external,,0,` and `find_references from` gives `src/lib/motion.js,12,10,js,popIn,calls,from,1,external,,0,`. The rows above for `mm.add`, `mm.revert` (`unresolved`) and `popIn` used from `.svelte` (not indexed) are unchanged.
+
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/svelte` run `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (8 tests; no `npm ci` needed). For a manual query keep a copy with the two control files and run `mct-cli --root . init`, then `mct-cli --root . call --tool find_calls --args '{"function":"tweenMax"}'` (likewise `find_callers` with `{"function":"to"}`, `find_symbol` with `{"name":"TweenMax"}`, `find_references` with `{"symbol":"from"}`). The shared checker is `python3 -I check.py <mct-cli>` in `examples/library-indexing` (`PASS svelte-gsap`). Observed with `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of `800d7fea30830a29ad5a6d8f1e6da1f206fffa3c`, SHA-256 `86ee036694d03ed6652b425a5388c326e14331723a9b9b0bae6fc7a903faa421` (machine and path specific). The export list was read from the `gsap@3.15.1` npm package (`index.js`, `types/gsap-core.d.ts`); Context7's `/greensock/gsap/3.15.0` README confirms the aliases are exported.
 
 ## Modernizr feature gate in the Astro storefront
 
