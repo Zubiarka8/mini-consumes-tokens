@@ -69,9 +69,9 @@
 | Underscore namespace call linked to a project definition | - | - | - | - | - | - | - | - |
 | GSAP namespace call (`gsap.from`) classified `external` | - | - | - | - | - | - | ✅ | - |
 | GSAP namespace call linked to a project definition | - | - | - | - | - | - | - | - |
-| GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineMax.exportRoot`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
+| GSAP 2 alias member calls (`TweenMax.to`, `TweenLite.to`, `TimelineLite.exportRoot`) in a test control classified `external` (Item 94) | - | - | - | - | - | - | ✅ | - |
 | GSAP 2 alias member call linked to a project definition (Item 94) | - | - | - | - | - | - | - | - |
-| GSAP 2 alias constructors (`new TimelineMax()`, `new TimelineLite()`) classified `external` (Item 94) | - | - | - | - | - | - | ❌ | - |
+| GSAP 2 alias constructors (`new TimelineMax()`, the only `TimelineMax` call form in the control, and `new TimelineLite()`) classified `external` (Item 94) | - | - | - | - | - | - | ❌ | - |
 | Modernizr feature read (`Modernizr.fetch`) recorded as a reference | - | ❌ | - | - | - | - | - | - |
 | Modernizr gate helper called from a `.astro` script linked to its definition | - | ✅ | - | - | - | - | - | - |
 | Modernizr method calls (`addTest`, `on`, `mq`, `prefixed`) in a test control classified `external` | - | ✅ | - | - | - | - | - | - |
@@ -1208,7 +1208,9 @@ Limits: Context7 was unavailable, so the contract comes from gsap.com and the in
 
 ### GSAP 2 alias control (Item 94)
 
-`indexing.test.mjs` writes two files into its temporary copy only, so the storefront runtime is unchanged: `src/lib/gsap-legacy-control.js` (named imports of the four aliases from `gsap`, one function per call) and `src/lib/gsap-legacy-decoy.js` (project functions `to` and `exportRoot`, so that a link to a project definition would be possible). `gsap@3.15.1` exports the four aliases (`TweenMax`/`TweenLite` are `Tween`, `TimelineMax`/`TimelineLite` are `Timeline`). `exportRoot()` as a static timeline call is the GSAP 2 spelling and is **not** in the 3.15.1 types: the control is indexed, never executed. The 3.15.1 way to use the timeline aliases is `new`, so the constructors are recorded too.
+`indexing.test.mjs` writes two files into its temporary copy only, so the storefront runtime is unchanged: `src/lib/gsap-legacy-control.js` (named imports of the four aliases from `gsap`) and `src/lib/gsap-legacy-decoy.js` (project functions `to` and `exportRoot`, so that a link to a project definition would be possible). The control is indexed, never executed.
+
+Call forms were checked by loading the published `gsap@2.1.3` package: `TweenMax.to`, `TweenLite.to` and the static `TimelineLite.exportRoot` are functions; `TimelineMax` has **no** static functions (`TimelineMax.exportRoot` is `undefined`), so its control is `new TimelineMax()`. `gsap@3.15.1` still exports the four aliases (`TweenMax`/`TweenLite` are `Tween`, `TimelineMax`/`TimelineLite` are `Timeline`), but `TimelineLite.exportRoot` is a 2.x form that is not in its types.
 
 Exact `find_calls` rows (`{"function":"<from>"}`; columns `path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets`), with `P` = `src/lib/gsap-legacy-control.js,` and `js` = `javascript_typescript`:
 
@@ -1216,16 +1218,15 @@ Exact `find_calls` rows (`{"function":"<from>"}`; columns `path,line,column,lang
 |---|---|---|---|---|
 | `TweenMax.to(node, {})` | `tweenMax` | `P2,43,js,tweenMax,calls,to,1,external,,0,` | ✅ | - |
 | `TweenLite.to(node, {})` | `tweenLite` | `P3,45,js,tweenLite,calls,to,1,external,,0,` | ✅ | - |
-| `TimelineMax.exportRoot()` | `timelineMax` | `P4,45,js,timelineMax,calls,exportRoot,1,external,,0,` | ✅ | - |
-| `TimelineLite.exportRoot()` | `timelineLite` | `P5,47,js,timelineLite,calls,exportRoot,1,external,,0,` | ✅ | - |
-| `new TimelineMax()` | `newTimelineMax` | `P6,47,js,newTimelineMax,calls,TimelineMax,1,unresolved,,0,` | ❌ (not `external`) | - |
-| `new TimelineLite()` | `newTimelineLite` | `P7,48,js,newTimelineLite,calls,TimelineLite,1,unresolved,,0,` | ❌ (not `external`) | - |
+| `TimelineLite.exportRoot()` | `timelineLite` | `P4,47,js,timelineLite,calls,exportRoot,1,external,,0,` | ✅ | - |
+| `new TimelineMax()` | `newTimelineMax` | `P5,47,js,newTimelineMax,calls,TimelineMax,1,unresolved,,0,` | ❌ (not `external`) | - |
+| `new TimelineLite()` | `newTimelineLite` | `P6,48,js,newTimelineLite,calls,TimelineLite,1,unresolved,,0,` | ❌ (not `external`) | - |
 
-Classification is not a link. All six rows have `candidates` 0 and empty `targets`. `find_callers` matches by name, so `{"function":"to"}` returns the `tweenMax` and `tweenLite` rows above and `{"function":"exportRoot"}` returns the two timeline rows, all `external` and none `resolved`; `find_symbol` for `to` and `exportRoot` does list the decoy definitions (`src/lib/gsap-legacy-decoy.js`, lines 1 and 2). `find_symbol` for `TweenMax`, `TweenLite`, `TimelineMax` and `TimelineLite` returns `No symbol named ... found in the index.`: there is no project definition to link to. The imported names are recorded as `imports` rows, `unresolved`.
+Classification is not a link. All five rows have `candidates` 0 and empty `targets`. `find_callers` matches by name, so `{"function":"to"}` returns the `tweenMax` and `tweenLite` rows above and `{"function":"exportRoot"}` returns the `timelineLite` row, all `external` and none `resolved`; `find_symbol` for `to` and `exportRoot` does list the decoy definitions (`src/lib/gsap-legacy-decoy.js`, lines 1 and 2). `find_symbol` for `TweenMax`, `TweenLite`, `TimelineMax` and `TimelineLite` returns `No symbol named ... found in the index.`: there is no project definition to link to. The imported names are recorded as `imports` rows, `unresolved`.
 
 Positive controls from `motion.js`, same index: `find_references matchMedia` gives `src/lib/motion.js,10,19,js,popIn,calls,matchMedia,1,external,,0,` and `find_references from` gives `src/lib/motion.js,12,10,js,popIn,calls,from,1,external,,0,`. The rows above for `mm.add`, `mm.revert` (`unresolved`) and `popIn` used from `.svelte` (not indexed) are unchanged.
 
-Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/svelte` run `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (8 tests; no `npm ci` needed). For a manual query keep a copy with the two control files and run `mct-cli --root . init`, then `mct-cli --root . call --tool find_calls --args '{"function":"tweenMax"}'` (likewise `find_callers` with `{"function":"to"}`, `find_symbol` with `{"name":"TweenMax"}`, `find_references` with `{"symbol":"from"}`). The shared checker is `python3 -I check.py <mct-cli>` in `examples/library-indexing` (`PASS svelte-gsap`). Observed with `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of `800d7fea30830a29ad5a6d8f1e6da1f206fffa3c`, SHA-256 `86ee036694d03ed6652b425a5388c326e14331723a9b9b0bae6fc7a903faa421` (machine and path specific). The export list was read from the `gsap@3.15.1` npm package (`index.js`, `types/gsap-core.d.ts`); Context7's `/greensock/gsap/3.15.0` README confirms the aliases are exported.
+Reproduce: extract `git archive <sha> examples` into an empty directory; from `examples/javascript-typescript/svelte` run `MCT_CLI=<mct-cli> node --test indexing.test.mjs` (8 tests; no `npm ci` needed). For a manual query keep a copy with the two control files and run `mct-cli --root . init`, then `mct-cli --root . call --tool find_calls --args '{"function":"tweenMax"}'` (likewise `find_callers` with `{"function":"to"}`, `find_symbol` with `{"name":"TweenMax"}`, `find_references` with `{"symbol":"from"}`). The shared checker is `python3 -I check.py <mct-cli>` in `examples/library-indexing` (`PASS svelte-gsap`). Observed with `mct-cli 0.4.0` built with `RUSTUP_TOOLCHAIN=1.96.0 cargo build --locked -p mct-cli` (dev profile) from a `git archive` of `124d6e52988001052c1ce65f7cdb1d4ae4eabab4` (crates identical to `800d7fea30830a29ad5a6d8f1e6da1f206fffa3c`), SHA-256 `993d8f0caa1f4ba4731dfa8d9400d889af9037a7c125066b1feca435b36e9353` (machine and path specific). The 2.x forms were checked with `npm pack gsap@2.1.3`, extracting it into an empty directory and reading `typeof` of each member of `require("<dir>/package")`; the source of the static method is `TimelineLite.js` (`TimelineLite.exportRoot = function`). The 3.15.1 export list was read from its npm package (`index.js`, `types/gsap-core.d.ts`); Context7's `/greensock/gsap/3.15.0` README confirms the aliases are exported. Context7 lists only v3 for GSAP, so no 2.x documentation was read through it.
 
 ## Modernizr feature gate in the Astro storefront
 

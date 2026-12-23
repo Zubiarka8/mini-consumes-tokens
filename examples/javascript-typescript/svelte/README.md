@@ -145,8 +145,8 @@ directory and asserts exact rows:
 `mm.revert` are `unresolved` member calls, and `import gsap` is recorded without a target.
 
 A control written only into the test's temporary copy calls the GSAP 2 aliases: `TweenMax.to`,
-`TweenLite.to`, `TimelineMax.exportRoot` and `TimelineLite.exportRoot` are `external` with no
-target, while `new TimelineMax()` and `new TimelineLite()` are `unresolved`.
+`TweenLite.to` and `TimelineLite.exportRoot` are `external` with no target, while `new TimelineMax()`
+(gsap 2.1.3 has no static call on `TimelineMax`) and `new TimelineLite()` are `unresolved`.
 
 Known gaps, asserted as they behave today:
 

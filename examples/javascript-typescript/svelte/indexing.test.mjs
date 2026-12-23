@@ -216,13 +216,13 @@ test("GSAP calls are external, timeline-style member calls stay unresolved, and 
 });
 
 // Keep this test last: it adds control files to the temporary copy only and reindexes it.
-test("GSAP 2 alias member calls are external even beside project `to`/`exportRoot`; their constructors are unresolved", () => {
+test("GSAP 2 alias member calls are external even beside project `to`/`exportRoot`; timeline constructors are unresolved", () => {
+  // gsap 2.1.3 has no static call on TimelineMax: its real call form is `new`.
   writeFileSync(
     join(project, "src/lib/gsap-legacy-control.js"),
     `import { TweenMax, TweenLite, TimelineMax, TimelineLite } from "gsap";
 export function tweenMax(node) { TweenMax.to(node, {}); }
 export function tweenLite(node) { TweenLite.to(node, {}); }
-export function timelineMax() { TimelineMax.exportRoot(); }
 export function timelineLite() { TimelineLite.exportRoot(); }
 export function newTimelineMax() { return new TimelineMax(); }
 export function newTimelineLite() { return new TimelineLite(); }
@@ -240,10 +240,9 @@ export function newTimelineLite() { return new TimelineLite(); }
   for (const [from, line, column, to, resolution] of [
     ["tweenMax", 2, 43, "to", "external"],
     ["tweenLite", 3, 45, "to", "external"],
-    ["timelineMax", 4, 45, "exportRoot", "external"],
-    ["timelineLite", 5, 47, "exportRoot", "external"],
-    ["newTimelineMax", 6, 47, "TimelineMax", "unresolved"],
-    ["newTimelineLite", 7, 48, "TimelineLite", "unresolved"],
+    ["timelineLite", 4, 47, "exportRoot", "external"],
+    ["newTimelineMax", 5, 47, "TimelineMax", "unresolved"],
+    ["newTimelineLite", 6, 48, "TimelineLite", "unresolved"],
   ])
     has(
       call("find_calls", { function: from }),
@@ -253,7 +252,7 @@ export function newTimelineLite() { return new TimelineLite(); }
   // `candidates,targets` columns (0 and nothing) show they link to no definition.
   for (const [name, rows] of [
     ["to", [row(2, 43, "tweenMax", "to", "external")]],
-    ["exportRoot", [row(4, 45, "timelineMax", "exportRoot", "external")]],
+    ["exportRoot", [row(4, 47, "timelineLite", "exportRoot", "external")]],
   ]) {
     has(call("find_symbol", { name }), "src/lib/gsap-legacy-decoy.js,");
     const callers = call("find_callers", { function: name });
