@@ -97,6 +97,9 @@
 | `build` imported from a project `./lib/modernizr.js` linked to its definition (Item 110 control) | - | ✅ | - | - | - | - | - | - |
 | `Modernizr.build` on the npm builder's default import classified `external` (Item 110) | - | ✅ | - | - | - | - | - | - |
 | `Modernizr.build` on a default import of a project `./lib/modernizr.js` linked to its definition (Item 110 control) | - | ❌ | - | - | - | - | - | - |
+| Aliased npm import `build as compile` kept off a project `modernizr.js` (Item 111) | - | ❌ | - | - | - | - | - | - |
+| Named import link and file edge follow the exported name rather than the local alias (Item 111) | - | ❌ | - | - | - | - | - | - |
+| Aliased named call follows the exported name rather than the local alias (Item 111) | - | ✅ | - | - | - | - | - | - |
 | Angular standalone component and routes | 🟡 | - | - | - | - | - | - | - |
 | Convention-based entry-point hints | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | ❌ | ⚪ |
 
@@ -1005,6 +1008,9 @@ Each matrix row names one native tool. In rows with two scopes, cells show the o
 | `find_calls` · npm named `build` call with no project `modernizr.js`: `unresolved`, not `external` (Item 110 control) | - | ❌ | - | - | - | - | - | - | - | - |
 | `find_calls` · `Modernizr.build` on the npm default import: `external` (Item 110) | - | ✅ | - | - | - | - | - | - | - | - |
 | `find_calls` · `Modernizr.build` on a project `./lib/modernizr.js` default import: `external` (false positive, Item 110) | - | ❌ | - | - | - | - | - | - | - | - |
+| `find_references` and `get_dependency_graph` · `import { build as compile } from "modernizr"` linked to a project `compile` in `modernizr.js` (false link, Item 111) | - | ❌ | - | - | - | - | - | - | - | - |
+| `find_calls`, `find_callers` and `find_references` · the aliased npm call linked to a project `build` in `modernizr.js` (false link, Item 111) | - | ❌ | - | - | - | - | - | - | - | - |
+| `find_references` and `get_dependency_graph` · npm import rows and file edge with the project file named `flags.js`: no link (Item 111 control) | - | ✅ | - | - | - | - | - | - | - | - |
 | `find_references` · ordinary incoming call / URL, endpoint or component | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `get_dependency_graph` · source module / component, template or route module | ✅ / ✅ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 | ✅ / 🟡 |
 | `find_path` · ordinary call / route, render or page linkage | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / 🟡 | ✅ / ❌ | ✅ / ✅ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ |
@@ -1626,7 +1632,7 @@ With a project `modernizr.js` in the index, `import { build } from "modernizr"` 
 
 `modernizr` is one of the packages registered in `mct-lang-js-ts` (`libraries/namespaces.rs`, global object `Modernizr`). The registration describes the browser global (`Modernizr.addTest`, `on`, `mq`, `prefixed`). The published npm package is something else: a Node builder whose `lib/cli.js` exports `build`, `metadata` and `options`. `build(config, callback)` passes the generated browser script to the callback as a string. This fixture calls only the builder. No generated build was indexed or run, and the browser global is not measured here (see the [Modernizr storefront section](#modernizr-feature-gate-in-the-astro-storefront)).
 
-The fixture is [`library-indexing/modernizr-package-homonym`](library-indexing/modernizr-package-homonym): `src/member.js` calls `Modernizr.build` on the package's default import, `src/named.js` calls the named `build`, `src/local.js` does both on `./lib/modernizr.js`, and `src/lib/modernizr.js` defines a project `build` and a default object holding it. `replay.sh` indexes four temporary copies and `expected-output.txt` is its exact output, with each file tree, symbol list and absence. It is not part of `check.py`.
+The fixture is [`library-indexing/modernizr-package-homonym`](library-indexing/modernizr-package-homonym): `src/member.js` calls `Modernizr.build` on the package's default import, `src/named.js` calls the named `build`, `src/local.js` does both on `./lib/modernizr.js`, and `src/lib/modernizr.js` defines a project `build` and a default object holding it. `replay.sh` indexes four temporary copies for this item (later copies belong to Item 111) and `expected-output.txt` is its exact output, with each file tree, symbol list and absence. It is not part of `check.py`.
 
 With `modernizr` 3.13.1 on Node 24.12.0, `run.mjs` printed `member modernizr`, `named modernizr`, `localNamed project` and `localMember project`: the package calls return JavaScript source, both local calls run the project function. The evidence for the API is the installed package and that run; no Context7 tool was available.
 
@@ -1697,6 +1703,41 @@ The [library support contract](../docs/01-architecture/library-support.md) cover
 Fixture probes used MCT CLI 0.4.0, SHA-256 `ad22a7ca3951fe564a8d44852a41a2c0f20feece8af5ddf175b264ec4d87595f`. The JS/TS audit attributes the build to `0bb0e83a` using the Pompano integration build log, reflog and unchanged Cargo and crate sources through the next storefront commit. Angular's original and follow-up reports cite that build revision. The Python auditor marked the exact executable source revision **unverified**. The fingerprint identifies the artifact used across the three reports. The binary has no verified embedded revision ID.
 
 The Python auditor records an accidental checkout-index creation in **hake**. An initial scoped `status` returned zero indexed files and symbols. The following `call --tool find_symbol` for `build_registry` automatically populated the index. The auditor stopped live lookups and left that index in its resulting state. The JS/TS auditor's initial real-checkout status and query hit a writer coordination timeout. Those initial attempts used the installed CLI 0.4.0 with SHA-256 `ed1aac8d14189f7519c84b42c58c1dfc929d84ae234d922965ec4753f922fe1b`. Every fixture result in this report comes from temporary copies. Consolidation used Git reads, the supplied artifacts and the fresh final Angular replay. The real checkout was clean at final integration. The consolidation and this document update left its index untouched. The connected MCP root remains unverified.
+
+## Modernizr export name and npm alias varied separately (Item 111)
+
+Follow-up to Item 110 with the project file still named `lib/modernizr.js`. The project's export name and the local binding of the npm named import are changed one at a time. No parser, storefront, resolver or runtime code changed. Item 110's four copies print the same rows as before.
+
+The fixture is the same [`library-indexing/modernizr-package-homonym`](library-indexing/modernizr-package-homonym). `src/aliased.js` is `named.js` with `import { build as compile } from "modernizr"`. `src/variants/export-renamed.js` (exports `assemble`) and `src/variants/export-as-alias.js` (exports `compile`) are copied over `lib/modernizr.js`. Each new copy also holds `member.js`, the npm member-call control. The last two copies index the project file as `lib/flags.js`.
+
+`run.mjs` on Node 24.12.0 with `modernizr` 3.13.1 prints `member modernizr`, `named modernizr`, `aliased modernizr`, `localNamed project` and `localMember project`. The aliased binding runs the npm Node builder, not a project function or the browser global. Context7 was not available.
+
+| Copy | Project file and export | npm binding | Import row (`find_references`) | File edge | Named call (`to` is `build`) |
+|---|---|---|---|---|---|
+| `decoy` (Item 110) | `modernizr.js`, `build` | `build` | `build`, `resolved` to `modernizr.js:2` | yes | `resolved` to `build` |
+| `export-renamed` | `modernizr.js`, `assemble` | `build` | `build`, `unresolved` | no | `unresolved` |
+| `import-aliased` | `modernizr.js`, `build` | `compile` | `compile`, `unresolved` | no | `resolved` to `build` |
+| `export-as-alias` | `modernizr.js`, `compile` | `compile` | `compile`, `resolved` to `modernizr.js:2` | yes | `unresolved` |
+| `other-basename` | `flags.js`, `build` | `build` and `compile` | both `unresolved` | no | both `unresolved` |
+| `other-basename-as-alias` | `flags.js`, `compile` | `compile` | `compile`, `unresolved` | no | `unresolved` |
+
+Resolved rows show `declared` evidence and one candidate. `Modernizr.build` on the npm default import is `external` with no target in every copy.
+
+| Question | Observed in these copies | Result |
+|---|---|---|
+| Import-to-definition link | Needs the `modernizr` file name and a symbol named like the local alias. The original exported name is not followed | ❌ (false link in `export-as-alias`; npm imports should stay external) |
+| File edge | Present exactly when the import row is `resolved`. The file name alone gives none | ❌ (same false link) |
+| Named call | Recorded under the original exported name `build`, never `compile`. Resolves only with the `modernizr` file name and a project `build`, with or without a resolved import row | ❌ (false link in `import-aliased`) |
+| Member call | `external` whatever the export name, alias or file name | ✅ |
+
+In `import-aliased`, `get_dependency_graph` lists `compile` as an external import and draws no edge, while `find_calls` links the same binding's call to the project file. In `export-as-alias` it is the reverse.
+
+The basename controls show that the `modernizr` file name is necessary for these links, and `export-renamed` shows that it is not sufficient. That the cause is the last-segment reduction of the module name, and that the call and the import are resolved by separate paths, is inferred from these rows, not from a source-level test.
+
+Missing or ambiguous rows: `find_symbol compile` finds nothing in `import-aliased`, and no row connects `compile` to `build`. `find_callers compile` is empty in every copy that holds `aliased.js`, although `aliased.js` calls `compile`. The `Modernizr` default import is `unresolved` while its member call is `external`. No row has more than one candidate. Not probed: an aliased import of the local file, `require`, namespace imports, dynamic `import()`, TypeScript, a generated browser build and the storefront.
+
+The run used `mct-cli` 0.4.0 built from `git archive 185da0655d5f6c3283e54e19efd11d690ee40807` with `rustc` 1.96.0 (debug, `--locked`), SHA-256 `332ceb0fb998a3227fa2b7e76a8735bbd50e8832cafdfe9353b7409d8f6d5f0a`. `Cargo.toml`, `Cargo.lock` and `crates` are identical at `5154eb60a63bea3662c7208eb47a0f12b3846e8c`. Reproduce with the Item 110 commands above, using either commit for the CLI archive.
+
 
 ## Shared query diagnostics
 
