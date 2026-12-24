@@ -384,3 +384,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-24 ERR-043 partly fixed on the branch after review: the reported cases above are covered by tests; unresolved forms keep it KNOWN_LIMITATION.
 
 2026-12-24 ERR-043: an earlier branch candidate (`c75c8216`) narrowed Swift calls by receiver and reported a wrong overload as `resolved`; reproduced with `swiftc`-accepted controls, inference removed, `redeemReset` ambiguity stays open.
+
+2026-12-24 ERR-043: visibility filtering (`d5a1af45`) reported a wrong `resolved` target for a call inherited from an SDK outside the index; reverted, regression test added, ambiguity stays open.

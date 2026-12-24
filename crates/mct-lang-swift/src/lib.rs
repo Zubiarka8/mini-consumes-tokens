@@ -13,9 +13,7 @@
 //!   for a protocol, whose parents are `Extends`.
 //! - A call records a `Calls` relation to the called name; `a.b()` records
 //!   `b`. A call names no receiver type: overloads can be inherited or
-//!   added from other files, which one file cannot rule out. A `private` or
-//!   `fileprivate` declaration (or a member of such an extension) is
-//!   file-scoped, so calls in other files never reach it. `import` records an `Imports` relation to the module path.
+//!   added from other files, which one file cannot rule out. `import` records an `Imports` relation to the module path.
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
@@ -50,7 +48,6 @@ impl LanguageParser for SwiftParser {
         let mut walker = Walker {
             source: &file.contents,
             out: ParseBuilder::new(),
-            file_scoped: Vec::new(),
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".swift"]),
@@ -64,13 +61,10 @@ impl LanguageParser for SwiftParser {
                 owner: module,
                 parent: None,
                 local: false,
-                hidden: false,
             },
             0,
         );
-        let file_scoped = std::mem::take(&mut walker.file_scoped);
         let mut parsed = walker.out.finish();
-        parsed.file_scoped = file_scoped;
         parsed.literals = literals::collect(root, &file.contents);
         // Swift has no namespace in source: a nested type or a member
         // answers to `Outer.Inner.member`.
@@ -87,45 +81,16 @@ struct Ctx<'s> {
     parent: Option<&'s str>,
     /// Inside a function body: declarations there are locals, not symbols.
     local: bool,
-    /// Inside a `private` or `fileprivate` extension.
-    hidden: bool,
 }
 
 struct Walker<'a> {
     source: &'a str,
     out: ParseBuilder,
-    /// Symbols no other file can name.
-    file_scoped: Vec<SymbolId>,
 }
 
 impl<'a> Walker<'a> {
     fn text(&self, node: Node) -> &'a str {
         node.utf8_text(self.source.as_bytes()).unwrap_or_default()
-    }
-
-    /// Records `id` as file-scoped when `node` declares it so.
-    fn scope_symbol(&mut self, id: SymbolId, node: Node<'a>, ctx: Ctx<'a>) {
-        if ctx.hidden || self.is_private(node) {
-            self.file_scoped.push(id);
-        }
-    }
-
-    /// Whether `node` has a `private` or `fileprivate` modifier.
-    /// `private(set)` only narrows the setter.
-    fn is_private(&self, node: Node<'a>) -> bool {
-        let mut cursor = node.walk();
-        let found = node
-            .children(&mut cursor)
-            .filter(|child| child.kind() == "modifiers")
-            .any(|modifiers| {
-                let mut inner = modifiers.walk();
-                let found = modifiers.children(&mut inner).any(|m| {
-                    m.kind() == "visibility_modifier"
-                        && matches!(self.text(m), "private" | "fileprivate")
-                });
-                found
-            });
-        found
     }
 
     fn visit_children(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
@@ -206,8 +171,7 @@ impl<'a> Walker<'a> {
             Some("extension") => {
                 // Members of an extension belong to the type it extends.
                 self.relate_supertypes(node, ctx.owner, RelationKind::Implements);
-                let hidden = self.is_private(node);
-                self.body(node, ctx.owner, Some(name), hidden, depth);
+                self.body(node, ctx.owner, Some(name), depth);
                 return;
             }
             _ => SymbolKind::Class,
@@ -218,7 +182,6 @@ impl<'a> Walker<'a> {
             location(node),
             ctx.parent.map(str::to_string),
         );
-        self.scope_symbol(id, node, ctx);
         self.relate_supertypes(node, id, RelationKind::Implements);
         if has_main_attribute(node, self.source) {
             // `@main`: the runtime enters through this type's `main()`.
@@ -229,7 +192,7 @@ impl<'a> Walker<'a> {
                 location(node),
             );
         }
-        self.body(node, id, Some(name), false, depth);
+        self.body(node, id, Some(name), depth);
     }
 
     fn protocol(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
@@ -243,9 +206,8 @@ impl<'a> Walker<'a> {
             location(node),
             ctx.parent.map(str::to_string),
         );
-        self.scope_symbol(id, node, ctx);
         self.relate_supertypes(node, id, RelationKind::Extends);
-        self.body(node, id, Some(name), false, depth);
+        self.body(node, id, Some(name), depth);
     }
 
     fn relate_supertypes(&mut self, node: Node<'a>, from: SymbolId, kind: RelationKind) {
@@ -263,14 +225,7 @@ impl<'a> Walker<'a> {
     }
 
     /// Walks the `{ … }` of a type, whose members belong to `owner`.
-    fn body(
-        &mut self,
-        node: Node<'a>,
-        owner: SymbolId,
-        parent: Option<&'a str>,
-        hidden: bool,
-        depth: u32,
-    ) {
+    fn body(&mut self, node: Node<'a>, owner: SymbolId, parent: Option<&'a str>, depth: u32) {
         let Some(body) = node.child_by_field_name("body") else {
             return;
         };
@@ -278,7 +233,6 @@ impl<'a> Walker<'a> {
             owner,
             parent,
             local: false,
-            hidden,
         };
         self.visit_children(body, inside, depth + 1);
     }
@@ -306,7 +260,6 @@ impl<'a> Walker<'a> {
             location(node),
             ctx.parent.map(str::to_string),
         );
-        self.scope_symbol(id, node, ctx);
         self.out
             .push_detail(details::callable_detail(node, id, self.source));
         let mut cursor = node.walk();
@@ -323,7 +276,6 @@ impl<'a> Walker<'a> {
             owner: id,
             parent: ctx.parent,
             local: true,
-            hidden: false,
         };
         self.visit_children(node, inside, depth);
     }
@@ -344,13 +296,12 @@ impl<'a> Walker<'a> {
                 continue;
             }
             if let Some(name) = child.child_by_field_name("bound_identifier") {
-                let id = self.out.push_symbol(
+                self.out.push_symbol(
                     self.text(name).to_string(),
                     kind,
                     location(node),
                     ctx.parent.map(str::to_string),
                 );
-                self.scope_symbol(id, node, ctx);
             }
         }
         // Initializers and computed accessors may call things.
@@ -372,7 +323,6 @@ impl<'a> Walker<'a> {
             location(node),
             ctx.parent.map(str::to_string),
         );
-        self.scope_symbol(id, node, ctx);
         // The aliased type is a use of the types it names.
         let inside = Ctx { owner: id, ..ctx };
         let mut cursor = node.walk();

@@ -394,18 +394,3 @@ fn invalid_or_unsupported_lines_stay_diagnosed() {
         assert!(matches!(result, Err(ParseError::Syntax { .. })), "{body}");
     }
 }
-
-#[test]
-fn private_and_fileprivate_declarations_are_file_scoped() {
-    let parsed = parse(
-        "private struct Hidden { func open() {} }\nstruct S {\n    private func a() {}\n    fileprivate var b = 0\n    private(set) var c = 0\n    public private(set) var d = 0\n    @MainActor private static func e() {}\n    private typealias F = Int\n}\nprivate extension S { func g() {} }\nextension S { func h() {} }\n",
-    );
-    let mut scoped: Vec<_> = parsed
-        .symbols
-        .iter()
-        .filter(|s| parsed.file_scoped.contains(&s.id))
-        .map(|s| s.name.as_str())
-        .collect();
-    scoped.sort_unstable();
-    assert_eq!(scoped, ["F", "Hidden", "a", "b", "e", "g"]);
-}
