@@ -331,3 +331,66 @@ fn a_function_records_parameters_defaults_and_its_return_type() {
         [mct_core::Modifier::Open, mct_core::Modifier::Override]
     );
 }
+
+/// Names of the calls and of the symbols making them.
+fn calls_of(parsed: &ParsedFile) -> Vec<(String, String)> {
+    let name = |id| {
+        let symbol = parsed.symbols.iter().find(|s| s.id == id);
+        symbol.map(|s| s.name.clone()).unwrap_or_default()
+    };
+    let mut calls: Vec<_> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Calls)
+        .map(|r| (name(r.from), r.to_name.clone()))
+        .collect();
+    calls.sort_unstable();
+    calls
+}
+
+#[test]
+fn a_leading_multiply_or_modulo_reads_like_a_trailing_one() {
+    for operator in ["*", "%"] {
+        let source = |line_break: String| {
+            format!(
+                "struct S {{\n    func f(a: Int) {{\n        var x = 0\n        x = a.g() + h(a){line_break}i(a).j() / 2\n    }}\n    func after() {{}}\n}}\n"
+            )
+        };
+        let leading = parse(&source(format!("\n            {operator} ")));
+        let trailing = parse(&source(format!(" {operator}\n            ")));
+        assert_eq!(calls_of(&leading), calls_of(&trailing));
+        assert_eq!(leading.symbols.len(), trailing.symbols.len());
+        assert_eq!(symbol(&leading, "after").location.line, 7);
+    }
+}
+
+#[test]
+fn comments_and_strings_are_read_as_written_next_to_a_continuation() {
+    let parsed = parse(
+        "/*\n * not() an operator\n */\nlet text = \"\"\"\n    * the first item of the list\n    \"\"\"\nfunc f(a: Int) -> Int {\n    return a\n        * a\n}\n",
+    );
+    assert!(parsed
+        .literals
+        .iter()
+        .any(|l| l.text.contains("* the first item")));
+    assert!(calls_of(&parsed).is_empty());
+}
+
+#[test]
+fn invalid_or_unsupported_lines_stay_diagnosed() {
+    for body in [
+        "let x = (a)\n        * \n    return x +",
+        "* a\n    return 1",
+        "g(a,\n        * a)\n    return 1",
+        "return\n        * a +",
+        "return a\n        * a\n    let = 1",
+        // Unsupported by the grammar, so reported rather than guessed.
+        "return a\n        === a",
+    ] {
+        let result = SwiftParser.parse(&SourceFile {
+            relative_path: "App/Bad.swift".to_string(),
+            contents: format!("func f(a: Int) -> Int {{\n    {body}\n}}\n"),
+        });
+        assert!(matches!(result, Err(ParseError::Syntax { .. })), "{body}");
+    }
+}

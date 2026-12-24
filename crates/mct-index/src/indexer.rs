@@ -716,6 +716,15 @@ fn index_source(
         }
         return Ok(Seen::Source(relative_path));
     }
+    // Left by a build without this parser: a successful parse would replace
+    // it, but a hash skip or a syntax error would keep it forever.
+    index
+        .conn
+        .prepare_cached(
+            "DELETE FROM index_issues
+             WHERE relative_path = ?1 AND issue_kind = 'unsupported_language'",
+        )?
+        .execute(params![relative_path])?;
 
     let bytes = match crate::read_repository_file(canonical) {
         Ok(b) => b,

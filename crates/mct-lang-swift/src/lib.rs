@@ -12,7 +12,8 @@
 //!   (Swift's syntax does not tell a superclass from a protocol), except
 //!   for a protocol, whose parents are `Extends`.
 //! - A call records a `Calls` relation to the called name; `a.b()` records
-//!   `b`. `import` records an `Imports` relation to the module path.
+//!   `b`. A call names no receiver type: overloads can be inherited or
+//!   added from other files, which one file cannot rule out. `import` records an `Imports` relation to the module path.
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
@@ -26,7 +27,7 @@ pub mod tokens;
 pub use tokens::SwiftTokenSource;
 
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
-use tree_sitter::Node;
+use tree_sitter::{Language, Node, Tree};
 
 pub struct SwiftParser;
 
@@ -40,7 +41,9 @@ impl LanguageParser for SwiftParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let tree = parse_tree(&tree_sitter_swift::LANGUAGE.into(), file)?;
+        let language = tree_sitter_swift::LANGUAGE.into();
+        let tree = parse_tree(&language, file)
+            .or_else(|error| continuation_tree(&language, file).ok_or(error))?;
         let root = tree.root_node();
         let mut walker = Walker {
             source: &file.contents,
@@ -378,6 +381,62 @@ impl<'a> Walker<'a> {
                 location(node),
             );
         }
+    }
+}
+
+/// A tree for a file whose lines start with the binary `*` or `%`, which
+/// Swift reads as a continuation and `tree-sitter-swift` rejects. It accepts
+/// `/`, of the same precedence, so those operators are parsed as `/`. Offsets
+/// are unchanged and names are still read from the file. A byte the tree does
+/// not show to be such an operator (comment, string) is left as written, and
+/// a file that still does not parse stays diagnosed.
+fn continuation_tree(language: &Language, file: &SourceFile) -> Option<Tree> {
+    let mut offsets = Vec::new();
+    let mut start = 0;
+    for line in file.contents.split_inclusive('\n') {
+        let code = line.trim_start_matches([' ', '\t']);
+        if code
+            .strip_prefix(['*', '%'])
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+        {
+            offsets.push(start + line.len() - code.len());
+        }
+        start += line.len();
+    }
+    let parse = |offsets: &[usize]| {
+        let mut contents = file.contents.clone();
+        for &at in offsets {
+            contents.replace_range(at..=at, "/");
+        }
+        let relative_path = file.relative_path.clone();
+        parse_tree(
+            language,
+            &SourceFile {
+                relative_path,
+                contents,
+            },
+        )
+        .ok()
+    };
+    if offsets.is_empty() {
+        return None;
+    }
+    let tree = parse(&offsets)?;
+    let is_operator = |at: &usize| {
+        tree.root_node()
+            .descendant_for_byte_range(*at, at + 1)
+            .is_some_and(|node| {
+                node.kind() == "/"
+                    && node
+                        .parent()
+                        .is_some_and(|p| p.kind() == "multiplicative_expression")
+            })
+    };
+    let operators: Vec<usize> = offsets.iter().copied().filter(is_operator).collect();
+    if operators.len() == offsets.len() {
+        Some(tree)
+    } else {
+        parse(&operators)
     }
 }
 
