@@ -102,51 +102,77 @@ fn a_parser_added_later_clears_the_unsupported_language_issue() {
     assert!(status.contains("Broken.swift"), "{status}");
 }
 
+/// The `find_callers` and `find_references` rows of `function`.
+fn links(root: &Path, function: &str) -> [String; 2] {
+    [
+        call(
+            root,
+            "find_callers",
+            &format!("{{\"function\":\"{function}\"}}"),
+        ),
+        call(
+            root,
+            "find_references",
+            &format!("{{\"symbol\":\"{function}\"}}"),
+        ),
+    ]
+}
+
+/// Every case is valid Swift where `swiftc` selects the overload that is not
+/// the caller's own method, which no single file shows.
 #[test]
-fn swift_calls_narrow_on_evidence_without_losing_callers_or_references() {
+fn swift_overloads_stay_ambiguous_with_every_candidate() {
+    let own = "func redeem(value: Int) {}\n    func tap() { self.redeem(value: \"text\") }";
+    let parent = "class Parent { func redeem(value: String) {} }\n";
+    let child = format!("class Child: Parent {{\n    {own}\n}}\n");
+    let kind = format!("struct Kind {{\n    {own}\n}}\n");
+    let proto = "protocol Redeeming {}\nextension Redeeming { func redeem(value: String) {} }\n";
+    let cases: [&[(&str, String)]; 5] = [
+        &[("One.swift", format!("{parent}{child}"))],
+        &[("Parent.swift", parent.into()), ("Child.swift", child.clone())],
+        // Protocol default, the conformance declared in another file.
+        &[
+            ("Kind.swift", kind.clone()),
+            ("Redeeming.swift", format!("{proto}extension Kind: Redeeming {{}}\n")),
+        ],
+        // Overload added by an extension elsewhere.
+        &[
+            ("Kind.swift", kind.clone()),
+            ("More.swift", "extension Kind { func redeem(value: String) {} }\n".into()),
+        ],
+        // Static and instance methods of one name.
+        &[(
+            "Both.swift",
+            "struct Both {\n    static func redeem() {}\n    func redeem() {}\n    func tap() { Self.redeem() }\n}\n"
+                .into(),
+        )],
+    ];
+    for files in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        for (path, contents) in files {
+            write(&root, path, contents);
+        }
+        run(&root, &["init"]);
+        for out in links(&root, "redeem") {
+            assert!(out.contains(",ambiguous,candidates,2,"), "{files:?}\n{out}");
+            assert!(!out.contains(",resolved,"), "{files:?}\n{out}");
+        }
+    }
+}
+
+#[test]
+fn a_swift_call_to_the_only_definition_of_a_name_resolves() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     write(
         &root,
-        "Popover.swift",
-        "struct Popover {\n    func redeem() {}\n    func retry(id: Int) {}\n    func tap() {\n        redeem()\n        Connector.redeem()\n        retry(id: 1)\n    }\n    func other(host: Host, redeem: () -> Void) {\n        host.redeem()\n        redeem()\n    }\n}\n",
+        "Kind.swift",
+        "struct Kind {\n    func only() {}\n}\n",
     );
-    write(
-        &root,
-        "Retry.swift",
-        "extension Popover {\n    func retry(id: String) {}\n}\n",
-    );
-    write(
-        &root,
-        "Connector.swift",
-        "enum Real {\n    static func redeem() {}\n}\ntypealias Connector = Real\n",
-    );
-    write(
-        &root,
-        "Host.swift",
-        "struct Host {\n    func redeem() {}\n}\n",
-    );
+    write(&root, "Use.swift", "func use(k: Kind) { k.only() }\n");
     run(&root, &["init"]);
-    for (tool, args) in [
-        ("find_callers", r#"{"function":"redeem"}"#),
-        ("find_references", r#"{"symbol":"redeem"}"#),
-    ] {
-        let out = call(&root, tool, args);
-        let row = |line: u32| {
-            let at = format!("Popover.swift,{line},");
-            out.lines()
-                .find(|l| l.trim_start().starts_with(&at))
-                .unwrap_or_else(|| panic!("no {tool} row {at} in {out}"))
-        };
-        assert!(row(5).contains(",resolved,"), "{out}");
-        // Alias, variable receiver and shadowed name keep every candidate
-        // (the last two also see the parameter of that name).
-        for (line, candidates) in [(6, 3), (10, 4), (11, 4)] {
-            let expected = format!(",ambiguous,candidates,{candidates},");
-            assert!(row(line).contains(&expected), "{out}");
-        }
+    for out in links(&root, "only") {
+        assert!(out.contains(",resolved,name,1,"), "{out}");
     }
-    // An overload in an extension elsewhere remains a candidate.
-    let out = call(&root, "find_callers", r#"{"function":"retry"}"#);
-    assert!(out.contains(",ambiguous,candidates,2,"), "{out}");
 }
