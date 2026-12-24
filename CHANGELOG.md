@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Swift files with a line starting with a binary `*` or `%` parse again. A leading `===` is still reported as a syntax error.
 - A stale "not yet supported" language issue is cleared once a parser exists for the file.
 - `.build/`, `.astro/`, and an untracked `dist/` next to a `package.json` in a git checkout (re-include with `!dist/`) are no longer indexed. Tracked `dist/` files stay indexed.
-- Upgrading: a normal reindex drops the newly excluded files and the stale language issue. Files already recorded as failing are parsed again only after `mct-cli init --force` (MCP: `reindex` with `force=true`), which re-parses every file.
+- A Swift `private` or `fileprivate` declaration is no longer a candidate for calls and references from other files.
+- Upgrading: a normal reindex drops the newly excluded files and the stale language issue. Files already recorded as failing, and the visibility of already indexed declarations, are updated only after `mct-cli init --force` (MCP: `reindex` with `force=true`), which re-parses every file.
 - A file with a syntax error is no longer parsed again on every reindex while its content is unchanged (migration 41).
 
 ## [0.4.0] - 2026-12-10

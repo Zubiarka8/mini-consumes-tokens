@@ -176,3 +176,60 @@ fn a_swift_call_to_the_only_definition_of_a_name_resolves() {
         assert!(out.contains(",resolved,name,1,"), "{out}");
     }
 }
+
+#[test]
+fn a_private_homonym_in_another_file_is_not_a_candidate() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    write(
+        &root,
+        "Popover.swift",
+        "struct Popover {\n    private func redeem() {}\n    private func only() {}\n    func tap() { redeem() }\n}\n",
+    );
+    write(
+        &root,
+        "Host.swift",
+        "struct Host {\n    func redeem() {}\n}\n",
+    );
+    write(
+        &root,
+        "Use.swift",
+        "func use(h: Host) {\n    h.redeem()\n    only()\n}\n",
+    );
+    run(&root, &["init"]);
+    for out in links(&root, "redeem") {
+        // Narrowed to the only declaration the file can see; the same-file
+        // caller keeps both.
+        let row = |at: &str| {
+            out.lines()
+                .find(|l| l.trim_start().starts_with(at))
+                .unwrap_or_else(|| panic!("no row {at} in {out}"))
+        };
+        assert!(row("Use.swift,2,").contains(",resolved,name,1,"), "{out}");
+        assert!(row("Use.swift,2,").contains("Host"), "{out}");
+        assert!(
+            row("Popover.swift,4,").contains(",ambiguous,candidates,2,"),
+            "{out}"
+        );
+    }
+    // The call stays listed even though nothing here can be its target.
+    for out in links(&root, "only") {
+        assert!(out.contains("Use.swift,3,"), "{out}");
+        assert!(!out.contains(",resolved,"), "{out}");
+    }
+
+    // Two visible declarations stay ambiguous.
+    write(
+        &root,
+        "Wallet.swift",
+        "struct Wallet {\n    func redeem() {}\n}\n",
+    );
+    run(&root, &["init"]);
+    for out in links(&root, "redeem") {
+        let row = out
+            .lines()
+            .find(|l| l.trim_start().starts_with("Use.swift,2,"))
+            .unwrap();
+        assert!(row.contains(",ambiguous,candidates,2,"), "{out}");
+    }
+}
