@@ -1,0 +1,8 @@
+{
+  "name": "gsap-named-import-probe",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "gsap": "3.15.1"
+  }
+}

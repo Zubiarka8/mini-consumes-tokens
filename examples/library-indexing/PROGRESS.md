@@ -40,6 +40,7 @@ Each example is application-owned source with a fixed external dependency versio
 
 - `gsap.to` is external even when the project defines a different `to` function.
 - The file parses; timeline values and plugin objects were not checked.
+- With a project `gsap.js`, a named npm import from `"gsap"` bound as `gsap` is wrongly linked to that file; see [gsap-named-import](javascript-typescript/gsap-named-import/README.md).
 
 ## Modernizr 3.13.1
 
