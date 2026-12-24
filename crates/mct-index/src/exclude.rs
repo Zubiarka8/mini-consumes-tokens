@@ -93,6 +93,8 @@ const DEFAULT_EXCLUDE_DIRS: &[&str] = &[
     // Next.js build output and cache: generated, often hundreds of MB, and
     // re-parsed after every `next build` otherwise.
     ".next",
+    // SwiftPM build output, including generated Swift sources and headers.
+    ".build",
     // Agent / tooling state, not project source. `.claude/worktrees/` holds
     // Claude Code agent worktrees — full checkouts of the project itself, so
     // indexing it files every symbol two or three times over (measured in
@@ -298,16 +300,25 @@ impl ExcludeSet {
                 RuleKind::Builtin => true,
                 RuleKind::ComposerVendor => !is_laravel_view_override(path),
                 RuleKind::Exclude | RuleKind::Include => false,
-            }) || matches
-                .iter()
-                .max()
-                .is_some_and(|&i| rules.kinds[i] == RuleKind::Exclude)
+            }) || match matches.iter().max().map(|&i| rules.kinds[i]) {
+                Some(RuleKind::Exclude) => true,
+                Some(RuleKind::Include) => false,
+                _ => is_package_dist(rules.project_root.as_deref(), path),
+            }
         };
         relative_path
             .match_indices('/')
             .any(|(end, _)| excludes(&relative_path[..end]))
             || excludes(relative_path)
     }
+}
+
+/// A `dist` directory next to a `package.json` is that package's build output.
+/// Unlike the built-in exclusions, a `!dist/` rule re-includes it.
+fn is_package_dist(project_root: Option<&Path>, path: &str) -> bool {
+    let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
+    name == "dist"
+        && project_root.is_some_and(|root| root.join(parent).join("package.json").is_file())
 }
 
 /// Laravel projects keep user-authored overrides in this directory, apart

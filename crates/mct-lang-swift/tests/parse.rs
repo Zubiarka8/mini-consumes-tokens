@@ -331,3 +331,38 @@ fn a_function_records_parameters_defaults_and_its_return_type() {
         [mct_core::Modifier::Open, mct_core::Modifier::Override]
     );
 }
+
+#[test]
+fn a_line_starting_with_multiply_or_modulo_continues_the_expression() {
+    let parsed = parse(
+        "struct Schedule {\n    func offset(a: Double) -> Double {\n        let x = (jitter() - a)\n            * span() * a\n        return x\n            % other()\n    }\n    func after() {}\n}\n",
+    );
+    assert_eq!(symbol(&parsed, "after").location.line, 8);
+    let mut calls = relations(&parsed, "offset", RelationKind::Calls);
+    calls.sort_unstable();
+    assert_eq!(calls, ["jitter", "other", "span"]);
+}
+
+#[test]
+fn a_leading_operator_does_not_hide_a_real_syntax_error() {
+    let result = SwiftParser.parse(&SourceFile {
+        relative_path: "App/Bad.swift".to_string(),
+        contents: "func f(a: Int) -> Int {\n    let x = (a)\n        * \n    return x +\n}\n"
+            .to_string(),
+    });
+    assert!(matches!(result, Err(ParseError::Syntax { .. })));
+}
+
+#[test]
+fn a_call_is_qualified_only_by_explicit_receiver_evidence() {
+    let parsed = parse(
+        "struct A {\n    func go() {}\n    func run(host: Host) {\n        go(); self.go(); Bee.go(); host.go(); T.go(); elsewhere()\n    }\n}\n",
+    );
+    let qualifiers: Vec<_> = parsed
+        .relation_targets
+        .iter()
+        .filter(|t| parsed.relations[t.relation].kind == RelationKind::Calls)
+        .map(|t| t.qualifier.as_deref().unwrap_or_default())
+        .collect();
+    assert_eq!(qualifiers, ["A", "A", "Bee"]);
+}

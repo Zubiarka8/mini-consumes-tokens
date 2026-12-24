@@ -12,11 +12,13 @@
 //!   (Swift's syntax does not tell a superclass from a protocol), except
 //!   for a protocol, whose parents are `Extends`.
 //! - A call records a `Calls` relation to the called name; `a.b()` records
-//!   `b`. `import` records an `Imports` relation to the module path.
+//!   `b`. The call is qualified by a type only on explicit evidence:
+//!   `Type.b()`, `self.b()`, or a bare `b()` in a type that declares `b` in
+//!   the same file. `import` records an `Imports` relation to the module path.
 
 use mct_core::{
-    LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
-    MAX_TRAVERSAL_DEPTH,
+    LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolId,
+    SymbolKind, MAX_TRAVERSAL_DEPTH,
 };
 mod details;
 mod literals;
@@ -40,11 +42,29 @@ impl LanguageParser for SwiftParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let tree = parse_tree(&tree_sitter_swift::LANGUAGE.into(), file)?;
+        let language = tree_sitter_swift::LANGUAGE.into();
+        let tree = parse_tree(&language, file).or_else(|error| {
+            // Only the tree comes from the masked text: offsets are unchanged
+            // and every name is still read from the file itself.
+            mask_leading_operators(&file.contents)
+                .and_then(|contents| {
+                    let relative_path = file.relative_path.clone();
+                    parse_tree(
+                        &language,
+                        &SourceFile {
+                            relative_path,
+                            contents,
+                        },
+                    )
+                    .ok()
+                })
+                .ok_or(error)
+        })?;
         let root = tree.root_node();
         let mut walker = Walker {
             source: &file.contents,
             out: ParseBuilder::new(),
+            receivers: Vec::new(),
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".swift"]),
@@ -61,7 +81,23 @@ impl LanguageParser for SwiftParser {
             },
             0,
         );
+        let receivers = std::mem::take(&mut walker.receivers);
         let mut parsed = walker.out.finish();
+        for (relation, qualifier, must_declare) in receivers {
+            let name = &parsed.relations[relation].to_name;
+            let declared = |s: &mct_core::SymbolRecord| {
+                s.name == *name
+                    && s.kind == SymbolKind::Method
+                    && s.parent.as_deref() == Some(qualifier)
+            };
+            if !must_declare || parsed.symbols.iter().any(declared) {
+                parsed.relation_targets.push(RelationTarget {
+                    relation,
+                    qualifier: Some(qualifier.to_string()),
+                    ..Default::default()
+                });
+            }
+        }
         parsed.literals = literals::collect(root, &file.contents);
         // Swift has no namespace in source: a nested type or a member
         // answers to `Outer.Inner.member`.
@@ -83,6 +119,9 @@ struct Ctx<'s> {
 struct Walker<'a> {
     source: &'a str,
     out: ParseBuilder,
+    /// Calls with a receiver type: relation index, type name, and whether
+    /// this file must declare the method in it for that to hold.
+    receivers: Vec<(usize, &'a str, bool)>,
 }
 
 impl<'a> Walker<'a> {
@@ -348,6 +387,28 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// The type a call's callee is looked up in, when the source says so
+    /// (see [`Walker::receivers`] for the flag).
+    fn receiver(&self, callee: Node<'a>, ctx: Ctx<'a>) -> Option<(&'a str, bool)> {
+        if callee.kind() == "simple_identifier" {
+            return ctx.parent.map(|parent| (parent, true));
+        }
+        let target = callee.child_by_field_name("target")?;
+        match (target.kind(), self.text(target)) {
+            ("self_expression", _) | ("simple_identifier", "Self") => {
+                ctx.parent.map(|parent| (parent, true))
+            }
+            // A capitalized name of more than one letter is a type by
+            // convention; a single letter is usually a generic parameter.
+            ("simple_identifier", name)
+                if name.len() > 1 && name.starts_with(char::is_uppercase) =>
+            {
+                Some((name, false))
+            }
+            _ => None,
+        }
+    }
+
     /// `f(x)` calls `f`; `a.b(x)` calls `b`. Any other callee has no name.
     fn call(&mut self, node: Node<'a>, ctx: Ctx<'a>) {
         let Some(mut callee) = node.named_child(0) else {
@@ -371,6 +432,10 @@ impl<'a> Walker<'a> {
             _ => None,
         };
         if let Some(name) = name {
+            if let Some((qualifier, must_declare)) = self.receiver(callee, ctx) {
+                self.receivers
+                    .push((self.out.relation_count(), qualifier, must_declare));
+            }
             self.out.push_relation(
                 ctx.owner,
                 RelationKind::Calls,
@@ -379,6 +444,28 @@ impl<'a> Walker<'a> {
             );
         }
     }
+}
+
+/// `source` with each `*` or `%` that starts a line and is followed by
+/// whitespace turned into `+`, or `None` if there is none. Swift reads such a
+/// line as a continuation; `tree-sitter-swift` rejects it, though it accepts
+/// a leading `+`.
+fn mask_leading_operators(source: &str) -> Option<String> {
+    let mut masked = String::with_capacity(source.len());
+    let mut changed = false;
+    for line in source.split_inclusive('\n') {
+        let code = line.trim_start_matches([' ', '\t']);
+        match code.strip_prefix(['*', '%']) {
+            Some(rest) if rest.starts_with(char::is_whitespace) => {
+                masked.push_str(&line[..line.len() - code.len()]);
+                masked.push('+');
+                masked.push_str(rest);
+                changed = true;
+            }
+            _ => masked.push_str(line),
+        }
+    }
+    changed.then_some(masked)
 }
 
 /// Whether `node`'s modifiers hold the `@main` attribute.
