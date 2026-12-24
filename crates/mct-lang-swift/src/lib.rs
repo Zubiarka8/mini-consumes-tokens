@@ -12,9 +12,10 @@
 //!   (Swift's syntax does not tell a superclass from a protocol), except
 //!   for a protocol, whose parents are `Extends`.
 //! - A call records a `Calls` relation to the called name; `a.b()` records
-//!   `b`. The call is qualified by a type only on explicit evidence:
-//!   `Type.b()`, `self.b()`, or a bare `b()` in a type that declares `b` in
-//!   the same file. `import` records an `Imports` relation to the module path.
+//!   `b`. `b()`, `self.b()`, `Self.b()` and `Type.b()` are qualified by a
+//!   type only when this file declares that type and a `b` with the call's
+//!   argument labels, and nothing shadows the name; otherwise every `b`
+//!   stays a candidate. `import` records an `Imports` relation to the module path.
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolId,
@@ -28,7 +29,7 @@ pub mod tokens;
 pub use tokens::SwiftTokenSource;
 
 use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
-use tree_sitter::Node;
+use tree_sitter::{Language, Node, Tree};
 
 pub struct SwiftParser;
 
@@ -43,28 +44,15 @@ impl LanguageParser for SwiftParser {
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
         let language = tree_sitter_swift::LANGUAGE.into();
-        let tree = parse_tree(&language, file).or_else(|error| {
-            // Only the tree comes from the masked text: offsets are unchanged
-            // and every name is still read from the file itself.
-            mask_leading_operators(&file.contents)
-                .and_then(|contents| {
-                    let relative_path = file.relative_path.clone();
-                    parse_tree(
-                        &language,
-                        &SourceFile {
-                            relative_path,
-                            contents,
-                        },
-                    )
-                    .ok()
-                })
-                .ok_or(error)
-        })?;
+        let tree = parse_tree(&language, file)
+            .or_else(|error| continuation_tree(&language, file).ok_or(error))?;
         let root = tree.root_node();
         let mut walker = Walker {
             source: &file.contents,
             out: ParseBuilder::new(),
             receivers: Vec::new(),
+            types: Vec::new(),
+            signatures: Vec::new(),
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".swift"]),
@@ -78,22 +66,19 @@ impl LanguageParser for SwiftParser {
                 owner: module,
                 parent: None,
                 local: false,
+                scope: None,
             },
             0,
         );
         let receivers = std::mem::take(&mut walker.receivers);
+        let types = std::mem::take(&mut walker.types);
+        let signatures = std::mem::take(&mut walker.signatures);
         let mut parsed = walker.out.finish();
-        for (relation, qualifier, must_declare) in receivers {
-            let name = &parsed.relations[relation].to_name;
-            let declared = |s: &mct_core::SymbolRecord| {
-                s.name == *name
-                    && s.kind == SymbolKind::Method
-                    && s.parent.as_deref() == Some(qualifier)
-            };
-            if !must_declare || parsed.symbols.iter().any(declared) {
+        for receiver in receivers {
+            if receiver.proven(&parsed, &types, &signatures, &file.contents) {
                 parsed.relation_targets.push(RelationTarget {
-                    relation,
-                    qualifier: Some(qualifier.to_string()),
+                    relation: receiver.relation,
+                    qualifier: Some(receiver.qualifier.to_string()),
                     ..Default::default()
                 });
             }
@@ -114,14 +99,20 @@ struct Ctx<'s> {
     parent: Option<&'s str>,
     /// Inside a function body: declarations there are locals, not symbols.
     local: bool,
+    /// The outermost member or property being walked.
+    scope: Option<Node<'s>>,
 }
 
 struct Walker<'a> {
     source: &'a str,
     out: ParseBuilder,
-    /// Calls with a receiver type: relation index, type name, and whether
-    /// this file must declare the method in it for that to hold.
-    receivers: Vec<(usize, &'a str, bool)>,
+    /// Calls that may have a known receiver type, checked once the whole
+    /// file is read.
+    receivers: Vec<Receiver<'a>>,
+    /// Classes, structs and enums declared here (not extensions of them).
+    types: Vec<&'a str>,
+    /// Every method declared here: type, name and argument labels.
+    signatures: Vec<(&'a str, &'a str, Vec<&'a str>)>,
 }
 
 impl<'a> Walker<'a> {
@@ -212,6 +203,7 @@ impl<'a> Walker<'a> {
             }
             _ => SymbolKind::Class,
         };
+        self.types.push(name);
         let id = self.out.push_symbol(
             name.to_string(),
             kind,
@@ -269,6 +261,7 @@ impl<'a> Walker<'a> {
             owner,
             parent,
             local: false,
+            scope: None,
         };
         self.visit_children(body, inside, depth + 1);
     }
@@ -304,6 +297,10 @@ impl<'a> Walker<'a> {
             .filter(|c| c.kind() == "parameter")
             .collect();
         self.out.push_parameters(&parameters, self.source, id);
+        if let (Some(parent), Some(name_node)) = (ctx.parent, node.child_by_field_name("name")) {
+            let labels = parameters.iter().map(|p| self.label(*p)).collect();
+            self.signatures.push((parent, self.text(name_node), labels));
+        }
         if let Some(body) = node.child_by_field_name("body") {
             self.out
                 .push_locals(body, self.source, &locals::GRAMMAR, id, &Default::default());
@@ -312,6 +309,7 @@ impl<'a> Walker<'a> {
             owner: id,
             parent: ctx.parent,
             local: true,
+            scope: ctx.scope.or(Some(node)),
         };
         self.visit_children(node, inside, depth);
     }
@@ -341,7 +339,11 @@ impl<'a> Walker<'a> {
             }
         }
         // Initializers and computed accessors may call things.
-        let inside = Ctx { local: true, ..ctx };
+        let inside = Ctx {
+            local: true,
+            scope: ctx.scope.or(Some(node)),
+            ..ctx
+        };
         for child in children {
             if child.kind() != "pattern" {
                 self.visit(child, inside, depth + 1);
@@ -387,26 +389,73 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// The type a call's callee is looked up in, when the source says so
-    /// (see [`Walker::receivers`] for the flag).
-    fn receiver(&self, callee: Node<'a>, ctx: Ctx<'a>) -> Option<(&'a str, bool)> {
-        if callee.kind() == "simple_identifier" {
-            return ctx.parent.map(|parent| (parent, true));
+    /// A parameter's argument label, empty for `_`.
+    fn label(&self, parameter: Node<'a>) -> &'a str {
+        let label = parameter
+            .child_by_field_name("external_name")
+            .or_else(|| parameter.child_by_field_name("name"))
+            .map_or("", |node| self.text(node));
+        if label == "_" {
+            ""
+        } else {
+            label
         }
-        let target = callee.child_by_field_name("target")?;
-        match (target.kind(), self.text(target)) {
-            ("self_expression", _) | ("simple_identifier", "Self") => {
-                ctx.parent.map(|parent| (parent, true))
-            }
-            // A capitalized name of more than one letter is a type by
-            // convention; a single letter is usually a generic parameter.
-            ("simple_identifier", name)
-                if name.len() > 1 && name.starts_with(char::is_uppercase) =>
-            {
-                Some((name, false))
-            }
-            _ => None,
+    }
+
+    /// The argument labels written at a call, or `None` when a trailing
+    /// closure hides one.
+    fn call_labels(&self, call: Node<'a>) -> Option<Vec<&'a str>> {
+        let mut cursor = call.walk();
+        let suffix = call
+            .named_children(&mut cursor)
+            .find(|child| child.kind() == "call_suffix")?;
+        let mut cursor = suffix.walk();
+        let parts: Vec<Node<'a>> = suffix.named_children(&mut cursor).collect();
+        let [arguments] = parts.as_slice() else {
+            return None;
+        };
+        if arguments.kind() != "value_arguments" {
+            return None;
         }
+        let mut cursor = arguments.walk();
+        let labels = arguments
+            .named_children(&mut cursor)
+            .filter(|child| child.kind() == "value_argument")
+            .map(|argument| {
+                argument
+                    .child_by_field_name("name")
+                    .map_or("", |label| self.text(label))
+            })
+            .collect();
+        Some(labels)
+    }
+
+    /// The type a call's callee would be looked up in, when the syntax names
+    /// one; [`Receiver::proven`] decides whether it holds.
+    fn receiver(&self, call: Node<'a>, callee: Node<'a>, ctx: Ctx<'a>) -> Option<Receiver<'a>> {
+        let (qualifier, name, shadowable) = if callee.kind() == "simple_identifier" {
+            (ctx.parent?, self.text(callee), self.text(callee))
+        } else {
+            let target = callee.child_by_field_name("target")?;
+            let suffix = callee
+                .child_by_field_name("suffix")?
+                .child_by_field_name("suffix")?;
+            match (target.kind(), self.text(target)) {
+                ("self_expression", _) | ("simple_identifier", "Self") => {
+                    (ctx.parent?, self.text(suffix), "")
+                }
+                ("simple_identifier", target) => (target, self.text(suffix), target),
+                _ => return None,
+            }
+        };
+        Some(Receiver {
+            relation: self.out.relation_count(),
+            qualifier,
+            name,
+            labels: self.call_labels(call)?,
+            shadowable,
+            scope: ctx.scope?,
+        })
     }
 
     /// `f(x)` calls `f`; `a.b(x)` calls `b`. Any other callee has no name.
@@ -432,9 +481,8 @@ impl<'a> Walker<'a> {
             _ => None,
         };
         if let Some(name) = name {
-            if let Some((qualifier, must_declare)) = self.receiver(callee, ctx) {
-                self.receivers
-                    .push((self.out.relation_count(), qualifier, must_declare));
+            if let Some(receiver) = self.receiver(node, callee, ctx) {
+                self.receivers.push(receiver);
             }
             self.out.push_relation(
                 ctx.owner,
@@ -446,26 +494,134 @@ impl<'a> Walker<'a> {
     }
 }
 
-/// `source` with each `*` or `%` that starts a line and is followed by
-/// whitespace turned into `+`, or `None` if there is none. Swift reads such a
-/// line as a continuation; `tree-sitter-swift` rejects it, though it accepts
-/// a leading `+`.
-fn mask_leading_operators(source: &str) -> Option<String> {
-    let mut masked = String::with_capacity(source.len());
-    let mut changed = false;
-    for line in source.split_inclusive('\n') {
-        let code = line.trim_start_matches([' ', '\t']);
-        match code.strip_prefix(['*', '%']) {
-            Some(rest) if rest.starts_with(char::is_whitespace) => {
-                masked.push_str(&line[..line.len() - code.len()]);
-                masked.push('+');
-                masked.push_str(rest);
-                changed = true;
-            }
-            _ => masked.push_str(line),
-        }
+/// A call whose receiver type the syntax names.
+struct Receiver<'a> {
+    relation: usize,
+    qualifier: &'a str,
+    name: &'a str,
+    labels: Vec<&'a str>,
+    /// The written identifier a local binding could take over: the callee of
+    /// a bare call, the target of `Type.b()`, empty after `self`.
+    shadowable: &'a str,
+    scope: Node<'a>,
+}
+
+impl Receiver<'_> {
+    /// This file declares the type and a matching method, and nothing in
+    /// scope reuses the written name. The index still offers every method of
+    /// that name in the type, including those of extensions elsewhere.
+    fn proven(
+        &self,
+        parsed: &ParsedFile,
+        types: &[&str],
+        signatures: &[(&str, &str, Vec<&str>)],
+        source: &str,
+    ) -> bool {
+        types.contains(&self.qualifier)
+            && signatures.iter().any(|(parent, name, labels)| {
+                *parent == self.qualifier && *name == self.name && *labels == self.labels
+            })
+            && !parsed.symbols.iter().any(|s| {
+                s.name == self.shadowable
+                    && s.parent.as_deref().is_none_or(|p| types.contains(&p))
+                    && matches!(
+                        s.kind,
+                        SymbolKind::Field | SymbolKind::Variable | SymbolKind::Constant
+                    )
+            })
+            && !rebinds(self.scope, self.shadowable, source)
     }
-    changed.then_some(masked)
+}
+
+/// Whether `scope` uses `name` other than as a callee, member or function
+/// name (a parameter, local, closure argument or nested function could then
+/// be what a call reaches), or declares a local type, whose `self` differs.
+fn rebinds(scope: Node, name: &str, source: &str) -> bool {
+    let mut pending = vec![scope];
+    while let Some(node) = pending.pop() {
+        if node.id() != scope.id() {
+            if node.kind() == "class_declaration" {
+                return true;
+            }
+            if node.kind() == "function_declaration"
+                && node
+                    .child_by_field_name("name")
+                    .is_some_and(|n| n.utf8_text(source.as_bytes()) == Ok(name))
+            {
+                return true;
+            }
+        }
+        if node.kind() == "simple_identifier" && node.utf8_text(source.as_bytes()) == Ok(name) {
+            let harmless = node.parent().is_some_and(|parent| match parent.kind() {
+                "call_expression" => parent.named_child(0) == Some(node),
+                "navigation_expression" => parent.child_by_field_name("target") == Some(node),
+                "navigation_suffix" | "function_declaration" => true,
+                _ => false,
+            });
+            if !harmless {
+                return true;
+            }
+        }
+        let mut cursor = node.walk();
+        pending.extend(node.children(&mut cursor));
+    }
+    false
+}
+
+/// A tree for a file whose lines start with the binary `*` or `%`, which
+/// Swift reads as a continuation and `tree-sitter-swift` rejects. It accepts
+/// `/`, of the same precedence, so those operators are parsed as `/`. Offsets
+/// are unchanged and names are still read from the file. A byte the tree does
+/// not show to be such an operator (comment, string) is left as written, and
+/// a file that still does not parse stays diagnosed.
+fn continuation_tree(language: &Language, file: &SourceFile) -> Option<Tree> {
+    let mut offsets = Vec::new();
+    let mut start = 0;
+    for line in file.contents.split_inclusive('\n') {
+        let code = line.trim_start_matches([' ', '\t']);
+        if code
+            .strip_prefix(['*', '%'])
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+        {
+            offsets.push(start + line.len() - code.len());
+        }
+        start += line.len();
+    }
+    let parse = |offsets: &[usize]| {
+        let mut contents = file.contents.clone();
+        for &at in offsets {
+            contents.replace_range(at..=at, "/");
+        }
+        let relative_path = file.relative_path.clone();
+        parse_tree(
+            language,
+            &SourceFile {
+                relative_path,
+                contents,
+            },
+        )
+        .ok()
+    };
+    if offsets.is_empty() {
+        return None;
+    }
+    let tree = parse(&offsets)?;
+    let is_operator = |at: &usize| {
+        tree.root_node()
+            .descendant_for_byte_range(*at, at + 1)
+            .is_some_and(|node| {
+                node.kind() == "/"
+                    && node
+                        .parent()
+                        .is_some_and(|p| p.kind() == "multiplicative_expression")
+            })
+    };
+    let operators: Vec<usize> = offsets.iter().copied().filter(is_operator).collect();
+    if operators.len() == offsets.len() {
+        Some(tree)
+    } else {
+        parse(&operators)
+    }
 }
 
 /// Whether `node`'s modifiers hold the `@main` attribute.

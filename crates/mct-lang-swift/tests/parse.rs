@@ -332,37 +332,109 @@ fn a_function_records_parameters_defaults_and_its_return_type() {
     );
 }
 
-#[test]
-fn a_line_starting_with_multiply_or_modulo_continues_the_expression() {
-    let parsed = parse(
-        "struct Schedule {\n    func offset(a: Double) -> Double {\n        let x = (jitter() - a)\n            * span() * a\n        return x\n            % other()\n    }\n    func after() {}\n}\n",
-    );
-    assert_eq!(symbol(&parsed, "after").location.line, 8);
-    let mut calls = relations(&parsed, "offset", RelationKind::Calls);
+/// Names of the calls and of the symbols making them.
+fn calls_of(parsed: &ParsedFile) -> Vec<(String, String)> {
+    let name = |id| {
+        let symbol = parsed.symbols.iter().find(|s| s.id == id);
+        symbol.map(|s| s.name.clone()).unwrap_or_default()
+    };
+    let mut calls: Vec<_> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Calls)
+        .map(|r| (name(r.from), r.to_name.clone()))
+        .collect();
     calls.sort_unstable();
-    assert_eq!(calls, ["jitter", "other", "span"]);
+    calls
 }
 
 #[test]
-fn a_leading_operator_does_not_hide_a_real_syntax_error() {
-    let result = SwiftParser.parse(&SourceFile {
-        relative_path: "App/Bad.swift".to_string(),
-        contents: "func f(a: Int) -> Int {\n    let x = (a)\n        * \n    return x +\n}\n"
-            .to_string(),
-    });
-    assert!(matches!(result, Err(ParseError::Syntax { .. })));
+fn a_leading_multiply_or_modulo_reads_like_a_trailing_one() {
+    for operator in ["*", "%"] {
+        let source = |line_break: String| {
+            format!(
+                "struct S {{\n    func f(a: Int) {{\n        var x = 0\n        x = a.g() + h(a){line_break}i(a).j() / 2\n    }}\n    func after() {{}}\n}}\n"
+            )
+        };
+        let leading = parse(&source(format!("\n            {operator} ")));
+        let trailing = parse(&source(format!(" {operator}\n            ")));
+        assert_eq!(calls_of(&leading), calls_of(&trailing));
+        assert_eq!(leading.symbols.len(), trailing.symbols.len());
+        assert_eq!(symbol(&leading, "after").location.line, 7);
+    }
 }
 
 #[test]
-fn a_call_is_qualified_only_by_explicit_receiver_evidence() {
+fn comments_and_strings_are_read_as_written_next_to_a_continuation() {
     let parsed = parse(
-        "struct A {\n    func go() {}\n    func run(host: Host) {\n        go(); self.go(); Bee.go(); host.go(); T.go(); elsewhere()\n    }\n}\n",
+        "/*\n * not() an operator\n */\nlet text = \"\"\"\n    * the first item of the list\n    \"\"\"\nfunc f(a: Int) -> Int {\n    return a\n        * a\n}\n",
     );
-    let qualifiers: Vec<_> = parsed
+    assert!(parsed
+        .literals
+        .iter()
+        .any(|l| l.text.contains("* the first item")));
+    assert!(calls_of(&parsed).is_empty());
+}
+
+#[test]
+fn invalid_or_unsupported_lines_stay_diagnosed() {
+    for body in [
+        "let x = (a)\n        * \n    return x +",
+        "* a\n    return 1",
+        "g(a,\n        * a)\n    return 1",
+        "return\n        * a +",
+        "return a\n        * a\n    let = 1",
+        // Unsupported by the grammar, so reported rather than guessed.
+        "return a\n        === a",
+    ] {
+        let result = SwiftParser.parse(&SourceFile {
+            relative_path: "App/Bad.swift".to_string(),
+            contents: format!("func f(a: Int) -> Int {{\n    {body}\n}}\n"),
+        });
+        assert!(matches!(result, Err(ParseError::Syntax { .. })), "{body}");
+    }
+}
+
+fn qualified(source: &str) -> Vec<String> {
+    let parsed = parse(source);
+    parsed
         .relation_targets
         .iter()
         .filter(|t| parsed.relations[t.relation].kind == RelationKind::Calls)
-        .map(|t| t.qualifier.as_deref().unwrap_or_default())
-        .collect();
-    assert_eq!(qualifiers, ["A", "A", "Bee"]);
+        .map(|t| parsed.relations[t.relation].to_name.clone())
+        .collect()
+}
+
+#[test]
+fn a_call_is_qualified_when_the_file_declares_the_type_and_signature() {
+    assert_eq!(
+        qualified(
+            "struct A {\n    static func s() {}\n    func go(_ x: Int, to y: Int) {}\n    func run() { go(1, to: 2); self.go(1, to: 2); Self.s(); A.s() }\n}\n"
+        ),
+        ["go", "go", "s", "s"]
+    );
+}
+
+#[test]
+fn a_call_without_that_evidence_keeps_every_candidate() {
+    for source in [
+        // Type declared elsewhere: may be an alias, module or variable.
+        "struct A { func run() { B.s() } }",
+        "typealias B = C\nstruct A { func run() { B.s() } }",
+        "extension A { func go() {}\n func run() { go(); self.go() } }",
+        // Another signature, as of an overload or an inherited method.
+        "struct A { func go(x: Int) {}\n func run() { go(); self.go(y: 1) } }",
+        "struct A { func go(_ f: () -> Void) {}\n func run() { go {} } }",
+        // The name is rebound.
+        "struct A { func go() {}\n func run(go: () -> Void) { go() } }",
+        "struct A { func go() {}\n func run() { let go = other; go() } }",
+        "struct A { func go() {}\n func run() { func go() {}\n go() } }",
+        "struct A { func go() {}\n func run() { list.forEach { go in go() } } }",
+        "struct B { static func s() {} }\nstruct A { func run(B: C) { B.s() } }",
+        "struct B { static func s() {} }\nstruct A { let B: C\n func run() { B.s() } }",
+        // A local type has its own `self`.
+        "struct A { func go() {}\n func run() { struct L { func f() { self.go() } } } }",
+    ] {
+        assert!(qualified(source).is_empty(), "{source}");
+    }
 }

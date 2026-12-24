@@ -381,4 +381,4 @@ defect. Runtime inference and untested tools remain outside this comparison.
 
 2026-12-08 ERR-042 RESOLVED in the web-store branch: added a failing HTML parser regression, trimmed trailing whitespace from element spans, and updated the corpus snapshot. The rebuilt CLI forced a reindex of `code-tests` (184 files, 3,903 symbols, timestamp `1796762261`); `list_symbols` then returned `search` at 14–14 and `products` at 15–15. The HTML parser suite passed. ERR-041 remains open: the rebuilt CLI still returns no JavaScript `app.js` edges in the combined index.
 
-2026-12-24 ERR-043 RESOLVED on the branch: regression tests added; fresh index of the copy reports 1 issue instead of 41.
+2026-12-24 ERR-043 partly fixed on the branch after review: the reported cases above are covered by tests; unresolved forms keep it KNOWN_LIMITATION.

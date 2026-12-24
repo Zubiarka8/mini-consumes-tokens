@@ -24,6 +24,15 @@ fn call(root: &Path, tool: &str, args: &str) -> String {
     run(root, &["call", "--tool", tool, "--args", args])
 }
 
+fn git(root: &Path, args: &[&str]) {
+    let status = Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?}");
+}
+
 fn write(root: &Path, path: &str, contents: &str) {
     let path = root.join(path);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -31,9 +40,18 @@ fn write(root: &Path, path: &str, contents: &str) {
 }
 
 #[test]
-fn build_output_is_not_indexed_and_dist_can_be_re_included() {
+fn only_untracked_build_output_is_left_out() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
+    git(&root, &["init", "-q"]);
+    write(&root, "tool/package.json", "{}\n");
+    write(&root, "tool/dist/cli.js", "function committed() {}\n");
+    git(&root, &["add", "tool"]);
+    write(
+        &root,
+        "website/.astro/types.d.ts",
+        "declare function astro(): void;\n",
+    );
     write(&root, ".build/debug/Gen.swift", "func swiftpm() {}\n");
     write(&root, "website/package.json", "{}\n");
     write(&root, "website/dist/app.js", "function bundled() {}\n");
@@ -46,11 +64,18 @@ fn build_output_is_not_indexed_and_dist_can_be_re_included() {
     assert!(!found("swiftpm"));
     assert!(!found("bundled"));
     assert!(found("handwritten"));
+    assert!(found("committed"));
+    assert!(!found("astro"));
 
     write(&root, ".mctignore", "!dist/\n");
     run(&root, &["init"]);
     assert!(found("bundled"));
     assert!(!found("swiftpm"));
+
+    write(&root, ".mctignore", "dist/\n");
+    run(&root, &["init"]);
+    assert!(!found("bundled"));
+    assert!(!found("committed"));
 }
 
 #[test]
@@ -78,18 +103,23 @@ fn a_parser_added_later_clears_the_unsupported_language_issue() {
 }
 
 #[test]
-fn swift_calls_resolve_only_on_explicit_receiver_evidence() {
+fn swift_calls_narrow_on_evidence_without_losing_callers_or_references() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     write(
         &root,
-        "Connector.swift",
-        "enum Connector {\n    static func redeem() {}\n}\n",
+        "Popover.swift",
+        "struct Popover {\n    func redeem() {}\n    func retry(id: Int) {}\n    func tap() {\n        redeem()\n        Connector.redeem()\n        retry(id: 1)\n    }\n    func other(host: Host, redeem: () -> Void) {\n        host.redeem()\n        redeem()\n    }\n}\n",
     );
     write(
         &root,
-        "Popover.swift",
-        "struct Popover {\n    func redeem() {}\n    func tap() {\n        redeem()\n        Connector.redeem()\n    }\n    func other(host: Host) {\n        host.redeem()\n    }\n}\n",
+        "Retry.swift",
+        "extension Popover {\n    func retry(id: String) {}\n}\n",
+    );
+    write(
+        &root,
+        "Connector.swift",
+        "enum Real {\n    static func redeem() {}\n}\ntypealias Connector = Real\n",
     );
     write(
         &root,
@@ -97,13 +127,26 @@ fn swift_calls_resolve_only_on_explicit_receiver_evidence() {
         "struct Host {\n    func redeem() {}\n}\n",
     );
     run(&root, &["init"]);
-    let out = call(&root, "find_callers", r#"{"function":"redeem"}"#);
-    let row = |line: &str| {
-        out.lines()
-            .find(|l| l.trim_start().starts_with(line))
-            .unwrap_or_else(|| panic!("no caller at {line} in {out}"))
-    };
-    assert!(!row("Popover.swift,4,").contains("ambiguous"), "{out}");
-    assert!(!row("Popover.swift,5,").contains("ambiguous"), "{out}");
-    assert!(row("Popover.swift,8,").contains("ambiguous"), "{out}");
+    for (tool, args) in [
+        ("find_callers", r#"{"function":"redeem"}"#),
+        ("find_references", r#"{"symbol":"redeem"}"#),
+    ] {
+        let out = call(&root, tool, args);
+        let row = |line: u32| {
+            let at = format!("Popover.swift,{line},");
+            out.lines()
+                .find(|l| l.trim_start().starts_with(&at))
+                .unwrap_or_else(|| panic!("no {tool} row {at} in {out}"))
+        };
+        assert!(row(5).contains(",resolved,"), "{out}");
+        // Alias, variable receiver and shadowed name keep every candidate
+        // (the last two also see the parameter of that name).
+        for (line, candidates) in [(6, 3), (10, 4), (11, 4)] {
+            let expected = format!(",ambiguous,candidates,{candidates},");
+            assert!(row(line).contains(&expected), "{out}");
+        }
+    }
+    // An overload in an extension elsewhere remains a candidate.
+    let out = call(&root, "find_callers", r#"{"function":"retry"}"#);
+    assert!(out.contains(",ambiguous,candidates,2,"), "{out}");
 }

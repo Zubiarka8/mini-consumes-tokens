@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -95,6 +96,8 @@ const DEFAULT_EXCLUDE_DIRS: &[&str] = &[
     ".next",
     // SwiftPM build output, including generated Swift sources and headers.
     ".build",
+    // Astro's generated types.
+    ".astro",
     // Agent / tooling state, not project source. `.claude/worktrees/` holds
     // Claude Code agent worktrees — full checkouts of the project itself, so
     // indexing it files every symbol two or three times over (measured in
@@ -139,6 +142,9 @@ struct Rules {
     /// [`GITIGNORE_IMPORT_DIRECTIVE`] imports, found by the last discovering
     /// reload; a cheap reload re-reads only these.
     nested: Vec<String>,
+    /// See [`tracked_dists`]; read with the rules, so a newly tracked file
+    /// takes effect at the next full reindex.
+    tracked_dists: Option<BTreeSet<String>>,
 }
 
 impl ExcludeSet {
@@ -156,6 +162,7 @@ impl ExcludeSet {
             project_root: None,
             generation: 0,
             nested: Vec::new(),
+            tracked_dists: None,
         })
     }
 
@@ -174,6 +181,7 @@ impl ExcludeSet {
             project_root: Some(root.to_path_buf()),
             generation: 0,
             nested,
+            tracked_dists: tracked_dists(root),
         })
     }
 
@@ -220,7 +228,8 @@ impl ExcludeSet {
             self.read().nested.clone()
         };
         let extra = read_ignore_file_checked(&root, &nested)?;
-        if self.read().extra == extra {
+        let tracked = tracked_dists(&root);
+        if self.read().extra == extra && self.read().tracked_dists == tracked {
             if discover {
                 self.rules
                     .write()
@@ -235,6 +244,7 @@ impl ExcludeSet {
         rules.kinds = kinds;
         rules.extra = extra;
         rules.nested = nested;
+        rules.tracked_dists = tracked;
         rules.generation = rules.generation.wrapping_add(1);
         Ok(true)
     }
@@ -303,7 +313,7 @@ impl ExcludeSet {
             }) || match matches.iter().max().map(|&i| rules.kinds[i]) {
                 Some(RuleKind::Exclude) => true,
                 Some(RuleKind::Include) => false,
-                _ => is_package_dist(rules.project_root.as_deref(), path),
+                _ => is_package_dist(&rules, path),
             }
         };
         relative_path
@@ -313,12 +323,49 @@ impl ExcludeSet {
     }
 }
 
-/// A `dist` directory next to a `package.json` is that package's build output.
+/// An untracked `dist` directory next to a `package.json` is that package's
+/// build output. Without git there is no telling it from source, so it stays.
 /// Unlike the built-in exclusions, a `!dist/` rule re-includes it.
-fn is_package_dist(project_root: Option<&Path>, path: &str) -> bool {
+fn is_package_dist(rules: &Rules, path: &str) -> bool {
     let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
     name == "dist"
-        && project_root.is_some_and(|root| root.join(parent).join("package.json").is_file())
+        && rules
+            .tracked_dists
+            .as_ref()
+            .is_some_and(|tracked| !tracked.contains(path))
+        && rules
+            .project_root
+            .as_deref()
+            .is_some_and(|root| root.join(parent).join("package.json").is_file())
+}
+
+/// The `dist` directories under `root` holding a tracked file, or `None`
+/// when `root` is not in a readable git checkout.
+fn tracked_dists(root: &Path) -> Option<BTreeSet<String>> {
+    let repository = git2::Repository::discover(root).ok()?;
+    let workdir = repository.workdir()?.canonicalize().ok()?;
+    let prefix = crate::indexer::to_relative_slash_path(&workdir, &root.canonicalize().ok()?)?;
+    let mut tracked = BTreeSet::new();
+    for entry in repository.index().ok()?.iter() {
+        let Ok(path) = std::str::from_utf8(&entry.path) else {
+            continue;
+        };
+        let path = if prefix.is_empty() {
+            path
+        } else {
+            match path.strip_prefix(&prefix).and_then(|p| p.strip_prefix('/')) {
+                Some(path) => path,
+                None => continue,
+            }
+        };
+        for (end, _) in path.match_indices('/') {
+            let directory = &path[..end];
+            if directory == "dist" || directory.ends_with("/dist") {
+                tracked.insert(directory.to_string());
+            }
+        }
+    }
+    Some(tracked)
 }
 
 /// Laravel projects keep user-authored overrides in this directory, apart
