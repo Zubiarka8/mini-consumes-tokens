@@ -45,7 +45,6 @@ CASES = {
     "handlebars": ("find_calls", {"function": "createRenderer"}, ",calls,registerHelper,1,unresolved,"),
     "ejs": ("find_references", {"symbol": "render"}, ",products,calls,render,1,unresolved,"),
     "pug": ("find_references", {"symbol": "compileFile"}, ",receipt,calls,compileFile,1,unresolved,"),
-    "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
     "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
     "react-advanced": ("find_references", {"symbol": "CartProvider"}, ",main,renders,CartProvider,1,resolved,name,"),
     "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
@@ -101,7 +100,6 @@ HIERARCHIES = {
     "handlebars": ("src/render.js", "src/helpers.js"),
     "ejs": ("src/routes/products.js", "src/services/catalog.js"),
     "pug": ("src/routes/orders.js", "src/mail/receipt.js"),
-    "express-advanced": ("src/app.js", "src/domain/products/service.js"),
     "fastify-advanced": ("src/plugins/repository.ts", "src/domain/product-repository.ts"),
     "react-advanced": ("src/components/Header.tsx", "src/state/cart-context.tsx"),
     "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
@@ -132,10 +130,12 @@ HIERARCHIES = {
 }
 
 # Projects that are not at <language>/<library>.
-PROJECT_DIRS = {"gsap": "gsap/store", "lodash": "lodash/store", "underscore": "underscore/store", "modernizr": "modernizr/store", "django": "django/store", "flask": "flask/store"}
+PROJECT_DIRS = {"gsap": "gsap/store", "lodash": "lodash/store", "underscore": "underscore/store", "modernizr": "modernizr/store", "django": "django/store", "flask": "flask/store", "express": "express/store"}
 
 # Further (query, import edge) checks run on the same project.
 EXTRA_CHECKS = {
+    "express": [(("find_references", {"symbol": "createProductService"}, ",createServices,calls,createProductService,1,resolved,declared,"), ("src/app.js", "src/domain/productService.js")),
+                (("find_references", {"symbol": "gallery"}, ",imagesRouter,calls,gallery,1,unresolved,"), ("src/api/products.js", "src/api/images.js"))],
     "flask": [(("find_references", {"symbol": "login_required"}, ",checkout,references,login_required,1,resolved,declared,"), ("shop/views/catalog.py", "shop/web.py"))],
     "django": [(("find_references", {"symbol": "available"}, ",search_products,calls,available,1,resolved,name,"), ("products/models.py", "products/pricing.py"))],
     "modernizr": [(("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"), ("src/ui/gallery.js", "src/features/runtime.js"))],

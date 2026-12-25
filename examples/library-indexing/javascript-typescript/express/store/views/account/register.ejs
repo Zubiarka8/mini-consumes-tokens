@@ -1,0 +1,36 @@
+<%- include('../partials/head', { title: 'Create account' }) %>
+<h1>Create an account</h1>
+<form
+  class="col-lg-6"
+  method="post"
+  action="/account/register"
+  novalidate
+  data-rules="register"
+>
+  <%- include('../partials/summary') %>
+  <input type="hidden" name="next" value="<%= next %>" />
+  <%- include('../partials/field', {
+    name: 'name',
+    label: 'Name',
+    value: values.name,
+    autocomplete: 'name',
+  }) %>
+  <%- include('../partials/field', {
+    name: 'email',
+    label: 'Email',
+    type: 'email',
+    value: values.email,
+    autocomplete: 'email',
+  }) %>
+  <%- include('../partials/field', {
+    name: 'password',
+    label: 'Password',
+    type: 'password',
+    value: '',
+    autocomplete: 'new-password',
+    inputmode: 'numeric',
+    hint: '8 to 64 digits, 0-9 only (local demo policy).',
+  }) %>
+  <button class="btn btn-primary">Create account</button>
+</form>
+<%- include('../partials/foot') %>
