@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkIndex, indexProject } from '../indexing-test-helper.mjs';
+import { checkIndex, indexProject } from '../../indexing-test-helper.mjs';
+
+test('lodash indexing resolves its library usage and project imports', () => {
+  checkIndex(import.meta.url, "find_calls", {"function": "summarize"}, ",calls,map,1,external,", "src/main.js", "src/app.js");
+});
 
 test('the entry point calls the cleaning step from the pipeline module', () => {
-  checkIndex(import.meta.url, 'find_references', { symbol: 'cleanOrders' }, 'src/main.js,22,36,javascript_typescript,main,calls,cleanOrders,1,resolved,declared,1,src/pipeline/orders.js:16', 'src/main.js', 'src/pipeline/orders.js');
+  checkIndex(import.meta.url, 'find_references', { symbol: 'cleanOrders' }, 'src/order-report.js,22,36,javascript_typescript,showOrderReport,calls,cleanOrders,1,resolved,declared,1,src/pipeline/orders.js:16', 'src/order-report.js', 'src/pipeline/orders.js');
 });
 
 test('lodash pipelines: project calls link, lodash calls and mixins do not', () => {
@@ -34,13 +38,13 @@ test('lodash pipelines: project calls link, lodash calls and mixins do not', () 
   // A mixin is reached through `_`, so the call does not link to the project function.
   const percent = call('find_references', { symbol: 'percentOf' });
   assert.match(percent, /src\/lib\/mixins\.js,9,\d+,javascript_typescript,installMixins,references,percentOf,1,resolved,declared,1,L3/);
-  assert.match(percent, /src\/main\.js,19,\d+,javascript_typescript,main,calls,percentOf,1,external,,0,/);
+  assert.match(percent, /src\/order-report\.js,19,\d+,javascript_typescript,showOrderReport,calls,percentOf,1,external,,0,/);
 
   // Wrappers built by memoize and debounce are project bindings.
-  const main = call('find_calls', { function: 'main' });
-  assert.match(main, /src\/main\.js,17,\d+,javascript_typescript,main,calls,cachedRevenue,1,resolved,declared,1,src\/lib\/cache\.js:5/);
-  assert.match(main, /src\/main\.js,20,\d+,javascript_typescript,main,calls,createSaver,1,resolved,declared,1,src\/lib\/cache\.js:7/);
-  assert.match(main, /src\/main\.js,21,\d+,javascript_typescript,main,calls,save,1,unresolved,,0,/);
+  const main = call('find_calls', { function: 'showOrderReport' });
+  assert.match(main, /src\/order-report\.js,17,\d+,javascript_typescript,showOrderReport,calls,cachedRevenue,1,resolved,declared,1,src\/lib\/cache\.js:5/);
+  assert.match(main, /src\/order-report\.js,20,\d+,javascript_typescript,showOrderReport,calls,createSaver,1,resolved,declared,1,src\/lib\/cache\.js:7/);
+  assert.match(main, /src\/order-report\.js,21,\d+,javascript_typescript,showOrderReport,calls,save,1,unresolved,,0,/);
 
   assert.match(call('get_dependency_graph', { module: 'src/main.js' }), /circular dependencies: none/);
   assert.match(call('find_dead_code', { path: 'src' }), /status: no_candidates/);

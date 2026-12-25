@@ -28,8 +28,19 @@ Each example is application-owned source with a fixed external dependency versio
 
 ## Lodash 4.17.21
 
+Everything is in [lodash/store](javascript-typescript/lodash/store/README.md).
+
+Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, implicit `_(value)` wrapper chains, `_.flow`, `_.conforms`, `_.memoize`, `_.debounce`, `_.template`, `_.mixin`) and the [per-method packages note](https://lodash.com/per-method-packages). Version from npm (`lodash` 4.17.21), 2026-12-06.
+
 - `_.map` is external even when the project defines a different `map` function.
-- The file parses; mixins and chained wrappers were not checked.
+- `showOrderReport` calls `cachedRevenue` (a `memoize` wrapper), `createSaver`, `formatReport` and `topCustomers` across modules (resolved). The compiled template `row` is a local binding, so `row(...)` resolves to it.
+- A local function passed by value is a `references` row: `normalize` in `_.map(rawOrders, normalize)` and `revenueByRegion` in `_.flow([...])`.
+- Limitation: an imported function passed by value (`sumBy(group, lineTotal)`, `_.flow([cleanOrders, ...])`, `memoize(reportPipeline, ...)`) only has its `imports` row. A `const` passed by value (`isValid`) has no row.
+- Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
+- With `lodash-es`, `map` on a namespace, default or aliased binding is external; named and per-method imports are unresolved.
+- A default import of a relative `lodash.js` or `lodash-es.js` is wrongly reported `external`. A default import of an excluded relative `helpers.js` is wrongly linked by name to a project `List.map`.
+- With the stand-in modules indexed, the named `lodash-es` import of `map` is wrongly linked to the project `lodash-es.js`.
+- No dead-code candidates under `src/`; no circular dependencies.
 
 ## Underscore 1.13.7
 
@@ -391,16 +402,6 @@ Sources: Requests [advanced usage](https://requests.readthedocs.io/en/latest/use
 - Negative cases: `self.session.get(...)`, `response.raise_for_status()` and `response.iter_content(...)` are Requests methods, so they are unresolved. `type_hierarchy` stops at `HTTPAdapter` and `AuthBase` (unresolved).
 - `super().send(...)` in `TimeoutAdapter` is ambiguous today. The test does not pin it, because the `super()` fix changes it.
 - No dead-code candidates under `ghclient/`.
-
-### Lodash 4.17.21 (advanced)
-
-Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, implicit `_(value)` wrapper chains, `_.flow`, `_.conforms`, `_.memoize`, `_.debounce`, `_.template`, `_.mixin`) and the [per-method packages note](https://lodash.com/per-method-packages). Version from npm (`lodash` 4.17.21), 2026-12-06.
-
-- `main` calls `cleanOrders`, `cachedRevenue` (a `memoize` wrapper), `createSaver`, `formatReport` and `topCustomers` across modules (resolved). The compiled template `row` is a local binding, so `row(...)` resolves to it.
-- A local function passed by value is a `references` row: `normalize` in `_.map(rawOrders, normalize)` and `revenueByRegion` in `_.flow([...])`.
-- Limitation: an imported function passed by value (`sumBy(group, lineTotal)`, `_.flow([cleanOrders, ...])`, `memoize(reportPipeline, ...)`) only has its `imports` row. A `const` passed by value (`isValid`) has no row.
-- Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
-- No dead-code candidates under `src/`; no circular dependencies.
 
 ### jQuery 3.7.1 (advanced)
 

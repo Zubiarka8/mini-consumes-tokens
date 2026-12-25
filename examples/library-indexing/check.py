@@ -59,7 +59,6 @@ CASES = {
     "pyside6-advanced": ("find_references", {"symbol": "add_from_input"}, ",__init__,references,add_from_input,1,resolved,declared,"),
     "pygame-advanced": ("find_references", {"symbol": "score_for"}, ",update,calls,score_for,1,resolved,declared,"),
     "requests-advanced": ("find_references", {"symbol": "parse_issue"}, ",issues,calls,parse_issue,1,resolved,declared,"),
-    "lodash-advanced": ("find_references", {"symbol": "percentOf"}, ",main,calls,percentOf,1,external,"),
     "jquery-advanced": ("find_references", {"symbol": "stepper"}, ",main,calls,stepper,1,ambiguous,receiver,"),
     "underscore-advanced": ("find_references", {"symbol": "discounted"}, ",shelf,references,discounted,1,resolved,declared,"),
     "modernizr-advanced": ("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"),
@@ -120,7 +119,6 @@ HIERARCHIES = {
     "pyside6-advanced": ("tracker/worker.py", "tracker/store.py"),
     "pygame-advanced": ("dodger/scenes.py", "dodger/scoring.py"),
     "requests-advanced": ("ghclient/client.py", "ghclient/models.py"),
-    "lodash-advanced": ("src/main.js", "src/pipeline/orders.js"),
     "jquery-advanced": ("src/ui/cart.js", "src/services/cart-api.js"),
     "underscore-advanced": ("src/main.js", "src/catalog/shelf.js"),
     "modernizr-advanced": ("src/ui/gallery.js", "src/features/runtime.js"),
@@ -142,10 +140,11 @@ HIERARCHIES = {
 }
 
 # Projects that are not at <language>/<library>.
-PROJECT_DIRS = {"gsap": "gsap/store"}
+PROJECT_DIRS = {"gsap": "gsap/store", "lodash": "lodash/store"}
 
 # Further (query, import edge) checks run on the same project.
 EXTRA_CHECKS = {
+    "lodash": [(("find_references", {"symbol": "percentOf"}, ",showOrderReport,calls,percentOf,1,external,"), ("src/order-report.js", "src/pipeline/orders.js"))],
     "gsap": [(("find_references", {"symbol": "markDone"}, ",heroTimeline,references,markDone,1,resolved,declared,"), ("src/ui/page.js", "src/animations/hero.js"))],
 }
 

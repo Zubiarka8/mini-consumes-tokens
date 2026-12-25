@@ -12,7 +12,7 @@ const RAW = [
   { customer: 'cy', quantity: 0, unitPrice: 99 },
 ];
 
-export function main() {
+export function showOrderReport() {
   installMixins();
   const totals = cachedRevenue(RAW);
   const grand = _.sum(_.values(totals));
@@ -21,5 +21,3 @@ export function main() {
   save(formatReport(totals).join('\n'));
   console.log(shares, topCustomers(cleanOrders(RAW), 2));
 }
-
-main();
