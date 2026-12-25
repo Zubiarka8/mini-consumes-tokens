@@ -16,8 +16,8 @@ const rows = (output, expected) =>
 
 test("express indexing records the app factory call", () => {
   rows(call("find_calls", { function: "createApp" }), [
-    "src/app.js,19,15,javascript_typescript,createApp,calls,express,1,unresolved,,0,",
-    "src/app.js,22,20,javascript_typescript,createApp,calls,here,1,resolved,declared,1,L12",
+    "src/app.js,27,15,javascript_typescript,createApp,calls,express,1,unresolved,,0,",
+    "src/app.js,30,20,javascript_typescript,createApp,calls,here,1,resolved,declared,1,L16",
   ]);
 });
 
@@ -65,7 +65,7 @@ test("routes reach their handlers through import edges", () => {
   ]);
   // A handler used in the file that defines it is a `references` value.
   rows(call("find_references", { symbol: "health" }), [
-    "src/app.js,40,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L14",
+    "src/app.js,49,22,javascript_typescript,createApp,references,health,1,resolved,declared,1,L18",
   ]);
   // Middleware shared by several routers resolves once per router.
   rows(call("find_references", { symbol: "requireLogin" }), [
@@ -182,14 +182,96 @@ test("an XMLHttpRequest xhr.open call joins the Express /health route declared i
   // `open` and `send` are never linked to the browser API, and `new XMLHttpRequest()` stays unresolved.
   rows(call("find_callers", { function: "health" }), [
     "1 caller(s) of this function:",
-    "public/js/connection-check.js,9,5,javascript_typescript,checkConnection,calls,health,1,resolved,declared,1,src/app.js:14",
+    "public/js/connection-check.js,9,5,javascript_typescript,checkConnection,calls,health,1,resolved,declared,1,src/app.js:18",
   ]);
   rows(call("find_calls", { function: "checkConnection" }), [
     "public/js/connection-check.js,8,21,javascript_typescript,checkConnection,calls,XMLHttpRequest,1,unresolved,,0,",
-    "public/js/connection-check.js,9,5,javascript_typescript,checkConnection,calls,health,1,resolved,declared,1,src/app.js:14",
+    "public/js/connection-check.js,9,5,javascript_typescript,checkConnection,calls,health,1,resolved,declared,1,src/app.js:18",
     "public/js/connection-check.js,9,9,javascript_typescript,checkConnection,calls,open,1,unresolved,,0,",
     "public/js/connection-check.js,11,24,javascript_typescript,checkConnection,calls,onResult,1,unresolved,,0,",
     "public/js/connection-check.js,12,55,javascript_typescript,checkConnection,calls,onResult,1,unresolved,,0,",
     "public/js/connection-check.js,13,9,javascript_typescript,checkConnection,calls,send,1,unresolved,,0,",
   ]);
+});
+
+test("the API composition root wires the service factory and the repository", () => {
+  rows(call("find_references", { symbol: "createProductService" }), [
+    "src/app.js,23,22,javascript_typescript,createServices,calls,createProductService,1,resolved,declared,1,src/domain/productService.js:6",
+  ]);
+  rows(call("find_references", { symbol: "createServices" }), [
+    "src/app.js,26,42,javascript_typescript,createApp,calls,createServices,1,resolved,declared,1,L22",
+  ]);
+  rows(call("find_references", { symbol: "ProductRepository" }), [
+    "src/app.js,22,53,javascript_typescript,createServices,calls,ProductRepository,1,resolved,declared,1,src/domain/productRepository.js:5",
+  ]);
+});
+
+test("router and middleware factories resolve across files", () => {
+  rows(call("find_references", { symbol: "productsApi" }), [
+    "src/api/router.js,9,27,javascript_typescript,apiRouter,calls,productsApi,1,resolved,declared,1,src/api/products.js:13",
+  ]);
+  rows(call("find_references", { symbol: "imagesRouter" }), [
+    "src/api/products.js,36,31,javascript_typescript,productsApi,calls,imagesRouter,1,resolved,declared,1,src/api/images.js:3",
+  ]);
+  rows(call("find_references", { symbol: "validateBody" }), [
+    "src/api/products.js,29,11,javascript_typescript,productsApi,calls,validateBody,1,resolved,declared,1,src/api/validate.js:4",
+  ]);
+  // The named function the factory returns is not a symbol; `validate` is only the module.
+  assert.match(
+    call("find_symbol", { name: "validate" }),
+    /1 definition\(s\)[\s\S]*src\/api\/validate\.js,1,1,javascript_typescript,module,validate,/,
+  );
+});
+
+test("calls on injected objects link by receiver or not at all", () => {
+  // A class method on the injected repository is a single ambiguous candidate.
+  rows(call("find_references", { symbol: "insert" }), [
+    "src/domain/productService.js,37,25,javascript_typescript,create,calls,insert,1,ambiguous,receiver,1,src/domain/productRepository.js:21 in ProductRepository",
+  ]);
+  // Methods of the object a factory returns are symbols, but calls through it are not linked.
+  rows(call("find_symbol", { name: "gallery" }), [
+    "src/domain/productService.js,14,5,javascript_typescript,function,gallery,",
+  ]);
+  rows(call("find_references", { symbol: "gallery" }), [
+    "src/api/images.js,7,23,javascript_typescript,imagesRouter,calls,gallery,1,unresolved,,0,",
+  ]);
+  assert.doesNotMatch(
+    call("find_references", { symbol: "get", limit: 200 }),
+    /,resolved,/,
+  );
+});
+
+test("values passed as callbacks and `instanceof` are references", () => {
+  rows(call("find_references", { symbol: "shutdown" }), [
+    "src/server.js,40,25,javascript_typescript,server,references,shutdown,1,resolved,declared,1,L34",
+    "src/server.js,41,24,javascript_typescript,server,references,shutdown,1,resolved,declared,1,L34",
+  ]);
+  rows(call("find_references", { symbol: "AppError", limit: 100 }), [
+    "src/api/errors.js,10,36,javascript_typescript,apiErrorHandler,references,AppError,1,resolved,name,1,src/domain/errors.js:2",
+    "src/domain/errors.js,13,5,javascript_typescript,constructor,calls,AppError,1,resolved,name,1,L2",
+  ]);
+});
+
+test("the graph reaches two levels, without cycles or dead code", () => {
+  const graph = call("get_dependency_graph", { module: "src/app.js" });
+  rows(graph, [
+    "src/app.js,src/api/router.js,1",
+    "src/api/router.js,src/api/products.js,2",
+    "src/routes/orders.js,src/middleware/access.js,2",
+    "circular dependencies: none",
+    // KNOWN GAP: names imported through `export *` in src/domain/services.js are listed as
+    // external. Intended: only Router, express, fileURLToPath and node:url.
+    "external imports (8):",
+    "  Router",
+    "  activeMembership",
+    "  express",
+  ]);
+  assert.match(
+    call("find_dead_code", { path: "src" }),
+    /status: no_candidates/,
+  );
+  assert.match(
+    call("get_indexing_status", {}),
+    /Dependencies: 1 manifests, 7 declared/,
+  );
 });

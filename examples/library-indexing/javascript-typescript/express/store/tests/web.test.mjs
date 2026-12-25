@@ -533,3 +533,65 @@ test("a malformed percent-escape in a cookie or URL is a 4xx, not a 500", async 
   }
   assert.equal((await fetch(`${base}/health`)).status, 200);
 });
+
+test("the JSON API lists, shows and creates products with JSON errors", async () => {
+  const call = async (
+    path,
+    { body, cookie = "", type = "application/json" } = {},
+  ) => {
+    const response = await fetch(base + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { cookie, ...(body !== undefined && { "content-type": type }) },
+      body,
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  assert.equal(
+    (await call("/api/products?q=mug")).body.items[0].slug,
+    "enamel-mug",
+  );
+  assert.equal(
+    (await call("/api/products/enamel-mug")).body.name,
+    "Enamel Mug",
+  );
+  assert.equal((await call("/api/products/enamel-mug/images")).body.length, 2);
+  assert.equal((await call("/api/products/nope")).status, 404);
+  assert.equal((await call("/api/products/nope/images")).status, 404);
+  assert.equal((await call("/api/products/%")).status, 400);
+  assert.match((await call("/api/nope")).body.error, /No API route/);
+
+  const lamp = JSON.stringify({
+    slug: "desk-lamp",
+    name: "Desk Lamp",
+    description: "A lamp.",
+    category: "stationery",
+    price_cents: 3900,
+  });
+  assert.equal((await call("/api/products", { body: lamp })).status, 401);
+  const alice = browser();
+  await alice.login(ALICE);
+  const asAlice = { body: lamp, cookie: `sid=${alice.jar.get("sid")}` };
+  assert.equal((await call("/api/products", asAlice)).status, 403);
+  const manager = browser();
+  await manager.login("maria.manager@storefront.example");
+  const cookie = `sid=${manager.jar.get("sid")}`;
+  const post = (body, type) => call("/api/products", { body, cookie, type });
+  assert.equal(
+    (await post("slug=x", "application/x-www-form-urlencoded")).status,
+    415,
+  );
+  assert.equal((await post("{")).status, 400);
+  assert.deepEqual(Object.keys((await post("{}")).body.details), [
+    "slug",
+    "name",
+    "description",
+    "category",
+    "price_cents",
+  ]);
+  assert.equal((await post(lamp.replace("3900", "-1"))).status, 400);
+  assert.equal((await post(lamp.replace("stationery", "none"))).status, 400);
+  const created = await post(lamp);
+  assert.equal(created.status, 201);
+  assert.equal(created.body.stock, 0);
+  assert.equal((await post(lamp)).status, 409);
+});
