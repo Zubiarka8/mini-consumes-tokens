@@ -1,0 +1,124 @@
+/* Bootstrap 5.3.9 (static/vendor/bootstrap-5.3.9) provides the base, navbar, cards, forms, tables and buttons.
+   This file only adds what Bootstrap has no component for, plus Django's as_p form output. */
+.container {
+  max-width: 64rem;
+}
+/* Without JavaScript the toggler cannot open the menu, so show it expanded. */
+.no-js .navbar-collapse {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+}
+.no-js .navbar-toggler {
+  display: none;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+}
+.grid img,
+.card img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-secondary-bg);
+}
+.grid h2 {
+  font-size: 1.15rem;
+  margin: 0.75rem 0 0.25rem;
+}
+.narrow {
+  max-width: 32rem;
+}
+form p > label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+form p > input[type="checkbox"] + label,
+form p > label + input[type="checkbox"] {
+  display: inline;
+  margin-left: 0.5rem;
+}
+.helptext {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+  margin-top: 0.25rem;
+}
+.errorlist {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.25rem;
+  color: var(--bs-danger-text-emphasis);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filters p {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.inline {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+td .form-control[type="number"] {
+  width: 5.5rem;
+}
+.quote {
+  display: grid;
+  grid-template-columns: max-content auto;
+  gap: 0.25rem 1rem;
+}
+.quote dd {
+  margin: 0;
+}
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+.address {
+  white-space: pre-wrap;
+  font: inherit;
+}
+.gallery {
+  margin: 0 0 1rem;
+}
+.card .gallery .main {
+  width: 100%;
+  max-height: 26rem;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: var(--bs-body-bg);
+}
+.gallery nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.card .gallery nav img {
+  width: 6rem;
+  height: 4rem;
+  object-fit: cover;
+}
+.gallery nav a {
+  display: block;
+  border-radius: var(--bs-border-radius);
+}
+.gallery nav a[aria-current] img {
+  outline: 3px solid var(--bs-primary);
+}
