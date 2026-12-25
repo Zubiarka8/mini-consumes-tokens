@@ -1,4 +1,9 @@
+import re
+from dataclasses import asdict
+
+from ..errors import StoreError
 from ..models import Page, Product
+from ..validation import required
 
 SORTS = {
     "name": "p.name COLLATE NOCASE",
@@ -73,3 +78,45 @@ def cover_images(db, product_ids) -> dict:
         rows = list_images(db, product_id)
         covers[product_id] = rows[0] if rows else None
     return covers
+
+
+class ProductRepository:
+    """Catalog reads and inserts over one connection, returning plain dicts."""
+
+    def __init__(self, db) -> None:
+        self.db = db
+
+    def all(self, min_price: int = 0) -> list[dict]:
+        rows = self.db.execute(
+            "SELECT p.*, c.name AS category FROM products p JOIN categories c "
+            "ON c.id = p.category_id WHERE p.price_cents >= ? ORDER BY p.name",
+            (min_price,),
+        )
+        return [asdict(as_product(row)) for row in rows]
+
+    def by_id(self, product_id: int) -> dict | None:
+        product = find_product(self.db, product_id)
+        return asdict(product) if product else None
+
+    def insert(self, name, price_cents, category) -> dict:
+        name = name.strip() if isinstance(name, str) else ""
+        message = required(name, "a product name")
+        if message:
+            raise StoreError(message, field="name")
+        # type() rather than isinstance: JSON true must not count as the number 1.
+        if type(price_cents) is not int or not 0 <= price_cents <= 10_000_000:
+            raise StoreError("Enter a price in cents, from 0 to 10000000.", field="price_cents")
+        row = self.db.execute(
+            "SELECT id FROM categories WHERE slug = ?", (str(category),)
+        ).fetchone()
+        if row is None:
+            raise StoreError("Choose an existing category.", field="category")
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        if not slug or self.db.execute("SELECT 1 FROM products WHERE slug = ?", (slug,)).fetchone():
+            raise StoreError("Choose a different product name.", field="name", status=409)
+        product_id = self.db.execute(
+            "INSERT INTO products (category_id, name, slug, description, price_cents, stock) "
+            "VALUES (?, ?, ?, ?, ?, 0)",
+            (row["id"], name, slug, f"{name}.", price_cents),
+        ).lastrowid
+        return self.by_id(product_id)

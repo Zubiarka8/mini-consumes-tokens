@@ -1,21 +1,27 @@
-from flask import Flask, render_template, session
+from flask import Flask, session
 
 from shop import cli
 from shop.config import Config
 from shop.db import close_db
+from shop.errors import register_error_handlers
 from shop.services import format_money
 from shop.views import BLUEPRINTS
+from shop.views.api import register_api
 from shop.web import active_cart, check_csrf, csrf_token, current_user
 
 
 def create_app(config=None):
     app = Flask(__name__, template_folder="shop/templates", static_folder="shop/static")
     app.config.from_object(Config)
-    app.config.update(config or {})
+    if config is None:
+        app.config.from_prefixed_env()  # FLASK_SECRET_KEY and friends override Config
+    else:
+        app.config.update(config)
     app.teardown_appcontext(close_db)
     app.before_request(check_csrf)
     for blueprint in BLUEPRINTS:
         app.register_blueprint(blueprint)
+    register_api(app)
     cli.register(app)
 
     @app.context_processor
@@ -28,10 +34,5 @@ def create_app(config=None):
             "money": format_money,
         }
 
-    for code in (400, 403, 404):
-        app.register_error_handler(code, error_page)
+    register_error_handlers(app)
     return app
-
-
-def error_page(error):
-    return render_template("error.html", error=error), error.code

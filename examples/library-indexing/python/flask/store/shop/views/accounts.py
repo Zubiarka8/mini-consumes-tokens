@@ -10,6 +10,12 @@ from ..web import current_user, flash_message, invalid, login_required, safe_nex
 accounts = Blueprint("accounts", __name__, template_folder="../templates")
 
 
+@accounts.before_app_request
+def load_logged_in_user() -> None:
+    """Resolve the session user once, before any view or template asks for it."""
+    current_user()
+
+
 def start_session(user_id: int) -> None:
     """Fresh session on login (fixation), keeping the guest cart so it can be merged."""
     guest, csrf = dict(session.get("cart", {})), session.get("csrf")

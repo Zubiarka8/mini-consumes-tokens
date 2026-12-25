@@ -1,10 +1,13 @@
 """Functional tests through Flask's test client against a temporary SQLite database."""
 
+import os
+import sqlite3
 import sys
 import tempfile
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import create_app
@@ -95,6 +98,46 @@ class CatalogTests(StoreCase):
         self.assertIn("Archival Ink Set", first)
         self.assertNotIn("Archival Ink Set", second)
         self.assertEqual(client.get("/products?page=999").status_code, 200)
+
+    def test_api_lists_and_shows_products_and_reports_errors_as_json(self):
+        client = self.client()
+        names = [p["name"] for p in client.get("/api/products?min_price=10000").get_json()]
+        self.assertEqual(names, ["Compact Tent", "Copper Saucepan"])
+        tent = self.pid("compact-tent")
+        self.assertEqual(client.get(f"/api/products/{tent}").get_json()["name"], "Compact Tent")
+        missing = client.get("/api/products/999")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.get_json(), {"error": "Not Found", "status": 404})
+        self.assertIn(b"We could not find that page", client.get("/nowhere").data)
+
+    def test_api_creates_products_for_managers_only(self):
+        body = {"name": "Desk Lamp", "price_cents": 3900, "category": "stationery"}
+
+        def create(client, data):
+            return client.post("/api/products", json=data, headers={"X-CSRF-Token": "token"})
+
+        self.assertEqual(create(self.client(), body).status_code, 403)
+        self.assertEqual(create(self.client(ALICE), body).status_code, 403)
+        manager = self.client(MANAGER)
+        self.assertEqual(manager.post("/api/products", json=body).status_code, 400)
+        for field, bad in (("name", " "), ("price_cents", -1), ("price_cents", True), ("category", "x")):
+            response = create(manager, {**body, field: bad})
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(list(response.get_json()["errors"]), [field])
+        self.assertEqual(create(manager, []).status_code, 422)
+        created = create(manager, body)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.get_json()["stock"], 0)
+        self.assertEqual(create(manager, body).status_code, 409)
+
+    def test_schema_rejects_negative_price(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE products SET price_cents = -1")
+
+    def test_environment_overrides_config_only_without_explicit_config(self):
+        with mock.patch.dict(os.environ, {"FLASK_SECRET_KEY": "from-env"}):
+            self.assertEqual(create_app().config["SECRET_KEY"], "from-env")
+            self.assertNotEqual(create_app({}).config["SECRET_KEY"], "from-env")
 
     def test_detail_gallery_alt_text_and_missing_page(self):
         client = self.client()
@@ -578,6 +621,31 @@ class OrderFlowTests(StoreCase):
         clock.freeze(clock.now() + timedelta(days=31))
         late = self.post(alice, url, reason="late", **{f"qty_{lines['Dot Grid Notebook']}": "1"})
         self.assertIn("return window of policy v2 has closed", self.text(late))
+
+    def test_return_that_repeats_an_order_line_counts_it_once(self):
+        alice, manager = self.client(ALICE), self.client(MANAGER)
+        order = self.db.execute(
+            "SELECT * FROM orders WHERE idempotency_key = 'seed-order-1'"
+        ).fetchone()
+        mug = self.db.execute(
+            "SELECT id FROM order_lines WHERE order_id = ? AND product_name = 'Enamel Mug'",
+            (order["id"],),
+        ).fetchone()[0]
+        url = f"/orders/{order['id']}/return"
+        # Both values are the whole line: adding them up would return 4 of 2 bought.
+        response = self.post(alice, url, reason="Twice", **{f"qty_{mug}": ["2", "2"]})
+        self.assertEqual(response.status_code, 302)
+        rows = self.db.execute("SELECT * FROM return_lines").fetchall()
+        self.assertEqual([(r["order_line_id"], r["quantity"]) for r in rows], [(mug, 2)])
+        self.assertEqual(
+            self.post(alice, url, reason="Again", **{f"qty_{mug}": "1"}).status_code, 422
+        )
+        request_id = rows[0]["request_id"]
+        self.post(manager, f"/admin/returns/{request_id}/approve")
+        refunded = self.db.execute(
+            "SELECT refunded_cents FROM orders WHERE id = ?", (order["id"],)
+        ).fetchone()[0]
+        self.assertEqual(refunded, 2160)  # two mugs at 12.00, less the 10% restocking fee
 
     def test_return_window_uses_policy_stored_on_order(self):
         manager = self.client(MANAGER)

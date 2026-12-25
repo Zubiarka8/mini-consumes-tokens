@@ -1,3 +1,9 @@
+"""Business-rule exceptions and the HTTP error handlers."""
+
+from flask import render_template, request
+from werkzeug.exceptions import HTTPException
+
+
 class StoreError(Exception):
     """A rule was broken. `field` names the form field at fault; `status` is the HTTP answer."""
 
@@ -32,3 +38,14 @@ class InvalidTransition(StoreError):
 
 class ReturnRejected(StoreError):
     pass
+
+
+def handle_http_error(error):
+    """JSON under /api, the HTML error page elsewhere."""
+    if request.path.startswith("/api/"):
+        return {"error": error.name, "status": error.code}, error.code
+    return render_template("error.html", error=error), error.code
+
+
+def register_error_handlers(app) -> None:
+    app.register_error_handler(HTTPException, handle_http_error)
