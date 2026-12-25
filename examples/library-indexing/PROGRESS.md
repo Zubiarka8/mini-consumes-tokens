@@ -199,14 +199,16 @@ One Django example, `python/django/store`, a storefront. It replaces the former 
 
 ## Express 5.3.0
 
-Sources: [routing](https://expressjs.com/en/guide/routing.html) (5.x docs: verb methods, `app.route()`, `express.Router()` mounted with `app.use('/prefix', router)`, middleware with `next`) and [error handling](https://expressjs.com/en/guide/error-handling.html) (four-argument error middleware). Version from the npm registry, 2026-12-06.
+One Express example, `javascript-typescript/express/store`, a storefront. It replaces the former basic and advanced projects.
 
-- All nine source files parse; `get_indexing_status` reports one manifest with one declared dependency.
-- `find_calls createApp` records `express()` as `src/app.js,7,15,…,calls,express,1,unresolved` and each `app.use`/`app.get` as an unresolved member call.
-- `get_dependency_graph src/app.js` follows the router and middleware imports two levels deep and lists `Router` and `express` as external imports.
-- Route registration is not modeled; a handler is linked only as an ordinary value. `app.get('/health', health)` with `health` in the same file is `createApp,references,health,…,resolved`. `productsRouter.get('/', indexProducts)` with an imported handler adds nothing: the import row in `src/routes/products.js` is its only reference. A scratch probe gave the same split for a module-level `router.get`. No route path or HTTP method is stored.
-- Handlers stay out of `find_dead_code` because their import or value reference counts as a use, not because the route is known.
-- A named import whose module file has the same name (`requireApiKey` from `requireApiKey.js`) also yields an `ambiguous` import row naming the module and the function, the same observation as React's `CounterLabel`.
+Sources: the official documentation listed in [`javascript-typescript/express/store/README.md`](javascript-typescript/express/store/README.md#official-documentation).
+
+- `express()` and `app.use`/`app.get` are unresolved calls. No route path is stored for an imported handler: its import row is its only reference.
+- Router and middleware factories resolve across files. The named function a factory returns is not a symbol.
+- A method of an injected class links as `ambiguous,receiver`; methods of an object returned by a service factory are symbols, but calls through it stay `unresolved`.
+- Names imported through `export *` are listed as external imports, and calls to some stay `unresolved`.
+- EJS templates are unregistered files without symbols.
+- The store README lists every known gap with its current and intended result.
 
 ## Fastify 5.12.8
 
@@ -265,16 +267,6 @@ Sources: [getting started](https://pugjs.org/api/getting-started.html) and [API 
 ## Advanced projects
 
 Second-round fixtures named `<library>-advanced`. They keep the basic fixture and its tests unchanged and add the structure a production app grows into. Official guides set the practices. Repositories linked as references were read for layout only; no code was copied.
-
-### Express 5.3.0 (advanced)
-
-Sources: Express [routing](https://expressjs.com/en/guide/routing.html) (`router.route`, `router.param`, `Router({ mergeParams })`), [error handling](https://expressjs.com/en/guide/error-handling.html) (four-argument handlers, `res.headersSent`), [performance best practices](https://expressjs.com/en/advanced/best-practice-performance.html), [graceful shutdown](https://expressjs.com/en/advanced/healthcheck-graceful-shutdown.html) and the [5.x migration guide](https://expressjs.com/en/guide/migrating-5.html). Layout references: [route-separation](https://github.com/expressjs/express/tree/master/examples/route-separation) and [params](https://github.com/expressjs/express/tree/master/examples/params) examples, [Node.js best practices](https://github.com/goldbergyoni/nodebestpractices) (component layering, error classes).
-
-- Fourteen `.js` files across the composition root, router factories, middleware, the error hierarchy, the domain services and a repository class. No dead-code candidates; no cycles.
-- `extends HttpError` and `super(...)` resolve to the base class. The error handler's `instanceof HttpError` is a `references` row to the imported class.
-- A class method called on an injected repository (`repository.insert`) links as `ambiguous,receiver` to `InMemoryProductRepository`.
-- Methods of the object a service factory returns (`get`, `list`, `forProduct`) are function symbols. Calls through the injected object (`products.get(id)`, `reviews.forProduct(...)`) stay `unresolved`, even when the name is unique.
-- `return function validate(...)` inside the middleware factory is not a symbol. `find_symbol validate` returns only the `validate.js` module.
 
 ### Fastify 5.12.8 (advanced, TypeScript)
 

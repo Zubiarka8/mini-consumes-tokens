@@ -4,25 +4,26 @@ A fictional shop built with Express 5.3 and EJS templates on Node: accounts with
 search and filters, credited product photos with a gallery, favorites, guest and member carts,
 memberships, coupons, idempotent checkout, shipment tracking, cancellations, partial returns and
 refunds. Payments, shipping and email are simulated in process.
-It implements the shared contract in [`../../store.md`](../../store.md) (reference:
-[`python/django`](../../python/django)) and doubles as an indexing fixture for MCT.
-This example has its own domain layer and form rules under `src/`, behind the server-rendered
-Express layer (routers, controllers, middleware, EJS views).
+It implements the shared contract in [`store.md`](../../../store.md) (reference:
+[`python/django/store`](../../../python/django/store)) and doubles as an indexing fixture for MCT.
+It has its own domain layer and form rules under `src/`, behind the server-rendered Express layer
+(routers, controllers, middleware, EJS views) and a small JSON API.
 
 ## Run it
 
 Node 24 or newer (uses the built-in `node:sqlite`).
 
 ```sh
-cd examples/javascript-typescript/express
-npm install
+cd examples/library-indexing/javascript-typescript/express/store
+npm ci --ignore-scripts
 npm run seed -- --password 04681357   # 8-64 digits; repeatable, resets the demo data
 npm start                             # http://localhost:3000
 ```
 
 The database is `data/store.db`, or the path in `STORE_DB`; migrations run when it opens.
 Without `--password` the seed uses `STORE_DEMO_PASSWORD`, or prints a generated 10-digit password
-once. A password that is not 8 to 64 ASCII digits is refused, so an older seed with a non-digit
+once. `PORT` and `SHUTDOWN_TIMEOUT_MS` are optional; `SIGTERM` and `SIGINT` close the server.
+A password that is not 8 to 64 ASCII digits is refused, so an older seed with a non-digit
 password must be re-seeded (the seed resets demo passwords).
 Node prints an `ExperimentalWarning` for `node:sqlite`; it is harmless.
 
@@ -39,25 +40,36 @@ Test card `4242 4242 4242 4242`; a card ending in `0002` is declined.
 
 ## Layout
 
-| Path                          | Responsibility                                                                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app.js`                  | `createApp(db)`: view engine, static files, session middleware, routers, 404/500                                                                |
-| `src/routes/*.js`             | One router per area; each route passes an imported controller function                                                                          |
-| `src/controllers/*.js`        | Read the form or query, call the domain, render a view or redirect (303)                                                                        |
-| `src/middleware/`             | Session and cart loading, login and role guards, error pages                                                                                    |
-| `src/domain/*.js`             | `node:sqlite` store, migrations, accounts, catalog, cart, checkout, orders, returns                                                             |
-| `src/domain/services.js`      | Re-export module the controllers and tests import from                                                                                          |
-| `src/shared/`                 | Field rules and money formatting, also served to the browser                                                                                    |
-| `views/`, `views/partials/`   | EJS pages; `field.ejs` and `summary.ejs` render labelled inputs and error summaries                                                             |
-| `public/js/forms.js`          | Browser-side validation with the same rules as the server                                                                                       |
-| `public/js/quantity-field.js` | jQuery plugin `$.fn.quantityField`: minus and plus buttons around quantity inputs (progressive enhancement, capped by `data-max`)               |
-| `public/js/stock-check.js`    | Optional "Check stock now" button on the product page: `$.getJSON` of read-only `GET /stock/:slug` (`stockLevel` in `src/routes/products.js`)   |
-| `public/js/cart-stock.js`     | Optional "Check stock now" button on the cart: `axios.get` of the same read-only `GET /stock/:slug`; it only reports and never changes the cart |
-| `src/server.js`               | Starts the server, or seeds with `seed`                                                                                                         |
+| Path                           | Responsibility                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app.js`                   | `createApp(db)`: view engine, static files, session middleware, routers, 404/500                                                                |
+| `src/routes/*.js`              | One router per area; each route passes an imported controller function                                                                          |
+| `src/controllers/*.js`         | Read the form or query, call the domain, render a view or redirect (303)                                                                        |
+| `src/middleware/`              | Session and cart loading, login and role guards, error pages                                                                                    |
+| `src/domain/*.js`              | `node:sqlite` store, migrations, accounts, catalog, cart, checkout, orders, returns                                                             |
+| `src/domain/services.js`       | Re-export module the controllers and tests import from                                                                                          |
+| `src/api/*.js`                 | JSON API under `/api`: router factories, body validation and JSON errors                                                                        |
+| `src/domain/productService.js` | Service factory the API receives, over the class in `productRepository.js`                                                                      |
+| `src/config.js`                | Port, database path and shutdown timeout from the environment                                                                                   |
+| `src/shared/`                  | Field rules and money formatting, also served to the browser                                                                                    |
+| `views/`, `views/partials/`    | EJS pages; `field.ejs` and `summary.ejs` render labelled inputs and error summaries                                                             |
+| `public/js/forms.js`           | Browser-side validation with the same rules as the server                                                                                       |
+| `public/js/quantity-field.js`  | jQuery plugin `$.fn.quantityField`: minus and plus buttons around quantity inputs (progressive enhancement, capped by `data-max`)               |
+| `public/js/stock-check.js`     | Optional "Check stock now" button on the product page: `$.getJSON` of read-only `GET /stock/:slug` (`stockLevel` in `src/routes/products.js`)   |
+| `public/js/cart-stock.js`      | Optional "Check stock now" button on the cart: `axios.get` of the same read-only `GET /stock/:slug`; it only reports and never changes the cart |
+| `src/server.js`                | Starts the server, or seeds with `seed`                                                                                                         |
 
 Checkout takes SQLite's write lock (`BEGIN IMMEDIATE`), reserves stock in product-id order and
 charges last, so a declined card rolls everything back. A hidden idempotency key makes a resubmitted
 form return the first order without a second charge.
+
+## JSON API
+
+`GET /api/products` (`q`, `category`, `page`), `GET /api/products/:slug` and
+`GET /api/products/:slug/images` are public. `POST /api/products` needs a signed-in manager and an
+`application/json` body with `slug`, `name`, `description`, `category` and `price_cents`; the new
+product has no stock until a restock. Errors are JSON `{ error, details }`, and a 500 hides the
+cause.
 
 ## Forms and errors
 
@@ -84,8 +96,8 @@ table and list elements. A few lines of inline text with `<%= %>` values stay lo
 ## Tests
 
 ```sh
-npm test                                  # 11 domain tests and 10 HTTP tests (in-memory database)
-MCT_CLI=../../../target/debug/mct-cli npm run test:index
+npm test                                  # domain and HTTP tests (in-memory database)
+MCT_CLI=../../../../../target/debug/mct-cli npm run test:index
 ```
 
 Build the CLI first with `cargo build -p mct-cli` at the repository root. The HTTP tests start the
@@ -116,25 +128,28 @@ The last test in `indexing.test.mjs` pins how these behave today; a fix in MCT m
 purpose. Routes pass handlers as values (`cartRouter.get("/", showCart)`), so the route-to-handler
 link is the resolved import edge, not a call.
 
-| Case                                                                  | Today                                                           | Intended                                |
-| --------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------- |
-| `placeOrder` called through `export *` in `src/domain/services.js`    | `unresolved`                                                    | Resolved to `src/domain/checkout.js:18` |
-| `include('partials/...')` and `res.render('...')` to `views/**/*.ejs` | No edge; `.ejs` is an unregistered `other` file                 | Template link from handler or view      |
-| `class AppError extends Error`                                        | `unresolved`                                                    | `external` (built-in)                   |
-| `$.getJSON(`/stock/${…}`)` in `checkStock` to `GET /stock/:slug`      | `resolved` call to `stockLevel` (handler in the same file only) | Same                                    |
-| `axios.get(`/stock/${…}`)` in `readStock` to `GET /stock/:slug`       | `resolved` call to `stockLevel` (second caller next to jQuery)  | Same                                    |
-| `$('input').quantityField()` in `public/js/quantity-field.js`         | `ambiguous` (one candidate, `jQuery.fn`)                        | Same: jQuery objects are not proven     |
-| `_.map(rows, …)` in `src/domain/catalog.js` (`listProducts`)          | `external` (Lodash namespace call)                              | Same: never linked to project code      |
-| `slugs.map(…)` in `listFavorites` (native array, the control)         | `unresolved`                                                    | Same: receiver type is not proven       |
-| `express()` and `router.get(...)` member calls                        | `unresolved`                                                    | `external` to `express`                 |
+| Case                                                                            | Today                                                           | Intended                                   |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------ |
+| `placeOrder` called through `export *` in `src/domain/services.js`              | `unresolved`                                                    | Resolved to `src/domain/checkout.js:18`    |
+| `include('partials/...')` and `res.render('...')` to `views/**/*.ejs`           | No edge; `.ejs` is an unregistered `other` file                 | Template link from handler or view         |
+| `class AppError extends Error`                                                  | `unresolved`                                                    | `external` (built-in)                      |
+| `$.getJSON(`/stock/${…}`)` in `checkStock` to `GET /stock/:slug`                | `resolved` call to `stockLevel` (handler in the same file only) | Same                                       |
+| `axios.get(`/stock/${…}`)` in `readStock` to `GET /stock/:slug`                 | `resolved` call to `stockLevel` (second caller next to jQuery)  | Same                                       |
+| `$('input').quantityField()` in `public/js/quantity-field.js`                   | `ambiguous` (one candidate, `jQuery.fn`)                        | Same: jQuery objects are not proven        |
+| `_.map(rows, …)` in `src/domain/catalog.js` (`listProducts`)                    | `external` (Lodash namespace call)                              | Same: never linked to project code         |
+| `slugs.map(…)` in `listFavorites` (native array, the control)                   | `unresolved`                                                    | Same: receiver type is not proven          |
+| `express()` and `router.get(...)` member calls                                  | `unresolved`                                                    | `external` to `express`                    |
+| `products.gallery(…)` through the injected service object (`src/api/images.js`) | `unresolved`                                                    | Resolved to `src/domain/productService.js` |
+| `repository.insert(…)` on the injected class                                    | `ambiguous` (receiver, one candidate)                           | Resolved                                   |
+| `getProduct` and other names imported through `export *`                        | Listed as external imports                                      | Internal                                   |
 
 ## Official documentation
 
-Pinned: `express` 5.3.0, `ejs` 3.1.10, `bootstrap` 5.3.9, `jquery` 3.7.1 (plugin contract: <https://learn.jquery.com/plugins/basic-plugin-creation/>; Context7 was unavailable in this session, so the official guide is the source) (exact versions in `package-lock.json`).
-`lodash` 4.18.1 (published 2026-04-01, MIT): [`_.map` in the 4.18.1 documentation](https://lodash.com/docs/4.18.1#map), [the 4.18.1 release notes](https://github.com/lodash/lodash/releases/tag/4.18.1) and the [npm package](https://www.npmjs.com/package/lodash/v/4.18.1). Context7 was unavailable in this session, so these official pages are the sources.
-Looked up on the publishers' sites; Context7 was not used for this example.
+Pinned: `express` 5.3.0, `ejs` 3.1.10, `bootstrap` 5.3.9, `jquery` 3.7.1 (plugin contract: <https://learn.jquery.com/plugins/basic-plugin-creation/>) (exact versions in `package-lock.json`).
+`lodash` 4.18.1 (published 2026-04-01, MIT): [`_.map` in the 4.18.1 documentation](https://lodash.com/docs/4.18.1#map), [the 4.18.1 release notes](https://github.com/lodash/lodash/releases/tag/4.18.1) and the [npm package](https://www.npmjs.com/package/lodash/v/4.18.1).
+Looked up on the publishers' sites.
 
-`axios` 1.22.0 (latest release when added, MIT, exact pin; the browser bundle `dist/axios.min.js` is served locally at `/vendor/axios`, no CDN). Contract read through the `ctx7` CLI (`/axios/axios`, v1.22.0; the Context7 MCP tools were not available): [`axios.get` and error handling](https://github.com/axios/axios/blob/v1.22.0/README.md), [Axios documentation](https://axios-http.com/docs/intro) and the [npm package](https://www.npmjs.com/package/axios/v/1.22.0). By default Axios rejects a response outside 2xx and resolves with `response.data`, which `public/js/cart-stock.js` relies on.
+`axios` 1.22.0 (latest release when added, MIT, exact pin; the browser bundle `dist/axios.min.js` is served locally at `/vendor/axios`, no CDN). Sources: [`axios.get` and error handling](https://github.com/axios/axios/blob/v1.22.0/README.md), [Axios documentation](https://axios-http.com/docs/intro) and the [npm package](https://www.npmjs.com/package/axios/v/1.22.0). By default Axios rejects a response outside 2xx and resolves with `response.data`, which `public/js/cart-stock.js` relies on.
 
 `public/js/cart-stock.js` is loaded only on a cart with lines. Its "Check stock now" button calls `axios.get(`/stock/${encodeURIComponent(slug)}`)` for each line (same origin, read-only, the route the product page already uses) and reports which lines ask for more than is in stock. It changes nothing: the native quantity, update, remove and checkout forms are unchanged and checkout still validates stock on the server, so without JavaScript nothing is lost. One check runs at a time (`aria-disabled`, still focusable) and the result is in a `role="status"` region. Each request has a 5 second Axios `timeout`: a stalled one is rejected, the status says `Could not check stock. Your cart is unchanged.` and the button works again for a retry ([Axios request config and error handling](https://axios-http.com/docs/req_config)).
 
