@@ -3,7 +3,7 @@
 A fictional shop built with Django 5.2 LTS: accounts with roles, catalog search, inventory, guest
 and member carts, favorites, premium memberships, coupons, idempotent checkout, shipment tracking,
 cancellations, partial returns and refunds. Payments, shipping and email are simulated locally. It
-implements the shared contract in [`../../store.md`](../../store.md) and doubles as an indexing
+implements the shared contract in [`../../../store.md`](../../../store.md) and doubles as an indexing
 fixture for MCT.
 
 ## Run it
@@ -11,7 +11,7 @@ fixture for MCT.
 Python 3.10–3.13 with Django 5.2.20 (`requirements.txt`). Tested with Python 3.11.
 
 ```sh
-cd examples/python/django
+cd examples/library-indexing/python/django/store
 python -m venv .venv && . .venv/bin/activate
 python -m pip install -r requirements.txt
 python manage.py migrate
@@ -43,9 +43,9 @@ machine.
 
 | Path          | Responsibility                                                                                                                                                                               |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `store/`      | Settings, root URLs, WSGI/ASGI                                                                                                                                                               |
+| `config/`     | Settings, root URLs, WSGI/ASGI, `Server-Timing` middleware                                                                                                                                   |
 | `accounts/`   | `Profile` roles, `Address`, registration, `permissions.py` (role and ownership checks)                                                                                                       |
-| `products/`   | Catalog models, `services.py` (search, filters, pagination), `inventory.py` (locked stock moves), favorites                                                                                  |
+| `products/`   | Catalog models, `services.py` (search, filters, pagination), `pricing.py` and the `eur` template filter, `inventory.py` (locked stock moves), favorites                                      |
 | `promotions/` | Membership plans, coupons, `rules.py` (eligibility and price quotes)                                                                                                                         |
 | `orders/`     | Cart, checkout, `payments.py` (simulated gateway), `shipping.py` (state machine), `returns.py` (versioned policy, refunds), `workflows.py` (re-exports), admin actions, `seed_store` command |
 | `templates/`  | Base layout, login, 403 and 404 pages                                                                                                                                                        |
@@ -107,7 +107,7 @@ node tests/obscura-smoke.mjs http://127.0.0.1:8792 smoke-pass   # needs `obscura
   - images inside the viewport, and tables inside a scroller;
   - a visible focus style on the first button;
   - six catalog cards, and the cart line present.
-- **Result on 2026-12-16 (Django 5.2.20, Python 3.14 venv):** all 40 page checks and all 9 flow
+- **Result on 2026-12-25 (Django 5.2.20, Python 3.11 venv):** all 40 page checks and all 9 flow
   steps pass. The server log showed no 4xx or 5xx responses during the run.
 
 Limits:
@@ -140,8 +140,8 @@ isort --check . && black --check . && djlint . --check
 ## Tests
 
 ```sh
-python manage.py test                       # 32 functional tests
-MCT_CLI=../../../target/debug/mct-cli python -m unittest discover -s tests -p test_indexing.py
+python manage.py test                       # 34 tests
+MCT_CLI=../../../../../target/debug/mct-cli python -m unittest discover -s tests -p test_indexing.py
 ```
 
 Build the CLI first with `cargo build -p mct-cli` at the repository root. The indexing test copies
@@ -152,13 +152,17 @@ scopes, calls, hierarchy and import edges.
 
 `KnownGapTests` pins how these behave today; a fix in MCT will make them fail on purpose.
 
-| Case                                                                  | Today                                 | Intended                            |
-| --------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- |
-| Call through a re-export (`views.checkout` → `workflows.place_order`) | `unresolved`                          | Resolved to `orders/checkout.py:37` |
-| `from .x import y` names in `orders/workflows.py`                     | Only `__all__` is a symbol            | Re-exported names listed            |
-| `render(request, "products/list.html")`                               | No edge to the template               | View → template dependency          |
-| `line.save()` on a `CartItem`                                         | `ambiguous`, guessed as `Coupon.save` | Django's `Model.save` (external)    |
-| Base classes from Django (`QuerySet`, `UserCreationForm`)             | `unresolved`                          | `external` to Django                |
+| Case                                                                                              | Today                                 | Intended                            |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- |
+| Call through a re-export (`views.checkout` → `workflows.place_order`)                             | `unresolved`                          | Resolved to `orders/checkout.py:63` |
+| `from .x import y` names in `orders/workflows.py`                                                 | Only `__all__` is a symbol            | Re-exported names listed            |
+| `render(request, "products/list.html")`                                                           | No edge to the template               | View → template dependency          |
+| `from . import signals` in two apps                                                               | `ambiguous`                           | Each app's own `signals.py`         |
+| `{{ price\|eur }}` in a template                                                                  | No reference to the filter            | Template → filter reference         |
+| `products/templates/products/detail.html`                                                         | Syntax error reported at line 15      | Parses cleanly                      |
+| Classes and functions Django reaches by convention (admin, settings strings, receivers, commands) | Dead-code candidates                  | Not reported                        |
+| `line.save()` on a `CartItem`                                                                     | `ambiguous`, guessed as `Coupon.save` | Django's `Model.save` (external)    |
+| Base classes from Django (`QuerySet`, `UserCreationForm`)                                         | `unresolved`                          | `external` to Django                |
 
 Product photos are freely licensed images from Wikimedia Commons, resized and bundled locally;
 authors and licenses are in

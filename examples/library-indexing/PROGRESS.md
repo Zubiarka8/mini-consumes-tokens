@@ -178,10 +178,16 @@ Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds an
 - The example parses and `find_calls create_app` records `Flask`: `app.py,4,11,python,create_app,calls,Flask,1,unresolved,,0,`.
 - This is a focused application-source check; it does not establish full framework coverage.
 
-## Django 5.1.4
+## Django 5.2.20
 
-- The example parses and `find_calls routes` records `path`: `app.py,7,13,python,routes,calls,path,1,unresolved,,0,`.
-- This is a focused application-source check; it does not establish full framework coverage.
+One Django example, `python/django/store`, a storefront. It replaces the former basic and advanced projects.
+
+- 69 `.py` files and 18 templates are indexed. `find_calls routes` records `path` as `unresolved`.
+- `available`, called through `Product.objects`, links by `name`; `in_stock` on a local queryset is `ambiguous,receiver`. The `format_price` calls from a model property and a template filter resolve `declared`.
+- Django's conventions leave false dead-code candidates: `@admin.register` classes, `INSTALLED_APPS`, `MIDDLEWARE` and `TEMPLATES` dotted strings, `@receiver` functions, the management `Command` and `ProductQuerySet.as_manager()`.
+- A call on a class (`X.as_view()`) records only the unresolved method. Templates that use `|eur` do not reference the filter, and `include()` strings add no edge.
+- `from . import signals` is `ambiguous` once two apps have a `signals.py`.
+- `products/templates/products/detail.html` reports a syntax error at line 15.
 
 ## Express 5.3.0
 
@@ -283,20 +289,6 @@ Sources: Flask [application factories](https://flask.palletsprojects.com/en/stab
 - `ProductApi.as_view(...)` records an unresolved `as_view` call and no reference to `ProductApi`, so the `MethodView` class is a dead-code candidate. Its `get`/`post` verbs are not entry points.
 - `@bp.route`/`@bp.get`/`@bp.post` handlers are HTTP entry points. The blueprint's `url_prefix` is not applied (`POST /login`, not `/auth/login`).
 - `indexing_test_helper.py` gained `index_project`, the counterpart of the JS helper's `indexProject`, so Python tests can assert several tools on one index.
-
-### Django 6.1.4 (advanced)
-
-Sources: Django [generic display views](https://docs.djangoproject.com/en/stable/topics/class-based-views/generic-display/), [authentication](https://docs.djangoproject.com/en/stable/topics/auth/default/) (`LoginRequiredMixin`), [managers](https://docs.djangoproject.com/en/stable/topics/db/managers/) (`QuerySet.as_manager()`), [signals](https://docs.djangoproject.com/en/stable/topics/signals/) (`@receiver`, connected in `AppConfig.ready()`), [applications](https://docs.djangoproject.com/en/stable/ref/applications/), [custom management commands](https://docs.djangoproject.com/en/stable/howto/custom-management-commands/), [custom template tags and filters](https://docs.djangoproject.com/en/stable/howto/custom-template-tags/), [middleware](https://docs.djangoproject.com/en/stable/topics/http/middleware/) and [URL dispatcher](https://docs.djangoproject.com/en/stable/topics/http/urls/) (`app_name`, `include`). Version from PyPI, 2026-12-06. Layout reference: [djangoproject.com](https://github.com/django/djangoproject.com) (apps with `management/commands`, `templatetags`, signals).
-
-- 23 `.py` files and four templates parse. `ProductQuerySet` methods called through `Product.objects` link: `published` by `name`, `cheaper_than` as `ambiguous,receiver`. The model property's `with_vat` call resolves `declared`, and `ready()` importing `signals` links the module.
-- Ten classes and functions that Django reaches by convention are false dead-code candidates, plus two inner `Meta` classes:
-  - class-based views used as `views.X.as_view()`;
-  - `MIDDLEWARE` and `INSTALLED_APPS` dotted strings;
-  - `@admin.register(Product)`, `@receiver(post_save, …)` and `@register.filter`;
-  - the management `Command`;
-  - `ProductQuerySet.as_manager()`.
-- A call on a class (`X.as_view()`, `X.as_manager()`) records only the unresolved method, not a reference to `X`. The same gap leaves the Flask `MethodView` unreferenced.
-- `include("catalog.urls")` is a string, so `config/urls.py` has no edges. `path()` routes are not entry points.
 
 ### React 19.3.1 + React Router 8.5.3 (advanced)
 
@@ -585,7 +577,7 @@ Sources: charset-normalizer 3.4.0 docs for [basic usage](https://charset-normali
 - Underscore: HTML entry, application module, product service, data, rendering and styles.
 - GSAP: HTML entry, animation modules, page lifecycle, product service, data, rendering and styles.
 - Modernizr: HTML entry, feature module, product service, data, rendering and styles.
-- Django: management entry, project settings and routes, ASGI/WSGI, products app, model, view, admin, routes, tests, migrations, templates and static assets.
+- Django: see the Django 5.2.20 section.
 - Flask: application factory, WSGI entry, blueprint, product model and service, templates, static assets and tests.
 - cffi: callback module, interop declarations, configuration, entry and configuration test.
 - boto3: storage package, settings, service, entry and configuration test.
@@ -613,5 +605,5 @@ Each of the 10 JavaScript/TypeScript examples and 17 Python examples now has its
 
 - All 27 examples passed `check.py` after expansion. Each local indexing test also passed.
 - The 10 JavaScript/TypeScript examples passed 25 Node tests, including their indexing tests. Lodash and Underscore were installed for their runtime tests.
-- All 17 Python example unittest discovery suites passed with Python 3.11; Django also passed three tests using its own test runner.
+- All 17 Python example unittest discovery suites passed with Python 3.11.
 - GUI rendering, browser rendering and complete framework builds were not exercised. Network operations in application tests use mocks.
