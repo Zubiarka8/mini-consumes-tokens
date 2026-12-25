@@ -26,7 +26,7 @@ test("function definitions keep location, defaults and signature", () => {
     `src/domain/checkout.js,18,8,javascript_typescript,function,placeOrder,,,"function placeOrder( db, user, { addressId, cardNumber, couponCode = \\"\\", idempotencyKey }, now = new Date(), )"`,
   ]);
   rows(call("find_symbol", { name: "renderFailure" }), [
-    'src/web/http.js,51,8,javascript_typescript,function,renderFailure,,,"function renderFailure(res, view, failure, locals = {})"',
+    'src/web/http.js,64,8,javascript_typescript,function,renderFailure,,,"function renderFailure(res, view, failure, locals = {})"',
   ]);
 });
 
@@ -39,7 +39,7 @@ test("a module global and the parameter that shadows it are separate symbols", (
   rows(call("find_symbol", { name: "locals" }), [
     "src/controllers/account.js,82,48,javascript_typescript,variable,locals,accountPage,,",
     "src/controllers/orders.js,30,46,javascript_typescript,variable,locals,orderPage,,",
-    "src/web/http.js,51,51,javascript_typescript,variable,locals,renderFailure,,",
+    "src/web/http.js,64,51,javascript_typescript,variable,locals,renderFailure,,",
   ]);
 });
 
@@ -49,9 +49,9 @@ test("calls resolve within a file and across files", () => {
     "src/controllers/checkout.js,53,5,javascript_typescript,submitOrder,calls,checkoutPage,1,resolved,declared,1,L7",
   ]);
   rows(call("find_callers", { function: "cartOwner" }), [
-    "src/controllers/cart.js,22,5,javascript_typescript,showCart,calls,cartOwner,1,resolved,declared,1,src/web/http.js:43",
-    "src/controllers/cart.js,87,40,javascript_typescript,clearCart,calls,cartOwner,1,resolved,declared,1,src/web/http.js:43",
-    "src/controllers/checkout.js,11,30,javascript_typescript,checkoutPage,calls,cartOwner,1,resolved,declared,1,src/web/http.js:43",
+    "src/controllers/cart.js,22,5,javascript_typescript,showCart,calls,cartOwner,1,resolved,declared,1,src/web/http.js:56",
+    "src/controllers/cart.js,87,40,javascript_typescript,clearCart,calls,cartOwner,1,resolved,declared,1,src/web/http.js:56",
+    "src/controllers/checkout.js,11,30,javascript_typescript,checkoutPage,calls,cartOwner,1,resolved,declared,1,src/web/http.js:56",
   ]);
 });
 

@@ -7,6 +7,8 @@ export function notFound(req, res) {
 // Expected failures become 4xx pages; anything else is logged and shown as a generic 500.
 export function errorHandler(failure, req, res, next) {
   if (res.headersSent) return next(failure);
+  if (failure.details?.cookie)
+    res.clearCookie(failure.details.cookie, { path: "/" });
   if (failure instanceof AppError) {
     if (failure.status === 401)
       return res.redirect(
@@ -20,6 +22,12 @@ export function errorHandler(failure, req, res, next) {
       error: failure.message,
     });
   }
+  // Express and its body parser mark bad input, such as a malformed URL, with a 4xx status.
+  if (failure.status >= 400 && failure.status < 500)
+    return res.status(failure.status).render("error", {
+      status: failure.status,
+      error: "That request could not be understood.",
+    });
   if (/constraint failed/i.test(failure.message ?? ""))
     return res.status(409).render("error", {
       status: 409,

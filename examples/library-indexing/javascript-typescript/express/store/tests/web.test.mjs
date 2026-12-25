@@ -519,3 +519,17 @@ test("the connection check reports success, failure and timeout, and a retry sen
   }
   assert.equal(sent.length, 4);
 });
+
+test("a malformed percent-escape in a cookie or URL is a 4xx, not a 500", async () => {
+  for (const cookie of ["sid=%", "cart=%E0%A4%A", "other=%zz"]) {
+    const bad = await fetch(`${base}/products`, { headers: { cookie } });
+    assert.equal(bad.status, 400, cookie);
+    // The bad cookie is dropped, so the browser is not locked out.
+    assert.match(bad.headers.getSetCookie().join(), /Expires=Thu, 01 Jan 1970/);
+  }
+  for (const path of ["/products/%", "/stock/%E0%A4%A", "/products/%zz"]) {
+    const bad = await fetch(base + path);
+    assert.equal(bad.status, 400, path);
+  }
+  assert.equal((await fetch(`${base}/health`)).status, 200);
+});

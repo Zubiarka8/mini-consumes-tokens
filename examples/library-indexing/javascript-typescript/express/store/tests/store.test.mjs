@@ -436,3 +436,33 @@ test("demo seed passwords follow the digits-only policy", () => {
     "Alice",
   );
 });
+
+test("a return that repeats an order line cannot exceed what was bought", () => {
+  const { db, users } = seededStore();
+  const { id } = db
+    .prepare("SELECT id FROM orders WHERE idempotency_key = 'seed-order-1'")
+    .get();
+  const [item] = store.getOrder(db, users.alice, id).items;
+  const line = { itemId: item.id, quantity: item.quantity };
+  const request = (lines) =>
+    store.requestReturn(db, users.alice, id, { lines, reason: "Twice" });
+  // A repeated form field arrives as an array of values.
+  assert.throws(
+    () => request([{ ...line, quantity: ["1", "1"] }]),
+    (error) => error.status === 400,
+  );
+  request([line, { ...line, itemId: String(item.id) }]);
+  const saved = db
+    .prepare(
+      `SELECT SUM(return_items.quantity) AS quantity, SUM(returns.refund_cents) AS refund
+       FROM return_items JOIN returns ON returns.id = return_items.return_id
+       WHERE order_item_id = ?`,
+    )
+    .get(item.id);
+  assert.equal(saved.quantity, item.quantity);
+  assert.ok(saved.refund <= item.unit_price_cents * item.quantity);
+  assert.throws(
+    () => request([line]),
+    (error) => error.status === 400,
+  );
+});

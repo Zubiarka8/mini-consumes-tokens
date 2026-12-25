@@ -1,4 +1,6 @@
 // Small helpers shared by the controllers: cookies, flash messages and form rendering.
+import { AppError } from "../domain/errors.js";
+
 export const COOKIE_OPTIONS = {
   httpOnly: true,
   sameSite: "lax",
@@ -6,13 +8,24 @@ export const COOKIE_OPTIONS = {
 };
 const DAY_MS = 86_400_000;
 
+// A broken percent-escape is the client's fault: 400, naming the cookie so it can be dropped.
+function decodeCookie(name, value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new AppError("That request could not be understood.", 400, {
+      cookie: name,
+    });
+  }
+}
+
 export function parseCookies(header = "") {
   return Object.fromEntries(
     header
       .split(";")
       .map((part) => part.trim().split("="))
       .filter(([key]) => key)
-      .map(([key, ...rest]) => [key, decodeURIComponent(rest.join("="))]),
+      .map(([key, ...rest]) => [key, decodeCookie(key, rest.join("="))]),
   );
 }
 

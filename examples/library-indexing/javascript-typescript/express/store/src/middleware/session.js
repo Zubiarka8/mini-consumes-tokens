@@ -8,6 +8,17 @@ import { parseCookies } from "../web/http.js";
  */
 export function loadSession(db) {
   return function sessionMiddleware(req, res, next) {
+    // Defaults first, so the error page renders when loading the session fails.
+    Object.assign(res.locals, {
+      user: null,
+      membership: null,
+      cartCount: 0,
+      message: "",
+      notice: "",
+      path: req.path,
+      error: "",
+      errors: {},
+    });
     req.cookies = parseCookies(req.headers.cookie);
     req.user = userForSession(db, req.cookies.sid);
     const cart = cartSummary(db, {
@@ -22,9 +33,6 @@ export function loadSession(db) {
     );
     res.locals.message = typeof req.query.msg === "string" ? req.query.msg : "";
     res.locals.notice = typeof req.query.err === "string" ? req.query.err : "";
-    res.locals.path = req.path;
-    res.locals.error = "";
-    res.locals.errors = {};
     next();
   };
 }
