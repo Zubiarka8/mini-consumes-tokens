@@ -1,5 +1,5 @@
 {
-  "name": "gsap-named-import-probe",
+  "name": "gsap-import-bindings-probe",
   "private": true,
   "type": "module",
   "dependencies": {

@@ -38,9 +38,20 @@ Each example is application-owned source with a fixed external dependency versio
 
 ## GSAP 3.12.5
 
+Everything is in [gsap/store](javascript-typescript/gsap/store/README.md).
+
+Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gsap.registerEffect`](https://gsap.com/docs/v3/GSAP/gsap.registerEffect()), [`gsap.context`](https://gsap.com/docs/v3/GSAP/gsap.context()), [`gsap.matchMedia`](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()) and [ScrollTrigger](https://gsap.com/docs/v3/Plugins/ScrollTrigger/). Version from npm (`gsap` 3.12.5), 2026-12-06.
+
 - `gsap.to` is external even when the project defines a different `to` function.
-- The file parses; timeline values and plugin objects were not checked.
-- With a project `gsap.js`, a named npm import from `"gsap"` bound as `gsap` is wrongly linked to that file; see [gsap-named-import](javascript-typescript/gsap-named-import/README.md).
+- `mountPage` calls `registerEffects`, `heroTimeline` and `revealSections` inside `gsap.context`/`matchMedia` callbacks (resolved). Helpers in timeline options (`staggerFor`, `durationFor`) resolve.
+- An `onComplete: markDone` callback is a resolved `references` row.
+- Negative cases: `gsap.timeline`, `gsap.context`, `gsap.matchMedia` and `gsap.registerEffect` are external; timeline methods (`.from`, `.to`), `gsap.utils.toArray` and `ScrollTrigger.create` are unresolved.
+- Limitation: an effect registered by name (`fadeUp`) is not a symbol, so `tl.fadeUp(...)` and `gsap.effects.fadeUp(...)` are unresolved.
+- No dead-code candidates under `src/`; no circular dependencies.
+- Plugin objects and timeline values are not modeled.
+- With a project `gsap.js`, a named npm import from `"gsap"` bound as `gsap` is wrongly linked to that file (checked with `gsap` 3.15.1).
+- A default or named import of a project `./lib/gsap.js` bound as `gsap` gets the right file edge, but its `from` call is wrongly reported `external`.
+- Beside a project `gsap.js`, the npm default import `import gsap from "gsap"` is wrongly linked to it.
 
 ## Modernizr 3.13.1
 
@@ -402,16 +413,6 @@ Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/adva
 - Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
 - No dead-code candidates under `src/`; no circular dependencies.
 
-### GSAP 3.12.5 (advanced)
-
-Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gsap.registerEffect`](https://gsap.com/docs/v3/GSAP/gsap.registerEffect()), [`gsap.context`](https://gsap.com/docs/v3/GSAP/gsap.context()), [`gsap.matchMedia`](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()) and [ScrollTrigger](https://gsap.com/docs/v3/Plugins/ScrollTrigger/). Version from npm (`gsap` 3.12.5), 2026-12-06.
-
-- `mountPage` calls `registerEffects`, `heroTimeline` and `revealSections` inside `gsap.context`/`matchMedia` callbacks (resolved). Helpers in timeline options (`staggerFor`, `durationFor`) resolve.
-- An `onComplete: markDone` callback is a resolved `references` row.
-- Negative cases: `gsap.timeline`, `gsap.context`, `gsap.matchMedia` and `gsap.registerEffect` are external; timeline methods (`.from`, `.to`), `gsap.utils.toArray` and `ScrollTrigger.create` are unresolved.
-- Limitation: an effect registered by name (`fadeUp`) is not a symbol, so `tl.fadeUp(...)` and `gsap.effects.fadeUp(...)` are unresolved.
-- No dead-code candidates under `src/`; no circular dependencies.
-
 ### Underscore 1.13.7 (advanced)
 
 Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
@@ -581,7 +582,7 @@ Sources: charset-normalizer 3.4.0 docs for [basic usage](https://charset-normali
 - jQuery: HTML entry, plugin, application module, product service, data, rendering and styles.
 - Lodash: HTML entry, application module, product service, data, rendering and styles.
 - Underscore: HTML entry, application module, product service, data, rendering and styles.
-- GSAP: HTML entry, animation module, product service, data, rendering and styles.
+- GSAP: HTML entry, animation modules, page lifecycle, product service, data, rendering and styles.
 - Modernizr: HTML entry, feature module, product service, data, rendering and styles.
 - Django: management entry, project settings and routes, ASGI/WSGI, products app, model, view, admin, routes, tests, migrations, templates and static assets.
 - Flask: application factory, WSGI entry, blueprint, product model and service, templates, static assets and tests.
