@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, summary with context %}
+{% block title %}Cart{% endblock %}
+{% block content %}
+  <h1 class="h3">Your cart</h1>
+  {{ summary() }}
+  {% if not lines %}
+    <p class="alert alert-info">Your cart is empty. <a href="{{ url_for('products.product_list') }}">Browse the catalog</a>.</p>
+  {% else %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th><th></th></tr></thead>
+        <tbody>
+          {% for line in lines %}
+            {% set key = "quantity_" ~ line.product['id'] %}
+            <tr>
+              <td><a href="{{ url_for('products.product_detail', product_id=line.product['id']) }}">{{ line.product['name'] }}</a></td>
+              <td>{{ money(line.product['price_cents']) }}</td>
+              <td>
+                <form class="d-flex gap-2" method="post" action="{{ url_for('cart.update') }}" novalidate data-validate>
+                  {{ csrf() }}<input type="hidden" name="product_id" value="{{ line.product['id'] }}">
+                  <label class="visually-hidden" for="{{ key }}">Quantity of {{ line.product['name'] }}</label>
+                  <input class="form-control quantity-input{% if errors.get(key) %} is-invalid{% endif %}" id="{{ key }}" name="quantity" type="text" inputmode="numeric" value="{{ line.quantity }}" data-rule="quantity-zero" aria-describedby="{{ key }}-error" {% if errors.get(key) %}aria-invalid="true"{% endif %}>
+                  <button class="btn btn-outline-primary" type="submit">Update</button>
+                </form>
+                <p id="{{ key }}-error" class="field-error text-danger small mb-0" {% if not errors.get(key) %}hidden{% endif %}>{{ errors.get(key, "") }}</p>
+              </td>
+              <td>{{ money(line.total) }}</td>
+              <td>
+                <form method="post" action="{{ url_for('cart.remove') }}">
+                  {{ csrf() }}<input type="hidden" name="product_id" value="{{ line.product['id'] }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <dl class="row w-auto summary-list">
+      <dt class="col-6">Subtotal</dt><dd class="col-6 text-end">{{ money(quote.subtotal) }}</dd>
+      {% if quote.member_discount %}<dt class="col-6">Member discount</dt><dd class="col-6 text-end">-{{ money(quote.member_discount) }}</dd>{% endif %}
+      <dt class="col-6">Shipping</dt><dd class="col-6 text-end">{{ money(quote.shipping) }}</dd>
+      <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold">{{ money(quote.total) }}</dd>
+    </dl>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{{ url_for('orders.checkout') }}">Checkout</a>
+      <form method="post" action="{{ url_for('cart.empty') }}">{{ csrf() }}<button class="btn btn-outline-secondary" type="submit">Empty cart</button></form>
+    </div>
+  {% endif %}
+{% endblock %}

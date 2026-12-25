@@ -98,7 +98,7 @@ Each storefront lives at `<language>/<library>/store/`.
 ### Python
 
 - [Django](python/django/store/)
-- Flask (not yet published)
+- [Flask](python/flask/store/)
 
 ### PHP
 
@@ -128,4 +128,4 @@ Each storefront lives at `<language>/<library>/store/`.
 
 - Read the pinned versions in the project's manifest or lockfile (`requirements.txt`, `package.json`, `package-lock.json`, …) before using a framework API.
 - When unsure, check official documentation for that version: through Context7 if it is available, otherwise the publisher's site directly. Prefer version-matched URLs where the publisher offers them (for example `docs.djangoproject.com/en/5.2/`), and note in the README when only "latest" docs exist.
-- Each app README lists the official docs it relies on, for its pinned version, including its styling library. Django: [`python/django/store/README.md`](python/django/store/README.md#official-documentation).
+- Each app README lists the official docs it relies on, for its pinned version, including its styling library. Django: [`python/django/store/README.md`](python/django/store/README.md#official-documentation). Flask: [`python/flask/store/README.md`](python/flask/store/README.md#official-documentation).

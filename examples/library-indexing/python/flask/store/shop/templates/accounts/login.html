@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, summary, field with context %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+  <div class="form-narrow">
+    <h1 class="h3">Log in</h1>
+    {{ summary() }}
+    <form method="post" action="{{ url_for('accounts.login') }}" novalidate data-validate>
+      {{ csrf() }}
+      <input type="hidden" name="next" value="{{ next }}">
+      {{ field("email", "Email", "email", "email", autocomplete="email") }}
+      {{ field("password", "Password", "password", "login-password", "numeric", "current-password") }}
+      <button class="btn btn-primary" type="submit">Log in</button>
+    </form>
+    <p class="mt-3">New here? <a href="{{ url_for('accounts.register') }}">Create an account</a></p>
+  </div>
+{% endblock %}
