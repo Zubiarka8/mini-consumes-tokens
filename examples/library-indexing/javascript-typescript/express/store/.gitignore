@@ -1,7 +1,0 @@
-node_modules/
-data/
-.mct-index/
-*.sqlite
-*.sqlite-*
-*.db
-*.db-*

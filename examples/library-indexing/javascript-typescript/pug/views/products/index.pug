@@ -1,9 +1,0 @@
-extends ../layouts/base.pug
-include ../mixins/product.pug
-
-block content
-  h1= title
-  each product in products
-    +productCard(product)
-  else
-    p No products yet.

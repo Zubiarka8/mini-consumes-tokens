@@ -1,5 +1,0 @@
-p Order #{order.id}
-ul
-  each line in order.lines
-    li #{line.quantity} × #{line.name}: #{formatPrice(line.priceCents * line.quantity)}
-p Total: #{formatPrice(total)}

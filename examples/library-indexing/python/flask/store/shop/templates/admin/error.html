@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% from "_forms.html" import summary with context %}
-{% block title %}Request rejected{% endblock %}
-{% block content %}
-  <h1 class="h3">Request rejected</h1>
-  {{ summary() }}
-  <a class="btn btn-primary" href="{{ url_for('admin.dashboard') }}">Back to admin</a>
-{% endblock %}
