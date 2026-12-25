@@ -577,6 +577,62 @@ fn jquery_and_xmlhttprequest_use_an_endpoint() {
 }
 
 #[test]
+fn jquery_http_forms_link_only_the_shapes_the_walker_reads() {
+    let project = Project::new(&[
+        (
+            "server/app.js",
+            "const express = require('express');\nconst app = express();\n\
+             function list(req, res) {}\nfunction create(req, res) {}\n\
+             function show(req, res) {}\nfunction update(req, res) {}\n\
+             function remove(req, res) {}\n\
+             app.get('/api/items', list);\napp.post('/api/items', create);\n\
+             app.get('/api/items/:id', show);\napp.put('/api/items/:id', update);\n\
+             app.delete('/api/items/:id', remove);\n",
+        ),
+        (
+            "web/read.js",
+            "function getAll() { return $.get('/api/items', render); }\n\
+             function viaJQuery() { return jQuery.get('/api/items?page=2'); }\n\
+             function absolute() { return $.get('http://localhost:3000/api/items'); }\n\
+             function showOne(id) { return $.getJSON(`/api/items/${id}`); }\n",
+        ),
+        (
+            "web/write.js",
+            "function make() { return $.ajax({ url: '/api/items', method: 'POST' }); }\n\
+             function change(id) { return $.ajax({ url: `/api/items/${id}`, method: 'put' }); }\n\
+             function drop(id) { return $.ajax({ url: `/api/items/${id}`, type: 'DELETE' }); }\n",
+        ),
+        (
+            // Valid jQuery 3.7.1 calls, or plain look-alikes, that must give no link.
+            "web/unread.js",
+            "function urlThenSettings() { return $.ajax('/api/items/9', { method: 'DELETE' }); }\n\
+             function settingsGet() { return $.get({ url: '/api/items' }); }\n\
+             function verbVariable(verb) { return $.ajax({ url: '/api/items', method: verb }); }\n\
+             function variablePath(url) { return $.get(url); }\n\
+             function elementGet() { return $('#row').get('/api/items'); }\n\
+             function aliased() { const jq = $; return jq.get('/api/items'); }\n\
+             function otherHost() { return $.get('https://example.com/api/items'); }\n\
+             function fixedId() { return $.getJSON('/api/items/7'); }\n\
+             function notAMethod() { return $.put('/api/items/1'); }\n",
+        ),
+    ]);
+    let names = |handler| {
+        let mut from: Vec<_> = project
+            .callers(handler)
+            .iter()
+            .map(|h| h.from_symbol.clone())
+            .collect();
+        from.sort_unstable();
+        from
+    };
+    assert_eq!(names("list"), ["absolute", "getAll", "viaJQuery"]);
+    assert_eq!(names("create"), ["make"]);
+    assert_eq!(names("show"), ["showOne"]);
+    assert_eq!(names("update"), ["change"]);
+    assert_eq!(names("remove"), ["drop"]);
+}
+
+#[test]
 fn jaxrs_resources_declare_and_retrofit_interfaces_use() {
     let project = Project::new(&[
         (
