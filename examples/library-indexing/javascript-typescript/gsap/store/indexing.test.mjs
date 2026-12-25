@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkIndex, indexProject } from '../indexing-test-helper.mjs';
+import { checkIndex, indexProject } from '../../indexing-test-helper.mjs';
+
+test('gsap indexing resolves its library usage and project imports', () => {
+  checkIndex(import.meta.url, "find_calls", {"function": "animateCard"}, ",calls,to,1,external,", "src/main.js", "src/app.js");
+});
 
 test('the page mounts the hero timeline from the animations module', () => {
   checkIndex(import.meta.url, 'find_references', { symbol: 'heroTimeline' }, 'src/ui/page.js,12,7,javascript_typescript,mountPage,calls,heroTimeline,1,resolved,declared,1,src/animations/hero.js:8', 'src/ui/page.js', 'src/animations/hero.js');

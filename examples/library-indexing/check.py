@@ -61,7 +61,6 @@ CASES = {
     "requests-advanced": ("find_references", {"symbol": "parse_issue"}, ",issues,calls,parse_issue,1,resolved,declared,"),
     "lodash-advanced": ("find_references", {"symbol": "percentOf"}, ",main,calls,percentOf,1,external,"),
     "jquery-advanced": ("find_references", {"symbol": "stepper"}, ",main,calls,stepper,1,ambiguous,receiver,"),
-    "gsap-advanced": ("find_references", {"symbol": "markDone"}, ",heroTimeline,references,markDone,1,resolved,declared,"),
     "underscore-advanced": ("find_references", {"symbol": "discounted"}, ",shelf,references,discounted,1,resolved,declared,"),
     "modernizr-advanced": ("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"),
     "handlebars-advanced": ("find_references", {"symbol": "isOverdue"}, ",ifOverdue,calls,isOverdue,1,resolved,declared,"),
@@ -123,7 +122,6 @@ HIERARCHIES = {
     "requests-advanced": ("ghclient/client.py", "ghclient/models.py"),
     "lodash-advanced": ("src/main.js", "src/pipeline/orders.js"),
     "jquery-advanced": ("src/ui/cart.js", "src/services/cart-api.js"),
-    "gsap-advanced": ("src/ui/page.js", "src/animations/hero.js"),
     "underscore-advanced": ("src/main.js", "src/catalog/shelf.js"),
     "modernizr-advanced": ("src/ui/gallery.js", "src/features/runtime.js"),
     "handlebars-advanced": ("src/index.js", "src/engine.js"),
@@ -143,6 +141,14 @@ HIERARCHIES = {
     "charset_normalizer-advanced": ("decoder/convert.py", "decoder/detect.py"),
 }
 
+# Projects that are not at <language>/<library>.
+PROJECT_DIRS = {"gsap": "gsap/store"}
+
+# Further (query, import edge) checks run on the same project.
+EXTRA_CHECKS = {
+    "gsap": [(("find_references", {"symbol": "markDone"}, ",heroTimeline,references,markDone,1,resolved,declared,"), ("src/ui/page.js", "src/animations/hero.js"))],
+}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -150,24 +156,25 @@ def main():
     args = parser.parse_args()
     cli = args.cli.resolve()
     failures = []
-    for name, (tool, arguments, expected) in CASES.items():
-        command = [str(cli), "--root", str(next(ROOT.glob(f"*/{name}")))]
+    for name, case in CASES.items():
+        command = [str(cli), "--root", str(next(ROOT.glob(f"*/{PROJECT_DIRS.get(name, name)}")))]
         try:
             subprocess.run(command + ["init"], check=True, capture_output=True, text=True)
-            result = subprocess.run(
-                command + ["call", "--tool", tool, "--args", json.dumps(arguments)],
-                check=True, capture_output=True, text=True,
-            )
-            if expected not in result.stdout:
-                raise ValueError(f"missing {expected!r} in {result.stdout}")
-            source, target = HIERARCHIES[name]
-            graph = subprocess.run(
-                command + ["call", "--tool", "get_dependency_graph", "--args", json.dumps({"module": source})],
-                check=True, capture_output=True, text=True,
-            )
-            edge = f"{source},{target},1"
-            if edge not in graph.stdout:
-                raise ValueError(f"missing import edge {edge!r} in {graph.stdout}")
+            checks = [(case, HIERARCHIES[name]), *EXTRA_CHECKS.get(name, [])]
+            for (tool, arguments, expected), (source, target) in checks:
+                result = subprocess.run(
+                    command + ["call", "--tool", tool, "--args", json.dumps(arguments)],
+                    check=True, capture_output=True, text=True,
+                )
+                if expected not in result.stdout:
+                    raise ValueError(f"missing {expected!r} in {result.stdout}")
+                graph = subprocess.run(
+                    command + ["call", "--tool", "get_dependency_graph", "--args", json.dumps({"module": source})],
+                    check=True, capture_output=True, text=True,
+                )
+                edge = f"{source},{target},1"
+                if edge not in graph.stdout:
+                    raise ValueError(f"missing import edge {edge!r} in {graph.stdout}")
         except (OSError, subprocess.CalledProcessError, ValueError) as error:
             failures.append(name)
             print(f"FAIL {name}: {error}")
