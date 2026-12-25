@@ -1,0 +1,9 @@
+{
+  "name": "lodash-es-resolver-probe",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "lodash": "4.18.1",
+    "lodash-es": "4.18.1"
+  }
+}

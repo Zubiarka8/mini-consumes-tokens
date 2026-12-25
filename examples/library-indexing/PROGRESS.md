@@ -28,13 +28,34 @@ Each example is application-owned source with a fixed external dependency versio
 
 ## Lodash 4.17.21
 
+Everything is in [lodash/store](javascript-typescript/lodash/store/README.md).
+
+Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, implicit `_(value)` wrapper chains, `_.flow`, `_.conforms`, `_.memoize`, `_.debounce`, `_.template`, `_.mixin`) and the [per-method packages note](https://lodash.com/per-method-packages). Version from npm (`lodash` 4.17.21), 2026-12-06.
+
 - `_.map` is external even when the project defines a different `map` function.
-- The file parses; mixins and chained wrappers were not checked.
+- `showOrderReport` calls `cachedRevenue` (a `memoize` wrapper), `createSaver`, `formatReport` and `topCustomers` across modules (resolved). The compiled template `row` is a local binding, so `row(...)` resolves to it.
+- A local function passed by value is a `references` row: `normalize` in `_.map(rawOrders, normalize)` and `revenueByRegion` in `_.flow([...])`.
+- Limitation: an imported function passed by value (`sumBy(group, lineTotal)`, `_.flow([cleanOrders, ...])`, `memoize(reportPipeline, ...)`) only has its `imports` row. A `const` passed by value (`isValid`) has no row.
+- Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
+- With `lodash-es`, `map` on a namespace, default or aliased binding is external; named and per-method imports are unresolved.
+- A default import of a relative `lodash.js` or `lodash-es.js` is wrongly reported `external`. A default import of an excluded relative `helpers.js` is wrongly linked by name to a project `List.map`.
+- With the stand-in modules indexed, the named `lodash-es` import of `map` is wrongly linked to the project `lodash-es.js`.
+- No dead-code candidates under `src/`; no circular dependencies.
 
 ## Underscore 1.13.7
 
+Everything is in [underscore/store](javascript-typescript/underscore/store/README.md).
+
+Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
+
 - `_.map` is external even when the project defines a different `map` function.
-- The file parses; mixins and chained wrappers were not checked.
+- `showBookShelves` calls `shelves`, `byIsbn`, `byAuthor`, `clearance`, `renderShelf` and `bindSearch` across modules (resolved). `bookRow(...)`, a compiled template in a `const`, resolves.
+- `partial(discounted, 0.3)` and `_.partial(matches, ...)` are resolved `references` rows.
+- Negative cases: `_.chain`, `_.map`, `_.pluck` are external; chained steps and named Underscore imports (`indexBy`, `groupBy`) are unresolved.
+- Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
+- `U.map` on a default, namespace, specifier, dynamic or `require` binding of `"underscore"` is external; a `const map = U.map` alias is unresolved.
+- With `import U = require("underscore")` the call is wrongly linked by name to a project `List.map`, as is `U.map` through a default import of an excluded project helper.
+- No dead-code candidates under `src/`; no circular dependencies.
 
 ## GSAP 3.12.5
 
@@ -55,8 +76,17 @@ Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gs
 
 ## Modernizr 3.13.1
 
+Everything is in [modernizr/store](javascript-typescript/modernizr/store/README.md).
+
+Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds and `modernizr-config.json`, `Modernizr.addTest`, `Modernizr.on`, `Modernizr.mq`, `Modernizr.prefixed`, `Modernizr.atRule`, `Modernizr.hasEvent`). Version from npm (`modernizr` 3.13.1), 2026-12-06.
+
 - An unbound `Modernizr.addTest` global is external even when the project defines a different `addTest` function.
-- The file parses; generated feature classes were not checked.
+- `mountGallery` calls `registerCustomTests`, `currentLayout`, `transformProperty`, `canAnimate` and `whenImagesReady` across modules (resolved). Helpers inside `addTest` arguments and the `Modernizr.on` callback resolve.
+- Negative cases: `modernizr.build` and the global `Modernizr.prefixed` are external; methods of an injected `Modernizr` are unresolved and never link to the project's own `prefixed`.
+- Limitation: a detect added by name (`popover`) is not a symbol.
+- With a project `modernizr.js`, a named npm import `build` from `"modernizr"`, aliased or not, is wrongly linked to that file's `build`.
+- `Modernizr.build` on a default import of the project file is wrongly reported `external`.
+- No dead-code candidates under `src/` or `build/`; no circular dependencies.
 
 ## Astro 5.1.0
 
@@ -392,16 +422,6 @@ Sources: Requests [advanced usage](https://requests.readthedocs.io/en/latest/use
 - `super().send(...)` in `TimeoutAdapter` is ambiguous today. The test does not pin it, because the `super()` fix changes it.
 - No dead-code candidates under `ghclient/`.
 
-### Lodash 4.17.21 (advanced)
-
-Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, implicit `_(value)` wrapper chains, `_.flow`, `_.conforms`, `_.memoize`, `_.debounce`, `_.template`, `_.mixin`) and the [per-method packages note](https://lodash.com/per-method-packages). Version from npm (`lodash` 4.17.21), 2026-12-06.
-
-- `main` calls `cleanOrders`, `cachedRevenue` (a `memoize` wrapper), `createSaver`, `formatReport` and `topCustomers` across modules (resolved). The compiled template `row` is a local binding, so `row(...)` resolves to it.
-- A local function passed by value is a `references` row: `normalize` in `_.map(rawOrders, normalize)` and `revenueByRegion` in `_.flow([...])`.
-- Limitation: an imported function passed by value (`sumBy(group, lineTotal)`, `_.flow([cleanOrders, ...])`, `memoize(reportPipeline, ...)`) only has its `imports` row. A `const` passed by value (`isValid`) has no row.
-- Negative cases: `_.map`, `_.chain` and `_.toPairs` are external; methods of a chain (`groupBy`, `mapValues`, `value`) and the default import of `lodash/sumBy.js` are unresolved. `_.percentOf(...)`, added by `_.mixin`, is external and does not link to the project function.
-- No dead-code candidates under `src/`; no circular dependencies.
-
 ### jQuery 3.7.1 (advanced)
 
 Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/advanced-plugin-concepts/) (public defaults, `$.extend`), [event delegation](https://learn.jquery.com/events/event-delegation/), [`jQuery.ajax`](https://api.jquery.com/jQuery.ajax/), [`jQuery.getJSON`](https://api.jquery.com/jQuery.getJSON/), [`jQuery.Deferred`](https://api.jquery.com/jQuery.Deferred/) and [`jQuery.fn.extend`](https://api.jquery.com/jQuery.fn.extend/). Version from npm (`jquery` 3.7.1), 2026-12-06.
@@ -412,25 +432,6 @@ Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/adva
 - Limitation: a method added with `$.fn.extend({ highlight() {} })` is a plain function, and `$input.highlight()` is unresolved.
 - Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
 - No dead-code candidates under `src/`; no circular dependencies.
-
-### Underscore 1.13.7 (advanced)
-
-Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
-
-- `main` calls `shelves`, `byIsbn`, `byAuthor`, `clearance`, `renderShelf` and `bindSearch` across modules (resolved). `bookRow(...)`, a compiled template in a `const`, resolves.
-- `partial(discounted, 0.3)` and `_.partial(matches, ...)` are resolved `references` rows.
-- Negative cases: `_.chain`, `_.map`, `_.pluck` are external; chained steps and named Underscore imports (`indexBy`, `groupBy`) are unresolved.
-- Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
-- No dead-code candidates under `src/`; no circular dependencies.
-
-### Modernizr 3.13.1 (advanced)
-
-Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds and `modernizr-config.json`, `Modernizr.addTest`, `Modernizr.on`, `Modernizr.mq`, `Modernizr.prefixed`, `Modernizr.atRule`, `Modernizr.hasEvent`). Version from npm (`modernizr` 3.13.1), 2026-12-06.
-
-- `mountGallery` calls `registerCustomTests`, `currentLayout`, `transformProperty`, `canAnimate` and `whenImagesReady` across modules (resolved). Helpers inside `addTest` arguments and the `Modernizr.on` callback resolve.
-- Negative cases: `modernizr.build` and the global `Modernizr.prefixed` are external; methods of an injected `Modernizr` are unresolved and never link to the project's own `prefixed`.
-- Limitation: a detect added by name (`popover`) is not a symbol.
-- No dead-code candidates under `src/` or `build/`; no circular dependencies.
 
 ### Handlebars 4.7.10 (advanced)
 
