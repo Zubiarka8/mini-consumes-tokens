@@ -44,8 +44,18 @@ Sources: Lodash [documentation](https://lodash.com/docs/4.17.15) (`_.chain`, imp
 
 ## Underscore 1.13.7
 
+Everything is in [underscore/store](javascript-typescript/underscore/store/README.md).
+
+Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
+
 - `_.map` is external even when the project defines a different `map` function.
-- The file parses; mixins and chained wrappers were not checked.
+- `showBookShelves` calls `shelves`, `byIsbn`, `byAuthor`, `clearance`, `renderShelf` and `bindSearch` across modules (resolved). `bookRow(...)`, a compiled template in a `const`, resolves.
+- `partial(discounted, 0.3)` and `_.partial(matches, ...)` are resolved `references` rows.
+- Negative cases: `_.chain`, `_.map`, `_.pluck` are external; chained steps and named Underscore imports (`indexBy`, `groupBy`) are unresolved.
+- Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
+- `U.map` on a default, namespace, specifier, dynamic or `require` binding of `"underscore"` is external; a `const map = U.map` alias is unresolved.
+- With `import U = require("underscore")` the call is wrongly linked by name to a project `List.map`, as is `U.map` through a default import of an excluded project helper.
+- No dead-code candidates under `src/`; no circular dependencies.
 
 ## GSAP 3.12.5
 
@@ -412,16 +422,6 @@ Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/adva
 - `bindCart`, `onQuantityChange` and `renderItems` resolve their calls to the service and format modules.
 - Limitation: a method added with `$.fn.extend({ highlight() {} })` is a plain function, and `$input.highlight()` is unresolved.
 - Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
-- No dead-code candidates under `src/`; no circular dependencies.
-
-### Underscore 1.13.7 (advanced)
-
-Sources: Underscore docs for [chaining](https://underscorejs.org/#chaining), [`template`](https://underscorejs.org/#template), [`partial`](https://underscorejs.org/#partial), [`debounce`](https://underscorejs.org/#debounce) and [`mixin`](https://underscorejs.org/#mixin). Version from npm (`underscore` 1.13.7), 2026-12-06.
-
-- `main` calls `shelves`, `byIsbn`, `byAuthor`, `clearance`, `renderShelf` and `bindSearch` across modules (resolved). `bookRow(...)`, a compiled template in a `const`, resolves.
-- `partial(discounted, 0.3)` and `_.partial(matches, ...)` are resolved `references` rows.
-- Negative cases: `_.chain`, `_.map`, `_.pluck` are external; chained steps and named Underscore imports (`indexBy`, `groupBy`) are unresolved.
-- Limitations: an imported function passed to `.filter` (`inStock`) only has its `imports` row; a `_.mixin` function (`capitalize`) is not a symbol, so `_.capitalize(...)` is external.
 - No dead-code candidates under `src/`; no circular dependencies.
 
 ### Modernizr 3.13.1 (advanced)

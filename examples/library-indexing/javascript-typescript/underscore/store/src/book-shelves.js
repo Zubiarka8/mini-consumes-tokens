@@ -9,7 +9,7 @@ const books = [
   { isbn: '3', title: 'ulysses', author: 'Joyce', price: 40, stock: 1 },
 ];
 
-export function main(root, input) {
+export function showBookShelves(root, input) {
   const html = _.map(shelves(books), (group, band) => renderShelf(_.capitalize(band), group));
   root.innerHTML = html.join('');
   console.log(byIsbn(books)['3'].title, clearance(books[2]).price, Object.keys(byAuthor(books)));

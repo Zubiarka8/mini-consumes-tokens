@@ -1,0 +1,153 @@
+Reindex complete: 12 parsed, 0 unchanged, 0 removed, 37 symbols written.
+== find_calls {"function":"viaControl"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/control.js,4,12,javascript_typescript,viaControl,calls,map,1,external,,0,
+
+== find_calls {"function":"viaDefaultAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/default.js,4,12,javascript_typescript,viaDefaultAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaNamespaceAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/namespace.js,4,12,javascript_typescript,viaNamespaceAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaSpecifierAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/specifier.js,4,12,javascript_typescript,viaSpecifierAlias,calls,map,1,external,,0,
+
+== find_calls {"function":"viaDynamic"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/dynamic.js,3,12,javascript_typescript,viaDynamic,calls,map,1,external,,0,
+
+== find_calls {"function":"viaRequire"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/required.cjs,4,12,javascript_typescript,viaRequire,calls,map,1,external,,0,
+
+== find_calls {"function":"viaImportEquals"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/equals.cts,4,12,javascript_typescript,viaImportEquals,calls,map,1,resolved,name,1,src/list.js:2 in List
+
+== find_calls {"function":"viaFunctionAlias"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/function.js,4,10,javascript_typescript,viaFunctionAlias,calls,map,1,unresolved,,0,
+
+== find_calls {"function":"viaUnbound"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/unbound.js,2,12,javascript_typescript,viaUnbound,calls,map,1,resolved,name,1,src/list.js:2 in List
+
+== find_calls {"function":"viaOtherModule"}
+1 call(s) made by this function:
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/helpers.js,4,12,javascript_typescript,viaOtherModule,calls,map,1,resolved,name,1,src/list.js:2 in List
+
+== find_calls {"function":"viaProject"}
+2 call(s) made by this function:
+relations[2]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/project.js,4,14,javascript_typescript,viaProject,calls,List,1,resolved,declared,1,src/list.js:1
+  src/project.js,4,21,javascript_typescript,viaProject,calls,map,1,resolved,declared,1,src/list.js:2 in List
+
+== find_callers {"function":"map"}
+11 caller(s) of this function:
+relations[11]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/control.js,4,12,javascript_typescript,viaControl,calls,map,1,external,,0,
+  src/default.js,4,12,javascript_typescript,viaDefaultAlias,calls,map,1,external,,0,
+  src/dynamic.js,3,12,javascript_typescript,viaDynamic,calls,map,1,external,,0,
+  src/equals.cts,4,12,javascript_typescript,viaImportEquals,calls,map,1,resolved,name,1,src/list.js:2 in List
+  src/function.js,4,10,javascript_typescript,viaFunctionAlias,calls,map,1,unresolved,,0,
+  src/helpers.js,4,12,javascript_typescript,viaOtherModule,calls,map,1,resolved,name,1,src/list.js:2 in List
+  src/namespace.js,4,12,javascript_typescript,viaNamespaceAlias,calls,map,1,external,,0,
+  src/project.js,4,21,javascript_typescript,viaProject,calls,map,1,resolved,declared,1,src/list.js:2 in List
+  src/required.cjs,4,12,javascript_typescript,viaRequire,calls,map,1,external,,0,
+  src/specifier.js,4,12,javascript_typescript,viaSpecifierAlias,calls,map,1,external,,0,
+  src/unbound.js,2,12,javascript_typescript,viaUnbound,calls,map,1,resolved,name,1,src/list.js:2 in List
+
+== find_references {"symbol":"_"}
+1 reference(s):
+relations[1]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/control.js,1,8,javascript_typescript,control,imports,_,1,unresolved,,0,
+
+== find_references {"symbol":"U"}
+4 reference(s):
+relations[4]{path,line,column,language,from,kind,to,depth,resolution,evidence,candidates,targets}:
+  src/default.js,1,8,javascript_typescript,default,imports,U,1,unresolved,,0,
+  src/helpers.js,1,8,javascript_typescript,helpers,imports,U,1,unresolved,,0,
+  src/namespace.js,1,8,javascript_typescript,namespace,imports,U,1,unresolved,,0,
+  src/specifier.js,1,10,javascript_typescript,specifier,imports,U,1,unresolved,,0,
+
+== find_symbol {"name":"map"}
+1 definition(s) of `map`:
+symbols[1]{path,line,column,language,kind,name,parent,level,signature}:
+  src/list.js,2,3,javascript_typescript,method,map,List,,map(f)
+
+== get_dependency_graph {"module":"src/control.js"}
+dependency graph of `src/control.js`
+nodes[1]{path,depth}:
+  src/control.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  _
+truncated: false
+
+== get_dependency_graph {"module":"src/default.js"}
+dependency graph of `src/default.js`
+nodes[1]{path,depth}:
+  src/default.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  U
+truncated: false
+
+== get_dependency_graph {"module":"src/namespace.js"}
+dependency graph of `src/namespace.js`
+nodes[1]{path,depth}:
+  src/namespace.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  U
+truncated: false
+
+== get_dependency_graph {"module":"src/required.cjs"}
+dependency graph of `src/required.cjs`
+nodes[1]{path,depth}:
+  src/required.cjs,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (1):
+  underscore
+truncated: false
+
+== get_dependency_graph {"module":"src/equals.cts"}
+dependency graph of `src/equals.cts`
+nodes[1]{path,depth}:
+  src/equals.cts,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports: none
+truncated: false
+
+== get_dependency_graph {"module":"src/helpers.js"}
+dependency graph of `src/helpers.js`
+nodes[1]{path,depth}:
+  src/helpers.js,0
+edges[0]{from,to,depth}:
+circular dependencies: none
+external imports (2):
+  U
+  helpers
+truncated: false
+
+== get_indexing_status {"dependency":"underscore"} (dependency lines only)
+Dependency `underscore` declared by 1 manifest(s):
+  package.json (javascript_typescript): 1.13.8
