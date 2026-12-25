@@ -1,0 +1,25 @@
+<% const image = product.images[0]; %>
+<li class="col">
+  <article class="card h-100 shadow-sm">
+    <img
+      class="card-img-top"
+      src="<%= image.path %>"
+      alt="<%= image.alt_text %>"
+      width="360"
+      height="270"
+      loading="lazy"
+    />
+    <div class="card-body d-flex flex-column gap-2">
+      <h2 class="h5 card-title"><a href="/products/<%= product.slug %>"><%= product.name %></a></h2>
+      <p class="card-text text-body-secondary"><%= product.description %></p>
+      <p>
+        <span class="fw-bold"><%= money(product.price_cents) %></span>
+        <% if (product.stock === 0) { %>
+          <span class="badge text-bg-danger ms-1">Out of stock</span><% } %>
+        <% if (product.members_only) { %>
+          <span class="badge text-bg-info ms-1">Members only</span><% } %>
+      </p>
+      <div class="mt-auto"><%- include('favorite', { product, next }) %></div>
+    </div>
+  </article>
+</li>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <title><%= title %> · Hermit Supply</title>
+  </head>
+  <body class="bg-body-tertiary d-flex flex-column min-vh-100">
+    <a
+      class="visually-hidden-focusable position-absolute m-2 p-2 bg-white"
+      href="#content"
+    >Skip to content</a>
+    <header
+      class="navbar navbar-expand-md bg-dark border-bottom"
+      data-bs-theme="dark"
+    >
+      <nav class="container" aria-label="Main">
+        <a class="navbar-brand fw-semibold" href="/">Hermit Supply</a>
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#main-nav"
+          aria-controls="main-nav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="main-nav">
+          <ul class="navbar-nav me-auto">
+            <%
+              const links = [
+                { href: '/products', label: 'Catalog', show: true },
+                { href: '/favorites', label: 'Favorites', show: true },
+                { href: '/orders', label: 'Orders', show: !!user },
+                { href: '/membership', label: 'Membership', show: !!user },
+                { href: '/admin', label: 'Admin', show: !!user && user.role === 'manager' },
+              ].filter((link) => link.show);
+            %>
+            <% for (const link of links) { %>
+              <li class="nav-item">
+                <a
+                  class="nav-link<%= path.startsWith(link.href) ? ' active' : '' %>"
+                  href="<%= link.href %>"
+                  <% if (path.startsWith(link.href)) { %>
+                  aria-current="page"
+                  <% } %>
+                ><%= link.label %></a>
+              </li>
+            <% } %>
+          </ul>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <a
+              class="btn btn-outline-light"
+              href="/cart"
+            >Cart <span class="badge text-bg-light"><%= cartCount %></span></a>
+            <% if (user) { %>
+              <a
+                class="btn btn-link link-light"
+                href="/account"
+              ><%= user.name %></a>
+              <form method="post" action="/account/logout">
+                <button class="btn btn-light">Log out</button>
+              </form>
+            <% } else { %>
+              <a class="btn btn-light" href="/account/login">Log in</a>
+            <% } %>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <main id="content" class="container py-4 flex-grow-1">
+      <% if (message) { %><p
+        class="alert alert-success"
+        role="status"
+      ><%= message %></p><% } %>
+      <% if (notice) { %><p
+        class="alert alert-danger"
+        role="alert"
+      ><%= notice %></p><% } %>
