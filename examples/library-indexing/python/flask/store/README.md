@@ -4,14 +4,14 @@ A fictional shop built with Flask 3.1.0 and the standard-library `sqlite3` modul
 roles, catalog search and filters, favorites, inventory ledger, guest and member carts, memberships,
 coupons, idempotent checkout, shipment tracking, cancellations, partial returns and refunds.
 Payments, shipping and email are simulated in process. It implements the shared contract in
-[`../../store.md`](../../store.md) and doubles as an indexing fixture for MCT.
+[`../../../store.md`](../../../store.md) and doubles as an indexing fixture for MCT.
 
 ## Run it
 
 Python 3.10 or newer with the pinned packages in `requirements.txt` (tested with Python 3.14).
 
 ```sh
-cd examples/python/flask
+cd examples/library-indexing/python/flask/store
 python -m venv .venv && . .venv/bin/activate
 python -m pip install -r requirements.txt
 flask --app wsgi seed --password 12345678   # creates the schema, then the data; repeatable
@@ -47,7 +47,7 @@ Test cards: `4242 4242 4242 4242` succeeds; `4000 0000 0000 0002` is declined.
 | Path                         | Purpose                                                                |
 | ---------------------------- | ---------------------------------------------------------------------- |
 | `app.py`, `wsgi.py`          | `create_app()` factory and the WSGI entry point                        |
-| `shop/views/`               | One blueprint per area; `__init__.py` exports them as `BLUEPRINTS`     |
+| `shop/views/`                | One blueprint per area, exported as `BLUEPRINTS`; `api.py` is the JSON API |
 | `shop/services/`            | Business rules; `__init__.py` is the re-export module the views import |
 | `shop/web.py`               | Session user, role checks, CSRF, per-field error replies               |
 | `shop/migrations/*.sql`     | Numbered schema scripts applied once each                              |
@@ -68,18 +68,35 @@ on the first invalid field). Editing a field clears its message. A rejected requ
 the field map, as HTML or, for clients that send `Accept: application/json`,
 `{"errors": {"field": "message"}}`. Login failures all say "Email or password is incorrect."
 
+## JSON API
+
+`GET /api/products` (optional `min_price` in cents) and `GET /api/products/<id>` are public. A
+manager can `POST /api/products` with `name`, `price_cents` and `category` (a slug) and the
+`X-CSRF-Token` header; the new product has no stock until it is restocked. Errors under `/api` are
+JSON. Without explicit config, `FLASK_*` environment variables override `shop/config.py`.
+
 ## Tests
 
 ```sh
-python -m unittest discover -s tests          # 30 functional + 13 storefront indexing + 1 generic indexing test
+python -m unittest discover -s tests          # 35 functional + 21 indexing tests
 ```
 
-`tests/test_store.py` covers success and rejection paths, authorization, cart merge, favorites,
-checkout retry and decline, inventory, shipment transitions, partial returns and refund math.
-The two indexing files copy the project to a temporary directory and need `mct-cli`
+`tests/test_store.py` covers success and rejection paths, authorization, the JSON API, cart merge,
+favorites, checkout retry and decline, inventory, shipment transitions, partial returns and refund
+math. `tests/test_indexing.py` copies the project to a temporary directory and needs `mct-cli`
 (`MCT_CLI=/path/to/mct-cli`, default `target/debug/mct-cli` at the repository root).
-`test_indexing.py` is the shared generic fixture and is unchanged; `test_storefront_indexing.py` pins
-exact rows for functions, shadowed names, calls, class hierarchy, imports, blueprints and templates.
+
+## Indexing gaps
+
+The tests pin these as they behave today:
+
+- Flask's own `Flask()` and `register_blueprint()` are unresolved.
+- `cli.register(app)` is ambiguous with the `register` view.
+- `request.args.get()` is wrongly linked to `ProductApi.get`.
+- `url_for()` targets and view-to-template links are not recorded.
+- `before_app_request` and `as_view()` record no reference, so their targets look unused.
+- A blueprint's `url_prefix` is not applied to its routes.
+- A Jinja template exposes one module symbol, and some templates fail to parse.
 
 ### Browser checks (Obscura)
 
@@ -90,13 +107,10 @@ node tests/obscura-smoke.mjs http://127.0.0.1:8793 24681357   # widths and purch
 node tests/obscura-forms.mjs http://127.0.0.1:8793 24681357   # invalid, then valid, at 360 px
 ```
 
-Last run: `obscura-smoke` visited `/products`, `/products/5`, `/favorites`, `/cart`, `/checkout`,
-`/account`, `/orders` and `/membership` signed in at 360, 768, 1024, 1440 and 1920 px (40 page
-checks) and passed: no horizontal overflow, navigation collapsed below 992 px, content capped at
-1140 px, readable text, controls at least 32 px tall, images inside the viewport, tables in a
-scroller. It also drove the 360 px menu, login, add to cart and checkout. `obscura-forms` passed 20
-checks: empty and malformed register, login and checkout submissions show their text, then succeed.
-Not browser-checked: admin pages, the return form, the 403 and 404 pages (functional tests cover them).
+`obscura-smoke` visits `/products`, `/products/5`, `/favorites`, `/cart`, `/checkout`, `/account`,
+`/orders` and `/membership` signed in at 360, 768, 1024, 1440 and 1920 px. `obscura-forms` submits
+empty and malformed register, login and checkout forms, then valid ones. Admin pages, the return
+form and the 403 and 404 pages are not browser-checked.
 
 ## Official documentation
 
@@ -107,15 +121,15 @@ Pinned: Flask 3.1.0 (Werkzeug and Jinja2 are its dependencies), Bootstrap 5.3.9.
   [templates](https://flask.palletsprojects.com/en/3.1.x/templating/),
   [testing](https://flask.palletsprojects.com/en/3.1.x/testing/),
   [CLI commands](https://flask.palletsprojects.com/en/3.1.x/cli/),
-  [error handlers](https://flask.palletsprojects.com/en/3.1.x/errorhandling/)
+  [error handlers](https://flask.palletsprojects.com/en/3.1.x/errorhandling/),
+  [class-based views](https://flask.palletsprojects.com/en/3.1.x/views/),
+  [configuration](https://flask.palletsprojects.com/en/3.1.x/config/)
 - [Jinja](https://jinja.palletsprojects.com/en/3.1.x/templates/) and
   [Werkzeug password hashing](https://werkzeug.palletsprojects.com/en/3.1.x/utils/#werkzeug.security.generate_password_hash)
 - [Python `sqlite3`](https://docs.python.org/3/library/sqlite3.html) and
   [SQLite partial indexes](https://www.sqlite.org/partialindex.html)
 - [Bootstrap 5.3](https://getbootstrap.com/docs/5.3/), vendored locally; see
   `shop/static/vendor/bootstrap-5.3.9/PROVENANCE.md`
-
-These were read from the publishers' sites; the Context7 server was not available in this session.
 
 ## Images
 
@@ -125,6 +139,7 @@ and failed loads use `shop/static/img/placeholder.svg`.
 
 ## Not covered
 
-No product editing in the admin (restock, coupon toggle and policy activation only), no email
+No product editing: the admin restocks, toggles coupons and activates policies, and products are
+created only through the JSON API, no email
 delivery beyond the `outbox` table, and no password reset. The guest cart lives in the signed
 session cookie.
