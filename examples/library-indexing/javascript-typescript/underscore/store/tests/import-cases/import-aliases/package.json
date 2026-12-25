@@ -1,8 +1,0 @@
-{
-  "name": "underscore-import-aliases-probe",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "underscore": "1.13.8"
-  }
-}

@@ -1,3 +1,0 @@
-# The import cases carry their own project gsap.js, which would capture the
-# store's `gsap` imports. Each replay indexes its case in a temporary copy.
-tests/import-cases/

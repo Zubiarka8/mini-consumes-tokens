@@ -1,8 +1,0 @@
-{
-  "name": "mct-modernizr-package-homonym-fixture",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "modernizr": "3.13.1"
-  }
-}

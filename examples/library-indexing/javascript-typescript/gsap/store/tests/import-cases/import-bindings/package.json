@@ -1,8 +1,0 @@
-{
-  "name": "gsap-import-bindings-probe",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "gsap": "3.15.1"
-  }
-}

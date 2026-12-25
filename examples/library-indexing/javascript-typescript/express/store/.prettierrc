@@ -1,8 +1,0 @@
-{
-  "printWidth": 80,
-  "singleAttributePerLine": true,
-  "bracketSameLine": false,
-  "htmlWhitespaceSensitivity": "ignore",
-  "trailingComma": "all",
-  "objectWrap": "preserve"
-}

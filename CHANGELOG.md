@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrading: a normal reindex drops the newly excluded files and the stale language issue. Files already recorded as failing are parsed again only after `mct-cli init --force` (MCP: `reindex` with `force=true`), which re-parses every file.
 - A file with a syntax error is no longer parsed again on every reindex while its content is unchanged (migration 41).
 
+### Removed
+
+- Removed the root `examples/` directory from version control. It remains available for local indexing tests.
+
 ## [0.4.0] - 2026-12-10
 
 This release expands and improves core functionality across the file catalog, duplicate review, agent integration and dashboard. It adds searchable classification for 209 file formats, per-file duplicate decisions, skill registration for five coding agents and partial-block search in the dashboard. Parser, dependency resolution and query-cache improvements also make analysis more accurate and results more reliable.
@@ -57,7 +61,7 @@ This release expands and improves core functionality across the file catalog, du
 
 - Added examples for jQuery, Lodash, Underscore, GSAP and Modernizr; Python examples cover Requests, urllib3, boto3, cryptography, cffi, packaging, typing-extensions, certifi, idna, charset-normalizer, PySide6, pygame, Kivy, CustomTkinter and Dear PyGui (#750–#758, #763–#774).
 
-- The example suite checks representative library relations and cross-file imports. Its results describe those cases only: some relations remain unresolved, some tests use mocks or stubs, and the suite does not establish exhaustive library support or test graphical rendering and browser builds. See `examples/library-indexing/PROGRESS.md` for observations and limits.
+- The example suite checks representative library relations and cross-file imports. Its results describe those cases only: some relations remain unresolved, some tests use mocks or stubs, and the suite does not establish exhaustive library support or test graphical rendering and browser builds. The release recorded observations and limits in `examples/library-indexing/PROGRESS.md`.
 
 #### Analysis and dependencies
 
