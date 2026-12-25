@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, summary with context %}
+{% block title %}Order {{ order['number'] }}{% endblock %}
+{% block content %}
+  <h1 class="h3">Order {{ order['number'] }}</h1>
+  {{ summary() }}
+  <p>Status: <strong>{{ order['status'] }}</strong> · Ship to: {{ order['ship_to'] }}{% if shipment['tracking_number'] %} · Tracking {{ shipment['tracking_number'] }}{% endif %}</p>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Item</th><th>Unit price</th><th>Quantity</th><th>Returned</th></tr></thead>
+      <tbody>
+        {% for line in lines %}
+          <tr><td>{{ line['product_name'] }}</td><td>{{ money(line['unit_price_cents']) }}</td><td>{{ line['quantity'] }}</td><td>{{ line['returned_quantity'] }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <dl class="row w-auto summary-list">
+    <dt class="col-6">Subtotal</dt><dd class="col-6 text-end">{{ money(order['subtotal_cents']) }}</dd>
+    <dt class="col-6">Discounts</dt><dd class="col-6 text-end">-{{ money(order['member_discount_cents'] + order['coupon_discount_cents']) }}</dd>
+    <dt class="col-6">Shipping</dt><dd class="col-6 text-end">{{ money(order['shipping_cents']) }}</dd>
+    <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold">{{ money(order['total_cents']) }}</dd>
+    <dt class="col-6">Refunded</dt><dd class="col-6 text-end">{{ money(order['refunded_cents']) }}</dd>
+  </dl>
+  <h2 class="h5">Tracking</h2>
+  <ol>{% for event in events %}<li>{{ event['occurred_at'] }}: {{ event['status'] }}{% if event['note'] %} ({{ event['note'] }}){% endif %}</li>{% endfor %}</ol>
+  {% if returns %}
+    <h2 class="h5">Returns</h2>
+    <ul>{% for item in returns %}<li>Request {{ item['id'] }}: {{ item['status'] }} (policy v{{ item['policy_version'] }})</li>{% endfor %}</ul>
+  {% endif %}
+  {% if owner %}
+    <div class="d-flex flex-wrap gap-2">
+      {% if can_cancel %}
+        <form method="post" action="{{ url_for('orders.cancel', order_id=order['id']) }}">{{ csrf() }}<button class="btn btn-outline-danger" type="submit">Cancel order</button></form>
+      {% endif %}
+      {% if order['status'] == 'delivered' %}
+        <a class="btn btn-outline-primary" href="{{ url_for('orders.return_form', order_id=order['id']) }}">Return items</a>
+        {% if deadline %}<span class="align-self-center small">Return window closes {{ deadline.strftime('%Y-%m-%d') }}.</span>{% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

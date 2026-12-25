@@ -134,7 +134,7 @@ HIERARCHIES = {
 }
 
 # Projects that are not at <language>/<library>.
-PROJECT_DIRS = {"gsap": "gsap/store", "lodash": "lodash/store", "underscore": "underscore/store", "modernizr": "modernizr/store", "django": "django/store"}
+PROJECT_DIRS = {"gsap": "gsap/store", "lodash": "lodash/store", "underscore": "underscore/store", "modernizr": "modernizr/store", "django": "django/store", "flask": "flask/store"}
 
 # Further (query, import edge) checks run on the same project.
 EXTRA_CHECKS = {
