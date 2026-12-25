@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+
 from products.models import Product
 from promotions.rules import active_membership
 

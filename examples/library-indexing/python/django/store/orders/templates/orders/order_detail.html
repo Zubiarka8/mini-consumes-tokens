@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_extras %}
 
 {% block title %}Order {{ order.number }}{% endblock %}
 
@@ -111,7 +112,7 @@
 
     <ul>
       {% for refund in refunds %}
-        <li>{{ refund.amount }} EUR · {{ refund.reference }}</li>
+        <li>{{ refund.amount|eur }} · {{ refund.reference }}</li>
       {% endfor %}
     </ul>
   {% endif %}

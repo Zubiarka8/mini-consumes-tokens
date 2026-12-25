@@ -1,9 +1,3 @@
-from accounts.models import Role
-from accounts.permissions import (
-    get_owned_or_404,
-    is_staff_member,
-    role_required,
-)
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import (
@@ -12,6 +6,13 @@ from django.shortcuts import (
     render,
 )
 from django.views.decorators.http import require_POST
+
+from accounts.models import Role
+from accounts.permissions import (
+    get_owned_or_404,
+    is_staff_member,
+    role_required,
+)
 from products.inventory import InsufficientStock
 from products.models import Product
 from promotions.rules import (

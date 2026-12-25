@@ -47,7 +47,7 @@ def call(tool: str, **arguments) -> str:
 class SymbolTests(unittest.TestCase):
     def test_function_definition_signature_and_location(self) -> None:
         self.assertIn(
-            'orders/checkout.py,62,1,python,function,place_order,,,"def place_order( user, cart: Cart, '
+            'orders/checkout.py,63,1,python,function,place_order,,,"def place_order( user, cart: Cart, '
             "checkout: CheckoutRequest, gateway: SimulatedGateway | None = None ) -> tuple[Order, ",
             call("find_symbol", name="place_order"),
         )
@@ -63,13 +63,13 @@ class SymbolTests(unittest.TestCase):
         output = call("find_symbol", name="gateway")
         self.assertIn("orders/payments.py,49,1,python,variable,gateway,,,gateway", output)
         for location in (
-            "checkout.py,63,50",
-            "checkout.py,83,50",
-            "checkout.py,131,32",
-            "returns.py,95,36",
+            "checkout.py,64,50",
+            "checkout.py,84,50",
+            "checkout.py,132,32",
+            "returns.py,96,36",
         ):
             self.assertIn(f"orders/{location},python,variable,gateway,", output)
-        self.assertIn("orders/checkout.py,63,50,python,variable,gateway,place_order,,", output)
+        self.assertIn("orders/checkout.py,64,50,python,variable,gateway,place_order,,", output)
 
     def test_method_and_same_named_fields(self) -> None:
         output = call("find_symbol", name="is_active")
@@ -78,15 +78,15 @@ class SymbolTests(unittest.TestCase):
             '"def is_active(self, at: datetime | None = None) -> bool"',
             output,
         )
-        self.assertIn("products/models.py,35,5,python,field,is_active,Product,,is_active", output)
+        self.assertIn("products/models.py,37,5,python,field,is_active,Product,,is_active", output)
 
     def test_dataclass_fields_and_locals(self) -> None:
         output = call("list_symbols", path="orders/checkout.py")
         for row in (
-            "class,CheckoutRequest,50,54,",
-            "field,idempotency_key,53,53,",
-            "function,order_number,57,59,",
-            "variable,digest,58,58,",
+            "class,CheckoutRequest,51,55,",
+            "field,idempotency_key,54,54,",
+            "function,order_number,58,60,",
+            "variable,digest,59,59,",
         ):
             self.assertIn(row, output)
 
@@ -95,15 +95,15 @@ class RelationTests(unittest.TestCase):
     def test_calls_resolve_within_a_file(self) -> None:
         output = call("find_calls", function="place_order")
         self.assertIn(
-            "orders/checkout.py,74,21,python,place_order,calls,_create_paid_order,1,resolved,declared,1,L82",
+            "orders/checkout.py,75,21,python,place_order,calls,_create_paid_order,1,resolved,declared,1,L83",
             output,
         )
 
     def test_cross_file_callers_resolve_through_imports(self) -> None:
         output = call("find_callers", function="price_quote")
         for caller in (
-            "orders/checkout.py,92,13,python,_create_paid_order",
-            "orders/views.py,58,39,python,cart_detail",
+            "orders/checkout.py,93,13,python,_create_paid_order",
+            "orders/views.py,59,39,python,cart_detail",
         ):
             self.assertIn(
                 f"{caller},calls,price_quote,1,resolved,declared,1,promotions/rules.py:79", output
@@ -111,7 +111,7 @@ class RelationTests(unittest.TestCase):
 
     def test_class_hierarchy(self) -> None:
         self.assertIn(
-            "1,products/models.py,20,python,ProductQuerySet,extends,QuerySet,unresolved,",
+            "1,products/models.py,22,python,ProductQuerySet,extends,QuerySet,unresolved,",
             call("type_hierarchy", symbol="ProductQuerySet"),
         )
 
@@ -124,13 +124,99 @@ class RelationTests(unittest.TestCase):
             self.assertIn(f"orders/workflows.py,orders/{target}.py,1", workflows)
 
 
+class FrameworkWiringTests(unittest.TestCase):
+    """Imports and calls that Django code reaches through modules, managers and settings."""
+
+    def test_route_helper_and_view_service_edge(self) -> None:
+        self.assertIn(",routes,calls,path,", call("find_calls", function="routes"))
+        self.assertIn(
+            "products/views.py,products/services.py,1",
+            call("get_dependency_graph", module="products/views.py"),
+        )
+
+    def test_property_and_filter_call_the_pricing_module(self) -> None:
+        output = call("find_references", symbol="format_price")
+        for caller in (
+            "products/models.py,63,16,python,price_label",
+            "products/templatetags/store_extras.py,10,12,python,eur",
+        ):
+            self.assertIn(
+                f"{caller},calls,format_price,1,resolved,declared,1,products/pricing.py:6", output
+            )
+        self.assertIn(
+            "products/models.py,products/pricing.py,1",
+            call("get_dependency_graph", module="products/models.py"),
+        )
+
+    def test_queryset_methods_link_through_the_manager(self) -> None:
+        self.assertIn(
+            "products/services.py,21,32,python,search_products,calls,available,1,resolved,name,1,"
+            "products/models.py:23 in ProductQuerySet",
+            call("find_references", symbol="available"),
+        )
+        self.assertIn(
+            "products/services.py,27,29,python,search_products,calls,in_stock,1,ambiguous,receiver,1,"
+            "products/models.py:26 in ProductQuerySet",
+            call("find_references", symbol="in_stock"),
+        )
+
+    def test_convention_wiring_leaves_false_dead_code(self) -> None:
+        """Intended: none of these is a dead-code candidate."""
+        dead = call("find_dead_code", limit=100)
+        for row in (
+            "class,ProductAdmin,products/admin.py,",  # @admin.register(Product)
+            "class,ProductsConfig,products/apps.py,",  # INSTALLED_APPS string
+            "class,Command,orders/management/commands/seed_store.py,",  # manage.py seed_store
+            "class,RequestTimingMiddleware,config/middleware.py,",  # MIDDLEWARE string
+            "class,ProductQuerySet,products/models.py,",  # ProductQuerySet.as_manager()
+            "function,create_profile,accounts/signals.py,",  # @receiver(post_save, ...)
+            "function,cart_summary,orders/context_processors.py,",  # TEMPLATES string
+        ):
+            self.assertIn(row, dead)
+        self.assertIn("detected: 50", dead)
+        self.assertNotIn("declared_entry_points", dead)
+        for name in ("RequestTimingMiddleware", "ProductsConfig", "create_profile"):
+            self.assertIn("No reference(s) found", call("find_references", symbol=name))
+
+    def test_template_filters_and_class_based_views(self) -> None:
+        """Intended: templates using `|eur` reference the filter; as_view resolves to Django."""
+        self.assertNotIn(".html", call("find_references", symbol="eur"))
+        self.assertIn(
+            "products/urls.py,13,41,python,urls,calls,as_view,1,unresolved,",
+            call("find_references", symbol="as_view"),
+        )
+
+    def test_include_string_adds_no_edge(self) -> None:
+        self.assertIn("edges[0]", call("get_dependency_graph", module="config/urls.py"))
+        self.assertIn(
+            "products/urls.py,products/views.py,1",
+            call("get_dependency_graph", module="products/urls.py"),
+        )
+
+    def test_status(self) -> None:
+        status = call("get_indexing_status")
+        self.assertIn("python: 69 files", status)
+        self.assertIn("html: 18 files", status)
+        self.assertIn("Dependencies: 1 manifests, 1 declared", status)
+        # Intended: the Django template parses without errors.
+        self.assertIn("products/templates/products/detail.html: line 15: syntax error", status)
+
+
 class KnownGapTests(unittest.TestCase):
     """Current behavior of unsupported cases; the intended result is in each docstring."""
 
+    def test_relative_signals_import_is_ambiguous(self) -> None:
+        """Intended: `from . import signals` resolves to the signals module of the same app."""
+        output = call("find_references", symbol="signals")
+        for app in ("accounts", "orders"):
+            self.assertIn(
+                f"{app}/apps.py,8,23,python,ready,imports,signals,1,ambiguous,candidates,2,", output
+            )
+
     def test_reexported_function_callers_stay_unresolved(self) -> None:
-        """Intended: views.checkout -> place_order resolves to orders/checkout.py:62 via orders/workflows.py."""
+        """Intended: views.checkout -> place_order resolves to orders/checkout.py:63 via orders/workflows.py."""
         self.assertIn(
-            "orders/views.py,127,34,python,checkout,calls,place_order,1,unresolved,,0,",
+            "orders/views.py,128,34,python,checkout,calls,place_order,1,unresolved,,0,",
             call("find_callers", function="place_order"),
         )
 
@@ -149,7 +235,7 @@ class KnownGapTests(unittest.TestCase):
     def test_django_save_receiver_is_guessed(self) -> None:
         """Intended: CartItem.save() in merge_carts is Django's Model.save, not promotions Coupon.save."""
         self.assertIn(
-            "orders/cart.py,85,18,python,merge_carts,calls,save,1,ambiguous,receiver,1,"
+            "orders/cart.py,86,18,python,merge_carts,calls,save,1,ambiguous,receiver,1,"
             "promotions/models.py:64 in Coupon",
             call("find_calls", function="merge_carts"),
         )

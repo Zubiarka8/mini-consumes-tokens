@@ -1,12 +1,19 @@
+from decimal import Decimal
+
 from django.contrib.auth.models import User
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+)
 from django.urls import reverse
 
 from .models import (
     Favorite,
     Product,
 )
+from .pricing import format_price
+from .templatetags.store_extras import eur
 
 
 class CatalogTests(TestCase):
@@ -120,6 +127,7 @@ class NavigationAndFavoriteTests(TestCase):
         from pathlib import Path
 
         from django.contrib.staticfiles import finders
+
         from products.models import ProductImage
 
         credits = Path(finders.find("products/img/photos/CREDITS.md")).read_text()
@@ -127,3 +135,15 @@ class NavigationAndFavoriteTests(TestCase):
             self.assertTrue(finders.find(image.static_path), image.static_path)
             self.assertIn(Path(image.static_path).name, credits)
             self.assertTrue(image.alt_text)
+
+
+class PricingTests(SimpleTestCase):
+    def test_format_price_pads_to_cents(self) -> None:
+        self.assertEqual(format_price(Decimal("28")), "28.00 EUR")
+        self.assertEqual(eur(Decimal("6.5")), "6.50 EUR")
+
+
+class RequestTimingTests(SimpleTestCase):
+    def test_responses_report_view_duration(self) -> None:
+        response = self.client.get("/")
+        self.assertRegex(response["Server-Timing"], r"^app;dur=\d+\.\d$")

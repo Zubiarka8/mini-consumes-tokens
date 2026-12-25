@@ -9,16 +9,17 @@ from datetime import (
 from datetime import timezone as dt_timezone
 from decimal import Decimal
 
-from accounts.models import (
-    Address,
-    Role,
-)
 from django.contrib.auth.models import (
     Permission,
     User,
 )
 from django.core.management.base import BaseCommand
 from django.db import transaction
+
+from accounts.models import (
+    Address,
+    Role,
+)
 from orders.models import (
     Order,
     ReturnPolicy,

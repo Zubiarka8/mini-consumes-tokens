@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
+from .pricing import format_price
+
 FALLBACK_IMAGE = "products/img/icon.svg"
 
 
@@ -55,6 +57,10 @@ class Product(models.Model):
     @property
     def is_in_stock(self) -> bool:
         return self.stock > 0
+
+    @property
+    def price_label(self) -> str:
+        return format_price(self.price)
 
     def gallery(self) -> list[tuple[str, str]]:
         """(static path, alt text) pairs, falling back to a neutral placeholder."""

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static store_extras %}
 
 {% block title %}{{ product.name }}{% endblock %}
 
@@ -34,7 +34,7 @@
     <p>{{ product.description }}</p>
 
     <p>
-      <strong>{{ product.price }} EUR</strong>
+      <strong>{{ product.price|eur }}</strong>
       · {{ product.category }}
       {% if product.members_only %}· Premium members only{% endif %}
     </p>

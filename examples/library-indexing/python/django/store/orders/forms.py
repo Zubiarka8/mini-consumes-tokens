@@ -1,7 +1,8 @@
 import uuid
 
-from accounts.models import Address
 from django import forms
+
+from accounts.models import Address
 
 from .cart import MAX_QUANTITY
 

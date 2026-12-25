@@ -48,7 +48,6 @@ CASES = {
     "express-advanced": ("find_references", {"symbol": "forProduct"}, ",reviewsRouter,calls,forProduct,1,unresolved,"),
     "fastify-advanced": ("find_references", {"symbol": "Repository"}, ",ProductRepository,implements,Repository,1,resolved,name,"),
     "flask-advanced": ("find_references", {"symbol": "login_required"}, ",create,references,login_required,1,resolved,declared,"),
-    "django-advanced": ("find_references", {"symbol": "published"}, ",get_queryset,calls,published,1,resolved,name,"),
     "react-advanced": ("find_references", {"symbol": "CartProvider"}, ",main,renders,CartProvider,1,resolved,name,"),
     "nextjs-advanced": ("find_dead_code", {"path": "."}, "function,proxy,proxy.ts,"),
     "vue-advanced": ("find_references", {"symbol": "QuantityInput"}, ",ProductView,renders,QuantityInput,1,resolved,name,"),
@@ -106,7 +105,6 @@ HIERARCHIES = {
     "express-advanced": ("src/app.js", "src/domain/products/service.js"),
     "fastify-advanced": ("src/plugins/repository.ts", "src/domain/product-repository.ts"),
     "flask-advanced": ("shop/catalog.py", "shop/auth.py"),
-    "django-advanced": ("catalog/models.py", "catalog/pricing.py"),
     "react-advanced": ("src/components/Header.tsx", "src/state/cart-context.tsx"),
     "nextjs-advanced": ("app/actions.ts", "lib/db.ts"),
     "vue-advanced": ("src/views/ProductView.vue", "src/state/cart.ts"),
@@ -140,6 +138,7 @@ PROJECT_DIRS = {"gsap": "gsap/store", "lodash": "lodash/store", "underscore": "u
 
 # Further (query, import edge) checks run on the same project.
 EXTRA_CHECKS = {
+    "django": [(("find_references", {"symbol": "available"}, ",search_products,calls,available,1,resolved,name,"), ("products/models.py", "products/pricing.py"))],
     "modernizr": [(("find_references", {"symbol": "prefixed"}, ",transformProperty,calls,prefixed,1,unresolved,"), ("src/ui/gallery.js", "src/features/runtime.js"))],
     "underscore": [(("find_references", {"symbol": "discounted"}, ",shelf,references,discounted,1,resolved,declared,"), ("src/book-shelves.js", "src/catalog/shelf.js"))],
     "lodash": [(("find_references", {"symbol": "percentOf"}, ",showOrderReport,calls,percentOf,1,external,"), ("src/order-report.js", "src/pipeline/orders.js"))],

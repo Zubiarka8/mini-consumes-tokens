@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import (
     get_object_or_404,
     redirect,
@@ -7,6 +8,8 @@ from django.shortcuts import (
 )
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from django.views.generic import ListView
+
 from orders.forms import AddToCartForm
 
 from .forms import ProductSearchForm
@@ -84,7 +87,10 @@ def favorite_toggle(request, product_id: int):
     return redirect(product)
 
 
-@login_required
-def favorite_list(request):
-    favorites = request.user.favorites.select_related("product").prefetch_related("product__images")
-    return render(request, "products/favorites.html", {"favorites": favorites})
+class FavoriteListView(LoginRequiredMixin, ListView):
+    template_name = "products/favorites.html"
+    context_object_name = "favorites"
+
+    def get_queryset(self):
+        favorites = self.request.user.favorites.select_related("product")
+        return favorites.prefetch_related("product__images")

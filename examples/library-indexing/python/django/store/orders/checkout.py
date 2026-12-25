@@ -3,13 +3,14 @@
 import hashlib
 from dataclasses import dataclass
 
-from accounts.models import Address
 from django.core.mail import send_mail
 from django.db import (
     IntegrityError,
     transaction,
 )
 from django.utils import timezone
+
+from accounts.models import Address
 from products.inventory import (
     lock_products,
     release_stock,
