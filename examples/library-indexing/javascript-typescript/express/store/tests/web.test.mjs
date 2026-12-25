@@ -595,3 +595,18 @@ test("the JSON API lists, shows and creates products with JSON errors", async ()
   assert.equal(created.body.stock, 0);
   assert.equal((await post(lamp)).status, 409);
 });
+
+test("an unexpected API error is a 500 that does not leak its message", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const list = () => {
+    throw new Error("db password wrong");
+  };
+  const broken = createApp(db, { products: { list } }).listen(0, "127.0.0.1");
+  t.after(() => broken.close());
+  await new Promise((resolve) => broken.once("listening", resolve));
+  const response = await fetch(
+    `http://127.0.0.1:${broken.address().port}/api/products`,
+  );
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: "internal error" });
+});
