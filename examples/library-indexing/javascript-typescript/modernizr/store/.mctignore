@@ -1,0 +1,3 @@
+# The import cases carry their own project modules, which could capture the
+# store's `modernizr` imports. Each replay indexes its case in a temporary copy.
+tests/import-cases/

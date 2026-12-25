@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkIndex, indexProject } from '../indexing-test-helper.mjs';
+import { checkIndex, indexProject } from '../../indexing-test-helper.mjs';
+
+test('modernizr indexing resolves its library usage and project imports', () => {
+  checkIndex(import.meta.url, "find_calls", {"function": "registerFeatures"}, ",calls,addTest,1,external,", "src/main.js", "src/app.js");
+});
 
 test('the gallery reads detection results through the runtime module', () => {
   checkIndex(import.meta.url, 'find_references', { symbol: 'currentLayout' }, 'src/ui/gallery.js,7,25,javascript_typescript,mountGallery,calls,currentLayout,1,resolved,declared,1,src/features/runtime.js:3', 'src/ui/gallery.js', 'src/features/runtime.js');
@@ -22,7 +26,7 @@ test('modernizr builds, custom tests and runtime APIs: project helpers link, Mod
   // methods of an injected `Modernizr` stay unresolved, never the project's own `prefixed`.
   assert.match(build, /build\/build-modernizr\.mjs,6,\d+,javascript_typescript,buildModernizr,calls,build,1,external,,0,/);
   const prefixed = call('find_references', { symbol: 'prefixed' });
-  assert.match(prefixed, /src\/main\.js,6,\d+,javascript_typescript,main,calls,prefixed,1,external,,0,/);
+  assert.match(prefixed, /src\/gallery-page\.js,6,\d+,javascript_typescript,showGallery,calls,prefixed,1,external,,0,/);
   assert.match(prefixed, /src\/features\/runtime\.js,8,\d+,javascript_typescript,transformProperty,calls,prefixed,1,unresolved,,0,/);
   assert.match(prefixed, /src\/ui\/gallery\.js,8,\d+,javascript_typescript,mountGallery,calls,prefixed,1,resolved,declared,1,src\/features\/layout\.js:11/);
   assert.match(detect, /src\/features\/detect\.js,10,\d+,javascript_typescript,registerCustomTests,calls,addTest,1,unresolved,,0,/);

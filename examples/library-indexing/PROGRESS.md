@@ -76,8 +76,17 @@ Sources: GSAP docs for [Timeline](https://gsap.com/docs/v3/GSAP/Timeline/), [`gs
 
 ## Modernizr 3.13.1
 
+Everything is in [modernizr/store](javascript-typescript/modernizr/store/README.md).
+
+Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds and `modernizr-config.json`, `Modernizr.addTest`, `Modernizr.on`, `Modernizr.mq`, `Modernizr.prefixed`, `Modernizr.atRule`, `Modernizr.hasEvent`). Version from npm (`modernizr` 3.13.1), 2026-12-06.
+
 - An unbound `Modernizr.addTest` global is external even when the project defines a different `addTest` function.
-- The file parses; generated feature classes were not checked.
+- `mountGallery` calls `registerCustomTests`, `currentLayout`, `transformProperty`, `canAnimate` and `whenImagesReady` across modules (resolved). Helpers inside `addTest` arguments and the `Modernizr.on` callback resolve.
+- Negative cases: `modernizr.build` and the global `Modernizr.prefixed` are external; methods of an injected `Modernizr` are unresolved and never link to the project's own `prefixed`.
+- Limitation: a detect added by name (`popover`) is not a symbol.
+- With a project `modernizr.js`, a named npm import `build` from `"modernizr"`, aliased or not, is wrongly linked to that file's `build`.
+- `Modernizr.build` on a default import of the project file is wrongly reported `external`.
+- No dead-code candidates under `src/` or `build/`; no circular dependencies.
 
 ## Astro 5.1.0
 
@@ -423,15 +432,6 @@ Sources: jQuery [advanced plugin concepts](https://learn.jquery.com/plugins/adva
 - Limitation: a method added with `$.fn.extend({ highlight() {} })` is a plain function, and `$input.highlight()` is unresolved.
 - Negative cases: `$(...)`, `.closest`, `.done`, `.fail` and `$.Deferred` are unresolved (jQuery objects, not project code).
 - No dead-code candidates under `src/`; no circular dependencies.
-
-### Modernizr 3.13.1 (advanced)
-
-Sources: [Modernizr documentation](https://modernizr.com/docs) (custom builds and `modernizr-config.json`, `Modernizr.addTest`, `Modernizr.on`, `Modernizr.mq`, `Modernizr.prefixed`, `Modernizr.atRule`, `Modernizr.hasEvent`). Version from npm (`modernizr` 3.13.1), 2026-12-06.
-
-- `mountGallery` calls `registerCustomTests`, `currentLayout`, `transformProperty`, `canAnimate` and `whenImagesReady` across modules (resolved). Helpers inside `addTest` arguments and the `Modernizr.on` callback resolve.
-- Negative cases: `modernizr.build` and the global `Modernizr.prefixed` are external; methods of an injected `Modernizr` are unresolved and never link to the project's own `prefixed`.
-- Limitation: a detect added by name (`popover`) is not a symbol.
-- No dead-code candidates under `src/` or `build/`; no circular dependencies.
 
 ### Handlebars 4.7.10 (advanced)
 
