@@ -14,6 +14,8 @@ cargo build -p mct-cli
 python3 examples/library-indexing/check.py target/debug/mct-cli
 ```
 
+Projects are grouped by language, as `<language>/<library>`.
+
 Each example also has a standalone indexing test; see its README for its local
 application tests and dependency setup. JavaScript TypeScript tests require Node
 24 or newer. Some tests use mocks or stubs. The graphical examples do not test

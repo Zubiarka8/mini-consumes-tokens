@@ -151,7 +151,7 @@ def main():
     cli = args.cli.resolve()
     failures = []
     for name, (tool, arguments, expected) in CASES.items():
-        command = [str(cli), "--root", str(ROOT / name)]
+        command = [str(cli), "--root", str(next(ROOT.glob(f"*/{name}")))]
         try:
             subprocess.run(command + ["init"], check=True, capture_output=True, text=True)
             result = subprocess.run(

@@ -1,6 +1,6 @@
 # Library indexing progress
 
-Each example is application-owned source with a fixed external dependency version. Index it with `mct-cli --root examples/library-indexing/<library> init`; dependencies are not needed for indexing. The per-library observations below were made before later hierarchy expansions, so file counts describe the initial checks rather than the current project sizes.
+Each example is application-owned source with a fixed external dependency version. Index it with `mct-cli --root examples/library-indexing/<language>/<library> init`; dependencies are not needed for indexing. The per-library observations below were made before later hierarchy expansions, so file counts describe the initial checks rather than the current project sizes.
 
 ## React 19.0.0
 
