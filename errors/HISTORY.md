@@ -388,3 +388,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-24 ERR-043: visibility filtering (`d5a1af45`) reported a wrong `resolved` target for a call inherited from an SDK outside the index; reverted, regression test added, ambiguity stays open.
 
 2026-12-26 ERR-044: review found that the Bash grammar repairs accepted invalid scripts (`echo :+; if`, `x=1 >`); each rewrite is now confirmed against the reparsed tree or undone, and scripts mixing `coproc` with another gap are repaired too.
+
+2026-12-26 ERR-044: review found that repaired files with a stray `fi`, `then` or `}` were accepted although `96e26646` rejected them; repaired trees now pass an extra check.
