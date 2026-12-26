@@ -200,8 +200,12 @@ fn repair_node(node: Node, bytes: &mut [u8]) {
                 .parent()
                 .is_some_and(|parent| parent.kind() == "redirected_statement") =>
         {
+            let has_word = bytes
+                .get(start + 3..)
+                .and_then(|rest| rest.iter().find(|&&byte| byte != b' ' && byte != b'\t'))
+                .is_some_and(|byte| !b"\r\n;&|<>()#".contains(byte));
             if let Some(operator) = bytes.get_mut(start..start + 3) {
-                if operator == b"<<<" {
+                if operator == b"<<<" && has_word {
                     operator.copy_from_slice(b"  <");
                 }
             }
@@ -222,22 +226,47 @@ fn mask_assignment_redirects(bytes: &mut [u8]) {
             continue;
         };
         let operator = redirect.trim_start_matches(|c: char| c.is_ascii_digit());
-        if !assignment.contains('=') || assignment.contains("$(") || !operator.starts_with('>') {
+        let Some(attached) = [">>", ">&", ">|", ">"]
+            .iter()
+            .find_map(|prefix| operator.strip_prefix(prefix))
+        else {
+            continue;
+        };
+        if !assignment.contains('=') || assignment.contains("$(") {
             continue;
         }
-        let target = matches!(operator, ">" | ">>")
-            .then(|| words.next())
-            .flatten();
+        let target = attached.is_empty().then(|| words.next()).flatten();
+        // Without a real target the line is a syntax error and must stay one.
+        let last = target.unwrap_or(redirect);
+        let word = target.unwrap_or(attached);
+        let unterminated = word.strip_suffix(';').unwrap_or(word);
+        if !is_plain_word(unterminated) {
+            continue;
+        }
         if !matches!(words.next(), None | Some("||" | "&&" | ";")) {
             continue;
         }
-        let last = target.unwrap_or(redirect);
         let start = redirect.as_ptr() as usize - text.as_ptr() as usize;
-        let end = last.as_ptr() as usize - text.as_ptr() as usize + last.len();
+        let end = last.as_ptr() as usize - text.as_ptr() as usize + last.len()
+            - (word.len() - unterminated.len());
         if let Some(range) = line.get_mut(start..end) {
             range.fill(b' ');
         }
     }
+}
+
+/// A word, optionally quoted as a whole, that needs no further parsing.
+fn is_plain_word(word: &str) -> bool {
+    let inner = ['"', '\'']
+        .iter()
+        .find_map(|&quote| word.strip_prefix(quote)?.strip_suffix(quote))
+        .unwrap_or(word);
+    !inner.is_empty()
+        && !inner.starts_with('#')
+        && inner
+            .chars()
+            .all(|c| c.is_alphanumeric() || "/._-~$+:=,%@*?#{}".contains(c))
+        && inner.matches('{').count() == inner.matches('}').count()
 }
 
 /// A `;` is literal inside `${name:+word}`, but the grammar ends the command

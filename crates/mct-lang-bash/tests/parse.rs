@@ -195,6 +195,9 @@ fn a_simple_command_coproc_parses_as_before() {
 fn parses_valid_syntax_the_grammar_rejects() {
     for gap in [
         "HISTSIZE=-1 2> /dev/null || true",
+        "x=1 > \"$log\"",
+        "x=1 >>${DIR}/log;",
+        "x+=1 2>&1",
         "echo \"${out:+${out};}1\"",
         "T=${R:$offset:$MAX}",
         "if [[ $cur = -* && $b != exec ]]; then :; fi",
@@ -207,7 +210,26 @@ fn parses_valid_syntax_the_grammar_rejects() {
 
 #[test]
 fn grammar_gap_repairs_keep_real_errors() {
-    for broken in ["x=\"${a:+$(if; )}\"", "[[ $a = -* && \n", "T=${R:$o\n"] {
+    for broken in [
+        "x=\"${a:+$(if; )}\"",
+        "[[ $a = -* && \n",
+        "T=${R:$o\n",
+        "x=1 >\n",
+        "x=1 2>\n",
+        "x=1 >>\n",
+        "x=1 >;\n",
+        "x=1 > &&\n",
+        "x=1 >&\n",
+        "x=1 >|\n",
+        "x=1 > #\n",
+        "x=1 >a(\n",
+        "x=1 >\"a\n",
+        "x=1 >${a\n",
+        "x=1 >>&1\n",
+        "x=1 >\nfoo\n",
+        "(a) <<<\nb\n",
+        "(a) <<< #b\n",
+    ] {
         let file = SourceFile {
             relative_path: "a.sh".into(),
             contents: broken.into(),
