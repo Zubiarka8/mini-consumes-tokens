@@ -190,3 +190,28 @@ fn a_simple_command_coproc_parses_as_before() {
     let f = parsed.symbols.iter().find(|s| s.name == "run").unwrap();
     assert_eq!(f.location.end_line, Some(4));
 }
+
+#[test]
+fn parses_valid_syntax_the_grammar_rejects() {
+    for gap in [
+        "HISTSIZE=-1 2> /dev/null || true",
+        "echo \"${out:+${out};}1\"",
+        "T=${R:$offset:$MAX}",
+        "if [[ $cur = -* && $b != exec ]]; then :; fi",
+        "x=\"$(\n\t(a) <<< \"${W[@]}\")\"",
+    ] {
+        let parsed = parse(&format!("{gap}\nafter() {{ helper; }}\n"));
+        assert!(parsed.symbols.iter().any(|s| s.name == "after"), "{gap}");
+    }
+}
+
+#[test]
+fn grammar_gap_repairs_keep_real_errors() {
+    for broken in ["x=\"${a:+$(if; )}\"", "[[ $a = -* && \n", "T=${R:$o\n"] {
+        let file = SourceFile {
+            relative_path: "a.sh".into(),
+            contents: broken.into(),
+        };
+        assert!(BashParser.parse(&file).is_err(), "{broken}");
+    }
+}
