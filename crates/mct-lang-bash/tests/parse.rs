@@ -191,6 +191,14 @@ fn a_simple_command_coproc_parses_as_before() {
     assert_eq!(f.location.end_line, Some(4));
 }
 
+fn grammar_rejects(source: &str) -> bool {
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&tree_sitter_bash::LANGUAGE.into())
+        .unwrap();
+    parser.parse(source, None).unwrap().root_node().has_error()
+}
+
 #[test]
 fn parses_valid_syntax_the_grammar_rejects() {
     for gap in [
@@ -223,8 +231,20 @@ fn parses_valid_syntax_the_grammar_rejects() {
         "T=${R:$o:$M}\nif echo :+; then ls; fi",
         "T=${R:$o:$M}\ny='a >b\nc'",
         "T=${R:$o:$M}\ncat <<'E'\nx=1 >f\n${a:+;\nE",
+        // The same next to a redirect. It comes last because the grammar reads
+        // `x=1 >f` and a command on the next line as one valid command.
+        "echo :+; ls\nx=1 >f",
+        "echo '${a:+;}'; ls\nx=1 >f",
+        "if echo :+; then ls; fi\nx=1 >f",
+        "y='a >b\nc'\nx=1 >f",
+        "cat <<'E'\nx=1 >f\n${a:+;\nE\nx=1 >f",
+        // Valid syntax the grammar misreads as a stray `}` or `fi`.
+        "T=${R:$o:$M}\nif ! { a; }; then b; fi",
+        "T=${R:$o:$M}\na= b=c\nif d; then e; fi",
     ] {
-        let parsed = parse(&format!("{gap}\nafter() {{ helper; }}\n"));
+        let source = format!("{gap}\nafter() {{ helper; }}\n");
+        assert!(grammar_rejects(&source), "needs no repair: {gap}");
+        let parsed = parse(&source);
         assert!(parsed.symbols.iter().any(|s| s.name == "after"), "{gap}");
     }
 }
@@ -280,6 +300,13 @@ fn grammar_gap_repairs_keep_real_errors() {
         "[[ $a = -* && b ]]#c\n",
         "T=${R:$o:$M}\n{ }\n",
         "T=${R:$o:$M}\ncat <<<\nb\n",
+        "\\ (a) <<< b >f\n",
+        "(a)\\ <<< b\n",
+        "(a) <<< b || (a) <<<c >f d\n",
+        "(a) <<< b${a:+ `}\n",
+        "T=${R:$o:$M} <<< b\n{ \n",
+        "T=${R:$o:$M} <<< b\n[[ $a\n",
+        "ls; fi\nx=1 >f;\n",
     ] {
         let file = SourceFile {
             relative_path: "a.sh".into(),

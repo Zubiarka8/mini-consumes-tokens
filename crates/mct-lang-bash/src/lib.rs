@@ -37,6 +37,7 @@ mod grammar_gaps;
 mod http_routes;
 mod literals;
 mod locals;
+mod syntax;
 mod tokens;
 
 pub use tokens::BashTokenSource;

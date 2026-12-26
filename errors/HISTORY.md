@@ -390,3 +390,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-26 ERR-044: review found that the Bash grammar repairs accepted invalid scripts (`echo :+; if`, `x=1 >`); each rewrite is now confirmed against the reparsed tree or undone, and scripts mixing `coproc` with another gap are repaired too.
 
 2026-12-26 ERR-044: review found that repaired files with a stray `fi`, `then` or `}` were accepted although `96e26646` rejected them; repaired trees now pass an extra check.
+
+2026-12-26 ERR-044: replaced the checks on the repaired tree with a syntax check of the script's own text (`syntax.rs`), compared with bash 3.2 and 5.3; all 42 remaining invalid scripts are rejected and the 16 misread valid files are accepted.

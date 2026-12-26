@@ -8,13 +8,15 @@
 //! construct there.
 //!
 //! The grammar also accepts some broken scripts (`ls; fi`). A gap in the same
-//! file used to hide that, so a repaired tree must pass `has_stray_syntax` too;
-//! files that need no repair are left as the grammar reads them.
+//! file used to hide that, so only a script that `syntax` finds valid is
+//! repaired.
 
 use std::ops::Range;
 
 use mct_core::MAX_TRAVERSAL_DEPTH;
 use tree_sitter::{Node, Parser, Tree};
+
+use crate::syntax;
 
 /// Bounds the reparses, both to repair and to undo.
 const PASSES: usize = 4;
@@ -41,6 +43,9 @@ enum Gap {
 /// The tree of `source` with its grammar gaps repaired. It still has an error
 /// when a gap is unknown or `source` is really broken.
 pub(crate) fn repair(parser: &mut Parser, tree: Tree, source: &str) -> Tree {
+    if !syntax::is_valid(source) {
+        return tree;
+    }
     let mut bytes = source.as_bytes().to_vec();
     let mut repairs = Vec::new();
     let mut repaired = tree.clone();
@@ -74,11 +79,7 @@ pub(crate) fn repair(parser: &mut Parser, tree: Tree, source: &str) -> Tree {
             kept
         });
         if repairs.len() == found {
-            return if has_stray_syntax(root, &bytes) {
-                tree
-            } else {
-                repaired
-            };
+            return repaired;
         }
         match parser.parse(&bytes, None) {
             Some(reparsed) => repaired = reparsed,
@@ -105,28 +106,10 @@ fn is_confirmed(root: Node, repair: &Repair) -> bool {
             }
             false
         }
-        Gap::TestEquals => node_at(start, end)
-            .filter(|operator| operator.kind() == "==")
+        Gap::TestEquals => node_at(start, end).is_some_and(|operator| operator.kind() == "=="),
+        Gap::HereString => node_at(end - 1, end)
             .and_then(|operator| operator.parent())
-            .is_some_and(|comparison| {
-                comparison.kind() == "binary_expression" && !is_chained(comparison)
-            }),
-        Gap::HereString => {
-            let redirect = node_at(end - 1, end).and_then(|operator| operator.parent());
-            redirect.is_some_and(|redirect| {
-                let mut cursor = redirect.walk();
-                // The grammar lets `<` take several words, bash only one.
-                let words = redirect
-                    .children_by_field_name("destination", &mut cursor)
-                    .count();
-                redirect.kind() == "file_redirect"
-                    && words == 1
-                    && redirect
-                        .parent()
-                        .and_then(|statement| statement.child_by_field_name("body"))
-                        .is_some_and(|body| body.kind() != "command")
-            })
-        }
+            .is_some_and(|redirect| redirect.kind() == "file_redirect"),
         Gap::AssignmentRedirect { assignment_end } => {
             let mut node = node_at(assignment_end - 1, assignment_end);
             while let Some(current) = node.filter(|node| node.end_byte() == assignment_end) {
@@ -138,146 +121,6 @@ fn is_confirmed(root: Node, repair: &Repair) -> bool {
             false
         }
     }
-}
-
-/// Words bash reserves where a command starts, so none can name one there.
-const RESERVED_WORDS: &[&[u8]] = &[
-    b"then",
-    b"elif",
-    b"else",
-    b"fi",
-    b"do",
-    b"done",
-    b"esac",
-    b"}",
-    b"]]",
-    b"if",
-    b"while",
-    b"until",
-    b"for",
-    b"case",
-    b"select",
-    b"function",
-    b"{",
-];
-
-/// Commands that take redirects after them but no more words.
-const COMPOUND_COMMANDS: &[&str] = &[
-    "subshell",
-    "compound_statement",
-    "test_command",
-    "if_statement",
-    "while_statement",
-    "for_statement",
-    "c_style_for_statement",
-    "case_statement",
-];
-
-/// Whether the clean tree under `root` holds syntax bash rejects but the
-/// grammar accepts.
-pub(crate) fn has_stray_syntax(root: Node, source: &[u8]) -> bool {
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        if is_stray(node, source) {
-            return true;
-        }
-        let mut cursor = node.walk();
-        pending.extend(node.children(&mut cursor));
-    }
-    false
-}
-
-fn is_stray(node: Node, source: &[u8]) -> bool {
-    let mut cursor = node.walk();
-    match node.kind() {
-        "command" => {
-            // After an assignment or a redirect the word is an ordinary name.
-            let reserved = node
-                .child(0)
-                .is_some_and(|name| name.kind() == "command_name" && is_reserved(name, source));
-            // `echo (a)`
-            reserved
-                || node
-                    .children(&mut cursor)
-                    .any(|child| child.kind() == "subshell")
-        }
-        ";;" => node
-            .parent()
-            .is_none_or(|parent| parent.kind() != "case_item"),
-        // `]]#` and `fi\ ` are longer words, which close nothing.
-        "]]" | "fi" | "done" | "esac" => !ends_word(node.end_byte(), source),
-        // `{ }`
-        "compound_statement" => {
-            !ends_word(node.end_byte(), source)
-                || node
-                    .named_children(&mut cursor)
-                    .all(|child| child.kind() == "comment")
-        }
-        "file_redirect" | "herestring_redirect" => {
-            let after_compound = node
-                .parent()
-                .and_then(|statement| statement.child_by_field_name("body"))
-                .is_some_and(|body| COMPOUND_COMMANDS.contains(&body.kind()));
-            let parts: Vec<_> = node.children(&mut cursor).collect();
-            parts.windows(2).any(|pair| {
-                let line_break = has_line_break(pair[0].end_byte()..pair[1].start_byte(), source);
-                if pair[0].is_named() && pair[0].kind() != "file_descriptor" {
-                    // `(a) >f b`; the grammar also takes the next line's words.
-                    after_compound && !line_break
-                } else {
-                    // `<<<` with its word on the next line
-                    line_break
-                }
-            })
-        }
-        _ => false,
-    }
-}
-
-/// Whether bash reads a reserved word at the start of the command name `name`.
-fn is_reserved(name: Node, source: &[u8]) -> bool {
-    let start = name.start_byte();
-    let text = source.get(name.byte_range()).unwrap_or_default();
-    let word = text
-        .split(u8::is_ascii_whitespace)
-        .next()
-        .unwrap_or_default();
-    // `\ fi` is one word that starts with a space.
-    let escaped = source
-        .get(..start)
-        .is_some_and(|before| before.ends_with(b"\\ ") || before.ends_with(b"\\\t"));
-    RESERVED_WORDS.contains(&word) && !escaped && ends_word(start + word.len(), source)
-}
-
-/// Whether a word that stops at `end` is complete there.
-fn ends_word(end: usize, source: &[u8]) -> bool {
-    let mut rest = source.get(end..).unwrap_or_default();
-    while let Some(next_line) = rest.strip_prefix(b"\\\n") {
-        rest = next_line;
-    }
-    rest.first()
-        .is_none_or(|byte| b" \t\r\n;&|()<>`".contains(byte))
-}
-
-/// Whether the blanks in `range` hold a line break that is not escaped.
-fn has_line_break(range: Range<usize>, source: &[u8]) -> bool {
-    let gap = source.get(range).unwrap_or_default();
-    gap.iter()
-        .enumerate()
-        .any(|(at, &byte)| byte == b'\n' && (at == 0 || gap[at - 1] != b'\\'))
-}
-
-/// `a == b == c` parses, but bash has no comparison of a comparison.
-fn is_chained(comparison: Node) -> bool {
-    let compares = |node: Node| {
-        node.kind() == "binary_expression"
-            && node
-                .child_by_field_name("operator")
-                .is_none_or(|operator| !matches!(operator.kind(), "&&" | "||"))
-    };
-    let mut cursor = comparison.walk();
-    let nested = comparison.named_children(&mut cursor).any(compares);
-    nested || comparison.parent().is_some_and(compares)
 }
 
 fn find_repairs(root: Node, bytes: &mut [u8], repairs: &mut Vec<Repair>) {
