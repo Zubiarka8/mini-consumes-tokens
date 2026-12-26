@@ -33,6 +33,7 @@ use mct_tree_sitter::{first_error, location};
 use tree_sitter::{Node, Parser};
 
 mod details;
+mod grammar_gaps;
 mod http_routes;
 mod literals;
 mod locals;
@@ -75,27 +76,15 @@ impl LanguageParser for BashParser {
         // command whose `;` and `}` close the enclosing block, with no error
         // node (issue #79). Reparse with `coproc [NAME]` blanked: the body is
         // then a brace group, at the same byte offsets.
-        if let Some(contents) = coproc_parse_buffer(tree.root_node(), &file.contents) {
-            if let Some(reparsed) = parser.parse(&contents, None) {
+        let without_coproc = coproc_parse_buffer(tree.root_node(), &file.contents);
+        let contents = without_coproc.as_deref().unwrap_or(&file.contents);
+        if without_coproc.is_some() {
+            if let Some(reparsed) = parser.parse(contents, None) {
                 tree = reparsed;
             }
         }
-
-        // Other valid syntax the grammar rejects. Each pass reparses a
-        // same-width copy; a later gap can only surface after an earlier one.
-        let mut buffer = file.contents.clone();
-        for _ in 0..GRAMMAR_GAP_PASSES {
-            if !tree.root_node().has_error() {
-                break;
-            }
-            let Some(repaired) = grammar_gap_buffer(tree.root_node(), &buffer) else {
-                break;
-            };
-            buffer = repaired;
-            match parser.parse(&buffer, None) {
-                Some(reparsed) => tree = reparsed,
-                None => break,
-            }
+        if tree.root_node().has_error() {
+            tree = grammar_gaps::repair(&mut parser, tree, contents);
         }
         let root = tree.root_node();
         if root.has_error() {
@@ -127,171 +116,6 @@ impl LanguageParser for BashParser {
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
         Ok(parsed)
-    }
-}
-
-const GRAMMAR_GAP_PASSES: usize = 4;
-
-/// `source` with the constructs tree-sitter-bash 0.25 rejects rewritten at the
-/// same byte offsets, or `None` when nothing matches. The reparsed tree must
-/// still pass the normal syntax check.
-fn grammar_gap_buffer(root: Node, source: &str) -> Option<String> {
-    let mut bytes = source.as_bytes().to_vec();
-    mask_alternative_semicolons(&mut bytes);
-    mask_assignment_redirects(&mut bytes);
-    let mut pending = vec![(root, 0)];
-    while let Some((node, depth)) = pending.pop() {
-        if depth >= MAX_TRAVERSAL_DEPTH {
-            continue;
-        }
-        repair_node(node, &mut bytes);
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            if child.has_error() || child.kind() == "test_command" {
-                pending.push((child, depth + 1));
-            }
-        }
-    }
-    (bytes != source.as_bytes())
-        .then(|| String::from_utf8(bytes).ok())
-        .flatten()
-}
-
-fn repair_node(node: Node, bytes: &mut [u8]) {
-    let start = node.start_byte();
-    let mut cursor = node.walk();
-    match node.kind() {
-        // `${name:$offset:$length}`: the bare names mean the same.
-        "expansion" if node.children(&mut cursor).any(|child| child.is_missing()) => {
-            let mut i = start;
-            while let Some(&byte) = bytes.get(i) {
-                if byte == b'}' || byte == b'\n' {
-                    break;
-                }
-                let name = bytes.get(i + 2).is_some_and(u8::is_ascii_alphabetic);
-                if byte == b':' && bytes.get(i + 1) == Some(&b'$') && name {
-                    bytes[i + 1] = b' ';
-                }
-                i += 1;
-            }
-        }
-        // `[[ $a = -* && … ]]`: `==` is the same operator and does parse.
-        "test_command" if bytes.get(start..start + 2) == Some(b"[[".as_slice()) => {
-            let broken = node
-                .parent()
-                .is_some_and(|parent| parent.has_error() && parent.kind() != "program")
-                || node.has_error();
-            if broken {
-                let mut i = start;
-                while let Some(window) = bytes.get_mut(i..i + 3) {
-                    if window[0] == b'\n' {
-                        break;
-                    }
-                    if window == b" = " {
-                        window.copy_from_slice(b"== ");
-                    }
-                    i += 1;
-                }
-            }
-        }
-        // `( … ) <<< word`: a plain `<` redirect keeps the same shape.
-        _ if node.is_error()
-            && node
-                .parent()
-                .is_some_and(|parent| parent.kind() == "redirected_statement") =>
-        {
-            let has_word = bytes
-                .get(start + 3..)
-                .and_then(|rest| rest.iter().find(|&&byte| byte != b' ' && byte != b'\t'))
-                .is_some_and(|byte| !b"\r\n;&|<>()#".contains(byte));
-            if let Some(operator) = bytes.get_mut(start..start + 3) {
-                if operator == b"<<<" && has_word {
-                    operator.copy_from_slice(b"  <");
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Blanks the redirect in a line reading `NAME=value 2>target`, optionally
-/// followed by `||`, `&&` or `;`: the grammar demands a command after it.
-fn mask_assignment_redirects(bytes: &mut [u8]) {
-    for line in bytes.split_mut(|&byte| byte == b'\n') {
-        let Ok(text) = std::str::from_utf8(line) else {
-            continue;
-        };
-        let mut words = text.split_ascii_whitespace();
-        let (Some(assignment), Some(redirect)) = (words.next(), words.next()) else {
-            continue;
-        };
-        let operator = redirect.trim_start_matches(|c: char| c.is_ascii_digit());
-        let Some(attached) = [">>", ">&", ">|", ">"]
-            .iter()
-            .find_map(|prefix| operator.strip_prefix(prefix))
-        else {
-            continue;
-        };
-        if !assignment.contains('=') || assignment.contains("$(") {
-            continue;
-        }
-        let target = attached.is_empty().then(|| words.next()).flatten();
-        // Without a real target the line is a syntax error and must stay one.
-        let last = target.unwrap_or(redirect);
-        let word = target.unwrap_or(attached);
-        let unterminated = word.strip_suffix(';').unwrap_or(word);
-        if !is_plain_word(unterminated) {
-            continue;
-        }
-        if !matches!(words.next(), None | Some("||" | "&&" | ";")) {
-            continue;
-        }
-        let start = redirect.as_ptr() as usize - text.as_ptr() as usize;
-        let end = last.as_ptr() as usize - text.as_ptr() as usize + last.len()
-            - (word.len() - unterminated.len());
-        if let Some(range) = line.get_mut(start..end) {
-            range.fill(b' ');
-        }
-    }
-}
-
-/// A word, optionally quoted as a whole, that needs no further parsing.
-fn is_plain_word(word: &str) -> bool {
-    let inner = ['"', '\'']
-        .iter()
-        .find_map(|&quote| word.strip_prefix(quote)?.strip_suffix(quote))
-        .unwrap_or(word);
-    !inner.is_empty()
-        && !inner.starts_with('#')
-        && inner
-            .chars()
-            .all(|c| c.is_alphanumeric() || "/._-~$+:=,%@*?#{}".contains(c))
-        && inner.matches('{').count() == inner.matches('}').count()
-}
-
-/// A `;` is literal inside `${name:+word}`, but the grammar ends the command
-/// there. Stops at a command substitution, whose `;` separates commands.
-fn mask_alternative_semicolons(bytes: &mut [u8]) {
-    let mut i = 0;
-    while i < bytes.len() {
-        if !bytes[i..].starts_with(b":+") {
-            i += 1;
-            continue;
-        }
-        let mut braces = 0usize;
-        i += 2;
-        while let Some(&byte) = bytes.get(i) {
-            match byte {
-                b'\n' | b'`' => break,
-                b'(' if bytes[i - 1] == b'$' => break,
-                b'{' => braces += 1,
-                b'}' if braces == 0 => break,
-                b'}' => braces -= 1,
-                b';' => bytes[i] = b'_',
-                _ => {}
-            }
-            i += 1;
-        }
     }
 }
 
