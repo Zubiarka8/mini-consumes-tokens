@@ -2,120 +2,133 @@
 //! (see `conditional`). Offsets are the same in every reading, so what two of
 //! them share is found by its position and kept once.
 
+use crate::conditional::{Declared, Failure, Readings};
+use crate::overload::{headers, Header};
 use mct_core::{
-    Location, ParsedFile, RelationKind, SymbolDetail, SymbolId, SymbolKind, SymbolRecord,
-    MAX_LITERALS_PER_FILE,
+    Location, ParsedFile, RelationKind, SymbolId, SymbolKind, SymbolRecord, MAX_LITERALS_PER_FILE,
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// What a second header of the same declaration repeats: an overload has other
-/// parameter types or another number of type parameters.
-#[derive(Clone, PartialEq, Eq, Hash)]
-struct Header {
-    kind: SymbolKind,
-    name: String,
-    /// The type or member it is in. Not a namespace: a type under several
-    /// conditional `namespace X;` is one type.
-    parent: Option<String>,
-    parameters: Vec<Option<String>>,
-    /// How many commas are before each `ref`, `out` or `in`.
-    by_reference: Vec<usize>,
-    generics: usize,
-}
+type RelationKey = (SymbolId, RelationKind, String, u32, u32);
+type PointKey = (SymbolId, String, u32, u32);
 
-impl Header {
-    fn new(symbol: &SymbolRecord, parent: Option<String>, detail: Option<&SymbolDetail>) -> Self {
-        // A type has one declaration, whatever its primary constructor takes.
-        let overloads = matches!(
-            symbol.kind,
-            SymbolKind::Method | SymbolKind::Function | SymbolKind::Field
-        );
-        let own = detail.filter(|_| overloads);
-        let parameters = own.map_or(&[][..], |d| &d.parameters);
-        let types = parameters.iter().map(|p| p.type_text.as_ref());
-        let generics = detail.and_then(|d| d.generics.as_ref());
-        let signature = own.and_then(|d| d.signature.as_deref());
-        let list = signature
-            .and_then(|s| s.split_once('('))
-            .map_or("", |s| s.1);
-        let by_reference = list.split(',').enumerate().filter(|(_, parameter)| {
-            let mut words = parameter.split(|c: char| !c.is_alphanumeric() && c != '_');
-            words.any(|word| matches!(word, "ref" | "out" | "in"))
-        });
-        Self {
-            kind: symbol.kind,
-            name: symbol.name.clone(),
-            parent,
-            parameters: types.map(|t| t.map(|t| overload_type(&t.text))).collect(),
-            by_reference: by_reference.map(|(commas, _)| commas).collect(),
-            generics: generics.map_or(0, |g| g.matches(',').count() + 1),
-        }
-    }
-}
+/// The readings, one bit each, that have something.
+type Seen = u64;
 
-/// A parameter type as overloads tell it apart: `string?` is `string`, though
-/// `int?` is not `int`. Of a named type the text does not say which it is.
-fn overload_type(text: &str) -> String {
-    let mut text: String = text.split_whitespace().collect();
-    for reference in ["string", "object", "]"] {
-        text = text.replace(&format!("{reference}?"), reference);
-    }
-    text
-}
-
-/// The header of each symbol.
-fn headers(symbols: &[SymbolRecord], details: &[SymbolDetail]) -> Vec<Header> {
-    let details: HashMap<_, _> = details.iter().map(|d| (d.symbol, d)).collect();
-    let modules = symbols.iter().filter(|s| s.kind == SymbolKind::Module);
-    let modules: HashSet<_> = modules.map(|s| s.name.as_str()).collect();
-    let header = |s: &SymbolRecord| {
-        let parent = s.parent.clone().filter(|p| !modules.contains(p.as_str()));
-        Header::new(s, parent, details.get(&s.id).copied())
-    };
-    symbols.iter().map(header).collect()
-}
-
-pub(crate) struct Merge {
+pub(crate) struct Merge<'s> {
+    source: &'s str,
     parsed: ParsedFile,
+    readings: u32,
     /// The byte offset each line starts at.
     lines: Vec<usize>,
     starts: HashMap<(SymbolKind, String, usize), SymbolId>,
     ends: HashMap<(Header, usize), Vec<SymbolId>>,
     /// The end and the symbol by where it starts.
     ranges: HashMap<Header, BTreeMap<usize, (usize, SymbolId)>>,
-    relations: HashSet<(SymbolId, RelationKind, String, u32, u32)>,
+    relations: HashMap<RelationKey, Seen>,
+    join_points: HashMap<PointKey, Seen>,
 }
 
-impl Merge {
-    /// Starts from the main reading, which wins wherever two disagree.
-    pub(crate) fn new(source: &str, main: ParsedFile) -> Self {
+impl<'s> Merge<'s> {
+    pub(crate) fn new(source: &'s str) -> Self {
         let breaks = source.match_indices('\n').map(|(at, _)| at + 1);
-        let mut merge = Self {
-            parsed: main,
+        Self {
+            source,
+            parsed: ParsedFile::default(),
+            readings: 0,
             lines: std::iter::once(0).chain(breaks).collect(),
             starts: HashMap::new(),
             ends: HashMap::new(),
             ranges: HashMap::new(),
-            relations: HashSet::new(),
-        };
-        let known = headers(&merge.parsed.symbols, &merge.parsed.symbol_details);
-        merge.register(known, 0, 0);
-        merge
+            relations: HashMap::new(),
+            join_points: HashMap::new(),
+        }
     }
 
-    pub(crate) fn finish(self) -> ParsedFile {
-        self.parsed
+    /// What the readings have between them, without the calls that no build
+    /// makes from the declaration a reading had them in.
+    pub(crate) fn finish(mut self, readings: &Readings) -> Result<ParsedFile, Failure> {
+        if readings.agree() {
+            return Ok(self.parsed);
+        }
+        let symbols = self.parsed.symbols.iter();
+        let starts: HashMap<_, _> = symbols.map(|s| (s.id, self.span(&s.location).0)).collect();
+        let possible = |from: SymbolId, seen: Seen, line: u32, column: u32| {
+            let at = self.offset(line, column);
+            let from = starts.get(&from).copied().unwrap_or_default();
+            for reading in (0..Seen::BITS).filter(|r| seen & (1 << r) != 0) {
+                if readings.possible(self.source, reading as usize, from, at)? {
+                    return Ok(true);
+                }
+            }
+            // Code that no build has is where the readings have it.
+            readings.dead(self.source, at)
+        };
+        let mut owned = HashSet::new();
+        let mut never: Vec<&RelationKey> = Vec::new();
+        for (key, seen) in &self.relations {
+            let (from, kind, to, line, column) = key;
+            if possible(*from, *seen, *line, *column)? {
+                owned.insert((kind, to, line, column));
+            } else {
+                never.push(key);
+            }
+        }
+        // A call of some build that has no owner left would be lost.
+        let lost = never
+            .iter()
+            .filter(|(_, kind, to, line, column)| !owned.contains(&(kind, to, line, column)))
+            .map(|(_, _, _, line, _)| *line)
+            .min();
+        if let Some(line) = lost {
+            return Err(Failure {
+                line,
+                message: "no #if branches read together have this code",
+            });
+        }
+        let mut points = HashSet::new();
+        for (key, seen) in &self.join_points {
+            if !possible(key.0, *seen, key.2, key.3)? {
+                points.insert(key.clone());
+            }
+        }
+        let never: HashSet<RelationKey> = never.into_iter().cloned().collect();
+        let mut kept = HashMap::new();
+        let mut index = 0;
+        self.parsed.relations.retain(|r| {
+            let at = r.location;
+            let keep = !never.contains(&(r.from, r.kind, r.to_name.clone(), at.line, at.column));
+            if keep {
+                kept.insert(index, kept.len());
+            }
+            index += 1;
+            keep
+        });
+        self.parsed.relation_targets.retain_mut(|target| {
+            let index = kept.get(&target.relation);
+            target.relation = index.copied().unwrap_or(target.relation);
+            index.is_some()
+        });
+        self.parsed.join_points.retain(|p| {
+            let at = p.location;
+            !points.contains(&(p.symbol, p.value.clone(), at.line, at.column))
+        });
+        Ok(self.parsed)
+    }
+
+    fn offset(&self, line: u32, column: u32) -> usize {
+        let line = self.lines.get(line.saturating_sub(1) as usize);
+        line.copied().unwrap_or_default() + column.saturating_sub(1) as usize
     }
 
     fn span(&self, location: &Location) -> (usize, usize) {
-        let line = self.lines.get(location.line.saturating_sub(1) as usize);
-        let start = line.copied().unwrap_or_default() + location.column as usize;
+        let start = self.offset(location.line, location.column);
         (start, start + location.byte_len as usize)
     }
 
-    /// Makes the symbols, whose headers are `headers`, and the relations from
-    /// these positions on known.
-    fn register(&mut self, headers: Vec<Header>, symbol: usize, relation: usize) {
+    /// Makes the symbols from this position on, whose headers are `headers`,
+    /// known.
+    fn register(&mut self, headers: Vec<Header>, symbol: usize) {
         for (index, header) in (symbol..).zip(headers) {
             let Some(s) = self.parsed.symbols.get(index) else {
                 break;
@@ -134,11 +147,6 @@ impl Merge {
             let ranges = self.ranges.entry(header).or_default();
             ranges.entry(start).or_insert((end, id));
         }
-        let relations = self.parsed.relations.iter().skip(relation);
-        self.relations.extend(relations.map(|r| {
-            let at = r.location;
-            (r.from, r.kind, r.to_name.clone(), at.line, at.column)
-        }));
     }
 
     /// The symbols already known for those of a later reading, in its order.
@@ -184,10 +192,17 @@ impl Merge {
         (start < *known_end && *known_end < end && !taken.contains(id)).then_some(*id)
     }
 
-    /// Adds what `other` has and the readings before it do not.
-    pub(crate) fn add(&mut self, other: ParsedFile) {
+    /// Adds what the next reading has and the ones before it do not. The main
+    /// one is first and wins wherever two disagree. `by_reference` is that of
+    /// the declarations of `other`, by where they start.
+    pub(crate) fn add(
+        &mut self,
+        other: ParsedFile,
+        by_reference: &HashMap<usize, Vec<usize>>,
+    ) -> Vec<Declared> {
+        let reading: Seen = 1u64.checked_shl(self.readings).unwrap_or_default();
+        self.readings += 1;
         let first_symbol = self.parsed.symbols.len();
-        let first_relation = self.parsed.relations.len();
         let mut next_id = self
             .parsed
             .symbols
@@ -197,12 +212,18 @@ impl Merge {
             .unwrap_or(0);
         let mut ids: HashMap<SymbolId, SymbolId> = HashMap::new();
         let mut added: HashSet<SymbolId> = HashSet::new();
-        let headers = headers(&other.symbols, &other.symbol_details);
+        let by_reference = other.symbols.iter().filter_map(|s| {
+            let start = self.span(&s.location).0;
+            Some((s.id, by_reference.get(&start)?.clone()))
+        });
+        let headers = headers(&other, &by_reference.collect());
         let known = self.known(&other.symbols, &headers);
         let mut new_headers = Vec::new();
+        let mut declared = Vec::new();
         for ((mut symbol, header), known) in other.symbols.into_iter().zip(headers).zip(known) {
             let id = known.unwrap_or(next_id);
             ids.insert(symbol.id, id);
+            declared.extend(self.declared(&symbol).map(|range| (range, id)));
             if known.is_none() {
                 next_id += 1;
                 added.insert(id);
@@ -220,7 +241,11 @@ impl Merge {
             };
             // Each of two declarations makes the calls of a body they share.
             let (at, to) = (relation.location, relation.to_name.clone());
-            if !(self.relations).contains(&(*from, relation.kind, to, at.line, at.column)) {
+            let key = (*from, relation.kind, to, at.line, at.column);
+            let seen = self.relations.entry(key).or_default();
+            let new = *seen & !reading == 0;
+            *seen |= reading;
+            if new {
                 relation.from = *from;
                 relations.insert(index, self.parsed.relations.len());
                 self.parsed.relations.push(relation);
@@ -247,21 +272,14 @@ impl Merge {
         let scoped = other.file_scoped.into_iter().filter_map(new_id);
         self.parsed.file_scoped.extend(scoped);
 
-        let points = self.parsed.join_points.iter();
-        let seen: HashSet<_> = points
-            .map(|p| {
-                (
-                    p.symbol,
-                    p.value.clone(),
-                    p.location.line,
-                    p.location.column,
-                )
-            })
-            .collect();
         for mut point in other.join_points {
             let at = point.location;
             if let Some(id) = ids.get(&point.symbol) {
-                if !seen.contains(&(*id, point.value.clone(), at.line, at.column)) {
+                let key = (*id, point.value.clone(), at.line, at.column);
+                let seen = self.join_points.entry(key).or_default();
+                let new = *seen & !reading == 0;
+                *seen |= reading;
+                if new {
                     point.symbol = *id;
                     self.parsed.join_points.push(point);
                 }
@@ -286,6 +304,21 @@ impl Merge {
             .extend(new.filter(|l| !seen.contains(&(l.line, l.text.clone()))));
         self.parsed.literals.truncate(MAX_LITERALS_PER_FILE);
 
-        self.register(new_headers, first_symbol, first_relation);
+        self.register(new_headers, first_symbol);
+        declared
+    }
+
+    /// Where `symbol` can own calls and references: a type in its header, as
+    /// its members own those of its body.
+    fn declared(&self, symbol: &SymbolRecord) -> Option<std::ops::Range<usize>> {
+        let (start, end) = self.span(&symbol.location);
+        match symbol.kind {
+            SymbolKind::Method | SymbolKind::Function | SymbolKind::Field => Some(start..end),
+            SymbolKind::Class | SymbolKind::Struct | SymbolKind::Interface => {
+                let text = self.source.get(start..end)?;
+                Some(start..start + text.find('{').unwrap_or(text.len()))
+            }
+            _ => None,
+        }
     }
 }

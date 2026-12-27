@@ -126,7 +126,8 @@ defects. Compared on the same 10,782 files that parse:
 - The name of a tuple element (`Entry` in `(object Entry, int)`) is no longer a reference: 709 fewer. It was one in every
   version, and could keep a class of that name out of the dead code.
 - Two headers with different names for one body (`RouteAsync` and `Route` in `TreeRouter.cs`) both make its calls and
-  references: 17 calls and 4 references more. Only the first had them.
+  references: 17 calls and 4 references more. Only the first had them. (Some were in a branch the owner never compiles
+  with; corrected in the last section.)
 - A file whose split branches need more readings than allowed is refused before the first one, on the line of the widest
   `#if`. It was refused after all of them, on line 1. The first version of this also refused files that `7d02d389`
   indexed, because it counted branches without code (empty, or comments only). They count for nothing now.
@@ -167,16 +168,49 @@ readings were matched by name and position alone. Now:
 
 This also changes two headers with other parameters over one body, which were one symbol on purpose: they are two
 overloads now, each with the calls of the body. aspnetcore has six, all read by hand (`Match`, `TreeRouter`,
-`ResolveResourceCollection`...): 400,193 symbols and 987,751 relations, 14 relations moved to the overload they are
-written in, none repeated, no other difference. 13 of 13 MCP queries on these cases pass (5 on `06a6f413`). In the
+`ResolveResourceCollection`...): 400,193 symbols (6 more) and 987,751 relations (56 more). 54 relations had an owner
+that no build gives them, which this section did not say at first; see the next one. 13 of 13 MCP queries on these cases pass (5 on `06a6f413`). In the
 earlier set 22 of 25 pass: the third failure is the check that expected one symbol for `Save(string)` and
 `Save(object)`. Timings did not change beyond noise.
+
+### Calls that no build makes, and one method in two spellings
+
+A review of `5b7a5520` found that an overload got calls from branches it can never be compiled with (the two `TreeRouter`
+constructors each had the calls of both), and that `F(int)` and `F(Int32)`, or a default value, made one method two.
+
+- `#if` conditions are read now, only to know which branches can be compiled together. Where a branch opens a
+  declaration that goes on after `#endif`, or moves a bracket, the file is also read as real builds, one for each pair
+  of branches that some build has. A relation stays with an owner only if a build can give it that owner.
+- **No guess.** If a call of some build is left without an owner, or the conditions are too many to solve, the file fails
+  and is reported on that line.
+- Parameter types are compared as the compiler does where the text is enough: `Int32` and `System.Int32` are `int`,
+  `dynamic` is `object`, tuple element names and `global::` do not count, `?` does not count after a type known to be a
+  reference. `ref`, `out` and `in` come from the syntax tree, so attributes and default values do not count.
+
+`builds.py` preprocesses, without MCT, every file with `#if` and up to 6 symbols (288 files, 1,516 builds), parses each
+build on its own, and compares the relations and the start and end of their owners with the index:
+
+| Relations in the index | `06a6f413` | `5b7a5520` | Now |
+| --- | --- | --- | --- |
+| With an owner that no build gives them | 21 | 54 | 0 |
+| Of some build, missing | 2 | 2 | 2 |
+| In code that no build has, or has only in a build that does not parse | 91 | 91 | 91 |
+
+The 54 are the only difference in the parser output of the 10,785 files: 400,193 symbols and 987,697 relations. The 2
+missing are attributes (limits below). The builds are parsed with the same grammar and extractor, so an error those make
+in plain code does not show here. `tests/conditional_builds.rs` does the same comparison on fixtures with overloads,
+indexers, operators, constructors and nested conditions.
+
+18 of 18 MCP queries over stdio on these cases pass (10 on `5b7a5520`). The earlier sets do not change (13 of 13 twice,
+22 of 25). `init --force`, CPU seconds, lowest run, alternated on a busy machine: `src/Http` 9.64 before and 8.41 now,
+3,000 methods with 40 branches 4.22 and 4.29, 200 split headers with 8 split `#if`s in each body 0.08 and 0.09.
 
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
   (`ILEmitTrieFactory.cs:575`) lacks a `)` in the source itself, under `#if IL_EMIT_SAVE_ASSEMBLY`.
-- Conditions are not evaluated: prose or broken code under `#if false` fails the file, as it did before.
+- No branch is left out for its condition: prose or broken code under `#if false` fails the file, as it did before, and
+  calls there stay with the owner they were read with.
 - A declaration with several headers for one body is one symbol, with the signature and modifiers of the first, unless
   the name or the parameter types differ. `Row?` and `Row` count as different, since the text does not say whether
   `Row` is a value type. The members of a type with two names have the first as parent, and the second
@@ -185,8 +219,11 @@ Known limits:
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
-- Each branch is read once, not in every combination. With two split `#if`s, a call in a branch of the second belongs
-  only to the overload it was read with.
+- Branches are read in every possible pair, not in every combination of three or more. A symbol that the file
+  itself sets with `#define` or `#undef` is still taken as one that can have either value.
+- Attributes before an `#if` that holds a complete method in each branch belong to the first method only
+  (`FileConverterFactory.CanConvert`), in every version.
+- Only a short list of library types is known to be a reference type for `?`. An alias (`using X = ...`) is not followed.
 - `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.
 - The type arguments of a method call (`x.Use<Row>()`) and of a base type (`: Base<Row>`) record no reference, in any
   version. Neither does the type of an array creation (`new Row[3]`) or an inner segment (`new Outer<Row>.Inner()`), so

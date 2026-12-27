@@ -160,9 +160,10 @@ impl TokenSource for CSharpTokenSource {
             tokenized.get_or_insert_with(|| {
                 tokenize_tree_with_callables(tree, source, &CLASSES, parser_named)
             });
+            Vec::new()
         });
         match (read, tokenized) {
-            (Ok(()), Some(tokenized)) => Ok(tokenized),
+            (Ok(_), Some(tokenized)) => Ok(tokenized),
             // Tokens are wanted for a file with errors too.
             _ => tokenize_source_with_callables(
                 &tree_sitter_c_sharp::LANGUAGE.into(),

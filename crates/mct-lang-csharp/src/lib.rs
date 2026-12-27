@@ -11,12 +11,14 @@ use std::collections::HashMap;
 use tree_sitter::Node;
 
 mod aliases;
+mod condition;
 mod conditional;
 mod details;
 mod http_routes;
 mod literals;
 mod locals;
 mod merge;
+mod overload;
 mod receivers;
 mod tokens;
 
@@ -34,20 +36,25 @@ impl LanguageParser for CSharpParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let mut merged: Option<Merge> = None;
-        conditional::parse_branches(&file.contents, |tree, text| {
-            let parsed = read(tree.root_node(), text, &file.relative_path);
-            match &mut merged {
-                Some(merged) => merged.add(parsed),
-                None => merged = Some(Merge::new(&file.contents, parsed)),
-            }
+        let source = file.contents.as_str();
+        let mut merged = Merge::new(source);
+        // One reading is all there is without a directive.
+        let several = source.contains('#');
+        conditional::parse_branches(source, |tree, text| {
+            let root = tree.root_node();
+            let by_reference = if several {
+                details::by_reference(root, text)
+            } else {
+                HashMap::new()
+            };
+            merged.add(read(root, text, &file.relative_path), &by_reference)
         })
+        .and_then(|readings| merged.finish(&readings))
         .map_err(|failure| ParseError::Syntax {
             path: file.relative_path.clone(),
             line: failure.line,
             message: failure.message.to_string(),
-        })?;
-        Ok(merged.map(Merge::finish).unwrap_or_default())
+        })
     }
 }
 
