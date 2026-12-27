@@ -205,6 +205,29 @@ indexers, operators, constructors and nested conditions.
 22 of 25). `init --force`, CPU seconds, lowest run, alternated on a busy machine: `src/Http` 9.64 before and 8.41 now,
 3,000 methods with 40 branches 4.22 and 4.29, 200 split headers with 8 split `#if`s in each body 0.08 and 0.09.
 
+### Code after an `#if` without `#else`
+
+A review of `6f3a0dde` found calls lost without a word. An `#if` without `#else` that ends one method and starts another
+(`} void F(long p) {`) left the code after `#endif` to the second only; without the symbol it is of the first. The lone
+branch is read together with the empty one of its condition not being true, and that counted as having read both. Two
+more cases came up while fixing it, both also silent: a method that stays open through several such `#if`s in a row, which
+takes one build of all of them and not of each two, and one ended by the `#else` of a nested `#if`.
+
+- The file is read as the build that leaves a declaration open for as long as one can, for each branch that decides on
+  an owner and all later code in it. Files with more of these than the 64 readings allow are refused with their line.
+- The work on conditions has a limit per file. 1,000 nested `#if`s took over a minute on `6f3a0dde`; they are refused in
+  0.1 s.
+
+Main (`2795c9cf`) lost no such call silently: it does not parse these files, and says so.
+
+| Random files, each against its 8 builds | Files | `6f3a0dde`: calls lost | Now: calls lost | Now: false owners | Now: refused |
+| --- | --- | --- | --- | --- | --- |
+| Generator of the review (`hard.py`), two seeds | 1,400 | 1,306 | 0 | 0 | 0 |
+| Several `#if`s in a row, nested, `#elif` (`chains.py`), two seeds | 1,200 | 2,338 | 0 | 0 | 1, with its line |
+
+The parser output of the 10,785 aspnetcore files is the same as before, row by row: none has this code. 13 of 13 MCP
+queries over stdio pass (7 on `6f3a0dde`, 1 on main); the earlier sets do not change. Timings are within noise.
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
@@ -212,15 +235,21 @@ Known limits:
 - No branch is left out for its condition: prose or broken code under `#if false` fails the file, as it did before, and
   calls there stay with the owner they were read with.
 - A declaration with several headers for one body is one symbol, with the signature and modifiers of the first, unless
-  the name or the parameter types differ. `Row?` and `Row` count as different, since the text does not say whether
+  the name or the parameter types differ and each header starts in its own branch. `Row?` and `Row` count as different, since the text does not say whether
   `Row` is a value type. The members of a type with two names have the first as parent, and the second
   only in their qualified name: a copy of each member would make every call to it ambiguous. A call through the second
   type is still listed by `find_callers`, but as unresolved. Nothing else says so. aspnetcore has no such type.
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
-- Branches are read in every possible pair, not in every combination of three or more. A symbol that the file
+- The random files have 3 symbols and calls only; they say nothing of shapes the generators do not make. A symbol that the file
   itself sets with `#define` or `#undef` is still taken as one that can have either value.
+- About ten methods in a row that each end in an `#if` of their own symbol, inside one another's body, are too many
+  readings: the file is refused. `6f3a0dde` took such files, without some of their calls.
+- An `#if` inside a parameter list makes one symbol, although its builds have methods with different parameters
+  (`RangeRouteConstraint.Match`, `TreeRouteBuilder.MapInbound`, `Rfc6238AuthenticationService.ComputeTotp`). It has the
+  signature of the first branch and the calls of every build; nothing says that there is another signature. Two symbols
+  would start at the same place, and each call to them would be ambiguous.
 - Attributes before an `#if` that holds a complete method in each branch belong to the first method only
   (`FileConverterFactory.CanConvert`), in every version.
 - Only a short list of library types is known to be a reference type for `?`. An alias (`using X = ...`) is not followed.

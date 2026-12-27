@@ -2,12 +2,25 @@
 //! at once. A symbol has one value in the whole file: `#define` is only
 //! allowed before any code.
 
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// Deeper conditions are opaque, so hostile ones cannot exhaust the stack.
 const MAX_DEPTH: usize = 32;
 /// Most values tried before giving up on an answer.
 const MAX_STEPS: usize = 4096;
+/// Most conditions looked at for one file, over all its questions.
+const MAX_WORK: usize = 8 << 20;
+
+/// What is left of [`MAX_WORK`].
+pub(crate) struct Budget(Cell<usize>);
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self(Cell::new(MAX_WORK))
+    }
+}
 
 #[derive(Debug)]
 pub(crate) enum Condition {
@@ -17,6 +30,9 @@ pub(crate) enum Condition {
     All(Vec<Condition>),
     Any(Vec<Condition>),
     Same(Box<Condition>, Box<Condition>),
+    /// Whether an `#if` with these conditions takes one of the branches marked,
+    /// the last being that of no condition holding.
+    Takes(Rc<[Condition]>, Vec<bool>),
 }
 
 /// The value of each symbol; one without a value can have either.
@@ -58,6 +74,14 @@ impl Condition {
             Self::All(parts) => each(parts, false),
             Self::Any(parts) => each(parts, true),
             Self::Same(left, right) => Some(left.holds(build)? == right.holds(build)?),
+            Self::Takes(conditions, marked) => {
+                for (condition, marked) in conditions.iter().zip(marked) {
+                    if condition.holds(build)? {
+                        return Some(*marked);
+                    }
+                }
+                Some(marked.get(conditions.len()) == Some(&true))
+            }
         }
     }
 
@@ -69,17 +93,20 @@ impl Condition {
             Self::Not(inner) => inner.open(build),
             Self::All(parts) | Self::Any(parts) => parts.iter().find_map(|part| part.open(build)),
             Self::Same(left, right) => left.open(build).or_else(|| right.open(build)),
+            Self::Takes(conditions, _) => conditions.iter().find_map(|part| part.open(build)),
         }
     }
 }
 
 /// A build in which every condition has the value next to it, `None` if there
 /// is none. The error is not knowing.
-pub(crate) fn build(wanted: &[(&Condition, bool)]) -> Result<Option<Build>, ()> {
+pub(crate) fn build(wanted: &[(&Condition, bool)], budget: &Budget) -> Result<Option<Build>, ()> {
     let mut build = Build::new();
     // The symbols given a value, and whether the other one is still to try.
     let mut trail: Vec<(usize, bool)> = Vec::new();
     for _ in 0..MAX_STEPS {
+        let left = budget.0.get().checked_sub(wanted.len()).ok_or(())?;
+        budget.0.set(left);
         let mut open = None;
         let mut fails = false;
         for (condition, value) in wanted {
@@ -213,13 +240,26 @@ mod tests {
 
     use super::*;
 
+    fn solve(wanted: &[(&Condition, bool)]) -> Result<Option<Build>, ()> {
+        build(wanted, &Budget::default())
+    }
+
+    #[test]
+    fn the_questions_of_one_file_share_a_budget() {
+        let mut symbols = HashMap::new();
+        let condition = Condition::parse("A", &mut symbols);
+        let budget = Budget(Cell::new(3));
+        assert!(build(&[(&condition, true)], &budget).unwrap().is_some());
+        assert_eq!(build(&[(&condition, true)], &budget), Err(()));
+    }
+
     /// Whether some build meets every one of `conditions`.
     fn possible(conditions: &[&str]) -> Result<bool, ()> {
         let mut symbols = HashMap::new();
         let parse = |text: &&str| Condition::parse(text, &mut symbols);
         let parsed: Vec<_> = conditions.iter().map(parse).collect();
         let wanted: Vec<_> = parsed.iter().map(|c| (c, true)).collect();
-        build(&wanted).map(|build| build.is_some())
+        solve(&wanted).map(|build| build.is_some())
     }
 
     #[test]
@@ -276,5 +316,24 @@ mod tests {
         }
         let clauses: Vec<_> = clauses.iter().map(String::as_str).collect();
         assert_eq!(possible(&clauses), Err(()));
+    }
+
+    #[test]
+    fn an_if_takes_its_first_true_branch_or_the_last_one() {
+        let mut symbols = HashMap::new();
+        let conditions: Rc<[Condition]> = ["A", "B"]
+            .map(|text| Condition::parse(text, &mut symbols))
+            .into();
+        let takes = |marked: [bool; 3]| Condition::Takes(Rc::clone(&conditions), marked.to_vec());
+        let (a, b) = (*symbols.get("A").unwrap(), *symbols.get("B").unwrap());
+        let last = solve(&[(&takes([false, false, true]), true)]).unwrap();
+        assert_eq!(last, Some(Build::from([(a, false), (b, false)])));
+        let second = solve(&[(&takes([false, true, false]), true)]).unwrap();
+        assert_eq!(second, Some(Build::from([(a, false), (b, true)])));
+        let both = [
+            (&takes([true, false, false]), true),
+            (&takes([false, true, true]), true),
+        ];
+        assert_eq!(solve(&both), Ok(None));
     }
 }

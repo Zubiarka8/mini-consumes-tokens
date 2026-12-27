@@ -235,6 +235,190 @@ e();
 }
 
 #[test]
+fn a_lone_branch_that_ends_a_declaration_leaves_the_code_after_it_in_both() {
+    // The end of one declaration and the start of the next one.
+    for (first, second) in [
+        ("void F(int p) {", "} void F(long p) {"),
+        ("void F() {", "} void G() {"),
+        ("void F() {", "} void G() {} void H() {"),
+        ("C(int p) {", "} C(long p) {"),
+        ("int P { get {", "} } int Q { get {"),
+        ("int this[int i] { get {", "} } int this[string s] { get {"),
+        (
+            "public static C operator +(C a, C b) {",
+            "} public static C operator -(C a, C b) {",
+        ),
+        ("void F() { if (a()) {", "} } void G() { {"),
+    ] {
+        let end = "}".repeat(first.matches('{').count());
+        for otherwise in ["", "#else\n", "#elif Y\nonly();\n"] {
+            for after in ["", "#if Y\ny();\n#endif\n", "#if !X\nn();\n#endif\n"] {
+                assert_builds(
+                    &format!(
+                        "class C {{\n{first}\na();\n#if X\n{second}\n{otherwise}#endif\nd(new Row());\n{after}{end}\n}}\n"
+                    ),
+                    &["X", "Y"],
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn lone_branches_in_a_row_leave_the_code_in_every_declaration() {
+    assert_builds(
+        "class C {
+void F(int p) {
+a();
+#if X
+}
+void F(long p) {
+#endif
+b();
+#if Y
+}
+void F(byte p) {
+#endif
+c();
+}
+#if X && Y
+void G() {
+#if Z
+g();
+}
+void H() {
+#endif
+h();
+}
+#endif
+}
+",
+        &["X", "Y", "Z"],
+    );
+}
+
+/// Whether a method stays open after three `#if`s takes one build of all
+/// three, not of each two, whatever the conditions have in common.
+#[test]
+fn a_method_left_open_by_three_conditions_keeps_the_code_after_them() {
+    let conditions = ["X", "!X", "Y", "!Y", "Z", "!Z", "X && Y", "X || !Z"];
+    for first in conditions {
+        for second in conditions {
+            for third in conditions {
+                let source = format!(
+                    "class C {{
+void F(int p) {{
+a();
+#if {first}
+}}
+void F(long p) {{
+#endif
+b();
+#if {second}
+}}
+void F(byte p) {{
+#else
+if (p) {{ o(); }}
+#endif
+c();
+#if {third}
+}}
+void F(char p) {{
+#endif
+d();
+}} }}
+"
+                );
+                assert_builds(&source, &["X", "Y", "Z"]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_method_ended_by_a_nested_else_goes_on_without_the_outer_condition() {
+    assert_builds(
+        "class C {
+void F() {
+a();
+#if A
+#if !B
+b();
+#else
+}
+void G(int p) {
+c();
+#endif
+#endif
+d();
+#if !B
+e();
+}
+void H(long p) {
+#endif
+f();
+} }
+",
+        &["A", "B"],
+    );
+}
+
+#[test]
+fn a_lone_branch_that_moves_a_type_leaves_the_members_in_both() {
+    let parsed = parse(
+        "class A {
+void F() {
+a();
+#if X
+} }
+class B {
+void G() {
+#endif
+d();
+} }
+",
+    )
+    .unwrap();
+    let (_, relations) = rows(&parsed);
+    assert_eq!(
+        relations,
+        ["3:1 F@2 Calls a", "9:1 F@2 Calls d", "9:1 G@7 Calls d"]
+    );
+}
+
+/// A limit: a method whose parameters are split is one symbol, with the
+/// signature of the first branch, though its builds have two.
+#[test]
+fn a_split_parameter_list_is_one_method_with_the_calls_of_every_build() {
+    let source = "class C {
+void F(int a,
+#if X
+string b
+#else
+long c
+#endif
+) {
+s();
+#if X
+x();
+#else
+y();
+#endif
+} }
+";
+    assert_builds(source, &["X"]);
+    let parsed = parse(source).unwrap();
+    let mut methods = parsed.symbols.iter().filter(|s| s.name == "F");
+    let method = methods.next().unwrap();
+    assert!(methods.next().is_none());
+    let mut details = parsed.symbol_details.iter();
+    let detail = details.find(|d| d.symbol == method.id).unwrap();
+    let signature = detail.signature.as_deref().unwrap();
+    assert!(signature.contains("string b"), "{signature}");
+    assert!(!signature.contains("long c"), "{signature}");
+}
+
+#[test]
 fn a_nested_condition_counts_with_those_around_it() {
     assert_builds(
         "class T {
@@ -481,4 +665,15 @@ fn many_conditions_on_owners_stay_within_the_limit() {
     let error = parse(&source).unwrap_err().to_string();
     assert!(error.contains("too many #if branches"), "{error}");
     assert!(started.elapsed().as_secs() < 30);
+}
+
+#[test]
+fn hostile_nesting_is_refused_instead_of_read_for_minutes() {
+    let mut source = "class C {\nvoid F() {\n".to_string();
+    for n in 0..1000 {
+        source += &format!("#if A{n}\n}}\nvoid F{n}() {{\n");
+    }
+    source += &"#endif\n".repeat(1000);
+    source += "z();\n} }\n";
+    assert!(parse(&source).is_err());
 }
