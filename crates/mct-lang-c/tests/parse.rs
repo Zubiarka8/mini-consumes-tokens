@@ -278,3 +278,27 @@ fn a_brace_less_loop_macro_keeps_the_file() {
     let call = parsed.relations.iter().find(|r| r.to_name == "use_item");
     assert_eq!(call.unwrap().location.line, 4);
 }
+
+#[test]
+fn names_spelled_like_annotations_keep_their_symbols_and_references() {
+    let parsed = parse(
+        "NORETURN void die(void);\nint IS_UNUSED;\nint UNUSED;\n\
+         int run(int x MY_UNUSED) { take(0, IS_UNUSED); take(UNUSED); return (IS_UNUSED); }\n",
+    );
+
+    for name in ["die", "IS_UNUSED", "UNUSED", "run"] {
+        symbol(&parsed, name);
+    }
+    for name in ["IS_UNUSED", "UNUSED"] {
+        assert!(parsed.relations.iter().any(|r| r.to_name == name));
+    }
+}
+
+#[test]
+fn a_struct_type_argument_does_not_drop_the_file() {
+    let parsed =
+        parse("void run(void *p)\n{\n\tuse(container_of(p, const struct item, node));\n}\n");
+
+    symbol(&parsed, "run");
+    assert!(parsed.relations.iter().any(|r| r.to_name == "container_of"));
+}

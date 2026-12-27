@@ -3126,6 +3126,15 @@ pub fn migrations() -> Migrations<'static> {
             );
             "#
         )),
+        // 43: C and C++ files rejected for annotation or loop macros can now
+        // parse. Forgetting the failed hash makes a plain reindex retry them.
+        M::up(
+            "UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND (relative_path GLOB '*.[chm]' OR relative_path GLOB '*.cpp'
+                  OR relative_path GLOB '*.cc' OR relative_path GLOB '*.cxx'
+                  OR relative_path GLOB '*.hpp' OR relative_path GLOB '*.hh'
+                  OR relative_path GLOB '*.mm');",
+        ),
     ])
 }
 
@@ -3772,6 +3781,28 @@ mod tests {
                 r.get(0)
             })?;
         assert_eq!(hash, "h1", "no reparse needed");
+        Ok(())
+    }
+
+    #[test]
+    fn c_macro_migration_retries_rejected_c_and_cpp_files_only(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 42)?;
+        conn.execute_batch(
+            "INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('a.c', 'syntax_error', 'x', 0, 'h'),
+                    ('a.h', 'syntax_error', 'x', 0, 'h'),
+                    ('a.py', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 43)?;
+        let kept: String = conn.query_row(
+            "SELECT group_concat(relative_path) FROM index_issues WHERE content_hash IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.py");
         Ok(())
     }
 }

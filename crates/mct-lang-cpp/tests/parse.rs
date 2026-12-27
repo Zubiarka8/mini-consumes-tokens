@@ -182,3 +182,16 @@ fn a_header_with_annotation_macros_is_indexed() {
 
     assert!(parsed.unwrap().symbols.iter().any(|s| s.name == "die_now"));
 }
+
+#[test]
+fn names_spelled_like_annotations_keep_their_symbols_and_references() {
+    let parsed = parse(
+        "a.h",
+        "NORETURN void die(void);\nint IS_UNUSED(void);\nint run(int x UNUSED) { return IS_UNUSED(); }\n",
+    );
+
+    for name in ["die", "IS_UNUSED", "run"] {
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{name}");
+    }
+    assert!(parsed.relations.iter().any(|r| r.to_name == "IS_UNUSED"));
+}
