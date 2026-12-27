@@ -12,9 +12,13 @@ pub fn recover_c_macros(parser: &mut Parser, source: &str, tree: Tree) -> Tree {
     }
     // The declaration macros are masked only when the file needs it: a name
     // that needs no masking to parse is never at risk.
+    // Only the C++ grammar has raw strings; in C, `R"("` is a macro and a string.
+    let cpp = parser
+        .language()
+        .is_some_and(|language| language.id_for_node_kind("raw_string_literal", true) != 0);
     let mut tried = Vec::new();
     for declarations in [false, true] {
-        let masked = mask(source, declarations);
+        let masked = mask(source, declarations, cpp);
         if masked == tried {
             break;
         }
@@ -121,15 +125,18 @@ fn is_annotation_name(word: &str) -> bool {
 
 /// `source` with its macros blanked; those of [`declaration_macro`] only when
 /// `declarations` is set.
-fn mask(source: &str, declarations: bool) -> Vec<u8> {
+fn mask(source: &str, declarations: bool, cpp: bool) -> Vec<u8> {
     let mut out = source.as_bytes().to_vec();
-    let code = code_only(source);
+    let code = code_only(source, cpp);
     let pairs = bracket_pairs(&code);
     let tags = if declarations {
         declared_tags(&code)
     } else {
         Vec::new()
     };
+    // Names used as a macro beyond doubt, and class heads that need such proof.
+    let mut macros = Vec::new();
+    let mut unsure = Vec::new();
     // The brackets around `start`, innermost last.
     let mut open = Vec::new();
     let mut start = 0;
@@ -149,6 +156,7 @@ fn mask(source: &str, declarations: bool) -> Vec<u8> {
         let word = &code[start..end];
         if is_declaration_macro(word) {
             let place = Place {
+                cpp,
                 code: &code,
                 pairs: &pairs,
                 open: open.last().copied(),
@@ -158,6 +166,11 @@ fn mask(source: &str, declarations: bool) -> Vec<u8> {
             if declarations && !tags.contains(&word) {
                 if let Some(span) = place.declaration_macro(word) {
                     blank(&mut out[span]);
+                    if !macros.contains(&word) {
+                        macros.push(word);
+                    }
+                } else if place.class_head() == Some(ClassHead::OrVariable) {
+                    unsure.push(start..end);
                 }
             }
         } else if is_annotation_name(word) {
@@ -184,6 +197,11 @@ fn mask(source: &str, declarations: bool) -> Vec<u8> {
             }
         }
         start = end;
+    }
+    for span in unsure {
+        if macros.contains(&&code[span.clone()]) {
+            blank(&mut out[span]);
+        }
     }
     out
 }
@@ -253,12 +271,22 @@ fn declared_tags(code: &str) -> Vec<&str> {
     tags
 }
 
+/// What `class X_API name` followed by a body or `;` declares.
+#[derive(PartialEq)]
+enum ClassHead {
+    /// The class `name`: `X_API` is a macro.
+    Certain,
+    /// That, or a variable `name` of type `X_API`, as in `struct X_API v{};`.
+    OrVariable,
+}
+
 /// A macro-like name at `start..end` and what surrounds it.
 ///
 /// Every rule here asks for the context only an annotation can have, not for
 /// the absence of others: a masked variable, type or call would vanish from
 /// the index silently, while a file left unparsed is reported.
 struct Place<'a> {
+    cpp: bool,
     code: &'a str,
     pairs: &'a [usize],
     /// The innermost bracket around the name.
@@ -312,8 +340,8 @@ impl<'a> Place<'a> {
                             || after.starts_with([',', ')', '='])
                                 && ends_with_declarator(before, ')'))
             }
-            "LOCKABLE" | "SCOPED_LOCKABLE" => self.is_in_class_head(before, after),
-            _ => self.is_in_class_head(before, after) || self.exports(before, after),
+            "LOCKABLE" | "SCOPED_LOCKABLE" => self.class_head() == Some(ClassHead::Certain),
+            _ => self.class_head() == Some(ClassHead::Certain) || self.exports(before, after),
         };
         annotates.then_some(start..end)
     }
@@ -460,48 +488,91 @@ impl<'a> Place<'a> {
             || !word.is_empty() && !STORAGE.contains(&word) && !NAME_FOLLOWS.contains(&word)
     }
 
-    /// `class LOCKABLE M {`, `struct X_API S : B {`. `struct X_API s;` and
-    /// `struct X_API s{1};` may declare a variable of that type.
-    fn is_in_class_head(&self, before: &str, after: &str) -> bool {
-        let mut before = before;
+    /// How the name reads when it stands between `class` and another name.
+    fn class_head(&self) -> Option<ClassHead> {
+        let is_macro =
+            |word: &str| matches!(word, "LOCKABLE" | "SCOPED_LOCKABLE") || is_export_name(word);
+        if self.in_parentheses() || !is_macro(&self.code[self.start..self.end]) {
+            return None;
+        }
+        // More than one name in front of the class's own: they are macros.
+        let mut several = false;
+        let mut before = self.code[..self.start].trim_end();
         let mut word = trailing_word(before);
         for _ in 0..16 {
-            if !BARE_ANNOTATIONS.contains(&word) && !is_export_name(word) {
+            if !is_macro(word) {
                 break;
             }
+            several = true;
             before = before[..before.len() - word.len()].trim_end();
             word = trailing_word(before);
         }
-        if self.in_parentheses() || !matches!(word, "class" | "struct") {
-            return false;
+        if !matches!(word, "class" | "struct") {
+            return None;
         }
         let introducer = trailing_word(before[..before.len() - word.len()].trim_end());
-        let mut rest = after;
+        let mut rest = self.code[self.end..].trim_start();
         for _ in 0..16 {
             let word = leading_word(rest);
             let next = rest[word.len()..].trim_start();
-            if !(BARE_ANNOTATIONS.contains(&word) || is_export_name(word))
-                || !next.starts_with(is_word)
-            {
+            if !is_macro(word) || !next.starts_with(is_word) {
                 break;
             }
+            several = true;
             rest = next;
         }
-        let Some((_, rest)) = qualified_name(rest) else {
-            return false;
-        };
-        let rest = rest.strip_prefix("final").unwrap_or(rest).trim_start();
-        if rest.starts_with(':') {
-            return rest[..rest.len().min(SCAN_LIMIT)]
+        let (_, mut rest) = qualified_name(rest)?;
+        let is_final = leading_word(rest) == "final";
+        if is_final {
+            rest = rest["final".len()..].trim_start();
+        }
+        let certain = match rest.chars().next()? {
+            // A base, not a bit-field's width.
+            ':' => rest[..rest.len().min(SCAN_LIMIT)]
                 .find(['{', ';'])
-                .is_some_and(|at| rest[at..].starts_with('{'));
+                .is_some_and(|at| rest[at..].starts_with('{'))
+                .then_some(true)?,
+            '{' => {
+                several
+                    || is_final
+                    || introducer == "enum"
+                    || self.has_members(self.code.len() - rest.len())
+            }
+            ';' => several || introducer == "template",
+            _ => return None,
+        };
+        Some(if certain {
+            ClassHead::Certain
+        } else {
+            ClassHead::OrVariable
+        })
+    }
+
+    /// Whether the `{` at `open` starts a class body: an initializer has no
+    /// access specifier, nor a `;` outside its own nested brackets.
+    fn has_members(&self, open: usize) -> bool {
+        let body = self.code[open + 1..].trim_start();
+        let word = leading_word(body);
+        if matches!(word, "public" | "protected" | "private")
+            && body[word.len()..].trim_start().starts_with(':')
+        {
+            return true;
         }
-        if !rest.starts_with('{') {
-            return introducer == "template" && rest.starts_with(';');
+        if !self.cpp && body.starts_with('}') {
+            // C has no `T v{}`, so this is an empty struct.
+            return true;
         }
-        let open = self.code.len() - rest.len();
-        let body = self.code[open + 1..self.pairs[open].max(open + 1)].trim();
-        introducer == "enum" || body.is_empty() || body[..body.len().min(SCAN_LIMIT)].contains(';')
+        let mut i = open + 1;
+        for _ in 0..SCAN_LIMIT {
+            match self.code.as_bytes().get(i) {
+                Some(b';') => return true,
+                Some(b'(' | b'{') => i = self.pairs[i],
+                Some(b'}') | None => return false,
+                _ => {}
+            }
+            i += 1;
+        }
+        false
     }
 
     /// `X_API int f(`, `X_API Foo *f(`: a whole declaration follows. In
@@ -634,7 +705,7 @@ fn locked_return(code: &str, pairs: &[usize], end: usize) -> Option<usize> {
 /// `source` with comments, literals and preprocessor lines blanked, so words
 /// in them are neither masked nor taken for the context of one that is. Same
 /// length and lines; a byte outside ASCII reads as part of a word.
-fn code_only(source: &str) -> String {
+fn code_only(source: &str, cpp: bool) -> String {
     let bytes = source.as_bytes();
     let mut code = String::with_capacity(bytes.len());
     let mut directive = false;
@@ -649,7 +720,7 @@ fn code_only(source: &str) -> String {
                 .windows(2)
                 .position(|w| w == b"*/")
                 .map_or(rest.len(), |at| at + 4),
-            b'"' if i > 0 && bytes[i - 1] == b'R' => {
+            b'"' if cpp && opens_raw_string(&bytes[..i]) => {
                 raw_string_len(rest).unwrap_or_else(|| literal_len(rest, 1, b'"'))
             }
             b'"' => literal_len(rest, 1, b'"'),
@@ -706,6 +777,20 @@ fn literal_len(bytes: &[u8], open: usize, close: u8) -> usize {
         }
     }
     bytes.len()
+}
+
+/// Whether the word that ends `before` makes the `"` behind it open a raw
+/// string. In `STR"("` a macro stands next to an ordinary one.
+fn opens_raw_string(before: &[u8]) -> bool {
+    [&b"R"[..], b"u8R", b"uR", b"UR", b"LR"]
+        .iter()
+        .any(|prefix| {
+            before.strip_suffix(*prefix).is_some_and(|rest| {
+                !rest
+                    .last()
+                    .is_some_and(|b| is_word(char::from(*b)) || !b.is_ascii())
+            })
+        })
 }
 
 /// Length of the `"tag(...)tag"` that opens `bytes` behind an `R`: all of

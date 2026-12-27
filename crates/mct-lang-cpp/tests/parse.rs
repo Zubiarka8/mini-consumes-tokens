@@ -364,8 +364,8 @@ fn thread_safety_export_suite_and_lock_macros_do_not_drop_the_file() {
             "struct S { bool Insert(int a) { return put(a); } };",
         ),
         (
-            "class LOCKABLE M {};\nstruct A { A(LIFETIMEBOUND const int& s) : v{s} {} int v; };",
-            "class M {};\nstruct A { A(const int& s) : v{s} {} int v; };",
+            "class LOCKABLE M { int m; };\nstruct A { A(LIFETIMEBOUND const int& s) : v{s} {} int v; };",
+            "class M { int m; };\nstruct A { A(const int& s) : v{s} {} int v; };",
         ),
         (
             "class LEVELDB_EXPORT Cache {};\nLEVELDB_EXPORT Cache* NewCache(int n);\nSECP256K1_API SECP256K1_WARN_UNUSED_RESULT int check(int a);",

@@ -56,6 +56,24 @@ const NAMES: [&str; 11] = [
 fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
     let mut wrong = Vec::new();
     for (name, source) in [
+        ("GRAPHICS_API", "struct GRAPHICS_API v{};"),
+        (
+            "GRAPHICS_API",
+            "void f() { struct GRAPHICS_API v{}; use(v); }",
+        ),
+        (
+            "GRAPHICS_API",
+            "void f() { static class GRAPHICS_API v{g()}; use(v); }",
+        ),
+        ("GRAPHICS_API", "struct GRAPHICS_API v{[] { return g(); }};"),
+        (
+            "GRAPHICS_API",
+            "struct S { struct GRAPHICS_API v{}; int b; };",
+        ),
+        ("GRAPHICS_API", "namespace n { struct GRAPHICS_API v{}; }"),
+        ("GRAPHICS_API", "class GRAPHICS_API v;"),
+        ("LOCKABLE", "class LOCKABLE m{};"),
+        ("LOCKABLE", "class LOCKABLE m{}, other{};"),
         ("PT_GUARDED_BY", "struct S { Foo PT_GUARDED_BY(T) const; };"),
         (
             "PT_GUARDED_BY",
@@ -255,6 +273,27 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
 fn a_masked_macro_leaves_what_the_source_without_it_gives() {
     let mut wrong = Vec::new();
     for (annotated, plain) in [
+        // Each empty class is one because the file proves the name a macro.
+        (
+            "class LOCKABLE M {};\nclass LOCKABLE N { int a; };",
+            "class M {};\nclass N { int a; };",
+        ),
+        (
+            "class LIB_EXPORT M;\nstruct LIB_EXPORT E {};\nLIB_EXPORT int f(int a);",
+            "class M;\nstruct E {};\nint f(int a);",
+        ),
+        (
+            "class LIB_EXPORT LOCKABLE M {};\nclass LIB_EXPORT F final {};\nstruct SCOPED_LOCKABLE B : F {};",
+            "class M {};\nclass F final {};\nstruct B : F {};",
+        ),
+        (
+            "class LIB_EXPORT M { public: M() {} };\nclass LIB_EXPORT N { void f() { g(); } };",
+            "class M { public: M() {} };\nclass N { void f() { g(); } };",
+        ),
+        (
+            "auto a = u8R\"( \" ( )\";\nauto b = LR\"x( )\" ( )x\";\nint n GUARDED_BY(m);",
+            "auto a = u8R\"( \" ( )\";\nauto b = LR\"x( )\" ( )x\";\nint n;",
+        ),
         (
             "struct S { Clock::duration GUARDED_BY(::m) spent{}; int64_t GUARDED_BY(m) total = 0; };",
             "struct S { Clock::duration spent{}; int64_t total = 0; };",
@@ -303,4 +342,20 @@ fn a_function_spelled_like_an_annotation_is_reported_not_masked() {
     let source = "EXPORT Foo PT_GUARDED_BY(Bar *a);";
     assert_eq!(index(&source.replace("PT_GUARDED_BY", "plain")), None);
     assert_eq!(index(source), None);
+}
+
+#[test]
+fn a_macro_before_a_string_does_not_open_a_raw_string() {
+    // Read as a raw string, the literal has no end and hides the rest.
+    for prefix in ["STR", "MY_R", "xR", "CR", "u9R", "ñR"] {
+        for literal in ["\"(\"", "\"x(\"", "\"(\" \"x\""] {
+            let source = |prefix: &str| {
+                let code =
+                    format!("const char *a = {prefix}{literal};\n#define NL {prefix}{literal}\n");
+                format!("{code}int kept(void) {{ return use(a); }}{}", TRIGGERS[0])
+            };
+            let expected = index(&source("")).expect(literal);
+            assert_eq!(index(&source(prefix)), Some(expected), "{prefix}{literal}");
+        }
+    }
 }

@@ -56,6 +56,11 @@ const NAMES: [&str; 11] = [
 fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
     let mut wrong = Vec::new();
     for (name, source) in [
+        ("GRAPHICS_API", "struct GRAPHICS_API v = {0};"),
+        (
+            "GRAPHICS_API",
+            "void f(void) { struct GRAPHICS_API v = {0}; use(v); }",
+        ),
         ("LOCKABLE", "enum E { PLAIN, LOCKABLE };"),
         ("LOCKABLE", "enum E { LOCKABLE = 1, PLAIN };"),
         ("LOCKABLE", "struct LOCKABLE { int x; };"),
@@ -198,6 +203,12 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
 fn a_masked_macro_leaves_what_the_source_without_it_gives() {
     let mut wrong = Vec::new();
     for (annotated, plain) in [
+        // Not a variable, as it could be in C++: C has no `T v{}`.
+        ("struct LIB_API v {};", "struct v {};"),
+        (
+            "struct LIB_API s { int a; };\nstruct LIB_API t;",
+            "struct s { int a; };\nstruct t;",
+        ),
         ("struct s { int n GUARDED_BY(m); int a[2] GUARDED_BY(m); void (*cb)(int) GUARDED_BY(m); };", "struct s { int n; int a[2]; void (*cb)(int); };"),
         ("int a GUARDED_BY(m), *b PT_GUARDED_BY(m) GUARDED_BY(n);", "int a, *b;"),
         ("void lock(struct mu *m) EXCLUSIVE_LOCK_FUNCTION(m);\nint get(void)\n    SHARED_LOCKS_REQUIRED(a, b)\n    LOCKS_EXCLUDED(c);", "void lock(struct mu *m);\nint get(void)\n    \n    ;"),
@@ -222,4 +233,20 @@ fn a_function_spelled_like_an_annotation_is_reported_not_masked() {
     let source = "EXPORT Foo PT_GUARDED_BY(Bar *a);";
     assert_eq!(index(&source.replace("PT_GUARDED_BY", "plain")), None);
     assert_eq!(index(source), None);
+}
+
+#[test]
+fn a_macro_before_a_string_does_not_open_a_raw_string() {
+    // Read as a raw string, the literal has no end and hides the rest.
+    for prefix in ["STR", "MY_R", "xR", "CR", "R", "LR"] {
+        for literal in ["\"(\"", "\"x(\"", "\"(\" \"x\""] {
+            let source = |prefix: &str| {
+                let code =
+                    format!("const char *a = {prefix}{literal};\n#define NL {prefix}{literal}\n");
+                format!("{code}int kept(void) {{ return use(a); }}{}", TRIGGERS[0])
+            };
+            let expected = index(&source("")).expect(literal);
+            assert_eq!(index(&source(prefix)), Some(expected), "{prefix}{literal}");
+        }
+    }
 }
