@@ -128,7 +128,10 @@ defects. Compared on the same 10,782 files that parse:
 - Two headers with different names for one body (`RouteAsync` and `Route` in `TreeRouter.cs`) both make its calls and
   references: 17 calls and 4 references more. Only the first had them.
 - A file whose split branches need more readings than allowed is refused before the first one, on the line of the widest
-  `#if`. It was refused after all of them, on line 1.
+  `#if`. It was refused after all of them, on line 1. The first version of this also refused files that `7d02d389`
+  indexed, because it counted branches without code (empty, or comments only). They count for nothing now.
+- A method whose header and closing brace are both split was two symbols, and its calls were listed twice. Two readings
+  of a declaration that overlap, neither inside the other, are now one symbol.
 
 A script checked every added and removed reference against the source text: each is a type argument of `new`, a tuple
 element name or one of the 4 above, and no owner has the same reference twice. Symbols did not change.
@@ -147,6 +150,10 @@ Relations are now 987,695.
 The cost of a split `#if` is one reading of the whole file per branch. Between the last two versions the difference is
 within the noise of the runs (the 40-branch medians are 8.86 and 7.35).
 
+After merging main at `2795c9cf` (C++ PR #806, no file in common), the parser output for all 10,785 files is the same
+as before these last two corrections: aspnetcore has no such code. 13 of 13 MCP queries on the fixture of this round
+pass (10 before them), and the earlier set stays at 23 of 25. Timings, alternated, did not change beyond noise.
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
@@ -154,11 +161,12 @@ Known limits:
 - Conditions are not evaluated: prose or broken code under `#if false` fails the file, as it did before.
 - A declaration with several headers for one body is one symbol, with the signature and modifiers of the first. If the
   names differ it is one symbol each. The members of a type with two names have the first as parent, and the second
-  only in their qualified name: a copy of each member would make every call to it ambiguous. No tool warns about it.
-  aspnetcore has no such type.
+  only in their qualified name: a copy of each member would make every call to it ambiguous. A call through the second
+  type is still listed by `find_callers`, but as unresolved. Nothing else says so. aspnetcore has no such type.
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
 - `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.
 - The type arguments of a method call (`x.Use<Row>()`) and of a base type (`: Base<Row>`) record no reference, in any
-  version.
+  version. Neither does the type of an array creation (`new Row[3]`) or an inner segment (`new Outer<Row>.Inner()`), so
+  `find_dead_code` can list a type used only there.

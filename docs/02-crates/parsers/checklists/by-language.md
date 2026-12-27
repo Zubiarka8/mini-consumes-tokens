@@ -29,7 +29,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | JS/TS | 32 | 6 | 6 | 0 | 9 |
 | Java | 28 | 5 | 5 | 0 | 15 |
 | Kotlin | 31 | 9 | 6 | 0 | 7 |
-| C# | 28 | 11 | 7 | 0 | 7 |
+| C# | 29 | 11 | 7 | 0 | 6 |
 | C++ | 26 | 8 | 5 | 0 | 14 |
 | Go | 18 | 6 | 6 | 0 | 23 |
 | PHP | 30 | 5 | 6 | 0 | 12 |
@@ -439,7 +439,7 @@ Markup features (MK) do not apply to code languages.
 
 ## C# (`csharp`)
 
-Done 28 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 7
+Done 29 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 6
 
 **Functions and methods**
 
@@ -457,6 +457,7 @@ Done 28 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 7
 - [x] TY01 Class: `class`
 - [x] TY02 Abstract class: abstract class → `class`
 - [x] TY03 Struct: `struct`
+- [x] TY04 Union: `union` (C# 15) is indexed as a `struct` with its members; its cases are type references
 - [x] TY05 Interface / protocol: `interface`
 - [x] TY06 Interface members: methods as `method`
 - [x] TY08 Enum: `enum`
@@ -505,7 +506,6 @@ Done 28 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 7
 **Not applicable:**
 
 - — FN01 Top-level function: methods only; local functions are FN02
-- — TY04 Union: C# has no union
 - — TY07 Trait / mixin: C# has no trait / mixin
 - — TY14 Singleton / companion object: C# has no singleton / companion object
 - — DA04 Global / module-level variable: C# has no global / module-level variable

@@ -488,14 +488,14 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 1 | 0 | 0 | 21 |
+| 4 | 1 | 0 | 0 | 20 |
 
 - [x] Rust: `union RawValue` is indexed as a `struct` with its fields
 - — Python: Python has no union
 - — JS/TS: JS/TS has no union
 - — Java: Java has no union
 - — Kotlin: Kotlin has no union
-- — C#: C# has no union
+- [x] C#: `union` (C# 15) is indexed as a `struct` with its members; its cases are type references
 - [~] C++: `P_U` indexed as `struct`
 - — Go: Go has no union
 - — PHP: PHP has no union
