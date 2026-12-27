@@ -228,6 +228,34 @@ Main (`2795c9cf`) lost no such call silently: it does not parse these files, and
 The parser output of the 10,785 aspnetcore files is the same as before, row by row: none has this code. 13 of 13 MCP
 queries over stdio pass (7 on `6f3a0dde`, 1 on main); the earlier sets do not change. Timings are within noise.
 
+### Conditions that depend on each other
+
+A review of `b28d99e9` found a caller lost without a word when three `#if`s share symbols and a branch closes a block and
+opens another (`} if (p) {`). The last section chose, for one `#if` after the other, the branch that closes the fewest
+brackets. That is a guess: another branch can leave the method open as well, and be the only one that a later condition
+allows. It is replaced:
+
+- `conditional/worlds.rs` follows the open brackets and headers through every branch and keeps apart the builds that end
+  in different places. So it knows each declaration that a build has a piece of code in, and one reading is made for each
+  that no reading has. Builds that go on alike are followed once, so unrelated `#if`s do not multiply.
+- A header with only the name in the `#if` (`void`, then `F` or `G`) had the calls of both builds in both methods. Each has
+  its own now.
+- Too many readings, or too much work on the conditions, still refuse the file with a line.
+
+Main (`2795c9cf`) reports a syntax error for each file of the review.
+
+| Random files, each against its 8 builds | Files | `b28d99e9`: lost / false | Now: lost / false | Now: refused |
+| --- | --- | --- | --- | --- |
+| Blocks closed and opened again, types (`deep.py` of the review), two seeds | 1,200 | 6 / 0 | 0 / 0 | 0 |
+| Several `#if`s in a row (`chains.py`) | 600 | 3 / 0 | 0 / 0 | 0 |
+| Generator of the earlier review (`hard.py`) | 700 | 0 / 0 | 0 / 0 | 0 |
+| Split names, modifiers and attributes (`heads.py`), two seeds | 1,200 | 194 / 512 | 0 / 0 | 0 |
+
+The parser output of the 10,785 aspnetcore files is the same, row by row: none has this code. 11 of 11 MCP queries over
+stdio pass (4 on `b28d99e9`, 1 on main). The earlier sets do not change, but for one file that was refused and is now
+read. `init --force` stays within noise, on a busy machine: `src/Http` 16.3 CPU seconds (median) and 16.7 before, a
+file of 3,000 methods that each end in an `#if` 0.69 s and 0.55 s, 1,000 nested `#if`s refused in 0.7 s.
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
@@ -242,9 +270,10 @@ Known limits:
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
-- The random files have 3 symbols and calls only; they say nothing of shapes the generators do not make. A symbol that the file
+- The random files have 3 symbols and calls only; they say nothing of shapes the generators do not make. A build that
+  does not parse is taken for one that nobody makes: what only it would show is not reported. A symbol that the file
   itself sets with `#define` or `#undef` is still taken as one that can have either value.
-- About ten methods in a row that each end in an `#if` of their own symbol, inside one another's body, are too many
+- Between ten and twenty methods in a row that each end in an `#if` of their own symbol, inside one another's body, are too many
   readings: the file is refused. `6f3a0dde` took such files, without some of their calls.
 - An `#if` inside a parameter list makes one symbol, although its builds have methods with different parameters
   (`RangeRouteConstraint.Match`, `TreeRouteBuilder.MapInbound`, `Rfc6238AuthenticationService.ComputeTotp`). It has the

@@ -10,23 +10,23 @@
 //!   with the n-th of the others, since conditions tend to repeat.
 //!
 //! A branch that never parses is an error for the file: what it declares
-//! would otherwise be missing without a trace. No branch is
-//! left out for its condition, so code under `#if false` has to parse too.
+//! would otherwise be missing without a trace. No branch is left out for its
+//! condition, so code under `#if false` has to parse too.
 
+mod worlds;
+
+use self::worlds::{Step, Walk, What};
 use crate::condition::{build, Budget, Build, Condition};
 use mct_core::SymbolId;
 use mct_tree_sitter::first_error;
-use std::collections::{hash_map::Entry, BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
-use std::rc::Rc;
 use tree_sitter::{Node, Parser, Tree};
 
 /// Most parses of one file, and most bytes they may read between them, so
 /// hostile nesting cannot multiply the work.
 const MAX_PARSES: usize = 64;
 const MAX_PARSED_BYTES: usize = 8 << 20;
-/// Most pairs of branches looked at to find the owner of code.
-const MAX_PAIRS: usize = 4096;
 const TOO_MANY: &str = "too many #if branches";
 
 fn too_much(parses: usize, source: &str) -> bool {
@@ -185,135 +185,115 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
         }
     }
 
-    /// Reads the code after each `#if` that decides which declaration it is
-    /// in, under every branch a build can have with it.
+    /// Reads the code of each branch, and the code after each `#if` that
+    /// decides which declaration it is in, in every declaration that a build
+    /// has it in.
     fn read_owners(&mut self) -> Result<(), Failure> {
-        let mut asked: HashSet<Pair> = HashSet::new();
-        let mut open: HashMap<Pair, Option<Stays>> = HashMap::new();
+        let mut failed: HashSet<Vec<bool>> = HashSet::new();
         // A new reading may show another declaration.
         loop {
             self.readings.owning = self.readings.conditions.owning(&self.declared);
-            let Some(pair) = self.next_pair(&asked, &mut open)? else {
+            if self.readings.owning.is_empty() {
                 return Ok(());
-            };
-            asked.insert(pair);
-            let conditions = &self.readings.conditions;
-            if asked.len() + open.len() > MAX_PAIRS {
-                return Err(conditions.too_many(self.source, &conditions.widths(false)));
             }
-            let stays = open.get(&pair).and_then(Option::as_ref);
-            let wanted = conditions.wanted(pair, stays.map_or(&[], Vec::as_slice));
-            let line = || conditions.line_of_branch(self.source, pair.0);
-            let Some(build) = build(&wanted, &conditions.budget).map_err(|()| too_hard(line()))?
-            else {
+            let before = self.readings.keeps.len();
+            for asked in self.missing(&failed)? {
+                let mut all = Build::new();
+                all.extend(asked.iter().flatten());
+                if self.read_build(&all, &mut failed)? || asked.len() == 1 {
+                    continue;
+                }
+                // Symbols that no build sets together: one by one, then.
+                for build in &asked {
+                    self.read_build(build, &mut failed)?;
+                }
+            }
+            if self.readings.keeps.len() == before {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Whether a reading has the branches of `build`, now or before. The other
+    /// symbols can have either value.
+    fn read_build(
+        &mut self,
+        build: &Build,
+        failed: &mut HashSet<Vec<bool>>,
+    ) -> Result<bool, Failure> {
+        for others in [false, true] {
+            let keep = self.readings.conditions.built(build, others);
+            if self.readings.keeps.contains(&keep) {
+                return Ok(true);
+            }
+            if failed.contains(&keep) {
                 continue;
-            };
-            for others in [false, true] {
-                let keep = self.readings.conditions.built(&build, others);
-                if self.readings.keeps.contains(&keep) {
+            }
+            match self.parse(keep.clone()) {
+                Ok(()) => return Ok(true),
+                Err(failure) if failure.message == TOO_MANY => return Err(failure),
+                // No such build, or one with other symbols: what stays without
+                // an owner is reported by the caller.
+                Err(_) => {
+                    failed.insert(keep);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Builds to read for each owner of code that no reading has it in, those
+    /// that one build can meet together.
+    fn missing(&self, failed: &HashSet<Vec<bool>>) -> Result<Vec<Vec<Build>>, Failure> {
+        let conditions = &self.readings.conditions;
+        let starts = self.declared.iter().map(|(range, id)| (range.start, *id));
+        let mut walk = Walk::new(conditions, starts, conditions.names(&self.declared));
+        let splits = conditions.splits(&self.readings.owning);
+        let questions = walk.questions(self.source, &splits)?;
+        let keeps = self.readings.keeps.iter();
+        let read: Vec<_> = keeps.map(|keep| walk.reading(keep)).collect();
+        let mut packs: Vec<(Build, Vec<Build>)> = Vec::new();
+        // The last first: that build often has the ones before it too.
+        for question in questions.into_iter().rev() {
+            let has = read.iter().enumerate();
+            let has = has.filter(|(_, r)| r.get(&question.step) == Some(&question.state));
+            let mut found = false;
+            for (reading, _) in has {
+                found = self
+                    .readings
+                    .possible(self.source, reading, 0, question.at)?;
+                if found {
                     break;
                 }
-                match self.parse(keep) {
-                    Ok(()) => break,
-                    Err(failure) if failure.message == TOO_MANY => return Err(failure),
-                    // No such build, or one with other symbols: what stays
-                    // without an owner is reported by the caller.
-                    Err(_) => {}
-                }
             }
-        }
-    }
-
-    /// A branch that decides on an owner and later code in it, not read
-    /// together so far.
-    fn next_pair(
-        &self,
-        asked: &HashSet<Pair>,
-        open: &mut HashMap<Pair, Option<Stays>>,
-    ) -> Result<Option<Pair>, Failure> {
-        let conditions = &self.readings.conditions;
-        for owning in &self.readings.owning {
-            let Some(group) = conditions.groups.get(owning.group) else {
+            let fails = |others| failed.contains(&conditions.built(&question.build, others));
+            if found || (!failed.is_empty() && fails(false) && fails(true)) {
                 continue;
-            };
-            let end = conditions.group_end(owning.group);
-            let after = conditions.groups.partition_point(|g| g.start < end);
-            let later = conditions.groups.iter().enumerate().skip(after);
-            let later = later.take_while(|(_, g)| g.start < owning.reach);
-            let code = |b: &usize| conditions.branches.get(*b).is_some_and(|b| b.code);
-            // After the `#if`, in each later branch, and after each later `#if`
-            // that may end the declaration.
-            let mut targets = vec![end];
-            for (index, group) in later {
-                let branches = group.branches.iter().filter(|b| code(b));
-                let branches = branches.filter_map(|b| conditions.branches.get(*b));
-                targets.extend(branches.map(|b| b.range.start));
-                if !group.levels.is_empty() {
-                    targets.push(conditions.group_end(index));
-                }
             }
-            for branch in group.branches.iter().filter(|b| owning.moves || code(b)) {
-                // The farthest first: that reading often has the nearer ones too.
-                for at in targets.iter().rev().copied() {
-                    let pair = (*branch, at);
-                    if asked.contains(&pair) {
-                        continue;
-                    }
-                    let mut stays: &[(usize, usize)] = &[];
-                    if conditions.ends_between(end, at).next().is_some() {
-                        if open.len() > MAX_PAIRS {
-                            let widths = conditions.widths(false);
-                            return Err(conditions.too_many(self.source, &widths));
-                        }
-                        let found = match open.entry(pair) {
-                            Entry::Occupied(known) => known.into_mut(),
-                            Entry::Vacant(new) => {
-                                let found = conditions.stays(pair, end);
-                                let line = || conditions.line_of_branch(self.source, *branch);
-                                new.insert(found.map_err(|()| too_hard(line()))?)
-                            }
-                        };
-                        // `None` when no build has both.
-                        let Some(found) = found else { continue };
-                        stays = found;
-                    }
-                    let mut read = false;
-                    for (reading, keep) in self.readings.keeps.iter().enumerate() {
-                        let kept = |b: usize| keep.get(b) == Some(&true);
-                        read = chosen(group, keep) == Some(*branch)
-                            && conditions.branch_at(at).is_none_or(kept)
-                            && stays.iter().all(|stay| conditions.stayed(*stay, keep))
-                            && self
-                                .readings
-                                .possible(self.source, reading, group.start, at)?;
-                        if read {
-                            break;
-                        }
-                    }
-                    if !read {
-                        return Ok(Some(pair));
-                    }
+            let fits = |all: &Build| {
+                let mut values = question.build.iter();
+                values.all(|(symbol, value)| all.get(symbol).is_none_or(|v| v == value))
+            };
+            match packs.iter_mut().find(|(all, _)| fits(all)) {
+                Some((all, asked)) => {
+                    all.extend(&question.build);
+                    asked.push(question.build);
                 }
+                None => packs.push((question.build.clone(), vec![question.build])),
+            }
+            if too_much(read.len() + packs.len(), self.source) {
+                return Err(conditions.too_many(self.source, &conditions.widths(false)));
             }
         }
-        Ok(None)
+        Ok(packs.into_iter().map(|(_, asked)| asked).collect())
     }
 }
-
-/// A branch that decides on an owner, and the offset of later code.
-type Pair = (usize, usize);
-
-/// `#if`s that may end a declaration, each with the index of the
-/// [`Group::levels`] that leaves it open in most builds.
-type Stays = Vec<(usize, usize)>;
 
 /// An `#if` whose branches put the code after it in different declarations.
 struct Owning {
     group: usize,
     /// Where the last of those declarations ends.
     reach: usize,
-    /// Whether even a branch without code can leave it in another.
-    moves: bool,
 }
 
 /// The branch of `group` that decides on an owner in a reading with `keep`. A
@@ -359,14 +339,18 @@ impl Readings {
                 wanted.extend(chosen.into_iter().flat_map(|b| conditions.path(b)));
             }
         }
-        let build =
-            build(&wanted, &conditions.budget).map_err(|()| too_hard(line_at(source, at)))?;
+        let build = build(&wanted, &Build::new(), &conditions.budget)
+            .map_err(|()| too_hard(line_at(source, at)))?;
         Ok(build.is_some())
     }
 
     /// Whether no build has the code at `at`.
     pub(crate) fn dead(&self, source: &str, at: usize) -> Result<bool, Failure> {
-        let build = build(&self.conditions.path_to(at), &self.conditions.budget);
+        let build = build(
+            &self.conditions.path_to(at),
+            &Build::new(),
+            &self.conditions.budget,
+        );
         Ok(build.map_err(|()| too_hard(line_at(source, at)))?.is_none())
     }
 }
@@ -423,11 +407,7 @@ struct Group {
     /// the empty one of no condition being true.
     branches: Vec<usize>,
     /// Those of the `#if` and each `#elif`.
-    conditions: Rc<[Condition]>,
-    /// Taking the branches that close the fewest of the brackets open at the
-    /// `#if`, those that close the next fewest, and so on: a declaration open
-    /// there may go on after the first ones only. Empty if all close as many.
-    levels: Vec<Condition>,
+    conditions: Vec<Condition>,
     /// Whether a branch, or one nested in it, leaves the code after it in
     /// other brackets.
     moves: bool,
@@ -452,8 +432,6 @@ struct Branch {
     position: usize,
     /// Whether it holds code outside the `#if`s nested in it.
     code: bool,
-    /// How many of the brackets open at the `#if` it closes.
-    closes: usize,
 }
 
 /// The conditional directives of a file. A group comes after the one it is
@@ -466,6 +444,7 @@ struct Conditions {
     /// The symbols of the conditions, by name.
     symbols: HashMap<String, usize>,
     budget: Budget,
+    steps: Vec<Step>,
     /// The lines of file-scoped `namespace X;` and the branch each is in.
     namespaces: Vec<(Range<usize>, Option<usize>)>,
 }
@@ -484,11 +463,6 @@ impl Conditions {
         let last = self.groups.get(group).and_then(|g| g.branches.last());
         let last = last.and_then(|b| self.branches.get(*b));
         last.map_or(0, |b| b.range.end)
-    }
-
-    fn line_of_branch(&self, source: &str, branch: usize) -> u32 {
-        let branch = self.branches.get(branch);
-        branch.map_or(1, |b| line_at(source, b.range.start.saturating_sub(1)))
     }
 
     /// The branch around `at`, the innermost.
@@ -524,75 +498,87 @@ impl Conditions {
         path
     }
 
-    /// The `#if`s from `from` to `at` that may end a declaration open there.
-    fn ends_between(&self, from: usize, at: usize) -> impl Iterator<Item = (usize, &Group)> {
-        let first = self.groups.partition_point(|g| g.start < from);
-        let later = self.groups.iter().enumerate().skip(first);
-        later
-            .take_while(move |(_, group)| group.start < at)
-            .filter(move |(index, group)| !group.levels.is_empty() && self.group_end(*index) <= at)
-    }
-
-    /// How a build that has both of `pair` can leave open, up to the second,
-    /// what is open after the first, at `from`. `None` if no build has both.
-    fn stays(&self, pair: Pair, from: usize) -> Result<Option<Stays>, ()> {
-        let mut stays = Stays::new();
-        let Some(mut found) = build(&self.wanted(pair, &stays), &self.budget)? else {
-            return Ok(None);
-        };
-        // Branches not taken, with what is nested in them.
-        let mut out: HashSet<usize> = HashSet::new();
-        for (index, group) in self.ends_between(from, pair.1) {
-            if group.parent.is_some_and(|parent| out.contains(&parent)) {
-                out.extend(&group.branches);
+    /// The `#if`s in the header of a declaration that the readings have under
+    /// more than one name.
+    fn names(&self, declared: &[Declared]) -> HashSet<usize> {
+        let mut symbols: HashMap<usize, SymbolId> = HashMap::new();
+        let mut names = HashSet::new();
+        for (range, symbol) in declared {
+            if symbols.entry(range.start).or_insert(*symbol) == symbol {
                 continue;
             }
-            for (level, takes) in group.levels.iter().enumerate() {
-                stays.push((index, level));
-                if takes.holds(&found) != Some(true) {
-                    match build(&self.wanted(pair, &stays), &self.budget)? {
-                        Some(build) => found = build,
-                        None => {
-                            stays.pop();
-                            continue;
-                        }
+            let first = self.steps.partition_point(|step| step.at < range.start);
+            let body = |step: &&Step| matches!(step.what, What::Code(b'{' | b';'));
+            let body = self.steps.iter().skip(first).find(body);
+            let body = body.map_or(range.end, |step| step.at);
+            let first = self.groups.partition_point(|g| g.start < range.start);
+            let header = self.groups.iter().enumerate().skip(first);
+            names.extend(header.take_while(|(_, g)| g.start < body).map(|(i, _)| i));
+        }
+        names
+    }
+
+    /// Which `#if`s have to be told apart by the branch they take: those that
+    /// decide on an owner, those that move brackets, and those around them.
+    fn splits(&self, owning: &[Owning]) -> Vec<bool> {
+        let mut splits: Vec<bool> = self.groups.iter().map(|g| g.moves).collect();
+        for owning in owning {
+            if let Some(split) = splits.get_mut(owning.group) {
+                *split = true;
+            }
+        }
+        for (index, group) in self.groups.iter().enumerate().rev() {
+            let parent = group.parent.and_then(|b| self.branches.get(b));
+            if splits.get(index) == Some(&true) {
+                if let Some(split) = parent.and_then(|b| splits.get_mut(b.group)) {
+                    *split = true;
+                }
+            }
+        }
+        splits
+    }
+
+    /// Where the last `#if` that asks for each symbol ends.
+    fn last_use(&self) -> HashMap<usize, usize> {
+        let mut last: HashMap<usize, usize> = HashMap::new();
+        for (index, group) in self.groups.iter().enumerate() {
+            let end = self.group_end(index);
+            for condition in &group.conditions {
+                condition.symbols(&mut |symbol| {
+                    let last = last.entry(symbol).or_default();
+                    *last = end.max(*last);
+                });
+            }
+        }
+        last
+    }
+
+    /// The branches of `group` that builds with the values in `build` take,
+    /// each with the values that it takes.
+    fn outcomes(&self, group: usize, build: Build) -> Vec<(usize, Build)> {
+        let Some(group) = self.groups.get(group) else {
+            return Vec::new();
+        };
+        let mut outcomes = Vec::new();
+        let mut open = vec![(0, build)];
+        while let Some((position, mut build)) = open.pop() {
+            let condition = group.conditions.get(position);
+            match condition.map(|c| (c.holds(&build), c)) {
+                Some((Some(false), _)) => open.push((position + 1, build)),
+                Some((None, condition)) => {
+                    if let Some(symbol) = condition.open(&build) {
+                        build.insert(symbol, true);
+                        open.push((position, build.clone()));
+                        build.insert(symbol, false);
+                        open.push((position, build));
                     }
                 }
-                if let Condition::Takes(_, taken) = takes {
-                    let branches = group.branches.iter().zip(taken);
-                    out.extend(branches.filter(|(_, taken)| !**taken).map(|(b, _)| *b));
+                Some((Some(true), _)) | None => {
+                    outcomes.extend(group.branches.get(position).map(|b| (*b, build)));
                 }
-                break;
             }
         }
-        Ok(Some(stays))
-    }
-
-    /// Whether a reading with `keep` leaves open what `stay` does.
-    fn stayed(&self, (group, level): (usize, usize), keep: &[bool]) -> bool {
-        let Some(group) = self.groups.get(group) else {
-            return false;
-        };
-        let taken = chosen(group, keep);
-        let position = group.branches.iter().position(|b| Some(*b) == taken);
-        match (position, group.levels.get(level)) {
-            (Some(position), Some(Condition::Takes(_, marked))) => {
-                marked.get(position) == Some(&true)
-            }
-            // In a branch that is not there.
-            (position, _) => position.is_none(),
-        }
-    }
-
-    /// What has to hold for a build to have both of `pair` and `stays`.
-    fn wanted(&self, pair: Pair, stays: &[(usize, usize)]) -> Vec<(&Condition, bool)> {
-        let mut wanted = self.path(pair.0);
-        wanted.extend(self.path_to(pair.1));
-        let levels = stays
-            .iter()
-            .filter_map(|(group, level)| self.groups.get(*group)?.levels.get(*level));
-        wanted.extend(levels.map(|level| (level, true)));
-        wanted
+        outcomes
     }
 
     fn path_to(&self, at: usize) -> Vec<(&Condition, bool)> {
@@ -635,6 +621,10 @@ impl Conditions {
                 around = self.groups.get(branch.group).and_then(|g| g.parent);
             }
         }
+        for group in self.names(declared) {
+            // More than one symbol, whichever they are.
+            opened.entry(group).or_default().extend([0, SymbolId::MAX]);
+        }
         opened.retain(|group, symbols| {
             symbols.len() > 1 || self.groups.get(*group).is_some_and(|g| g.moves)
         });
@@ -656,32 +646,10 @@ impl Conditions {
                 }
             }
         }
-        let moves = |g: usize| self.groups.get(g).is_some_and(|g| g.moves);
-        let owning = owning.into_iter().map(|(group, reach)| Owning {
-            group,
-            reach,
-            moves: moves(group),
-        });
-        owning.collect()
-    }
-
-    /// Sets the levels of the `#if`s with branches that close more brackets
-    /// than others.
-    fn set_levels(&mut self) {
-        let branches = &self.branches;
-        for group in &mut self.groups {
-            let closes = |b: &usize| branches.get(*b).map_or(0, |b| b.closes);
-            let mut levels: Vec<usize> = group.branches.iter().map(closes).collect();
-            levels.sort_unstable();
-            levels.dedup();
-            if levels.len() > 1 {
-                let takes = levels.iter().map(|level| {
-                    let marked = group.branches.iter().map(|b| closes(b) == *level);
-                    Condition::Takes(Rc::clone(&group.conditions), marked.collect())
-                });
-                group.levels = takes.collect();
-            }
-        }
+        let owning = owning.into_iter();
+        owning
+            .map(|(group, reach)| Owning { group, reach })
+            .collect()
     }
 
     /// The failure of a file with too many branches, on the line of its
@@ -833,7 +801,8 @@ impl Conditions {
         };
         let mut scan = Scan {
             found: Self::default(),
-            brackets: vec![(b'{', 0, 0)],
+            brackets: vec![(b'{', 0)],
+            fresh: true,
             place: Place {
                 bracket: 0,
                 last: b';',
@@ -850,6 +819,7 @@ impl Conditions {
                 at += 1;
                 continue;
             }
+            let begin = at;
             let rest = bytes.get(at..).unwrap_or_default();
             if line_start && holes.is_empty() {
                 let line = at..line_end(bytes, at);
@@ -876,7 +846,7 @@ impl Conditions {
             }
             if byte == b'"' {
                 if holes.is_empty() {
-                    scan.code(byte);
+                    scan.code(begin, byte);
                 }
                 let (text, start) = Text::open(bytes, at);
                 at = text.read(bytes, start, &mut holes);
@@ -911,15 +881,12 @@ impl Conditions {
                 at += 1;
             }
             if holes.is_empty() {
-                scan.code(byte);
+                scan.code(begin, byte);
             }
         }
         match scan.open.last() {
             Some(open) => Err(unpaired(open.start)),
-            None => {
-                scan.found.set_levels();
-                Ok(scan.found)
-            }
+            None => Ok(scan.found),
         }
     }
 }
@@ -940,24 +907,29 @@ struct Open {
     entry: Place,
     /// Where the first branch ended, once an `#else` or `#elif` closed it.
     first_end: Option<Place>,
-    /// The fewest brackets open so far in the branch being read.
-    lowest: usize,
-    conditions: Vec<Condition>,
 }
 
 struct Scan {
     found: Conditions,
     /// Every bracket opened so far with the index of the one around it. A
     /// closed bracket's index is never reused, so two equal indexes mean the
-    /// code between them is balanced. Index 0 is the file itself. Last is how
-    /// many are around it.
-    brackets: Vec<(u8, usize, usize)>,
+    /// code between them is balanced. Index 0 is the file itself.
+    brackets: Vec<(u8, usize)>,
+    /// Whether a bracket, a `;` or a directive was last: the walk needs the
+    /// first code after it.
+    fresh: bool,
     place: Place,
     open: Vec<Open>,
 }
 
 impl Scan {
-    fn code(&mut self, byte: u8) {
+    fn code(&mut self, at: usize, byte: u8) {
+        let ends = b"()[]{};".contains(&byte);
+        if ends || self.fresh || byte == b'=' {
+            let what = What::Code(byte);
+            self.found.steps.push(Step { at, what });
+        }
+        self.fresh = ends;
         self.place.last = byte;
         if let Some(branch) = self.branch() {
             if let Some(branch) = self.found.branches.get_mut(branch) {
@@ -966,26 +938,21 @@ impl Scan {
         }
         match byte {
             b'(' | b'[' | b'{' => {
-                let depth = self.innermost().2 + 1;
-                self.brackets.push((byte, self.place.bracket, depth));
+                self.brackets.push((byte, self.place.bracket));
                 self.place.bracket = self.brackets.len() - 1;
             }
             b')' | b']' | b'}' => {
                 self.place.bracket = self.innermost().1;
-                let depth = self.innermost().2;
-                if let Some(open) = self.open.last_mut() {
-                    open.lowest = open.lowest.min(depth);
-                }
             }
             _ => {}
         }
     }
 
-    fn innermost(&self) -> (u8, usize, usize) {
+    fn innermost(&self) -> (u8, usize) {
         self.brackets
             .get(self.place.bracket)
             .copied()
-            .unwrap_or((b'{', 0, 0))
+            .unwrap_or((b'{', 0))
     }
 
     /// The branch being read.
@@ -1018,8 +985,7 @@ impl Scan {
                     start: line.start,
                     parent: self.branch(),
                     branches: Vec::new(),
-                    conditions: Rc::new([]),
-                    levels: Vec::new(),
+                    conditions: vec![condition],
                     moves: false,
                     whole: self.innermost().0 == b'{'
                         && matches!(self.place.last, b';' | b'{' | b'}' | b']' | b':' | b','),
@@ -1030,9 +996,8 @@ impl Scan {
                     start: line.start,
                     entry: self.place,
                     first_end: None,
-                    lowest: self.innermost().2,
-                    conditions: vec![condition],
                 });
+                self.step(line.start, What::If(self.found.groups.len() - 1));
                 self.start_branch(line.end)?;
             }
             // `#elseif` is the spelling of `dotnet new` templates.
@@ -1043,10 +1008,9 @@ impl Scan {
                 if !group.has_else {
                     let condition = text.get(word_end..)?;
                     let condition = Condition::parse(condition, &mut self.found.symbols);
-                    self.open.last_mut()?.conditions.push(condition);
+                    group.conditions.push(condition);
                 }
                 self.place = self.open.last()?.entry;
-                self.open.last_mut()?.lowest = self.innermost().2;
                 self.start_branch(line.end)?;
             }
             "endif" => {
@@ -1055,9 +1019,9 @@ impl Scan {
                 if !self.found.groups.get(group)?.has_else {
                     self.start_branch(line.start)?;
                 }
+                self.step(line.start, What::EndIf(group));
                 let closed = self.open.pop()?;
                 let group = self.found.groups.get_mut(group)?;
-                group.conditions = closed.conditions.into();
                 let moves = group.moves;
                 // Also in a branch that is not the first, which `first_end`
                 // does not tell.
@@ -1080,26 +1044,23 @@ impl Scan {
             group: index,
             position: group.branches.len(),
             code: false,
-            closes: 0,
         });
-        group.branches.push(self.found.branches.len() - 1);
+        let branch = self.found.branches.len() - 1;
+        group.branches.push(branch);
+        self.step(start, What::Branch(branch));
         Some(())
+    }
+
+    fn step(&mut self, at: usize, what: What) {
+        self.found.steps.push(Step { at, what });
+        self.fresh = true;
     }
 
     fn end_branch(&mut self, end: usize) -> Option<()> {
         let branch = self.branch()?;
         self.found.branches.get_mut(branch)?.range.end = end;
         let place = self.place;
-        let entry = self.open.last()?.entry.bracket;
-        let entry_depth = self.brackets.get(entry)?.2;
-        let mut around = self.open.iter_mut().rev();
-        let open = around.next()?;
-        let lowest = open.lowest;
-        self.found.branches.get_mut(branch)?.closes = entry_depth - lowest.min(entry_depth);
-        // What a nested `#if` closes, the branch around it may close.
-        if let Some(outer) = around.next() {
-            outer.lowest = outer.lowest.min(lowest);
-        }
+        let open = self.open.last_mut()?;
         open.first_end.get_or_insert(place);
         let group = self.found.groups.get_mut(open.group)?;
         group.moves |= place.bracket != open.entry.bracket;

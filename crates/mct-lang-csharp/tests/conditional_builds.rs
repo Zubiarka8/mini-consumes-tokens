@@ -335,6 +335,174 @@ d();
     }
 }
 
+/// A branch that closes a block and opens another ends no method, though it
+/// goes as far out as one that closes a block and the method.
+#[test]
+fn a_block_closed_and_opened_again_leaves_the_method_open() {
+    let conditions = ["A", "!A", "B", "!A && !B", "A || !D"];
+    for first in conditions {
+        for second in conditions {
+            for third in conditions {
+                for (block, otherwise) in [("while (q) {", ""), ("if (q) {", "#else\n")] {
+                    let source = format!(
+                        "class K {{
+void F() {{
+if (p) {{
+#if {first}
+{otherwise}}}
+}}
+void G() {{
+{block}
+#endif
+a();
+#if {second}
+}}
+if (p) {{
+#endif
+b();
+#if {third}
+}}
+void H() {{
+#endif
+c();
+}}
+}}
+}}
+"
+                    );
+                    // A method and its block, or a method alone: both balance
+                    // in some of the builds.
+                    assert_builds(&source, &["A", "B", "D"]);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn lambdas_and_expression_bodies_split_by_a_condition_keep_their_code() {
+    assert_builds(
+        "class C {
+#if X
+int P
+#else
+int Q
+#endif
+{ get; } = Make(new A { B = 1 },
+#if Y
+y(),
+#endif
+#if !X
+n(),
+#endif
+0);
+}
+",
+        &["X", "Y"],
+    );
+    assert_builds(
+        "class C {
+#if X
+int F() => new A { B = 1 }
+#else
+int G() => new A { B = 2 }
+#endif
+.Go(
+#if Y
+y(),
+#endif
+#if !X
+n(),
+#endif
+0);
+Action h = () => {
+#if X
+a();
+};
+Action i = () => {
+#endif
+#if X && Y
+b();
+#endif
+#if !X
+c();
+#endif
+d();
+};
+}
+",
+        &["X", "Y"],
+    );
+}
+
+#[test]
+fn a_name_split_from_its_modifiers_has_only_its_own_calls() {
+    for (first, second) in [("F", "G"), ("int F", "long G"), ("F", "F<T>")] {
+        assert_builds(
+            &format!(
+                "class C {{
+public static
+#if A
+{first}
+#else
+{second}
+#endif
+(int p) {{
+#if !A
+x();
+#endif
+#if A && B
+y();
+#endif
+z();
+}} }}
+"
+            )
+            .replace("static\n#if A\nF", "static void\n#if A\nF"),
+            &["A", "B"],
+        );
+    }
+}
+
+#[test]
+fn a_method_with_a_conditional_attribute_stays_open_too() {
+    let parsed = parse(
+        "class K {
+#if !C
+[T]
+#endif
+void M(int p) {
+a();
+#if !A
+b();
+}
+#if C
+[T]
+#endif
+void M(long p) {
+c();
+#endif
+d();
+} }
+",
+    )
+    .unwrap();
+    // A build without the attribute starts the same method on another line.
+    let (symbols, relations) = rows(&parsed);
+    assert_eq!(symbols, ["File", "K@1", "M@11", "M@3", "p@13", "p@5"]);
+    let calls: Vec<_> = relations.iter().filter(|r| r.contains("Calls")).collect();
+    assert_eq!(
+        calls,
+        [
+            "14:1 M@11 Calls c",
+            "16:1 M@11 Calls d",
+            "16:1 M@3 Calls d",
+            "6:1 M@3 Calls a",
+            "8:1 M@3 Calls b",
+        ]
+    );
+}
+
 #[test]
 fn a_method_ended_by_a_nested_else_goes_on_without_the_outer_condition() {
     assert_builds(
@@ -676,4 +844,75 @@ fn hostile_nesting_is_refused_instead_of_read_for_minutes() {
     source += &"#endif\n".repeat(1000);
     source += "z();\n} }\n";
     assert!(parse(&source).is_err());
+}
+
+#[test]
+fn a_long_file_of_unrelated_conditions_is_read() {
+    let mut source = "class C {\n".to_string();
+    for n in 0..500 {
+        source += &format!("void F{n}() {{\n#if A{n}\n}}\nvoid G{n}() {{\n#endif\nz();\n}}\n");
+    }
+    source += "}\n";
+    let parsed = parse(&source).unwrap();
+    assert_eq!(parsed.relations.len(), 1000);
+}
+
+#[test]
+fn many_split_headers_share_the_builds_they_need() {
+    let mut source = "class C {\n".to_string();
+    for n in 0..100 {
+        source += &format!("#if A{n}\nvoid F{n}(int a)\n#else\nvoid F{n}(long a)\n#endif\n{{\n");
+        for n in 0..4 {
+            source += &format!("#if B{n}\nx();\n#else\ny();\n#endif\n");
+        }
+        source += "}\n";
+    }
+    source += "}\n";
+    let parsed = parse(&source).unwrap();
+    // Two overloads, each with both calls of the four `#if`s.
+    assert_eq!(parsed.relations.len(), 100 * 2 * 8);
+}
+
+/// `X` and `Y` together leave a bracket open: no build has both, but each has
+/// its own calls.
+#[test]
+fn builds_that_exclude_each_other_are_read_apart() {
+    let parsed = parse(
+        "class C {
+#if A
+void F(int a)
+#else
+void F(long a)
+#endif
+{
+#if X
+x();
+#endif
+#if Y
+y();
+#endif
+f(
+#if X
+1
+#endif
+#if Y
+2
+#endif
+);
+} }
+",
+    )
+    .unwrap();
+    let (_, relations) = rows(&parsed);
+    assert_eq!(
+        relations,
+        [
+            "12:1 F@3 Calls y",
+            "12:1 F@5 Calls y",
+            "14:1 F@3 Calls f",
+            "14:1 F@5 Calls f",
+            "9:1 F@3 Calls x",
+            "9:1 F@5 Calls x",
+        ]
+    );
 }
