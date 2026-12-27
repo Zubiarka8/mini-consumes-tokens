@@ -1,33 +1,105 @@
 //! Retries a failed C/C++ parse with the macro idioms the grammars cannot
 //! read without a preprocessor. Every edit keeps byte offsets and lines.
 
-use tree_sitter::{Parser, Tree};
+use std::ops::Range;
+
+use tree_sitter::{Node, Parser, Tree};
 
 /// Returns a clean tree for `source` with its annotation, loop and type-argument macros
 /// masked, or `tree` unchanged when that still does not parse. Callers keep
 /// reading names and text from the original `source`.
 pub fn recover_c_macros(parser: &mut Parser, source: &str, tree: Tree) -> Tree {
-    if !tree.root_node().has_error() {
+    if is_read_right(source, &tree) {
         return tree;
     }
-    // The declaration macros are masked only when the file needs it: a name
-    // that needs no masking to parse is never at risk.
     // Only the C++ grammar has raw strings; in C, `R"("` is a macro and a string.
     let cpp = parser
         .language()
         .is_some_and(|language| language.id_for_node_kind("raw_string_literal", true) != 0);
-    let mut tried = Vec::new();
-    for declarations in [false, true] {
-        let masked = mask(source, declarations, cpp);
-        if masked == tried {
-            break;
-        }
-        match parser.parse(&masked, None) {
-            Some(clean) if !clean.root_node().has_error() => return clean,
-            _ => tried = masked,
+    let mut tree = tree;
+    if tree.root_node().has_error() {
+        let masked = mask(source, false, cpp).out;
+        if let Some(clean) = parse_clean(parser, &masked) {
+            if is_read_right(source, &clean) {
+                return clean;
+            }
+            tree = clean;
         }
     }
-    tree
+    // The declaration macros are masked only when the file needs it: a name
+    // that needs no masking to parse is never at risk.
+    recover_declarations(parser, source, cpp).unwrap_or(tree)
+}
+
+fn parse_clean(parser: &mut Parser, source: &[u8]) -> Option<Tree> {
+    let tree = parser.parse(source, None)?;
+    (!tree.root_node().has_error()).then_some(tree)
+}
+
+/// Whether `tree` has no error and no exported class read as a function.
+fn is_read_right(source: &str, tree: &Tree) -> bool {
+    !tree.root_node().has_error()
+        && (!["_API", "_EXPORT", "LOCKABLE"]
+            .iter()
+            .any(|name| source.contains(name))
+            || misread_classes(tree).is_empty())
+}
+
+/// A clean tree with the declaration macros masked too, or `None` when the
+/// file does not tell whether one of them is a macro or a type.
+fn recover_declarations(parser: &mut Parser, source: &str, cpp: bool) -> Option<Tree> {
+    let Masked { mut out, unsure } = mask(source, true, cpp);
+    let tree = parse_clean(parser, &out)?;
+    let misread = misread_classes(&tree);
+    if misread.is_empty() {
+        return unsure.is_empty().then_some(tree);
+    }
+    // The grammar took a body for statements, which no initializer of a
+    // variable is: the name in front of the class's own is a macro.
+    let macros: Vec<_> = misread.iter().map(|name| &source[name.clone()]).collect();
+    for name in unsure {
+        if !macros.contains(&&source[name.clone()]) {
+            return None;
+        }
+        blank(&mut out[name]);
+    }
+    parse_clean(parser, &out).filter(|tree| misread_classes(tree).is_empty())
+}
+
+/// Where a `class MACRO Name { ... }` was read as a function `Name` returning
+/// a `class MACRO`: the places of `MACRO`. A function has parameters.
+fn misread_classes(tree: &Tree) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    let mut cursor = tree.walk();
+    loop {
+        let node = cursor.node();
+        if node.kind() == "function_definition" {
+            found.extend(misread_class(node));
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return found;
+            }
+        }
+    }
+}
+
+fn misread_class(function: Node) -> Option<Range<usize>> {
+    let ty = function.child_by_field_name("type")?;
+    let name = function.child_by_field_name("declarator")?;
+    (matches!(
+        ty.kind(),
+        "class_specifier" | "struct_specifier" | "union_specifier"
+    ) && ty.child_by_field_name("body").is_none()
+        && matches!(
+            name.kind(),
+            "identifier" | "field_identifier" | "qualified_identifier" | "template_function"
+        ))
+    .then(|| ty.child_by_field_name("name"))?
+    .map(|name| name.byte_range())
 }
 
 /// Words after which a name is a value or a tag, never an annotation.
@@ -123,9 +195,15 @@ fn is_annotation_name(word: &str) -> bool {
     word.ends_with("_UNUSED") || matches!(word, "UNUSED" | "NORETURN" | "__cdecl" | "__stdcall")
 }
 
+struct Masked {
+    out: Vec<u8>,
+    /// Names left in place that may be a macro or a type.
+    unsure: Vec<Range<usize>>,
+}
+
 /// `source` with its macros blanked; those of [`declaration_macro`] only when
 /// `declarations` is set.
-fn mask(source: &str, declarations: bool, cpp: bool) -> Vec<u8> {
+fn mask(source: &str, declarations: bool, cpp: bool) -> Masked {
     let mut out = source.as_bytes().to_vec();
     let code = code_only(source, cpp);
     let pairs = bracket_pairs(&code);
@@ -156,7 +234,6 @@ fn mask(source: &str, declarations: bool, cpp: bool) -> Vec<u8> {
         let word = &code[start..end];
         if is_declaration_macro(word) {
             let place = Place {
-                cpp,
                 code: &code,
                 pairs: &pairs,
                 open: open.last().copied(),
@@ -198,12 +275,14 @@ fn mask(source: &str, declarations: bool, cpp: bool) -> Vec<u8> {
         }
         start = end;
     }
-    for span in unsure {
-        if macros.contains(&&code[span.clone()]) {
-            blank(&mut out[span]);
+    unsure.retain(|name: &Range<usize>| {
+        let is_macro = macros.contains(&&code[name.clone()]);
+        if is_macro {
+            blank(&mut out[name.clone()]);
         }
-    }
-    out
+        !is_macro
+    });
+    Masked { out, unsure }
 }
 
 /// Blanks `span`, keeping its line breaks.
@@ -286,7 +365,6 @@ enum ClassHead {
 /// the absence of others: a masked variable, type or call would vanish from
 /// the index silently, while a file left unparsed is reported.
 struct Place<'a> {
-    cpp: bool,
     code: &'a str,
     pairs: &'a [usize],
     /// The innermost bracket around the name.
@@ -297,7 +375,7 @@ struct Place<'a> {
 
 impl<'a> Place<'a> {
     /// What to blank for the macro `word` to disappear from its declaration.
-    fn declaration_macro(&self, word: &str) -> Option<std::ops::Range<usize>> {
+    fn declaration_macro(&self, word: &str) -> Option<Range<usize>> {
         let (code, start, end) = (self.code, self.start, self.end);
         let before = code[..start].trim_end();
         let after = code[end..].trim_start();
@@ -532,12 +610,16 @@ impl<'a> Place<'a> {
                 .find(['{', ';'])
                 .is_some_and(|at| rest[at..].starts_with('{'))
                 .then_some(true)?,
-            '{' => {
-                several
-                    || is_final
-                    || introducer == "enum"
-                    || self.has_members(self.code.len() - rest.len())
+            '{' if several
+                || is_final
+                || introducer == "enum"
+                || self.has_members(self.code.len() - rest.len()) =>
+            {
+                true
             }
+            // A class local to a function is not exported.
+            '{' | ';' if !several && self.in_function() => return None,
+            '{' => false,
             ';' => several || introducer == "template",
             _ => return None,
         };
@@ -545,6 +627,18 @@ impl<'a> Place<'a> {
             ClassHead::Certain
         } else {
             ClassHead::OrVariable
+        })
+    }
+
+    /// Whether the innermost brace opens a function's body or a statement.
+    fn in_function(&self) -> bool {
+        self.open.is_some_and(|open| {
+            let before = self.code[..open].trim_end();
+            before.ends_with(')')
+                || matches!(
+                    trailing_word(before),
+                    "const" | "noexcept" | "override" | "else" | "do" | "try"
+                )
         })
     }
 
@@ -556,10 +650,6 @@ impl<'a> Place<'a> {
         if matches!(word, "public" | "protected" | "private")
             && body[word.len()..].trim_start().starts_with(':')
         {
-            return true;
-        }
-        if !self.cpp && body.starts_with('}') {
-            // C has no `T v{}`, so this is an empty struct.
             return true;
         }
         let mut i = open + 1;

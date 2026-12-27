@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- C and C++ files are also no longer dropped for Clang thread-safety annotations (`GUARDED_BY`, `LOCKS_EXCLUDED` and the rest), `LIFETIMEBOUND`, `*_API` and `*_EXPORT` macros, Boost.Test suite markers or `WITH_LOCK(m, return x)`. A type, variable, function or call that only shares a macro's name keeps its symbol and relations. Run `mct-cli init --force` to parse files already recorded as failing.
+- C and C++ files are also no longer dropped for Clang thread-safety annotations (`GUARDED_BY`, `LOCKS_EXCLUDED` and the rest), `LIFETIMEBOUND`, `*_API` and `*_EXPORT` macros, Boost.Test suite markers or `WITH_LOCK(m, return x)`. A type, variable, function or call that only shares a macro's name keeps its symbol and relations. A class behind an export or `LOCKABLE` macro is no longer read as a function without its name. Run `mct-cli init --force` to parse files already recorded as failing.
 - C and C++ files are no longer dropped from the index because of annotation macros (`UNUSED`, `NORETURN`, `__cdecl`) `for_each_x(...)` loop macros or `struct` type arguments (`container_of`, `list_entry`). The next reindex retries the files an earlier version rejected. `find_callers`, `find_calls`, `find_references` and `impact_analysis` now say when files that failed to parse may make their answer incomplete.
 - Swift files with a line starting with a binary `*` or `%` parse again. A leading `===` is still reported as a syntax error.
 - A stale "not yet supported" language issue is cleared once a parser exists for the file.

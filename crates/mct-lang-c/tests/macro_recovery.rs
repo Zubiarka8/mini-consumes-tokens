@@ -98,7 +98,6 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
             "GRAPHICS_API",
             "enum GRAPHICS_API { GL };\nenum GRAPHICS_API api;",
         ),
-        ("GRAPHICS_API", "struct GRAPHICS_API api;"),
         (
             "GRAPHICS_API",
             "struct GRAPHICS_API *make(void) { return pick(); }",
@@ -203,7 +202,6 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
 fn a_masked_macro_leaves_what_the_source_without_it_gives() {
     let mut wrong = Vec::new();
     for (annotated, plain) in [
-        // Not a variable, as it could be in C++: C has no `T v{}`.
         ("struct LIB_API v {};", "struct v {};"),
         (
             "struct LIB_API s { int a; };\nstruct LIB_API t;",
@@ -249,4 +247,50 @@ fn a_macro_before_a_string_does_not_open_a_raw_string() {
             assert_eq!(index(&source(prefix)), Some(expected), "{prefix}{literal}");
         }
     }
+}
+
+#[test]
+fn a_class_head_that_may_be_a_variable_is_reported_not_guessed() {
+    for source in ["struct NAME api;"] {
+        for name in ["GRAPHICS_API", "LIB_EXPORT", "LOCKABLE"] {
+            // Parsed without the declaration masks, it reads like any other name.
+            let with = |name: &str| source.replace("NAME", name) + TRIGGERS[0];
+            let plain = "q".repeat(name.len());
+            let expected = format!("{:#?}", index(&with(&plain))).replace(&plain, name);
+            assert_eq!(format!("{:#?}", index(&with(name))), expected, "{source}");
+            // Where they are needed, nothing tells a type from a macro.
+            let source = source.replace("NAME", name) + TRIGGERS[1];
+            assert_eq!(index(&source), None, "{source}");
+        }
+    }
+}
+
+#[test]
+fn an_exported_class_is_a_class_whatever_its_body_holds() {
+    for (source, plain) in [
+        (
+            "struct NAME s { int a; struct t *b; };",
+            "struct s { int a; struct t *b; };",
+        ),
+        ("struct NAME v {};", "struct v {};"),
+        (
+            "typedef struct NAME s { int a; } s_t;",
+            "typedef struct s { int a; } s_t;",
+        ),
+    ] {
+        for name in ["LIB_API", "LIB_EXPORT", "LOCKABLE"] {
+            for trigger in ["", TRIGGERS[0], TRIGGERS[1]] {
+                let source = source.replace("NAME", name) + trigger;
+                let expected = index(&format!("{plain}{trigger}")).expect(plain);
+                assert_eq!(index(&source), Some(expected), "{source}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_class_behind_an_unknown_macro_is_reported_when_its_file_needs_recovery() {
+    // Read as a function, it would index without its name and with no error.
+    let source = format!("struct MYDLL s {{ int a; }};{}", TRIGGERS[1]);
+    assert_eq!(index(&source), None);
 }

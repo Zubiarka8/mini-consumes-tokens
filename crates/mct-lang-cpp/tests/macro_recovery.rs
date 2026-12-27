@@ -56,7 +56,6 @@ const NAMES: [&str; 11] = [
 fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
     let mut wrong = Vec::new();
     for (name, source) in [
-        ("GRAPHICS_API", "struct GRAPHICS_API v{};"),
         (
             "GRAPHICS_API",
             "void f() { struct GRAPHICS_API v{}; use(v); }",
@@ -65,15 +64,6 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
             "GRAPHICS_API",
             "void f() { static class GRAPHICS_API v{g()}; use(v); }",
         ),
-        ("GRAPHICS_API", "struct GRAPHICS_API v{[] { return g(); }};"),
-        (
-            "GRAPHICS_API",
-            "struct S { struct GRAPHICS_API v{}; int b; };",
-        ),
-        ("GRAPHICS_API", "namespace n { struct GRAPHICS_API v{}; }"),
-        ("GRAPHICS_API", "class GRAPHICS_API v;"),
-        ("LOCKABLE", "class LOCKABLE m{};"),
-        ("LOCKABLE", "class LOCKABLE m{}, other{};"),
         ("PT_GUARDED_BY", "struct S { Foo PT_GUARDED_BY(T) const; };"),
         (
             "PT_GUARDED_BY",
@@ -116,7 +106,6 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
             "GRAPHICS_API",
             "enum GRAPHICS_API { GL };\nenum GRAPHICS_API api;",
         ),
-        ("GRAPHICS_API", "struct GRAPHICS_API api;"),
         (
             "GRAPHICS_API",
             "struct GRAPHICS_API *make(void) { return pick(); }",
@@ -206,7 +195,6 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
             "template<class T = LOCKABLE> struct W : LOCKABLE {};",
         ),
         ("LOCKABLE", "LOCKABLE::LOCKABLE(int a) { g(a); }"),
-        ("LOCKABLE", "struct LOCKABLE item{1};"),
         ("LOCKABLE", "enum class E { LOCKABLE };"),
         ("LOCKABLE", "namespace LOCKABLE { int a; }"),
         ("LOCKABLE", "using LOCKABLE = int;"),
@@ -215,7 +203,6 @@ fn a_name_spelled_like_a_macro_is_indexed_like_any_other() {
             "GRAPHICS_API",
             "GRAPHICS_API Foo::get(int a) { return pick(a); }",
         ),
-        ("GRAPHICS_API", "struct GRAPHICS_API item{1};"),
         ("GRAPHICS_API", "enum class GRAPHICS_API { GL };"),
         ("GRAPHICS_API", "enum class GRAPHICS_API : int { GL };"),
         (
@@ -358,4 +345,94 @@ fn a_macro_before_a_string_does_not_open_a_raw_string() {
             assert_eq!(index(&source(prefix)), Some(expected), "{prefix}{literal}");
         }
     }
+}
+
+#[test]
+fn a_class_head_that_may_be_a_variable_is_reported_not_guessed() {
+    for source in [
+        "struct NAME api;",
+        "struct NAME v{};",
+        "struct NAME v{[] { return g(); }};",
+        "struct S { struct NAME v{}; int b; };",
+        "namespace n { struct NAME v{}; }",
+        "class NAME v;",
+        "class NAME m{};",
+        "struct NAME item{1};",
+    ] {
+        for name in ["GRAPHICS_API", "LIB_EXPORT", "LOCKABLE"] {
+            // Parsed without the declaration masks, it reads like any other name.
+            let with = |name: &str| source.replace("NAME", name) + TRIGGERS[0];
+            let plain = "q".repeat(name.len());
+            let expected = format!("{:#?}", index(&with(&plain))).replace(&plain, name);
+            assert_eq!(format!("{:#?}", index(&with(name))), expected, "{source}");
+            // Where they are needed, nothing tells a type from a macro.
+            let source = source.replace("NAME", name) + TRIGGERS[1];
+            assert_eq!(index(&source), None, "{source}");
+        }
+    }
+}
+
+#[test]
+fn an_exported_class_is_a_class_whatever_its_body_holds() {
+    for (source, plain) in [
+        (
+            "class NAME Foo { void f() { x(); } };",
+            "class Foo { void f() { x(); } };",
+        ),
+        (
+            "struct NAME Opts { Opts() : n(1) {} int get() const { return n; } };",
+            "struct Opts { Opts() : n(1) {} int get() const { return n; } };",
+        ),
+        (
+            "struct NAME Opts { Opts() : n{1} {} ~Opts() {} };",
+            "struct Opts { Opts() : n{1} {} ~Opts() {} };",
+        ),
+        (
+            "class NAME Mutex { void Lock() { m.lock(); } void Unlock() { m.unlock(); } };",
+            "class Mutex { void Lock() { m.lock(); } void Unlock() { m.unlock(); } };",
+        ),
+        (
+            "class NAME Outer { template <class T> T id(T v) { return v; } };",
+            "class Outer { template <class T> T id(T v) { return v; } };",
+        ),
+        (
+            "class NAME Base { virtual ~Base() {} bool operator==(int a) const { return a; } };",
+            "class Base { virtual ~Base() {} bool operator==(int a) const { return a; } };",
+        ),
+        (
+            "class NAME Foo { auto f() -> int { return x(); } };",
+            "class Foo { auto f() -> int { return x(); } };",
+        ),
+        (
+            "class NAME A { void f() { g(); } };\nclass NAME B {};\nA* make() { return new A(); }",
+            "class A { void f() { g(); } };\nclass B {};\nA* make() { return new A(); }",
+        ),
+        (
+            "namespace n { class NAME Foo { void f() { x(); } }; }",
+            "namespace n { class Foo { void f() { x(); } }; }",
+        ),
+        (
+            "class NAME Out { class NAME In { void f() { g(); } }; void h() { f(); } };",
+            "class Out { class In { void f() { g(); } }; void h() { f(); } };",
+        ),
+        (
+            "class NAME Foo { int n; void f() { x(); } };",
+            "class Foo { int n; void f() { x(); } };",
+        ),
+    ] {
+        for name in ["LIB_API", "LIB_EXPORT", "LOCKABLE"] {
+            for trigger in ["", TRIGGERS[0], TRIGGERS[1]] {
+                let source = source.replace("NAME", name) + trigger;
+                let expected = index(&format!("{plain}{trigger}")).expect(plain);
+                assert_eq!(index(&source), Some(expected), "{source}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_class_behind_an_unknown_macro_is_reported_when_its_file_needs_recovery() {
+    // Read as a function, it would index without its name and with no error.
+    let source = format!("class MYDLL Foo {{ void f() {{ x(); }} }};{}", TRIGGERS[1]);
+    assert_eq!(index(&source), None);
 }
