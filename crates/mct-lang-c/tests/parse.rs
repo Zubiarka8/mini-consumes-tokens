@@ -316,3 +316,90 @@ fn a_type_spelled_like_an_annotation_survives_recovery() {
     }
     assert!(parsed.relations.iter().any(|r| r.to_name == "get"));
 }
+
+#[test]
+fn a_type_or_variable_spelled_like_an_annotation_keeps_its_uses() {
+    // The last line cannot parse unmasked, so each case goes through recovery.
+    for (case, name) in [
+        ("NORETURN counter;", "counter"),
+        ("typedef int NORETURN;\nNORETURN counter;", "counter"),
+        ("static NORETURN counter;", "counter"),
+        ("NORETURN __attribute__((used)) counter;", "counter"),
+        ("NORETURN get(int);", "get"),
+        ("int x; // about\nNORETURN counter;", "counter"),
+        ("#define X int\nNORETURN counter;", "counter"),
+        ("IS_UNUSED count_t;", "count_t"),
+        ("IS_UNUSED static counter;", "counter"),
+        ("Foo MAYBE_UNUSED;", "MAYBE_UNUSED"),
+        ("static Foo MAYBE_UNUSED = 3;", "MAYBE_UNUSED"),
+        ("struct foo MAYBE_UNUSED;", "MAYBE_UNUSED"),
+        ("int f(Foo UNUSED) { return take(UNUSED); }", "UNUSED"),
+        ("int f(int a, struct foo UNUSED) { return a; }", "UNUSED"),
+    ] {
+        let parsed = parse(&format!("{case}\nNORETURN void die(void);\n"));
+        for name in [name, "die"] {
+            assert!(parsed.symbols.iter().any(|s| s.name == name), "{case}");
+        }
+    }
+}
+
+#[test]
+fn a_file_is_reported_when_an_annotation_name_may_be_a_type() {
+    for case in [
+        "__cdecl counter;",
+        "__stdcall counter;",
+        "EXPORT NORETURN get(int);",
+    ] {
+        let file = SourceFile {
+            relative_path: "a.c".into(),
+            contents: format!("{case}\nNORETURN void die(void);\n"),
+        };
+        assert!(CParser.parse(&file).is_err(), "{case}");
+    }
+}
+
+#[test]
+fn annotations_next_to_a_type_are_still_recovered() {
+    for (case, name) in [
+        ("void NORETURN die(void);", "die"),
+        ("char *NORETURN die(void);", "die"),
+        ("NORETURN Foo *die(void);", "die"),
+        ("NORETURN const char *die(void);", "die"),
+        (
+            "NORETURN __attribute__((cold)) static void die(void);",
+            "die",
+        ),
+        (
+            "MAYBE_UNUSED static Foo *spare(void) { return 0; }",
+            "spare",
+        ),
+        ("int a MAYBE_UNUSED = 1, spare MAYBE_UNUSED = 2;", "spare"),
+        (
+            "int f(char *const p UNUSED, int (*cb UNUSED)(int), Foo q UNUSED);",
+            "f",
+        ),
+    ] {
+        let parsed = parse(&format!("{case}\n"));
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{case}");
+    }
+}
+
+#[test]
+fn an_else_after_a_loop_macro_keeps_its_calls() {
+    let parsed = parse(
+        "void run(int a)\n{\n\tif (a)\n\t\tfor_each_x(a, \")\")\n\t\t\tif (a)\n\t\t\t\tfirst(a);\n\t\t\telse\n\t\t\t\tsecond(a);\n\telse if (a) {\n\t\tthird(a);\n\t} else\n\t\tfourth(a);\n}\n",
+    );
+
+    for callee in ["for_each_x", "first", "second", "third", "fourth"] {
+        assert!(
+            parsed
+                .relations
+                .iter()
+                .any(|r| r.to_name == callee && r.kind == RelationKind::Calls),
+            "{callee}"
+        );
+    }
+    for stray in ["else", "if", "fourth"] {
+        assert!(parsed.symbols.iter().all(|s| s.name != stray), "{stray}");
+    }
+}

@@ -16,47 +16,94 @@ pub fn recover_c_macros(parser: &mut Parser, source: &str, tree: Tree) -> Tree {
     }
 }
 
+/// Words after which a name is a value or a tag, never an annotation.
+const NAME_FOLLOWS: &[&str] = &[
+    "return",
+    "case",
+    "goto",
+    "sizeof",
+    "struct",
+    "union",
+    "enum",
+    "class",
+    "typename",
+    "using",
+    "namespace",
+    "const",
+    "volatile",
+    "else",
+    "do",
+    "throw",
+    "new",
+    "delete",
+    "operator",
+    "and",
+    "or",
+    "not",
+    "co_return",
+    "co_await",
+    "co_yield",
+];
+
+/// Specifiers that can stand next to a type but are not one.
+const STORAGE: &[&str] = &[
+    "static",
+    "extern",
+    "inline",
+    "typedef",
+    "register",
+    "constexpr",
+    "friend",
+    "virtual",
+    "explicit",
+    "mutable",
+];
+
+/// How far a scan that no bracket bounds may go, so hostile input stays linear.
+const SCAN_LIMIT: usize = 4096;
+
+fn is_word(c: char) -> bool {
+    c == '_' || c.is_ascii_alphanumeric()
+}
+
+fn is_annotation_name(word: &str) -> bool {
+    // `_UNUSED` covers project prefixes (`REFTABLE_UNUSED`).
+    word.ends_with("_UNUSED") || matches!(word, "UNUSED" | "NORETURN" | "__cdecl" | "__stdcall")
+}
+
 fn mask(source: &str) -> Vec<u8> {
     let mut out = source.as_bytes().to_vec();
-    let is_word = |b: u8| b == b'_' || b.is_ascii_alphanumeric();
+    let code = code_only(source);
+    let pairs = bracket_pairs(&code);
     let mut start = 0;
-    while start < out.len() {
-        if !is_word(out[start]) {
+    while start < code.len() {
+        let end = start + leading_word(&code[start..]).len();
+        if end == start {
             start += 1;
             continue;
         }
-        let mut end = start;
-        while end < out.len() && is_word(out[end]) {
-            end += 1;
-        }
-        let word = &source[start..end];
-        // `_UNUSED` covers project prefixes (`REFTABLE_UNUSED`); the position
-        // check is what keeps a value of that shape.
-        if word.ends_with("_UNUSED")
-            || matches!(word, "UNUSED" | "NORETURN" | "__cdecl" | "__stdcall")
-        {
-            if is_annotation(source, start, end) {
+        let word = &code[start..end];
+        if is_annotation_name(word) {
+            if is_annotation(&code, &pairs, start, end) {
                 out[start..end].fill(b' ');
             }
         } else if word == "struct" {
-            if let Some(from) = type_argument(source, start, end) {
+            if let Some(from) = type_argument(&code, start, end) {
                 // `container_of(p, const struct x, m)`: leaves the type's name.
                 for byte in &mut out[from..end] {
-                    if is_word(*byte) {
+                    if is_word(char::from(*byte)) {
                         *byte = b' ';
                     }
                 }
             }
-        } else if word.contains("for_each") || word.contains("foreach") {
+        } else if (word.contains("for_each") || word.contains("foreach"))
+            && starts_statement(&code, start)
+        {
             // `for_each_x(a, b)` and its body read as two statements once a
-            // blank between them is a `;`. Only a loop opening an indented
-            // line is one; a definition or an `#define` is not.
-            let line = &source[..start];
-            let indent = &line[line.rfind('\n').map_or(0, |i| i + 1)..];
-            if !indent.is_empty() && indent.trim().is_empty() {
-                if let Some(blank) = blank_before_body(&out, end) {
-                    out[blank] = b';';
-                }
+            // blank between them is a `;`.
+            if let Some(blank) = blank_before_body(&code, &out, &pairs, end) {
+                out[blank] = b';';
+                drop_else(&code, &pairs, blank + 1, &mut out);
             }
         }
         start = end;
@@ -64,82 +111,233 @@ fn mask(source: &str) -> Vec<u8> {
     out
 }
 
+/// `source` with comments, literals and preprocessor lines blanked, so words
+/// in them are neither masked nor taken for the context of one that is. Same
+/// length and lines; a byte outside ASCII reads as part of a word.
+fn code_only(source: &str) -> String {
+    let bytes = source.as_bytes();
+    let mut code = String::with_capacity(bytes.len());
+    let mut directive = false;
+    let mut line_start = true;
+    let mut i = 0;
+    while i < bytes.len() {
+        let rest = &bytes[i..];
+        let after_word = i > 0 && bytes[i - 1].is_ascii_alphanumeric();
+        let len = match rest[0] {
+            b'/' if rest.starts_with(b"//") => literal_len(rest, 2, b'\n'),
+            b'/' if rest.starts_with(b"/*") => rest[2..]
+                .windows(2)
+                .position(|w| w == b"*/")
+                .map_or(rest.len(), |at| at + 4),
+            b'"' => literal_len(rest, 1, b'"'),
+            // `1'000` separates digits; `L'a'` is a character.
+            b'\'' if !after_word || matches!(bytes[i - 1], b'L' | b'u' | b'U' | b'8') => {
+                literal_len(rest, 1, b'\'')
+            }
+            b'\\' if directive && rest.starts_with(b"\\\r\n") => 3,
+            b'\\' if directive => rest.len().min(2),
+            _ => 0,
+        };
+        if len > 0 {
+            for &b in &rest[..len] {
+                code.push(if b == b'\n' { '\n' } else { ' ' });
+            }
+            i += len;
+            continue;
+        }
+        match rest[0] {
+            b'\n' => {
+                directive = false;
+                line_start = true;
+            }
+            b'#' if line_start => directive = true,
+            b if !b.is_ascii_whitespace() => line_start = false,
+            _ => {}
+        }
+        code.push(match rest[0] {
+            b if directive && b != b'\n' => ' ',
+            b if b.is_ascii() => char::from(b),
+            _ => '_',
+        });
+        i += 1;
+    }
+    code
+}
+
+/// Length of the literal or comment opening `bytes`, up to and including
+/// `close`. An unclosed one ends before its newline; a backslash escapes.
+fn literal_len(bytes: &[u8], open: usize, close: u8) -> usize {
+    let mut i = open;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => {
+                i += if bytes[i + 1..].starts_with(b"\r\n") {
+                    3
+                } else {
+                    2
+                }
+            }
+            b'\n' => return i,
+            b if b == close => return i + 1,
+            _ => i += 1,
+        }
+    }
+    bytes.len()
+}
+
+/// For each bracket in `code`, where its partner is; other places hold their
+/// own position.
+fn bracket_pairs(code: &str) -> Vec<usize> {
+    let mut pairs: Vec<usize> = (0..code.len()).collect();
+    let mut open = Vec::new();
+    for (i, b) in code.bytes().enumerate() {
+        let opener = match b {
+            b'(' | b'{' => {
+                open.push((b, i));
+                continue;
+            }
+            b')' => b'(',
+            b'}' => b'{',
+            _ => continue,
+        };
+        if let Some((_, from)) = open.pop_if(|(b, _)| *b == opener) {
+            pairs[from] = i;
+            pairs[i] = from;
+        }
+    }
+    pairs
+}
+
+fn leading_word(text: &str) -> &str {
+    &text[..text.find(|c| !is_word(c)).unwrap_or(text.len())]
+}
+
+fn trailing_word(text: &str) -> &str {
+    &text[text.trim_end_matches(is_word).len()..]
+}
+
 /// Where the `[const] struct` of a macro's type argument starts: a `struct x`
 /// that is a whole argument after the first.
-fn type_argument(source: &str, start: usize, end: usize) -> Option<usize> {
-    let mut before = source[..start].trim_end();
+fn type_argument(code: &str, start: usize, end: usize) -> Option<usize> {
+    let mut before = code[..start].trim_end();
     before = before.strip_suffix("const").unwrap_or(before).trim_end();
-    let name = source[end..].trim_start();
-    let rest = name.trim_start_matches(|c: char| c == '_' || c.is_ascii_alphanumeric());
+    let name = code[end..].trim_start();
+    let rest = &name[leading_word(name).len()..];
     (before.ends_with(',') && rest.trim_start().starts_with([',', ')'])).then_some(before.len())
 }
 
 /// Whether the macro name at `start..end` sits where an annotation does. The
 /// same spelling used as a variable, value or type name must stay, or its
-/// symbol and references silently vanish.
-fn is_annotation(source: &str, start: usize, end: usize) -> bool {
-    let is_word = |c: char| c == '_' || c.is_ascii_alphanumeric();
-    let before = source[..start].trim_end();
-    let line = &source[before.rfind('\n').map_or(0, |i| i + 1)..start];
-    // `#define UNUSED`, `#ifdef NORETURN`: the line names the macro.
-    if line.trim_start().starts_with('#') {
+/// symbol and references silently vanish; when both readings are possible the
+/// name stays too, since a file that then fails to parse is at least reported.
+fn is_annotation(code: &str, pairs: &[usize], start: usize, end: usize) -> bool {
+    let before = code[..start].trim_end();
+    let previous = trailing_word(before);
+    if NAME_FOLLOWS.contains(&previous) {
         return false;
     }
-    let previous = &before[before.trim_end_matches(is_word).len()..];
-    if matches!(
-        previous,
-        "return" | "case" | "goto" | "sizeof" | "struct" | "union" | "enum" | "const" | "volatile"
-    ) {
-        return false;
-    }
-    let after = source[end..].trim_start();
+    let unused = code[start..end].ends_with("UNUSED");
+    let after = code[end..].trim_start();
     match after.chars().next() {
-        // `NORETURN void die`: two words in a row, so the macro is not a value.
-        // `IS_UNUSED counter` may be a type and its variable, so the `UNUSED`
-        // family needs a word that can only start a declaration.
         Some(c) if is_word(c) => {
-            let next = &after[..after.find(|c| !is_word(c)).unwrap_or(after.len())];
-            !source[start..end].ends_with("UNUSED")
-                || matches!(
-                    next,
-                    "static" | "extern" | "inline" | "struct" | "union" | "enum"
-                )
-                || is_type_word(next)
+            precedes_type(code, pairs, end, unused) || !unused && follows_return_type(before, after)
         }
         // `void *data UNUSED)`: after a parameter's name. `int UNUSED)` is a
         // parameter of that name.
-        Some(',' | ')' | '[') => {
-            source[start..end].ends_with("UNUSED")
+        Some(c @ (',' | ')' | '[')) => {
+            unused
                 && (before.ends_with(']')
-                    || after_function_pointer(before)
-                    || !previous.is_empty() && !is_type_word(previous))
+                    || after_function_pointer(before, pairs)
+                    || ends_with_declarator(before, c))
         }
         // `static char *name MAYBE_UNUSED;`
-        Some(';' | '=') => {
-            source[start..end] == *"MAYBE_UNUSED" && !previous.is_empty() && !is_type_word(previous)
+        Some(c @ (';' | '=')) => {
+            code[start..end] == *"MAYBE_UNUSED" && ends_with_declarator(before, c)
         }
         _ => false,
     }
 }
 
-/// Whether `before` ends a `(*name)(parameters)` declarator. A cast, the other
-/// `)` a value can follow, has no `)` in front of its `(`.
-fn after_function_pointer(before: &str) -> bool {
-    let mut depth = 0usize;
-    for (i, c) in before.char_indices().rev() {
-        match c {
-            ')' => depth += 1,
-            '(' => depth = depth.saturating_sub(1),
-            _ => {}
+/// Whether the text at `from`, behind an annotation's name, starts with a type
+/// of its own (`NORETURN void die`), so that the name cannot be the type. In
+/// `NORETURN counter;` it is.
+fn precedes_type(code: &str, pairs: &[usize], from: usize, unused: bool) -> bool {
+    let mut after = code[from..].trim_start();
+    let mut storage = false;
+    // More specifiers than any declaration has: hostile input, kept linear.
+    for _ in 0..16 {
+        let word = leading_word(after);
+        let mut rest = after[word.len()..].trim_start();
+        if STORAGE.contains(&word) {
+            storage = true;
+        } else if word == "__attribute__" && rest.starts_with('(') {
+            let close = pairs[code.len() - rest.len()];
+            rest = code[close + 1..].trim_start();
+        } else if !matches!(word, "const" | "volatile") && !is_annotation_name(word) {
+            if matches!(word, "struct" | "union" | "enum" | "class") || is_builtin_type(word) {
+                return true;
+            }
+            let next = leading_word(rest);
+            let declares = if next.is_empty() {
+                rest.starts_with(['*', '&']) || storage && rest.starts_with(['<', ':'])
+            } else {
+                !is_annotation_name(next) && !next.starts_with("__")
+            };
+            // `NORETURN EXPORT get(int)`, `IS_UNUSED api get(int)`: the word
+            // may be another macro, and the name the return type.
+            let is_type = if unused {
+                word.ends_with("_t")
+            } else {
+                !is_upper(word)
+            };
+            return !word.is_empty() && declares && (storage || is_type);
         }
-        if depth == 0 {
-            return c == '(' && before[..i].trim_end().ends_with(')');
-        }
+        after = rest;
     }
     false
 }
 
-fn is_type_word(word: &str) -> bool {
+/// `void NORETURN die(`, `char *__cdecl Foo::name(`: between a return type and
+/// the function's name.
+fn follows_return_type(before: &str, after: &str) -> bool {
+    let previous = trailing_word(before);
+    let named = after.trim_start_matches(|c| is_word(c) || matches!(c, ':' | '~'));
+    named.trim_start().starts_with('(')
+        && (before.ends_with(['*', '&'])
+            || !previous.is_empty() && !STORAGE.contains(&previous) && !is_upper(previous))
+}
+
+/// Whether `before` ends with a name that has its type in front: `Foo *name`,
+/// `Foo name`, and not the `Foo` of `static Foo MAYBE_UNUSED;`, where the
+/// annotation's spelling is the variable. `next` follows that spelling.
+fn ends_with_declarator(before: &str, next: char) -> bool {
+    let name = trailing_word(before);
+    if name.is_empty() || is_builtin_type(name) || name.ends_with("_t") {
+        return false;
+    }
+    let mut ty = before[..before.len() - name.len()].trim_end();
+    while matches!(trailing_word(ty), "const" | "volatile" | "restrict") {
+        ty = ty[..ty.len() - trailing_word(ty).len()].trim_end();
+    }
+    if ty.ends_with(',') {
+        // `int a, b MAYBE_UNUSED;` but not the parameter `(int a, Foo UNUSED)`.
+        let from = ty.len().saturating_sub(SCAN_LIMIT);
+        let statement = ty[from..].rsplit([';', '{', '}']).next().unwrap_or(ty);
+        return matches!(next, ';' | '=')
+            && statement.matches('(').count() == statement.matches(')').count();
+    }
+    let word = trailing_word(ty);
+    ty.ends_with(['*', '&', '>'])
+        || !word.is_empty() && !NAME_FOLLOWS.contains(&word) && !STORAGE.contains(&word)
+}
+
+/// Whether `before` ends a `(*name)(parameters)` declarator. A cast, the other
+/// `)` a value can follow, has no `)` in front of its `(`.
+fn after_function_pointer(before: &str, pairs: &[usize]) -> bool {
+    before.ends_with(')') && before[..pairs[before.len() - 1]].trim_end().ends_with(')')
+}
+
+fn is_builtin_type(word: &str) -> bool {
     matches!(
         word,
         "void"
@@ -152,32 +350,66 @@ fn is_type_word(word: &str) -> bool {
             | "bool"
             | "signed"
             | "unsigned"
-    ) || word.ends_with("_t")
+    )
+}
+
+/// Spelled like a macro, so it may be one rather than a type.
+fn is_upper(word: &str) -> bool {
+    !word.contains(|c: char| c.is_ascii_lowercase())
+}
+
+/// Whether the word at `start` opens an indented line and a statement. After
+/// `void` or `Foo &` on the line above it is a function being defined.
+fn starts_statement(code: &str, start: usize) -> bool {
+    let before = code[..start].trim_end();
+    let gap = &code[before.len()..start];
+    gap.contains('\n')
+        && !gap.ends_with('\n')
+        && (before.ends_with([';', '{', '}', ')', ':'])
+            || matches!(trailing_word(before), "else" | "do"))
 }
 
 /// A blank after the `)` closing the call opened at `from`, when a block or
 /// an indented statement follows it.
-fn blank_before_body(bytes: &[u8], mut from: usize) -> Option<usize> {
-    if bytes.get(from) == Some(&b' ') {
-        from += 1;
-    }
-    if bytes.get(from) != Some(&b'(') {
+fn blank_before_body(code: &str, out: &[u8], pairs: &[usize], from: usize) -> Option<usize> {
+    let open = from + usize::from(out.get(from) == Some(&b' '));
+    let close = *pairs.get(open)?;
+    if !code[open..].starts_with('(') || close == open {
         return None;
     }
-    let mut depth = 0usize;
-    for (i, &b) in bytes.iter().enumerate().skip(from) {
-        match b {
-            b'(' => depth += 1,
-            b')' => depth -= 1,
+    match out.get(close + 1..close + 3)? {
+        b" {" => Some(close + 1),
+        [b'\n', b' ' | b'\t'] => Some(close + 2),
+        _ => None,
+    }
+}
+
+/// Blanks each `else` behind the loop body at `from`. The `if` it belongs to
+/// now ends at the loop's `;`, and a stray `else` reads as a type name.
+fn drop_else(code: &str, pairs: &[usize], mut from: usize, out: &mut [u8]) {
+    while let Some(end) = statement_end(code, pairs, from) {
+        let rest = code[end..].trim_start();
+        if leading_word(rest) != "else" {
+            return;
+        }
+        let at = code.len() - rest.len();
+        from = at + "else".len();
+        out[at..from].fill(b' ');
+    }
+}
+
+/// Past the `;` or block that ends the statement at `from`.
+fn statement_end(code: &str, pairs: &[usize], from: usize) -> Option<usize> {
+    let mut i = from;
+    for _ in 0..SCAN_LIMIT {
+        match code.as_bytes().get(i)? {
+            b';' => return Some(i + 1),
+            b'{' if pairs[i] > i => return Some(pairs[i] + 1),
+            b'(' => i = pairs[i],
+            b'}' => return None,
             _ => {}
         }
-        if depth == 0 {
-            return match bytes.get(i + 1..i + 3)? {
-                b" {" => Some(i + 1),
-                [b'\n', b' ' | b'\t'] => Some(i + 2),
-                _ => None,
-            };
-        }
+        i += 1;
     }
     None
 }
