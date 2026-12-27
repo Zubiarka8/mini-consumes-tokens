@@ -247,6 +247,17 @@ class B : Base
             ("Old", 23)
         ]
     );
+    // The text of a signature is that of one branch.
+    let signature = |name: &str| {
+        let symbol = parsed.symbols.iter().find(|s| s.name == name).unwrap();
+        let mut details = parsed.symbol_details.iter();
+        let detail = details.find(|d| d.symbol == symbol.id).unwrap();
+        let signature = detail.signature.as_deref().unwrap();
+        signature.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(signature("F"), "public void F(string key)");
+    assert_eq!(signature("G"), "bool G()");
+    assert_eq!(signature("B"), "public class B : Base");
     // The calls of a later branch belong to the declaration they are in.
     let from = |name: &str| {
         let call = parsed.relations.iter().find(|r| r.to_name == name).unwrap();

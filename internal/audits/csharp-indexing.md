@@ -109,6 +109,13 @@ by dumping the parser output of every `.cs` file. `68b884dd` is the first versio
 - In the 181 recovered files a regex scan finds 2,622 type and method declarations. The 116 without a symbol of that
   name are `new X(` expressions (94), code inside string templates (20) and attributes on type parameters (2).
 
+MCP tools, driven on a small fixture and seven real files with the expected rows taken from the source (`toolcheck.py`;
+the server over stdio for the two later versions, `mct-cli call` for the first): `find_symbol`, `list_symbols`,
+`find_callers`, `find_calls`, `find_references` (types, imports, calls), `get_indexing_status`, `find_dead_code` and the
+"Incomplete" note. 6 of 25 checks pass before, 11 on `68b884dd`, 23 now. The fixture is built around these findings, so
+the numbers say nothing about C# at large. The two that fail, in every version, ask `find_symbol` for a name with its
+namespace (`A.B.Type`): the index stores it, the tool does not look there.
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third

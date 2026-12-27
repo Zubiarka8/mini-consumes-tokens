@@ -35,8 +35,8 @@ impl LanguageParser for CSharpParser {
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
         let mut merged: Option<Merge> = None;
-        conditional::parse_branches(&file.contents, |tree| {
-            let parsed = read(tree.root_node(), file);
+        conditional::parse_branches(&file.contents, |tree, text| {
+            let parsed = read(tree.root_node(), text, &file.relative_path);
             match &mut merged {
                 Some(merged) => merged.add(parsed),
                 None => merged = Some(Merge::new(&file.contents, parsed)),
@@ -51,17 +51,17 @@ impl LanguageParser for CSharpParser {
     }
 }
 
-/// What one error-free tree of `file` holds.
-fn read(root: Node, file: &SourceFile) -> ParsedFile {
-    let module_name = module_name_for(&file.relative_path);
-    let mut walker = Walker::new(&file.contents, file_end_line(root));
+/// What one error-free tree of `source` holds.
+fn read(root: Node, source: &str, relative_path: &str) -> ParsedFile {
+    let module_name = module_name_for(relative_path);
+    let mut walker = Walker::new(source, file_end_line(root));
     let mut module_location = location(root);
     module_location.end_line = Some(walker.file_end);
     let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location, None);
     walker.visit_children(root, module_id, None, 0);
     walker.push_type_uses(root, module_id, 0);
     let mut parsed = walker.finish();
-    parsed.literals = literals::collect(root, &file.contents);
+    parsed.literals = literals::collect(root, source);
     mct_core::add_qualified_aliases(&mut parsed, "");
     parsed
 }

@@ -156,7 +156,7 @@ impl TokenSource for CSharpTokenSource {
         // The main reading only: tokens are one stream, so a callable whose
         // header is in a later branch of a split `#if` is not in it.
         let mut tokenized = None;
-        let read = crate::conditional::parse_branches(source, |tree| {
+        let read = crate::conditional::parse_branches(source, |tree, _| {
             tokenized.get_or_insert_with(|| {
                 tokenize_tree_with_callables(tree, source, &CLASSES, parser_named)
             });

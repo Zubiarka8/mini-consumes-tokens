@@ -30,9 +30,13 @@ pub(crate) struct Failure {
 }
 
 /// Hands `read` error-free trees of `source` that hold every branch between
-/// them, all with the offsets of `source`. The first tree is the main one.
+/// them, each with the text it was parsed from: `source` with the rest blank,
+/// at the same offsets. The first tree is the main one.
 /// After an error, what `read` got is incomplete.
-pub(crate) fn parse_branches(source: &str, mut read: impl FnMut(&Tree)) -> Result<(), Failure> {
+pub(crate) fn parse_branches(
+    source: &str,
+    mut read: impl FnMut(&Tree, &str),
+) -> Result<(), Failure> {
     let mut parser = Parser::new();
     #[allow(clippy::expect_used)]
     // SAFETY: `tree_sitter_c_sharp::LANGUAGE` is a statically linked
@@ -68,7 +72,7 @@ pub(crate) fn parse_branches(source: &str, mut read: impl FnMut(&Tree)) -> Resul
 
     let conditions = Conditions::scan(source)?;
     if conditions.groups.is_empty() {
-        read(&parse(source)?);
+        read(&parse(source)?, source);
         return Ok(());
     }
     // A branch without code of its own has nothing to miss.
@@ -87,8 +91,9 @@ pub(crate) fn parse_branches(source: &str, mut read: impl FnMut(&Tree)) -> Resul
                 message: "too many #if branches",
             });
         }
-        let tree = parse(&conditions.masked(source, &keep))?;
-        read(&tree);
+        let masked = conditions.masked(source, &keep);
+        let tree = parse(&masked)?;
+        read(&tree, &masked);
         read_any = true;
         for (missing, keep) in missing.iter_mut().zip(keep) {
             *missing &= !keep;
@@ -790,7 +795,7 @@ mod tests {
     fn a_branch_without_else_is_left_out_only_when_it_has_to_be() {
         let read = |source: &str| {
             let mut trees = 0;
-            parse_branches(source, |_| trees += 1).map(|()| trees)
+            parse_branches(source, |_, _| trees += 1).map(|()| trees)
         };
         let lone = "class A { void M(\n#if X\n[N]\n#endif\nint a) { } }";
         assert_eq!(read(lone).unwrap(), 1);
@@ -838,7 +843,7 @@ mod tests {
     #[test]
     fn hostile_nesting_is_refused_without_multiplying_the_work() {
         let deep = "x;\n#if A\n1;\n#else\n2\n".repeat(2_000) + &"#endif\n".repeat(2_000);
-        let failure = parse_branches(&deep, |_| {}).unwrap_err();
+        let failure = parse_branches(&deep, |_, _| {}).unwrap_err();
         assert!(failure.line >= 1);
     }
 }
