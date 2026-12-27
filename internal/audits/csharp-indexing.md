@@ -101,10 +101,12 @@ the parser output of every `.cs` file before (`20080d0e` code) and after.
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
-  (`ILEmitTrieFactory.cs`) has a trailing comma in `new [] { ..., }`.
+  (`ILEmitTrieFactory.cs:575`) lacks a `)` in the source itself, under `#if IL_EMIT_SAVE_ASSEMBLY`.
 - Conditions are not evaluated: `#if false` counts as a first branch.
 - Under a split construct the other branches are not indexed. In files that parsed before this loses one call
   (`IsAscii`, `UpperInvariantLookupNormalizer.cs:36`).
+  In the 181 recovered files a regex scan finds 2,622 type and method declarations (some are `new X(` false hits);
+  3 are missing for this reason: `TryGetValueSlow`, `TreeRouter.Route` and the partial `WebAssemblyRenderer`.
 - Of several conditional `namespace X;` lines the first is used; it was the last. 40 files lose 91 namespace symbols,
   and the types in them get the first namespace as parent.
 - `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.
