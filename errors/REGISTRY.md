@@ -2,6 +2,10 @@
 
 ERR-013 caller-path observation, 2026-12-06 (`examples/store-indexing-project`, HEAD `b8c59639`): `batch` called `get_file_tree` with `path: "crates/mct-lang-typescript"`, returning `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The initial tree was unavailable because the caller guessed the crate name incorrectly. Retrying with `crates/mct-lang-js-ts` succeeded. Index timestamp: `1796592290`; it also reported 20 expected malformed fixtures and one CSS parse failure. No server defect; ERR-013 remains RESOLVED.
 
+## Observation on 2026-12-27 (`Zubiarka8/kaluga`, slow first index)
+
+On HEAD `35931c10`, `get_indexing_status` and `find_symbol` (`name: CppParser`, `path: crates`) answered `index_state: indexing` for over 435 s after session start, with no results. A CLI `init` of a 1,787-file project took 18 s, so the cause is not established. Impact: the session MCP was unusable; a CLI and server built from the worktree were used instead. Next check: run `get_indexing_status` in a fresh session and inspect the server log if it is still indexing.
+
 ## Observation on 2026-12-27 (`Zubiarka8/c-macro-recovery`)
 
 On HEAD `381d83be`, Claude Code reported the `mini-consumes-tokens` MCP server as `CONNECTION_CLOSED` at session start, so its tools were unavailable. `scripts/unix/mcp-smoke.sh` in the same worktree then succeeded with the installed server (28 tools). Cause not established. Work continued with this branch's release server against isolated indexes. Next: reconnect from the client and, if it recurs, capture the server's startup error.

@@ -59,6 +59,41 @@ const STORAGE: &[&str] = &[
     "mutable",
 ];
 
+/// Clang thread-safety and similar annotations that take arguments and follow
+/// the declarator they describe.
+const CALL_ANNOTATIONS: &[&str] = &[
+    "GUARDED_BY",
+    "PT_GUARDED_BY",
+    "ACQUIRED_BEFORE",
+    "ACQUIRED_AFTER",
+    "EXCLUSIVE_LOCKS_REQUIRED",
+    "SHARED_LOCKS_REQUIRED",
+    "LOCKS_EXCLUDED",
+    "LOCK_RETURNED",
+    "EXCLUSIVE_LOCK_FUNCTION",
+    "SHARED_LOCK_FUNCTION",
+    "UNLOCK_FUNCTION",
+    "EXCLUSIVE_TRYLOCK_FUNCTION",
+    "SHARED_TRYLOCK_FUNCTION",
+    "ASSERT_EXCLUSIVE_LOCK",
+    "ASSERT_SHARED_LOCK",
+];
+
+/// Annotations without arguments.
+const BARE_ANNOTATIONS: &[&str] = &[
+    "LIFETIMEBOUND",
+    "LOCKABLE",
+    "SCOPED_LOCKABLE",
+    "NO_THREAD_SAFETY_ANALYSIS",
+];
+
+/// Boost.Test suite markers: whole statements written without a `;`.
+const SUITE_MARKERS: &[&str] = &[
+    "BOOST_AUTO_TEST_SUITE",
+    "BOOST_FIXTURE_TEST_SUITE",
+    "BOOST_AUTO_TEST_SUITE_END",
+];
+
 /// How far a scan that no bracket bounds may go, so hostile input stays linear.
 const SCAN_LIMIT: usize = 4096;
 
@@ -83,7 +118,25 @@ fn mask(source: &str) -> Vec<u8> {
             continue;
         }
         let word = &code[start..end];
-        if is_annotation_name(word) {
+        if CALL_ANNOTATIONS.contains(&word) {
+            if follows_declarator(&code[..start]) {
+                if let Some(close) = call_end(&code, &pairs, end) {
+                    blank(&mut out[start..close]);
+                }
+            }
+        } else if BARE_ANNOTATIONS.contains(&word) || is_export_name(&code, word, end) {
+            if !is_value_position(&code[..start], &code[end..]) {
+                out[start..end].fill(b' ');
+            }
+        } else if SUITE_MARKERS.contains(&word) && starts_line(&code, start) {
+            if let Some(close) = call_end(&code, &pairs, end) {
+                blank(&mut out[start..close]);
+            }
+        } else if word == "WITH_LOCK" {
+            if let Some(at) = locked_return(&code, &pairs, end) {
+                out[at..at + "return".len()].fill(b' ');
+            }
+        } else if is_annotation_name(word) {
             if is_annotation(&code, &pairs, start, end) {
                 out[start..end].fill(b' ');
             }
@@ -109,6 +162,76 @@ fn mask(source: &str) -> Vec<u8> {
         start = end;
     }
     out
+}
+
+/// Blanks `span`, keeping its line breaks.
+fn blank(span: &mut [u8]) {
+    for byte in span.iter_mut().filter(|b| !matches!(b, b'\n' | b'\r')) {
+        *byte = b' ';
+    }
+}
+
+/// Past the `)` of the argument list that follows a macro name ending at `end`.
+fn call_end(code: &str, pairs: &[usize], end: usize) -> Option<usize> {
+    let open = code.len() - code[end..].trim_start().len();
+    (code[open..].starts_with('(') && pairs[open] > open).then(|| pairs[open] + 1)
+}
+
+/// Whether `before` ends a declarator, where a trailing annotation goes.
+fn follows_declarator(before: &str) -> bool {
+    let before = before.trim_end();
+    before.ends_with(|c| is_word(c) || matches!(c, ')' | ']'))
+        && !NAME_FOLLOWS
+            .iter()
+            .any(|w| *w != "const" && *w == trailing_word(before))
+}
+
+/// Whether a name here is read as a value or declared as one, so it is not an
+/// annotation. In front of another word (`(LIFETIMEBOUND const int&`) it is one.
+fn is_value_position(before: &str, after: &str) -> bool {
+    let before = before.trim_end();
+    let previous = trailing_word(before);
+    previous == "return"
+        || !after.trim_start().starts_with(is_word)
+            && (before.ends_with(['=', '.', '(', '+', '-', '!'])
+                || before.ends_with("->")
+                || is_builtin_type(previous))
+}
+
+/// `LEVELDB_EXPORT`, `SECP256K1_API`, `SECP256K1_WARN_UNUSED_RESULT`: an
+/// upper-case linkage or result macro in front of more of a declaration.
+fn is_export_name(code: &str, word: &str, end: usize) -> bool {
+    is_upper(word)
+        && (word.ends_with("_API")
+            || word.ends_with("_EXPORT")
+            || word.ends_with("_WARN_UNUSED_RESULT"))
+        && code[end..].trim_start().starts_with(is_word)
+}
+
+fn starts_line(code: &str, start: usize) -> bool {
+    code[..start]
+        .trim_end_matches([' ', '\t'])
+        .chars()
+        .next_back()
+        .is_none_or(|c| c == '\n')
+}
+
+/// The `return` that opens the second argument of `WITH_LOCK(mutex, return x)`.
+fn locked_return(code: &str, pairs: &[usize], end: usize) -> Option<usize> {
+    let close = call_end(code, pairs, end)? - 1;
+    let mut i = code.len() - code[end..].trim_start().len() + 1;
+    while i < close {
+        match code.as_bytes()[i] {
+            b'(' | b'{' => i = pairs[i].max(i),
+            b',' => {
+                let rest = code[i + 1..].trim_start();
+                return (leading_word(rest) == "return").then(|| code.len() - rest.len());
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// `source` with comments, literals and preprocessor lines blanked, so words
