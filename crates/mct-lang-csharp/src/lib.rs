@@ -7,9 +7,10 @@ use mct_core::{
 use mct_tree_sitter::{find_child, first_error, location, Supertype};
 use std::collections::HashMap;
 
-use tree_sitter::{Node, Parser};
+use tree_sitter::Node;
 
 mod aliases;
+mod conditional;
 mod details;
 mod http_routes;
 mod literals;
@@ -31,24 +32,11 @@ impl LanguageParser for CSharpParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let mut parser = Parser::new();
-        #[allow(clippy::expect_used)]
-        // SAFETY: `tree_sitter_c_sharp::LANGUAGE` is a statically linked
-        // grammar compiled into this binary; `set_language` only fails on an
-        // ABI mismatch between the grammar and this `tree-sitter` version,
-        // which Cargo.lock pins at build time — it never depends on the
-        // content of an indexed repo.
-        parser
-            .set_language(&tree_sitter_c_sharp::LANGUAGE.into())
-            .expect("tree-sitter-c-sharp grammar is statically valid");
-
-        let tree = parser
-            .parse(&file.contents, None)
-            .ok_or_else(|| ParseError::Syntax {
-                path: file.relative_path.clone(),
-                line: 1,
-                message: "tree-sitter produced no parse tree".to_string(),
-            })?;
+        let tree = conditional::parse_tree(&file.contents).ok_or_else(|| ParseError::Syntax {
+            path: file.relative_path.clone(),
+            line: 1,
+            message: "tree-sitter produced no parse tree".to_string(),
+        })?;
 
         let root = tree.root_node();
         if root.has_error() {
@@ -171,6 +159,7 @@ impl<'a> Walker<'a> {
         let typed = match node.kind() {
             "object_creation_expression" | "base_list" => None,
             "method_declaration" => node.child_by_field_name("returns"),
+            "union_declaration" => node.child_by_field_name("cases"),
             "is_expression" | "as_expression" => node.child_by_field_name("right"),
             // `o is Marker` parses as a constant pattern: a type or a
             // constant, either way a name that is used.
@@ -183,6 +172,13 @@ impl<'a> Walker<'a> {
         if let Some(ty) = typed {
             let mut names = Vec::new();
             collect_type_names(ty, &mut names, 0);
+            // `o is Color.Red` reads as a type, and may be a constant of one.
+            if node.kind() == "is_expression" {
+                names.extend(
+                    ty.child_by_field_name("qualifier")
+                        .filter(|q| q.kind() == "identifier"),
+                );
+            }
             for name_node in names {
                 let name = text(name_node, self.source);
                 if is_type_parameter(name_node, name, self.source) {
@@ -264,10 +260,8 @@ impl<'a> Walker<'a> {
     /// — including each overload — gets its own `SymbolRecord` row, so
     /// overloads are never collapsed.
     ///
-    /// A file-scoped `namespace X;` has no body: the declarations after it
-    /// are its siblings, so it becomes their `type_name` from here on.
+    /// A file-scoped `namespace X;` holds the declarations after it.
     fn visit_children(&mut self, node: Node, owner: SymbolId, type_name: Option<&str>, depth: u32) {
-        let mut scope: Option<String> = None;
         let mut cursor = node.walk();
         for child in node.children(&mut cursor) {
             if child.kind() == "file_scoped_namespace_declaration" {
@@ -280,10 +274,10 @@ impl<'a> Walker<'a> {
                     loc,
                     type_name.map(str::to_string),
                 );
-                scope = Some(name);
+                self.visit_children(child, owner, Some(&name), depth + 1);
                 continue;
             }
-            self.visit(child, owner, scope.as_deref().or(type_name), depth + 1);
+            self.visit(child, owner, type_name, depth + 1);
         }
     }
 
@@ -304,6 +298,7 @@ impl<'a> Walker<'a> {
             | "interface_declaration"
             | "struct_declaration"
             | "record_declaration"
+            | "union_declaration"
             | "enum_declaration" => {
                 self.visit_type(node, type_name, depth);
             }
@@ -628,7 +623,8 @@ impl<'a> Walker<'a> {
         let kind = match node.kind() {
             "class_declaration" => SymbolKind::Class,
             "interface_declaration" => SymbolKind::Interface,
-            "struct_declaration" => SymbolKind::Struct,
+            // A `union` is compiled to a struct.
+            "struct_declaration" | "union_declaration" => SymbolKind::Struct,
             "enum_declaration" => SymbolKind::Enum,
             _ if find_child(node, "struct").is_some() => SymbolKind::Struct,
             _ => SymbolKind::Class,
@@ -990,8 +986,7 @@ impl<'a> Walker<'a> {
     fn push_receiver<'t>(&mut self, function: Node<'t>, method: &str) -> Option<Node<'t>> {
         let receiver = match function.kind() {
             "member_access_expression" => function.child_by_field_name("expression"),
-            "conditional_access_expression" => function.child_by_field_name("condition"),
-            "member_binding_expression" => None,
+            "member_binding_expression" => null_conditional_receiver(function),
             _ => return None,
         };
         let mut type_qualifier = None;
@@ -1245,11 +1240,24 @@ fn callee_identifier(function: Node) -> Option<Node> {
         "member_access_expression" | "member_binding_expression" => function
             .child_by_field_name("name")
             .and_then(callee_identifier),
-        "conditional_access_expression" => {
-            find_child(function, "member_binding_expression").and_then(callee_identifier)
-        }
         _ => None,
     }
+}
+
+/// `x` for the `.M` of `x?.M()`, which the grammar nests as `x ?(.M())`: the
+/// condition of the innermost `?` that has the binding on its right.
+fn null_conditional_receiver(binding: Node) -> Option<Node> {
+    let mut child = binding;
+    while let Some(parent) = child.parent() {
+        if parent.kind() == "conditional_access_expression" {
+            let condition = parent.child_by_field_name("condition")?;
+            if condition != child {
+                return Some(condition);
+            }
+        }
+        child = parent;
+    }
+    None
 }
 
 /// A type reference's bare name: `Foo`, `Foo<T>` → `Foo`, `A.B.Foo` →
@@ -1371,9 +1379,10 @@ fn last_identifier(node: Node) -> Option<Node> {
 }
 
 /// Declarations and expressions whose `type` field names a type.
-const TYPED_NODES: [&str; 20] = [
+const TYPED_NODES: [&str; 21] = [
     "variable_declaration",
     "parameter",
+    "receiver_parameter",
     "property_declaration",
     "indexer_declaration",
     "event_declaration",
@@ -1415,7 +1424,7 @@ fn collect_type_names<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
             }
         }
         "type_argument_list" | "nullable_type" | "array_type" | "tuple_type" | "tuple_element"
-        | "ref_type" | "scoped_type" | "pointer_type" => {
+        | "ref_type" | "scoped_type" | "pointer_type" | "union_case_list" => {
             let mut cursor = node.walk();
             let children: Vec<Node> = node.named_children(&mut cursor).collect();
             for child in children {

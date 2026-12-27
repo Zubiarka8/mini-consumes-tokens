@@ -129,6 +129,7 @@ pub(crate) fn locals(node: Node, source: &str, out: &mut Types, depth: u32) {
         | "class_declaration"
         | "struct_declaration"
         | "record_declaration"
+        | "union_declaration"
         | "interface_declaration" => {}
         _ => {
             let mut cursor = node.walk();

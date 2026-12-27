@@ -1,4 +1,4 @@
-# language=csharp files=6 symbols=870 relations=1180 name_matched_across_files=268
+# language=csharp files=6 symbols=878 relations=1178 name_matched_across_files=267
 
 == Warehouse/Errors.cs (379 lines)
 S 1-379 module Errors
@@ -34,6 +34,8 @@ S 62-62 variable With::key
 S 62-62 variable With::value
 S 68-76 method WarehouseException::Describe
 S 70-70 variable Describe::parts
+S 71-71 variable Describe::key
+S 71-71 variable Describe::value
 S 78-78 method WarehouseException::ToString
 S 81-96 class Warehouse.Errors::NotFoundException
 S 84-89 method NotFoundException::NotFoundException
@@ -609,7 +611,6 @@ R 76:36 references Price::operator + -> Price
 R 76:45 references Price::operator + -> Price
 R 82:19 references Price::operator * -> Price
 R 82:36 references Price::operator * -> Price
-R 82:68 references Price::operator * -> Amount
 R 84:35 references Price::operator > -> Price
 R 84:44 references Price::operator > -> Price
 R 86:35 references Price::operator < -> Price
@@ -691,6 +692,8 @@ S 34-34 variable RunAsync::command
 S 43-43 variable RunAsync::options
 S 46-46 variable RunAsync::error
 S 58-65 function PrintUsage
+S 61-61 variable PrintUsage::name
+S 61-61 variable PrintUsage::summary
 S 67-302 module Warehouse.Cli
 S 70-82 class Warehouse.Cli::CommandAttribute
 S 73-77 method CommandAttribute::CommandAttribute
@@ -1304,7 +1307,6 @@ R 84:65 references InventoryReport::InventoryReport -> IReadOnlyDictionary
 R 84:85 references InventoryReport::InventoryReport -> Sku
 R 93:28 references InventoryReport::Rows -> IEnumerable
 R 93:40 references InventoryReport::Rows -> InventoryRow
-R 98:97 references InventoryReport::Rows -> Price (name-matched: Warehouse/Models.cs)
 R 102:16 references InventoryReport::GrandTotal -> Price (name-matched: Warehouse/Models.cs)
 R 107:26 references BacklogReport::_orders -> IReadOnlyList
 R 107:40 references BacklogReport::_orders -> Order (name-matched: Warehouse/Models.cs)
@@ -1783,6 +1785,8 @@ S 159-159 variable DraftAsync::lines
 S 159-159 variable DraftAsync::token
 S 161-161 variable DraftAsync::errors
 S 162-162 variable DraftAsync::order
+S 163-163 variable DraftAsync::skuText
+S 163-163 variable DraftAsync::quantity
 S 165-165 variable DraftAsync::sku
 S 170-170 variable DraftAsync::product
 S 178-211 method OrderService::PlaceAsync
@@ -1795,6 +1799,8 @@ S 186-186 variable PlaceAsync::candidates
 S 187-187 variable PlaceAsync::bin
 S 197-197 variable PlaceAsync::error
 S 203-210 function PlaceAsync::Rollback
+S 205-205 variable Rollback::line
+S 205-205 variable Rollback::quantity
 S 213-230 method OrderService::PickAsync
 S 213-213 variable PickAsync::id
 S 213-213 variable PickAsync::token

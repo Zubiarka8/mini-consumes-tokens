@@ -195,7 +195,12 @@ fn first_start(node: Node, kinds: &[&str]) -> usize {
 fn header(node: Node, end: usize, source: &str) -> Option<String> {
     let start = children(node)
         .into_iter()
-        .find(|c| !matches!(c.kind(), "attribute_list" | "comment"))
+        .find(|c| {
+            !matches!(
+                c.kind(),
+                "attribute_list" | "comment" | "documentation_comment"
+            )
+        })
         .map_or(node.start_byte(), |c| c.start_byte());
     let text = source.get(start..end.max(start))?.trim();
     (!text.is_empty()).then(|| text.to_string())
@@ -243,13 +248,13 @@ fn visibility(node: Node, source: &str) -> Option<Visibility> {
     }
     let parent = node.parent()?;
     match parent.kind() {
-        "compilation_unit" => Some(Visibility::Internal),
+        "compilation_unit" | "file_scoped_namespace_declaration" => Some(Visibility::Internal),
+        "extension_body" => Some(Visibility::Private),
         "declaration_list" => match parent.parent()?.kind() {
             "interface_declaration" => Some(Visibility::Public),
             "namespace_declaration" => Some(Visibility::Internal),
-            "class_declaration" | "struct_declaration" | "record_declaration" => {
-                Some(Visibility::Private)
-            }
+            "class_declaration" | "struct_declaration" | "record_declaration"
+            | "union_declaration" => Some(Visibility::Private),
             _ => None,
         },
         _ => None,

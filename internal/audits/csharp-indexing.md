@@ -78,3 +78,33 @@ Next step: try 2 on the 184 files with `mct-cli probe`, then do 1. Both wait unt
 - Stable MCP server: still `indexing` this worktree after 485 s; not investigated.
 - Queries ran through `mct-cli call`; the stdio server was built but not driven.
 - No tests or check.sh run: no code changed.
+
+## Follow-up: grammar 0.25.1 and conditional compilation
+
+Changes 1, 2 and 3 of the table above, all in `mct-lang-csharp`. Measured on the same aspnetcore copy by dumping
+the parser output of every `.cs` file before (`20080d0e` code) and after.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Files that fail to parse | 184 | 3 |
+| Symbols | 390,237 | 399,997 |
+| Files that parsed before and fail now | | 0 |
+| Null-conditional calls (`x?.M()`) with a newly typed receiver | | 134 |
+
+- Grammar 0.25.1 alone parses 177 of the 184, but reads only the first branch of each `#if`: symbols under `#else`
+  that were indexed would vanish. `conditional.rs` blanks the directives first and keeps every offset. All branches
+  stay when each holds whole declarations or statements; only the first stays when they split a construct.
+- `extension` blocks and `union` types are indexed; before, one short `extension` block was read as a constructor.
+- `var (a, b)` in a `foreach` declares its locals (part of finding 2).
+- References that disappeared are mostly misreadings of the old grammar: `a.Size * n` was a pointer type.
+
+Known limits:
+
+- Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
+  (`ILEmitTrieFactory.cs`) has a trailing comma in `new [] { ..., }`.
+- Conditions are not evaluated: `#if false` counts as a first branch.
+- Under a split construct the other branches are not indexed. In files that parsed before this loses one call
+  (`IsAscii`, `UpperInvariantLookupNormalizer.cs:36`).
+- Of several conditional `namespace X;` lines the first is used; it was the last. 40 files lose 91 namespace symbols,
+  and the types in them get the first namespace as parent.
+- `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.
