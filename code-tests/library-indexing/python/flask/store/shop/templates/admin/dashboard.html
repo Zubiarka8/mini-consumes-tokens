@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, summary with context %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+  <h1 class="h3">Admin</h1>
+  <form class="row g-2 mb-3" method="get" action="{{ url_for('admin.dashboard') }}" role="search">
+    <div class="col-12 col-md-5"><label class="visually-hidden" for="query">Search orders</label><input class="form-control" id="query" name="query" value="{{ query }}" placeholder="Order number or email"></div>
+    <div class="col-8 col-md-4">
+      <label class="visually-hidden" for="status">Status</label>
+      <select class="form-select" id="status" name="status"><option value="">Any status</option>{% for item in statuses %}<option value="{{ item }}" {% if item == filter_status %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-4 col-md-3"><button class="btn btn-primary w-100" type="submit">Filter</button></div>
+  </form>
+  <h2 class="h5">Orders</h2>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Shipment</th><th>Move to</th></tr></thead>
+      <tbody>
+        {% for order in orders %}
+          <tr>
+            <td><a href="{{ url_for('orders.detail', order_id=order['id']) }}">{{ order['number'] }}</a></td>
+            <td>{{ order['email'] }}</td><td>{{ order['status'] }}</td><td>{{ order['shipment_status'] }}</td>
+            <td>
+              {% for step in next_steps[order['id']] %}
+                <form class="d-inline" method="post" action="{{ url_for('admin.move_shipment', order_id=order['id']) }}">{{ csrf() }}<input type="hidden" name="status" value="{{ step }}"><button class="btn btn-sm btn-outline-primary" type="submit">{{ step }}</button></form>
+              {% endfor %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">No orders match.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if user.role == 'manager' %}
+    <h2 class="h5 mt-4">Return requests</h2>
+    {% for item in returns %}
+      <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+        <span>{{ item['number'] }}: {{ item['reason'] }}</span>
+        <form method="post" action="{{ url_for('admin.decide_return', request_id=item['id'], decision='approve') }}">{{ csrf() }}<button class="btn btn-sm btn-success" type="submit">Approve</button></form>
+        <form method="post" action="{{ url_for('admin.decide_return', request_id=item['id'], decision='reject') }}">{{ csrf() }}<button class="btn btn-sm btn-outline-danger" type="submit">Reject</button></form>
+      </div>
+    {% else %}<p>No open return requests.</p>{% endfor %}
+    <h2 class="h5 mt-4">Stock</h2>
+    <div class="table-responsive"><table class="table align-middle">
+      <thead><tr><th>Product</th><th>Stock</th><th>Restock</th></tr></thead>
+      <tbody>{% for product in products %}<tr>
+        <td>{{ product['name'] }}</td><td>{{ product['stock'] }}</td>
+        <td><form class="d-flex gap-2" method="post" action="{{ url_for('admin.restock', product_id=product['id']) }}" novalidate>{{ csrf() }}
+          <label class="visually-hidden" for="restock-{{ product['id'] }}">Units to add to {{ product['name'] }}</label>
+          <div>
+            <input class="form-control quantity-input{% if restock_product_id == product['id'] and errors.quantity %} is-invalid{% endif %}" id="restock-{{ product['id'] }}" name="quantity" inputmode="numeric" value="{{ values.get('quantity', '') if restock_product_id == product['id'] else '5' }}"{% if restock_product_id == product['id'] and errors.quantity %} aria-invalid="true" aria-describedby="restock-{{ product['id'] }}-error"{% endif %}>
+            {% if restock_product_id == product['id'] and errors.quantity %}<div class="invalid-feedback" id="restock-{{ product['id'] }}-error">{{ errors.quantity }}</div>{% endif %}
+          </div>
+          <button class="btn btn-sm btn-outline-primary" type="submit">Restock</button></form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <h2 class="h5 mt-4">Coupons</h2>
+    <ul class="list-unstyled">{% for coupon in coupons %}<li class="d-flex gap-2 mb-1 align-items-center">{{ coupon['code'] }} ({{ 'active' if coupon['is_active'] else 'off' }})
+      <form method="post" action="{{ url_for('admin.toggle_coupon', coupon_id=coupon['id']) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary" type="submit">Toggle</button></form></li>{% endfor %}</ul>
+    <h2 class="h5 mt-4">Return policies</h2>
+    <ul class="list-unstyled">{% for policy in policies %}<li class="d-flex flex-wrap gap-2 mb-1 align-items-center">v{{ policy['version'] }}: {{ policy['summary'] }} {% if policy['is_active'] %}<span class="badge text-bg-success">Active</span>{% else %}
+      <form method="post" action="{{ url_for('admin.activate_policy', version=policy['version']) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary" type="submit">Activate</button></form>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Orders{% endblock %}
+
+{% block content %}
+  <h1>Your orders</h1>
+
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Date</th>
+          <th>Status</th>
+          <th>Shipment</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for order in orders %}
+          <tr>
+            <td>
+              <a href="{{ order.get_absolute_url }}">{{ order.number }}</a>
+            </td>
+            <td>{{ order.created_at|date:"Y-m-d" }}</td>
+            <td>{{ order.get_status_display }}</td>
+            <td>{{ order.shipment.get_status_display }}</td>
+            <td>{{ order.total }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5">No orders yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

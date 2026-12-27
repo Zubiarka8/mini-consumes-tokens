@@ -1,0 +1,7 @@
+<h1>Invoice {{number}}</h1>
+{{#ifOverdue this}}<p class="overdue">Overdue</p>{{else}}<p>Due {{due}}</p>{{/ifOverdue}}
+<ul>
+  {{#each lines}}{{> line currency=../currency}}{{/each}}
+</ul>
+<p>Total: {{total lines currency}}</p>
+<p>{{link "Pay online" href=payUrl}}</p>

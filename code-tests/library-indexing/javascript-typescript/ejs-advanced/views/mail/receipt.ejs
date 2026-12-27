@@ -1,0 +1,5 @@
+<h1>Receipt for <%= mail.order.customer %></h1>
+<% for (const line of mail.order.lines) { %>
+  <%- await include('mail/line', { line }) %>
+<% } %>
+<p>Total: <%= mail.total %></p>

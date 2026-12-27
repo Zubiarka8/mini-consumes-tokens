@@ -1,0 +1,18 @@
+{
+  "name": "vue-advanced-indexing-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test tests/cart-core.test.mjs"
+  },
+  "dependencies": {
+    "vue": "3.5.47",
+    "vue-router": "5.6.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.1",
+    "vite": "8.4.1"
+  }
+}

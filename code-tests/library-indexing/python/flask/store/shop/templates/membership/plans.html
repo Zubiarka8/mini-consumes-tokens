@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, summary, field with context %}
+{% block title %}Membership{% endblock %}
+{% block content %}
+  <h1 class="h3">Membership</h1>
+  {% if current %}<p class="alert alert-success">You are a {{ current['name'] }} member.</p>{% endif %}
+  {{ summary() }}
+  <div class="row g-3">
+    {% for plan in plans %}
+      <div class="col-12 col-md-6">
+        <section class="card h-100"><div class="card-body">
+          <h2 class="h5">{{ plan['name'] }}</h2>
+          <p>{{ money(plan['monthly_fee_cents']) }} per month · {{ plan['discount_percent'] }}% off{% if plan['free_shipping'] %} · free shipping{% endif %}</p>
+          {% if user %}
+            <form method="post" action="{{ url_for('membership.join') }}" novalidate data-validate>
+              {{ csrf() }}<input type="hidden" name="plan" value="{{ plan['code'] }}">
+              <label class="form-label" for="card-{{ plan['code'] }}">Card number (simulated)</label>
+              <input class="form-control mb-2" id="card-{{ plan['code'] }}" name="card_number" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" data-rule="card" aria-describedby="card-{{ plan['code'] }}-error">
+              <p id="card-{{ plan['code'] }}-error" class="field-error text-danger small" hidden></p>
+              <button class="btn btn-primary" type="submit">Join {{ plan['name'] }}</button>
+            </form>
+          {% else %}
+            <a class="btn btn-outline-primary" href="{{ url_for('accounts.login', next=url_for('membership.plans')) }}">Log in to join</a>
+          {% endif %}
+        </div></section>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

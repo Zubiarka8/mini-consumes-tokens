@@ -14,6 +14,7 @@ code-tests/
 ├── css/store/              # Styles and selector indexing cases
 ├── javascript/store/       # Plain JavaScript store, UI and behavior tests
 ├── typescript/store/       # Equivalent typed store and behavior tests
+├── library-indexing/        # Library and framework relation and import checks
 ├── check-web-index.py      # Representative web fixture index checks
 ├── go/
 │   └── store/               # Go implementation of the store project

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Membership{% endblock %}
+
+{% block content %}
+  <h1>Premium membership</h1>
+
+  {% if membership %}
+    <p class="text-success">
+      You are a {{ membership.plan }} member
+      until {{ membership.expires_at|date:"Y-m-d" }}.
+    </p>
+
+    <form method="post" action="{% url 'promotions:cancel' %}">
+      {% csrf_token %}
+
+      <button type="submit" class="btn btn-primary">Cancel membership</button>
+    </form>
+  {% endif %}
+
+  <ul class="grid list-unstyled">
+    {% for plan in plans %}
+      <li class="card card-body">
+        <h2>{{ plan.name }}</h2>
+
+        <p>
+          {{ plan.monthly_fee }} EUR per 30 days
+          · {{ plan.discount_percent }}% off every order
+          {% if plan.free_shipping %}· free shipping{% endif %}
+        </p>
+
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'promotions:join' plan.code %}">
+            {% csrf_token %}
+
+            <label class="form-label d-block">
+              Card number
+              <input class="form-control" name="card_number" required autocomplete="off">
+            </label>
+
+            <button type="submit" class="btn btn-primary">Join {{ plan.name }}</button>
+          </form>
+        {% else %}
+          <p>
+            <a href="{% url 'login' %}?next={{ request.path }}">Log in to join</a>
+          </p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

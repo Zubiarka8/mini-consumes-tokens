@@ -1,0 +1,21 @@
+<% if (user) { %>
+  <form method="post" action="/favorites/<%= product.slug %>">
+    <input
+      type="hidden"
+      name="favorite"
+      value="<%= product.favorite ? '0' : '1' %>"
+    />
+    <input type="hidden" name="next" value="<%= next %>" />
+    <button
+      class="btn btn-outline-danger"
+      aria-pressed="<%= product.favorite %>"
+    >
+      <%= product.favorite ? '♥ Saved' : '♡ Save' %>
+    </button>
+  </form>
+<% } else { %>
+  <a
+    class="btn btn-outline-primary"
+    href="/account/login?next=<%= encodeURIComponent(next) %>"
+  >Log in to save</a>
+<% } %>

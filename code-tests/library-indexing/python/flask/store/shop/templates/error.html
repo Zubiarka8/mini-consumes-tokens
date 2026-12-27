@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ error.code }}{% endblock %}
+{% block content %}
+  <h1>{{ error.code }} · {{ error.name }}</h1>
+  <p>{% if error.code == 403 %}You are not allowed to see this page.{% elif error.code == 404 %}We could not find that page.{% else %}{{ error.description }}{% endif %}</p>
+  <a class="btn btn-primary" href="{{ url_for('products.product_list') }}">Back to the catalog</a>
+{% endblock %}

@@ -1,0 +1,32 @@
+extends /layouts/page.pug
+include /mixins/badge.pug
+
+block title
+  | Report for #{report.month}
+
+block content
+  h1
+    :shout
+      issue report
+  +badge(summary.ratio)(title='Closed ratio')
+    | closed
+  table
+    each team in report.teams
+      tr
+        td= team.name
+        td= team.closed
+        td
+          case Math.sign(team.closed - team.opened)
+            when 1
+              | shrinking
+            when -1
+              | growing
+            default
+              | stable
+    else
+      tr: td No teams
+  p Budget:
+    |
+    |
+    :money(currency='EUR')
+      1234.5

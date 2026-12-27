@@ -1,0 +1,21 @@
+{
+  "name": "svelte-advanced-indexing-example",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "test": "node --test tests/reviews.test.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "6.0.6",
+    "@sveltejs/kit": "3.5.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "svelte": "5.60.2",
+    "vite": "8.4.1"
+  }
+}

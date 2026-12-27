@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_forms.html" import csrf, summary, field with context %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+  <h1 class="h3">Checkout</h1>
+  {{ summary() }}
+  {% if not has_items %}
+    <p class="alert alert-info">Your cart is empty. <a href="{{ url_for('products.product_list') }}">Browse the catalog</a>.</p>
+  {% elif not addresses %}
+    <p class="alert alert-warning">Add a delivery address in <a href="{{ url_for('accounts.profile') }}">your account</a> first.</p>
+  {% else %}
+    <form class="form-narrow" method="post" action="{{ url_for('orders.submit_checkout') }}" novalidate data-validate>
+      {{ csrf() }}<input type="hidden" name="idempotency_key" value="{{ key }}">
+      <div class="mb-3">
+        <label class="form-label" for="address_id">Delivery address</label>
+        <select class="form-select" id="address_id" name="address_id" aria-describedby="address_id-error">
+          {% for address in addresses %}
+            <option value="{{ address['id'] }}" {% if values.get('address_id') == address['id']|string %}selected{% endif %}>{{ address['label'] }}: {{ address['line1'] }}, {{ address['city'] }}</option>
+          {% endfor %}
+        </select>
+        <p id="address_id-error" class="field-error text-danger small" {% if not errors.get('address_id') %}hidden{% endif %}>{{ errors.get('address_id', '') }}</p>
+      </div>
+      {{ field("coupon", "Coupon code (optional)") }}
+      {{ field("card_number", "Card number (simulated)", rule="card", inputmode="numeric", autocomplete="cc-number") }}
+      <dl class="row summary-list">
+        <dt class="col-6">Subtotal</dt><dd class="col-6 text-end">{{ money(quote.subtotal) }}</dd>
+        {% if quote.member_discount %}<dt class="col-6">Member discount</dt><dd class="col-6 text-end">-{{ money(quote.member_discount) }}</dd>{% endif %}
+        {% if quote.coupon_discount %}<dt class="col-6">Coupon</dt><dd class="col-6 text-end">-{{ money(quote.coupon_discount) }}</dd>{% endif %}
+        <dt class="col-6">Shipping</dt><dd class="col-6 text-end">{{ money(quote.shipping) }}</dd>
+        <dt class="col-6">Total</dt><dd class="col-6 text-end fw-bold">{{ money(quote.total) }}</dd>
+      </dl>
+      <button class="btn btn-primary" type="submit">Place order</button>
+    </form>
+  {% endif %}
+{% endblock %}

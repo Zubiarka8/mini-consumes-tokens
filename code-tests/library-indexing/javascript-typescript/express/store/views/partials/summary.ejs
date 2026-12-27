@@ -1,0 +1,10 @@
+<%# Announces a rejected submission; forms.js fills and clears it in the browser. %>
+<% const messages = Object.values(errors); %>
+<div
+  class="alert alert-danger"
+  role="alert"
+  data-summary
+  <%- (error || messages.length) ? '' : ' hidden' %>
+>
+  <p class="mb-0" data-summary-text><%= error %></p>
+</div>

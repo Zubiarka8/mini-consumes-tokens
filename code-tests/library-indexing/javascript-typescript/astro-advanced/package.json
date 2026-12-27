@@ -1,0 +1,14 @@
+{
+  "name": "astro-advanced-indexing-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "test": "node --test tests/pricing.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.1.15",
+    "astro": "7.4.14"
+  }
+}

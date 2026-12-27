@@ -1,0 +1,13 @@
+{
+  "name": "nuxt-library-indexing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "test": "node --test tests/catalog.test.mjs"
+  },
+  "dependencies": {
+    "nuxt": "4.7.1"
+  }
+}

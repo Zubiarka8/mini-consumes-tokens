@@ -1,0 +1,4 @@
+# Formatters only; the app itself needs just requirements.txt.
+black==26.12.0
+isort==9.0.2
+djlint==1.54.9

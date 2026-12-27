@@ -1,0 +1,14 @@
+{
+  "name": "fastify-advanced-indexing-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test tests/repository.test.mjs"
+  },
+  "dependencies": {
+    "@fastify/autoload": "6.6.0",
+    "fastify": "5.12.8",
+    "fastify-plugin": "6.0.1"
+  }
+}

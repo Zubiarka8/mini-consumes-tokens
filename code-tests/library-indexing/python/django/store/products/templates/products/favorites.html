@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Favorites{% endblock %}
+
+{% block content %}
+  <h1>Your favorites</h1>
+
+  <ul class="grid list-unstyled">
+    {% for favorite in favorites %}
+      {% with product=favorite.product %}
+        <li class="card card-body">
+          {% with photo=product.gallery.0 %}
+            <img src="{% static photo.0 %}"
+                 alt="{{ photo.1 }}"
+                 width="320"
+                 height="200">
+          {% endwith %}
+
+          <h2>
+            <a href="{{ product.get_absolute_url }}">{{ product.name }}</a>
+          </h2>
+
+          <p>{{ product.price_label }}</p>
+
+          <form method="post"
+                action="{% url 'products:favorite-toggle' product.pk %}">
+            {% csrf_token %}
+
+            <input type="hidden" name="next" value="{{ request.path }}">
+
+            <button type="submit" class="btn btn-link">Remove from favorites</button>
+          </form>
+        </li>
+      {% endwith %}
+    {% empty %}
+      <li>
+        No favorites yet.
+        <a href="{% url 'products:list' %}">Browse the catalog</a>.
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

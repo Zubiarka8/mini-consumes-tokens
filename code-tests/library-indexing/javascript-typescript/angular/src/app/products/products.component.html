@@ -1,0 +1,9 @@
+<section>
+  <label>Search products <input [(ngModel)]="query" /></label>
+  <p>Cart total: {{ total }}</p>
+  @for (product of products; track product.id) {
+    <article><h2>{{ product.name }}</h2><p>{{ product.price }}</p>
+      <button type="button" (click)="add(product)">Add to cart</button>
+    </article>
+  }
+</section>

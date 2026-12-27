@@ -1,0 +1,6 @@
+<%- include('../partials/head', { title: 'Orders' }) %>
+<ul>
+  <% orders.forEach((order, i) => { %>
+    <li><%= order.customer %>, <%= formatDate(order.placed) %>: <%= totals[i] %></li>
+  <% }) %>
+</ul>

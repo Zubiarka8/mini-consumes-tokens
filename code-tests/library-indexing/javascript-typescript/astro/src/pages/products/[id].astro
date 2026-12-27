@@ -1,0 +1,12 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { findProduct, listProducts } from '../../services/products';
+export function getStaticPaths() {
+  return listProducts().map(product => ({ params: { id: product.id } }));
+}
+const product = findProduct(Astro.params.id ?? '');
+if (!product) return Astro.redirect('/products');
+---
+<Layout title={product.name}>
+  <main><h1>{product.name}</h1><p>{product.description}</p><p>{product.price}</p></main>
+</Layout>

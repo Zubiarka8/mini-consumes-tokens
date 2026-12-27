@@ -1,0 +1,12 @@
+<%- include('../partials/head', { title: 'Favorites' }) %>
+<h1>Favorites</h1>
+<% if (products.length === 0) { %>
+  <p class="alert alert-info">Nothing saved yet. <a href="/products">Browse the catalog</a>.</p>
+<% } else { %>
+  <ul class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3 list-unstyled">
+    <% for (const product of products) { %>
+      <%- include('../partials/product-card', { product, next: '/favorites' }) %>
+    <% } %>
+  </ul>
+<% } %>
+<%- include('../partials/foot') %>
