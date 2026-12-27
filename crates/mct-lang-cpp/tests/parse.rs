@@ -350,3 +350,61 @@ fn every_declarator_next_to_an_annotation_is_kept() {
         assert_eq!(kept, names(plain), "{annotated}");
     }
 }
+
+#[test]
+fn thread_safety_export_suite_and_lock_macros_do_not_drop_the_file() {
+    // Each source must index like the same code without its macros, on the same lines.
+    for (annotated, plain) in [
+        (
+            "class A {\n    int n GUARDED_BY(::cs){0};\n    void f() const\n        EXCLUSIVE_LOCKS_REQUIRED(!m, cs);\n};\n",
+            "class A {\n    int n{0};\n    void f() const\n        ;\n};\n",
+        ),
+        (
+            "struct S { bool Insert(int a) LOCKS_EXCLUDED(mu_) { return put(a); } };",
+            "struct S { bool Insert(int a) { return put(a); } };",
+        ),
+        (
+            "class LOCKABLE M { int m; };\nstruct A { A(LIFETIMEBOUND const int& s) : v{s} {} int v; };",
+            "class M { int m; };\nstruct A { A(const int& s) : v{s} {} int v; };",
+        ),
+        (
+            "class LEVELDB_EXPORT Cache {};\nLEVELDB_EXPORT Cache* NewCache(int n);\nSECP256K1_API SECP256K1_WARN_UNUSED_RESULT int check(int a);",
+            "class Cache {};\nCache* NewCache(int n);\nint check(int a);",
+        ),
+        (
+            "BOOST_FIXTURE_TEST_SUITE(s, B)\nint helper() { return one(); }\nBOOST_AUTO_TEST_SUITE_END()\n",
+            "\nint helper() { return one(); }\n\n",
+        ),
+        (
+            "void f() { auto p = WITH_LOCK(cs, return find(g(), 1)); use(p); }",
+            "void f() { auto p = WITH_LOCK(cs, find(g(), 1)); use(p); }",
+        ),
+    ] {
+        let names = |source: &str| {
+            let parsed = parse("z.cpp", source);
+            let symbols: Vec<_> = parsed
+                .symbols
+                .iter()
+                .map(|s| (s.name.clone(), s.kind, s.location.line))
+                .collect();
+            let relations: Vec<_> = parsed
+                .relations
+                .iter()
+                .map(|r| (r.to_name.clone(), r.kind))
+                .collect();
+            (symbols, relations)
+        };
+        assert_eq!(names(annotated), names(plain), "{annotated}");
+    }
+}
+
+#[test]
+fn a_value_spelled_like_an_export_macro_keeps_its_symbol() {
+    let parsed = parse(
+        "z.cpp",
+        "int LIBRARY_API;\nint LOCKABLE = 1;\nint run() { return WITH_LOCK(cs, return LOCKABLE + LIBRARY_API); }\n",
+    );
+    for name in ["LIBRARY_API", "LOCKABLE"] {
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{name}");
+    }
+}
