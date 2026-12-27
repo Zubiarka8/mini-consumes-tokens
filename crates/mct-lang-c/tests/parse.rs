@@ -253,3 +253,28 @@ fn function_values_and_written_types_are_references_but_locals_are_not() {
         .collect();
     assert_eq!(refs, ["on_event", "point", "on_event"]);
 }
+
+#[test]
+fn annotation_and_loop_macros_do_not_drop_the_file() {
+    let source = "static NORETURN void die_now(int code UNUSED)\n{\n\tfor_each_item (it, list) {\n\t\tuse_item(it);\n\t}\n}\n";
+    let parsed = CParser
+        .parse(&SourceFile {
+            relative_path: "a.c".into(),
+            contents: source.into(),
+        })
+        .unwrap();
+
+    let die = parsed.symbols.iter().find(|s| s.name == "die_now").unwrap();
+    assert_eq!(die.location.line, 1);
+    for callee in ["for_each_item", "use_item"] {
+        assert!(parsed.relations.iter().any(|r| r.to_name == callee));
+    }
+}
+
+#[test]
+fn a_brace_less_loop_macro_keeps_the_file() {
+    let parsed = parse("void run(void)\n{\n\tfor_each_item(it, list)\n\t\tuse_item(it);\n}\n");
+
+    let call = parsed.relations.iter().find(|r| r.to_name == "use_item");
+    assert_eq!(call.unwrap().location.line, 4);
+}

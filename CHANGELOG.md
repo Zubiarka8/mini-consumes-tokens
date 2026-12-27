@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- C and C++ files are no longer dropped from the index because of annotation macros (`UNUSED`, `NORETURN`, `__cdecl`) or `for_each_x(...)` loop macros. Run `mct-cli init --force` to pick up files an earlier version rejected.
 - Swift files with a line starting with a binary `*` or `%` parse again. A leading `===` is still reported as a syntax error.
 - A stale "not yet supported" language issue is cleared once a parser exists for the file.
 - `.build/`, `.astro/`, and an untracked `dist/` next to a `package.json` in a git checkout (re-include with `!dist/`) are no longer indexed. Tracked `dist/` files stay indexed.

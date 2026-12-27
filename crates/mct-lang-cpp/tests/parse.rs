@@ -169,3 +169,16 @@ fn a_new_expression_of_a_std_type_is_external() {
         .iter()
         .any(|t| t.relation == index && t.external));
 }
+
+#[test]
+fn a_header_with_annotation_macros_is_indexed() {
+    let parsed = mct_core::LanguageParser::parse(
+        &CppParser,
+        &mct_core::SourceFile {
+            relative_path: "a.h".into(),
+            contents: "NORETURN void die_now(int code UNUSED);\n".into(),
+        },
+    );
+
+    assert!(parsed.unwrap().symbols.iter().any(|s| s.name == "die_now"));
+}

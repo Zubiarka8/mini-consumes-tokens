@@ -16,6 +16,15 @@ use crate::{first_error, push_locals, push_relation, push_symbol, LocalGrammar};
 /// panics: an unusable grammar (ABI mismatch) is reported the same way, on
 /// line 1, instead of aborting a run over third-party source.
 pub fn parse_tree(language: &Language, file: &SourceFile) -> Result<Tree, ParseError> {
+    parse_tree_with(language, file, |_, _, tree| tree)
+}
+
+/// [`parse_tree`] with one chance to repair a tree before its errors count.
+pub fn parse_tree_with(
+    language: &Language,
+    file: &SourceFile,
+    repair: fn(&mut Parser, &str, Tree) -> Tree,
+) -> Result<Tree, ParseError> {
     let syntax = |line: u32, message: &str| ParseError::Syntax {
         path: file.relative_path.clone(),
         line,
@@ -28,6 +37,7 @@ pub fn parse_tree(language: &Language, file: &SourceFile) -> Result<Tree, ParseE
     let tree = parser
         .parse(&file.contents, None)
         .ok_or_else(|| syntax(1, "tree-sitter produced no parse tree"))?;
+    let tree = repair(&mut parser, &file.contents, tree);
     let root = tree.root_node();
     if root.has_error() {
         let line = first_error(root).unwrap_or(root).start_position().row as u32 + 1;
