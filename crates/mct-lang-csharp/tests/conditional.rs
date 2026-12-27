@@ -54,7 +54,7 @@ fn found(name: &str, line: u32, end: u32) -> (String, u32, u32) {
 }
 
 #[test]
-fn a_header_split_by_a_condition_keeps_the_first_branch_and_the_rest_of_the_file() {
+fn a_header_split_by_a_condition_keeps_every_overload_and_the_rest_of_the_file() {
     let source = r#"class Store
 {
 #if NET // é
@@ -79,12 +79,13 @@ fn a_header_split_by_a_condition_keeps_the_first_branch_and_the_rest_of_the_file
         [
             found("Save", 4, 10),
             found("Trace", 13, 13),
-            found("Log", 15, 15)
+            found("Log", 15, 15),
+            found("Save", 6, 10)
         ]
     );
     assert_eq!(
         targets(&parsed, RelationKind::Calls),
-        [("Write", 9), ("Flush", 15)]
+        [("Write", 9), ("Flush", 15), ("Write", 9)]
     );
     let save = parsed.symbols.iter().find(|s| s.name == "Save").unwrap();
     let detail = parsed
@@ -107,7 +108,10 @@ fn the_token_source_sees_the_callables_the_parser_indexes() {
         .into_iter()
         .map(|c| (c.name, c.lines.start, c.lines.end))
         .collect();
-    assert_eq!(callables, symbols(&parsed, source, SymbolKind::Method));
+    // Tokens are one stream: the second header of a body is not in it.
+    let mut methods = symbols(&parsed, source, SymbolKind::Method);
+    methods.retain(|method| *method != found("F", 6, 8));
+    assert_eq!(callables, methods);
     assert_eq!(callables.len(), 3);
 }
 
@@ -185,7 +189,7 @@ fn every_branch_of_a_split_construct_is_indexed_once() {
 #if X
     public void F(string key)
 #else
-    internal void F(object other)
+    internal void F(string other)
 #endif
     {
         Shared(
@@ -540,4 +544,319 @@ fn a_namespace_and_a_type_of_the_same_name_inside_another_stay_apart() {
     let parsed = parse(source);
     let spaces = parsed.symbols.iter().filter(|s| s.name == "N").count();
     assert_eq!(spaces, 2);
+}
+
+/// Every symbol but the file's module as `lines parent.name: signature`, and
+/// every relation as `line owner -> target`, the owner by its first line.
+fn everything(source: &str) -> (Vec<String>, Vec<String>) {
+    let parsed = parse(source);
+    let symbols = parsed.symbols.iter().skip(1).map(|s| {
+        let detail = parsed.symbol_details.iter().find(|d| d.symbol == s.id);
+        let signature = detail.and_then(|d| d.signature.as_deref()).unwrap_or("");
+        let parent = s.parent.as_deref().unwrap_or("");
+        let (line, end) = (s.location.line, s.location.end_line.unwrap());
+        format!("{line}-{end} {parent}.{}: {signature}", s.name)
+    });
+    let relations = parsed.relations.iter().map(|r| {
+        let owner = parsed.symbols.iter().find(|s| s.id == r.from).unwrap();
+        let (line, first) = (r.location.line, owner.location.line);
+        format!("{line} {}@{first} -> {}", owner.name, r.to_name)
+    });
+    let (mut symbols, mut relations): (Vec<_>, Vec<_>) = (symbols.collect(), relations.collect());
+    symbols.sort_unstable();
+    relations.sort_unstable();
+    (symbols, relations)
+}
+
+#[track_caller]
+fn assert_everything(source: &str, symbols: &[&str], relations: &[&str]) {
+    let (found, related) = everything(source);
+    assert_eq!(found, symbols, "symbols of\n{source}");
+    assert_eq!(related, relations, "relations of\n{source}");
+}
+
+#[test]
+fn an_overload_opened_in_a_branch_is_kept_when_the_last_brace_is_shared() {
+    let split = "class C {
+void F() {
+a();
+#if X
+b();
+#else
+}
+void F(int y) {
+c();
+#endif
+d(); }
+}
+";
+    let symbols = [
+        "1-12 .C: class C",
+        "2-11 C.F: void F()",
+        "8-11 C.F: void F(int y)",
+        "8-8 F.y: ",
+    ];
+    let relations = [
+        "11 F@2 -> d",
+        "11 F@8 -> d",
+        "3 F@2 -> a",
+        "5 F@2 -> b",
+        "9 F@8 -> c",
+    ];
+    assert_everything(split, &symbols, &relations);
+
+    // The same with the branches the other way round.
+    let swapped = "class C {
+void F() {
+a();
+#if X
+}
+void F(int y) {
+c();
+#else
+b();
+#endif
+d(); }
+}
+";
+    let symbols = [
+        "1-12 .C: class C",
+        "2-5 C.F: void F()",
+        "6-11 C.F: void F(int y)",
+        "6-6 F.y: ",
+    ];
+    let relations = [
+        "11 F@2 -> d",
+        "11 F@6 -> d",
+        "3 F@2 -> a",
+        "7 F@6 -> c",
+        "9 F@2 -> b",
+    ];
+    assert_everything(swapped, &symbols, &relations);
+}
+
+#[test]
+fn an_overload_opened_in_a_branch_is_kept_when_the_last_brace_is_split() {
+    let source = "class C {
+void F() {
+#if X
+x();
+#else
+}
+void F(int y) {
+#endif
+s();
+#if Y
+w(); }
+#else
+z(); }
+#endif
+}
+";
+    let symbols = [
+        "1-15 .C: class C",
+        "2-11 C.F: void F()",
+        "7-13 C.F: void F(int y)",
+        "7-7 F.y: ",
+    ];
+    let relations = [
+        "11 F@2 -> w",
+        "13 F@7 -> z",
+        "4 F@2 -> x",
+        "9 F@2 -> s",
+        "9 F@7 -> s",
+    ];
+    assert_everything(source, &symbols, &relations);
+}
+
+#[test]
+fn headers_in_two_branches_are_one_method_only_with_the_same_parameters() {
+    let source = |first: &str, second: &str| {
+        format!(
+            "class C {{
+#if X
+{first} {{
+#else
+void G() {{ g(); }}
+{second} {{
+#endif
+s();
+#if X
+}}
+#else
+b(); }}
+#endif
+}}
+"
+        )
+    };
+    let relations = ["12 F@3 -> b", "5 G@5 -> g", "8 F@3 -> s"];
+    let one = source("public void F(int a)", "internal void F(int b)");
+    let symbols = [
+        "1-14 .C: class C",
+        "3-10 C.F: public void F(int a)",
+        "3-3 F.a: ",
+        "5-5 C.G: void G()",
+        "6-6 F.b: ",
+    ];
+    assert_everything(&one, &symbols, &relations);
+
+    let relations = ["12 F@6 -> b", "5 G@5 -> g", "8 F@3 -> s", "8 F@6 -> s"];
+    let parameters = source("void F()", "void F(int y)");
+    let symbols = [
+        "1-14 .C: class C",
+        "3-10 C.F: void F()",
+        "5-5 C.G: void G()",
+        "6-12 C.F: void F(int y)",
+        "6-6 F.y: ",
+    ];
+    assert_everything(&parameters, &symbols, &relations);
+    let generic = source("void F()", "void F<T>()");
+    let symbols = [
+        "1-14 .C: class C",
+        "3-10 C.F: void F()",
+        "5-5 C.G: void G()",
+        "6-12 C.F: void F<T>()",
+    ];
+    assert_everything(&generic, &symbols, &relations);
+}
+
+#[test]
+fn a_declaration_opened_in_a_branch_is_not_the_one_closed_before_it() {
+    // Nothing in the headers tells these apart, but one reading has both.
+    let partial = "partial class P {
+void A() { a(); }
+#if X
+int z;
+#else
+}
+partial class P {
+#endif
+void B() { b(); }
+}
+";
+    let symbols = [
+        "1-10 .P: partial class P",
+        "2-2 P.A: void A()",
+        "4-4 P.z: int z",
+        "7-10 .P: partial class P",
+        "9-9 P.B: void B()",
+    ];
+    assert_everything(partial, &symbols, &["2 A@2 -> a", "9 B@9 -> b"]);
+
+    let types = "#if X
+class A { void F() {
+#else
+class B { void F() {
+#endif
+s(); } }
+";
+    let symbols = [
+        "2-6 .A: class A",
+        "2-6 A.F: void F()",
+        "4-6 .B: class B",
+        "4-6 B.F: void F()",
+    ];
+    assert_everything(types, &symbols, &["6 F@2 -> s", "6 F@4 -> s"]);
+}
+
+#[test]
+fn three_headers_in_as_many_branches_leave_no_symbol_twice() {
+    let source = "class C {
+#if X
+public void F(int a) {
+#elif Y
+void F(long b) {
+#elif Z
+internal void F(long c) {
+#else
+private void F(int d) {
+#endif
+s(); }
+}
+";
+    let symbols = [
+        "1-12 .C: class C",
+        "3-11 C.F: public void F(int a)",
+        "3-3 F.a: ",
+        "5-11 C.F: void F(long b)",
+        "5-5 F.b: ",
+        "7-7 F.c: ",
+        "9-9 F.d: ",
+    ];
+    assert_everything(source, &symbols, &["11 F@3 -> s", "11 F@5 -> s"]);
+}
+
+#[test]
+fn a_type_under_conditional_namespaces_with_two_headers_is_one_type() {
+    let source = "#if X
+namespace N1;
+#else
+namespace N2;
+#endif
+#if X
+public class T
+#else
+internal class T
+#endif
+{ void M() { a(); } }
+";
+    let symbols = [
+        "11-11 T.M: void M()",
+        "2-11 .N1: ",
+        "4-11 .N2: ",
+        "7-11 N1.T: public class T",
+    ];
+    assert_everything(source, &symbols, &["11 M@11 -> a"]);
+    let parsed = parse(source);
+    let aliases: Vec<_> = parsed.symbol_aliases.iter().map(|a| &a.name).collect();
+    assert!(aliases.iter().any(|a| *a == "N1.T") && aliases.iter().any(|a| *a == "N2.T"));
+}
+
+#[test]
+fn headers_are_overloads_by_the_rules_of_the_language() {
+    let methods = |first: &str, second: &str| {
+        let source =
+            format!("class C {{\n#if X\nvoid F({first} a) {{\n#else\nvoid F({second} a) {{\n#endif\n}} }}\n");
+        symbols(&parse(&source), &source, SymbolKind::Method).len()
+    };
+    for (first, second) in [
+        ("string?", "string"),
+        ("List<object?>", "List<object>"),
+        ("Row[]?", "Row[]"),
+        ("Map<int, int>", "Map<int,int>"),
+        ("ref int", "out int"),
+    ] {
+        assert_eq!(methods(first, second), 1, "{first} and {second}");
+    }
+    for (first, second) in [
+        ("int?", "int"),
+        ("ref int", "int"),
+        ("ref int b, int", "int b, ref int"),
+        ("Row[]", "Row"),
+    ] {
+        assert_eq!(methods(first, second), 2, "{first} and {second}");
+    }
+    let types = "#if X
+public record R(int A)
+#else
+internal record R(string A)
+#endif
+{ void M() { } }
+";
+    assert_eq!(symbols(&parse(types), types, SymbolKind::Class).len(), 1);
+    let indexers = types.replace("record R(int A)", "class C { int this[int a]");
+    let indexers = indexers.replace(
+        "internal record R(string A)",
+        "public class C { int this[string a]",
+    );
+    let indexers = indexers.replace("{ void M() { } }", "{ get { return 1; } } }");
+    assert_eq!(
+        symbols(&parse(&indexers), &indexers, SymbolKind::Class).len(),
+        1
+    );
+    assert_eq!(
+        symbols(&parse(&indexers), &indexers, SymbolKind::Field).len(),
+        2
+    );
 }

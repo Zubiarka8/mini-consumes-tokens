@@ -2,19 +2,88 @@
 //! (see `conditional`). Offsets are the same in every reading, so what two of
 //! them share is found by its position and kept once.
 
-use mct_core::{Location, ParsedFile, RelationKind, SymbolId, SymbolKind, MAX_LITERALS_PER_FILE};
+use mct_core::{
+    Location, ParsedFile, RelationKind, SymbolDetail, SymbolId, SymbolKind, SymbolRecord,
+    MAX_LITERALS_PER_FILE,
+};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-type SymbolKey = (SymbolKind, String);
+/// What a second header of the same declaration repeats: an overload has other
+/// parameter types or another number of type parameters.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Header {
+    kind: SymbolKind,
+    name: String,
+    /// The type or member it is in. Not a namespace: a type under several
+    /// conditional `namespace X;` is one type.
+    parent: Option<String>,
+    parameters: Vec<Option<String>>,
+    /// How many commas are before each `ref`, `out` or `in`.
+    by_reference: Vec<usize>,
+    generics: usize,
+}
+
+impl Header {
+    fn new(symbol: &SymbolRecord, parent: Option<String>, detail: Option<&SymbolDetail>) -> Self {
+        // A type has one declaration, whatever its primary constructor takes.
+        let overloads = matches!(
+            symbol.kind,
+            SymbolKind::Method | SymbolKind::Function | SymbolKind::Field
+        );
+        let own = detail.filter(|_| overloads);
+        let parameters = own.map_or(&[][..], |d| &d.parameters);
+        let types = parameters.iter().map(|p| p.type_text.as_ref());
+        let generics = detail.and_then(|d| d.generics.as_ref());
+        let signature = own.and_then(|d| d.signature.as_deref());
+        let list = signature
+            .and_then(|s| s.split_once('('))
+            .map_or("", |s| s.1);
+        let by_reference = list.split(',').enumerate().filter(|(_, parameter)| {
+            let mut words = parameter.split(|c: char| !c.is_alphanumeric() && c != '_');
+            words.any(|word| matches!(word, "ref" | "out" | "in"))
+        });
+        Self {
+            kind: symbol.kind,
+            name: symbol.name.clone(),
+            parent,
+            parameters: types.map(|t| t.map(|t| overload_type(&t.text))).collect(),
+            by_reference: by_reference.map(|(commas, _)| commas).collect(),
+            generics: generics.map_or(0, |g| g.matches(',').count() + 1),
+        }
+    }
+}
+
+/// A parameter type as overloads tell it apart: `string?` is `string`, though
+/// `int?` is not `int`. Of a named type the text does not say which it is.
+fn overload_type(text: &str) -> String {
+    let mut text: String = text.split_whitespace().collect();
+    for reference in ["string", "object", "]"] {
+        text = text.replace(&format!("{reference}?"), reference);
+    }
+    text
+}
+
+/// The header of each symbol.
+fn headers(symbols: &[SymbolRecord], details: &[SymbolDetail]) -> Vec<Header> {
+    let details: HashMap<_, _> = details.iter().map(|d| (d.symbol, d)).collect();
+    let modules = symbols.iter().filter(|s| s.kind == SymbolKind::Module);
+    let modules: HashSet<_> = modules.map(|s| s.name.as_str()).collect();
+    let header = |s: &SymbolRecord| {
+        let parent = s.parent.clone().filter(|p| !modules.contains(p.as_str()));
+        Header::new(s, parent, details.get(&s.id).copied())
+    };
+    symbols.iter().map(header).collect()
+}
 
 pub(crate) struct Merge {
     parsed: ParsedFile,
     /// The byte offset each line starts at.
     lines: Vec<usize>,
+    starts: HashMap<(SymbolKind, String, usize), SymbolId>,
+    ends: HashMap<(Header, usize), Vec<SymbolId>>,
     /// The end and the symbol by where it starts.
-    starts: HashMap<SymbolKey, BTreeMap<usize, (usize, SymbolId)>>,
-    ends: HashMap<(SymbolKey, usize), SymbolId>,
-    relations: HashSet<(RelationKind, String, u32, u32)>,
+    ranges: HashMap<Header, BTreeMap<usize, (usize, SymbolId)>>,
+    relations: HashSet<(SymbolId, RelationKind, String, u32, u32)>,
 }
 
 impl Merge {
@@ -26,9 +95,11 @@ impl Merge {
             lines: std::iter::once(0).chain(breaks).collect(),
             starts: HashMap::new(),
             ends: HashMap::new(),
+            ranges: HashMap::new(),
             relations: HashSet::new(),
         };
-        merge.register(0, 0);
+        let known = headers(&merge.parsed.symbols, &merge.parsed.symbol_details);
+        merge.register(known, 0, 0);
         merge
     }
 
@@ -42,48 +113,75 @@ impl Merge {
         (start, start + location.byte_len as usize)
     }
 
-    /// Makes the symbols and relations from these positions on known.
-    fn register(&mut self, symbol: usize, relation: usize) {
-        for index in symbol..self.parsed.symbols.len() {
+    /// Makes the symbols, whose headers are `headers`, and the relations from
+    /// these positions on known.
+    fn register(&mut self, headers: Vec<Header>, symbol: usize, relation: usize) {
+        for (index, header) in (symbol..).zip(headers) {
             let Some(s) = self.parsed.symbols.get(index) else {
                 break;
             };
-            let (start, end) = self.span(&s.location);
-            let (id, key) = (s.id, (s.kind, s.name.clone()));
             // The file's own module, which the readings share anyway, ends
             // where a `namespace X;` does.
-            if index > 0 {
-                self.ends.entry((key.clone(), end)).or_insert(id);
-                let starts = self.starts.entry(key).or_default();
-                starts.entry(start).or_insert((end, id));
+            if index == 0 {
+                continue;
             }
+            let (start, end) = self.span(&s.location);
+            let id = s.id;
+            let key = (header.kind, header.name.clone(), start);
+            self.starts.entry(key).or_insert(id);
+            let ends = self.ends.entry((header.clone(), end)).or_default();
+            ends.push(id);
+            let ranges = self.ranges.entry(header).or_default();
+            ranges.entry(start).or_insert((end, id));
         }
-        self.relations
-            .extend(self.parsed.relations.iter().skip(relation).map(|r| {
-                (
-                    r.kind,
-                    r.to_name.clone(),
-                    r.location.line,
-                    r.location.column,
-                )
-            }));
+        let relations = self.parsed.relations.iter().skip(relation);
+        self.relations.extend(relations.map(|r| {
+            let at = r.location;
+            (r.from, r.kind, r.to_name.clone(), at.line, at.column)
+        }));
     }
 
-    /// The symbol already known for a declaration of a later reading. Two
-    /// headers of one body (`public` or `internal`) start apart and end
-    /// together. With two closing braces as well they only overlap, which two
-    /// declarations never do: one is inside the other or they are apart.
-    fn known(&self, key: SymbolKey, start: usize, end: usize) -> Option<SymbolId> {
-        let starts = self.starts.get(&key)?;
-        let before = starts.range(..=start).next_back();
-        if let Some((_, (_, id))) = before.filter(|(known, _)| **known == start) {
+    /// The symbols already known for those of a later reading, in its order.
+    fn known(&self, symbols: &[SymbolRecord], headers: &[Header]) -> Vec<Option<SymbolId>> {
+        let spans: Vec<_> = symbols.iter().map(|s| self.span(&s.location)).collect();
+        let found = headers.iter().zip(&spans).enumerate();
+        let mut known: Vec<_> = found
+            .map(|(index, (header, (start, _)))| match index {
+                0 => self.parsed.symbols.first().map(|module| module.id),
+                _ => {
+                    let key = (header.kind, header.name.clone(), *start);
+                    self.starts.get(&key).copied()
+                }
+            })
+            .collect();
+        // One this reading has under its own header is not another of it too.
+        let mut taken: HashSet<_> = known.iter().flatten().copied().collect();
+        for (known, (header, (start, end))) in known.iter_mut().zip(headers.iter().zip(&spans)) {
+            if known.is_none() {
+                *known = self.other_header(header, *start, *end, &taken);
+                taken.extend(*known);
+            }
+        }
+        known
+    }
+
+    /// The symbol that `header` is a second header of (`public` or
+    /// `internal`): they start apart and end together. With two closing braces
+    /// as well they only overlap, neither inside the other.
+    fn other_header(
+        &self,
+        header: &Header,
+        start: usize,
+        end: usize,
+        taken: &HashSet<SymbolId>,
+    ) -> Option<SymbolId> {
+        let ends = self.ends.get(&(header.clone(), end));
+        if let Some(id) = ends.and_then(|ids| ids.iter().find(|id| !taken.contains(id))) {
             return Some(*id);
         }
-        if let Some(id) = self.ends.get(&(key, end)) {
-            return Some(*id);
-        }
+        let before = self.ranges.get(header)?.range(..start).next_back();
         let (_, (known_end, id)) = before?;
-        (start < *known_end && *known_end < end).then_some(*id)
+        (start < *known_end && *known_end < end && !taken.contains(id)).then_some(*id)
     }
 
     /// Adds what `other` has and the readings before it do not.
@@ -99,35 +197,30 @@ impl Merge {
             .unwrap_or(0);
         let mut ids: HashMap<SymbolId, SymbolId> = HashMap::new();
         let mut added: HashSet<SymbolId> = HashSet::new();
-        for (index, mut symbol) in other.symbols.into_iter().enumerate() {
-            let (start, end) = self.span(&symbol.location);
-            let known = if index == 0 {
-                self.parsed.symbols.first().map(|module| module.id)
-            } else {
-                self.known((symbol.kind, symbol.name.clone()), start, end)
-            };
-            let id = known.unwrap_or_else(|| {
-                next_id += 1;
-                added.insert(next_id - 1);
-                next_id - 1
-            });
+        let headers = headers(&other.symbols, &other.symbol_details);
+        let known = self.known(&other.symbols, &headers);
+        let mut new_headers = Vec::new();
+        for ((mut symbol, header), known) in other.symbols.into_iter().zip(headers).zip(known) {
+            let id = known.unwrap_or(next_id);
             ids.insert(symbol.id, id);
             if known.is_none() {
+                next_id += 1;
+                added.insert(id);
                 symbol.id = id;
                 self.parsed.symbols.push(symbol);
+                new_headers.push(header);
             }
         }
         let new_id = |id: SymbolId| ids.get(&id).copied().filter(|id| added.contains(id));
 
         let mut relations: HashMap<usize, usize> = HashMap::new();
         for (index, mut relation) in other.relations.into_iter().enumerate() {
-            let at = relation.location;
-            let key = (relation.kind, relation.to_name.clone(), at.line, at.column);
             let Some(from) = ids.get(&relation.from) else {
                 continue;
             };
-            // A second header makes its own calls from the shared body.
-            if added.contains(from) || !self.relations.contains(&key) {
+            // Each of two declarations makes the calls of a body they share.
+            let (at, to) = (relation.location, relation.to_name.clone());
+            if !(self.relations).contains(&(*from, relation.kind, to, at.line, at.column)) {
                 relation.from = *from;
                 relations.insert(index, self.parsed.relations.len());
                 self.parsed.relations.push(relation);
@@ -156,12 +249,19 @@ impl Merge {
 
         let points = self.parsed.join_points.iter();
         let seen: HashSet<_> = points
-            .map(|p| (p.value.clone(), p.location.line, p.location.column))
+            .map(|p| {
+                (
+                    p.symbol,
+                    p.value.clone(),
+                    p.location.line,
+                    p.location.column,
+                )
+            })
             .collect();
         for mut point in other.join_points {
             let at = point.location;
             if let Some(id) = ids.get(&point.symbol) {
-                if !seen.contains(&(point.value.clone(), at.line, at.column)) {
+                if !seen.contains(&(*id, point.value.clone(), at.line, at.column)) {
                     point.symbol = *id;
                     self.parsed.join_points.push(point);
                 }
@@ -186,6 +286,6 @@ impl Merge {
             .extend(new.filter(|l| !seen.contains(&(l.line, l.text.clone()))));
         self.parsed.literals.truncate(MAX_LITERALS_PER_FILE);
 
-        self.register(first_symbol, first_relation);
+        self.register(new_headers, first_symbol, first_relation);
     }
 }

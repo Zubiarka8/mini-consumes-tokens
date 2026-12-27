@@ -131,7 +131,7 @@ defects. Compared on the same 10,782 files that parse:
   `#if`. It was refused after all of them, on line 1. The first version of this also refused files that `7d02d389`
   indexed, because it counted branches without code (empty, or comments only). They count for nothing now.
 - A method whose header and closing brace are both split was two symbols, and its calls were listed twice. Two readings
-  of a declaration that overlap, neither inside the other, are now one symbol.
+  of a declaration that overlap, neither inside the other, are now one symbol (see below for overloads).
 
 A script checked every added and removed reference against the source text: each is a type argument of `new`, a tuple
 element name or one of the 4 above, and no owner has the same reference twice. Symbols did not change.
@@ -154,18 +154,39 @@ After merging main at `2795c9cf` (C++ PR #806, no file in common), the parser ou
 as before these last two corrections: aspnetcore has no such code. 13 of 13 MCP queries on the fixture of this round
 pass (10 before them), and the earlier set stays at 23 of 25. Timings, alternated, did not change beyond noise.
 
+### Overloads that share a body
+
+A review of `06a6f413` found that two overloads were taken for one when a branch closes the first and opens the second
+and they share the last brace, or overlap. The second vanished without a word, and its calls went to the first. The
+readings were matched by name and position alone. Now:
+
+- Headers that start apart are one declaration only if they are in the same type and repeat the parameter types,
+  `ref`/`out`/`in` and the number of type parameters. `string?` is `string`, as in the language.
+- A declaration that a reading has under its own header is never matched to another one of the same reading.
+- What was read before is told apart by its owner too, so a shared call belongs to each of the overloads.
+
+This also changes two headers with other parameters over one body, which were one symbol on purpose: they are two
+overloads now, each with the calls of the body. aspnetcore has six, all read by hand (`Match`, `TreeRouter`,
+`ResolveResourceCollection`...): 400,193 symbols and 987,751 relations, 14 relations moved to the overload they are
+written in, none repeated, no other difference. 13 of 13 MCP queries on these cases pass (5 on `06a6f413`). In the
+earlier set 22 of 25 pass: the third failure is the check that expected one symbol for `Save(string)` and
+`Save(object)`. Timings did not change beyond noise.
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
   (`ILEmitTrieFactory.cs:575`) lacks a `)` in the source itself, under `#if IL_EMIT_SAVE_ASSEMBLY`.
 - Conditions are not evaluated: prose or broken code under `#if false` fails the file, as it did before.
-- A declaration with several headers for one body is one symbol, with the signature and modifiers of the first. If the
-  names differ it is one symbol each. The members of a type with two names have the first as parent, and the second
+- A declaration with several headers for one body is one symbol, with the signature and modifiers of the first, unless
+  the name or the parameter types differ. `Row?` and `Row` count as different, since the text does not say whether
+  `Row` is a value type. The members of a type with two names have the first as parent, and the second
   only in their qualified name: a copy of each member would make every call to it ambiguous. A call through the second
   type is still listed by `find_callers`, but as unresolved. Nothing else says so. aspnetcore has no such type.
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
+- Each branch is read once, not in every combination. With two split `#if`s, a call in a branch of the second belongs
+  only to the overload it was read with.
 - `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.
 - The type arguments of a method call (`x.Use<Row>()`) and of a base type (`: Base<Row>`) record no reference, in any
   version. Neither does the type of an array creation (`new Row[3]`) or an inner segment (`new Outer<Row>.Inner()`), so
