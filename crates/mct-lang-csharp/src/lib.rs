@@ -4,7 +4,8 @@ use mct_core::{
     LanguageParser, Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile,
     SymbolDetail, SymbolId, SymbolKind, SymbolRecord, SymbolRelation, MAX_TRAVERSAL_DEPTH,
 };
-use mct_tree_sitter::{find_child, first_error, location, Supertype};
+use mct_tree_sitter::{find_child, location, Supertype};
+use merge::Merge;
 use std::collections::HashMap;
 
 use tree_sitter::Node;
@@ -15,6 +16,7 @@ mod details;
 mod http_routes;
 mod literals;
 mod locals;
+mod merge;
 mod receivers;
 mod tokens;
 
@@ -32,34 +34,36 @@ impl LanguageParser for CSharpParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let tree = conditional::parse_tree(&file.contents).ok_or_else(|| ParseError::Syntax {
+        let mut merged: Option<Merge> = None;
+        conditional::parse_branches(&file.contents, |tree| {
+            let parsed = read(tree.root_node(), file);
+            match &mut merged {
+                Some(merged) => merged.add(parsed),
+                None => merged = Some(Merge::new(&file.contents, parsed)),
+            }
+        })
+        .map_err(|failure| ParseError::Syntax {
             path: file.relative_path.clone(),
-            line: 1,
-            message: "tree-sitter produced no parse tree".to_string(),
+            line: failure.line,
+            message: failure.message.to_string(),
         })?;
-
-        let root = tree.root_node();
-        if root.has_error() {
-            let error_node = first_error(root).unwrap_or(root);
-            return Err(ParseError::Syntax {
-                path: file.relative_path.clone(),
-                line: error_node.start_position().row as u32 + 1,
-                message: "syntax error".to_string(),
-            });
-        }
-
-        let module_name = module_name_for(&file.relative_path);
-        let mut walker = Walker::new(&file.contents, file_end_line(root));
-        let mut module_location = location(root);
-        module_location.end_line = Some(walker.file_end);
-        let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location, None);
-        walker.visit_children(root, module_id, None, 0);
-        walker.push_type_uses(root, module_id, 0);
-        let mut parsed = walker.finish();
-        parsed.literals = literals::collect(root, &file.contents);
-        mct_core::add_qualified_aliases(&mut parsed, "");
-        Ok(parsed)
+        Ok(merged.map(Merge::finish).unwrap_or_default())
     }
+}
+
+/// What one error-free tree of `file` holds.
+fn read(root: Node, file: &SourceFile) -> ParsedFile {
+    let module_name = module_name_for(&file.relative_path);
+    let mut walker = Walker::new(&file.contents, file_end_line(root));
+    let mut module_location = location(root);
+    module_location.end_line = Some(walker.file_end);
+    let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location, None);
+    walker.visit_children(root, module_id, None, 0);
+    walker.push_type_uses(root, module_id, 0);
+    let mut parsed = walker.finish();
+    parsed.literals = literals::collect(root, &file.contents);
+    mct_core::add_qualified_aliases(&mut parsed, "");
+    parsed
 }
 
 fn module_name_for(relative_path: &str) -> String {
@@ -515,6 +519,23 @@ impl<'a> Walker<'a> {
                 if let Some(args) = find_child(node, "attribute_argument_list") {
                     self.visit_children(args, owner, type_name, depth + 1);
                 }
+            }
+            // `extension(Helper h) { … }`: `h` is in scope in every member.
+            "extension_declaration" => {
+                let outer_locals = self.locals.clone();
+                if let Some(receiver) = find_child(node, "receiver_parameter") {
+                    receivers::locals(receiver, self.source, &mut self.locals, depth + 1);
+                    if let Some(name) = receiver.child_by_field_name("name") {
+                        self.push_symbol(
+                            text(name, self.source).to_string(),
+                            SymbolKind::Variable,
+                            location(name),
+                            parent,
+                        );
+                    }
+                }
+                self.visit_children(node, owner, type_name, depth + 1);
+                self.locals = outer_locals;
             }
             "invocation_expression" => {
                 if let Some(function) = node.child_by_field_name("function") {

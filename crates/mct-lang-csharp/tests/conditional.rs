@@ -112,14 +112,159 @@ fn the_token_source_sees_the_callables_the_parser_indexes() {
 }
 
 #[test]
-fn conditional_file_scoped_namespaces_keep_both_branches_of_other_groups() {
-    let source = "#if X\nnamespace A;\n#else\nnamespace B;\n#endif\nclass C\n{\n#if X\n    int a;\n#else\n    int b;\n#endif\n}\n";
+fn conditional_file_scoped_namespaces_own_only_their_types() {
+    let source = "#if X\nnamespace A;\nclass InA { }\n#else\nnamespace B;\nclass InB { }\n#endif\nclass C\n{\n#if X\n    int a;\n#else\n    int b;\n#endif\n}\n";
     let parsed = parse(source);
-    let class = parsed.symbols.iter().find(|s| s.name == "C").unwrap();
-    assert_eq!(class.parent.as_deref(), Some("A"));
+    let parents: Vec<_> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.kind == SymbolKind::Class)
+        .map(|s| (s.name.as_str(), s.parent.as_deref()))
+        .collect();
+    assert_eq!(
+        parents,
+        [("InA", Some("A")), ("C", Some("A")), ("InB", Some("B"))]
+    );
     assert_eq!(
         symbols(&parsed, source, SymbolKind::Field),
-        [found("a", 9, 9), found("b", 11, 11)]
+        [found("a", 11, 11), found("b", 13, 13)]
+    );
+    // `C` is one declaration with a qualified name in each namespace.
+    let class = parsed.symbols.iter().find(|s| s.name == "C").unwrap();
+    let aliases: Vec<_> = parsed
+        .symbol_aliases
+        .iter()
+        .filter(|a| a.symbol == class.id)
+        .map(|a| a.name.as_str())
+        .collect();
+    assert_eq!(aliases, ["A.C", "B.C"]);
+}
+
+#[test]
+fn a_comment_marker_in_an_interpolation_hole_hides_no_branch() {
+    for text in [
+        r#"$"{p.Replace("//", "/")}""#,
+        r#"$"{Url("/*")}""#,
+        r#"$@"{Url(@"//x")}""#,
+    ] {
+        let source = format!(
+            "class A {{\n void M() {{ var u = {text};\n#if X\n  Net();\n#else\n  Legacy();\n#endif\n }}\n#if X\n void N() {{ }}\n#else\n void OnlyLegacy() {{ }}\n#endif\n}}\n"
+        );
+        let parsed = parse(&source);
+        let calls = targets(&parsed, RelationKind::Calls);
+        assert!(calls.contains(&("Net", 4)), "{text}: {calls:?}");
+        assert!(calls.contains(&("Legacy", 6)), "{text}: {calls:?}");
+        assert_eq!(
+            symbols(&parsed, &source, SymbolKind::Method),
+            [
+                found("M", 2, 8),
+                found("N", 10, 10),
+                found("OnlyLegacy", 12, 12)
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_branch_that_never_parses_fails_the_file_on_its_line() {
+    // The rest of the file is fine, but `int = ;` may stand for anything.
+    let source = "class A {\n#if X\n int a;\n#else\n int = ;\n#endif\n#if Y\n void N() { }\n#else\n void OnlyLegacy() { }\n#endif\n}\n";
+    let error = CSharpParser
+        .parse(&SourceFile {
+            relative_path: "A.cs".to_string(),
+            contents: source.to_string(),
+        })
+        .unwrap_err();
+    assert!(error.to_string().contains("line 5"), "{error}");
+}
+
+#[test]
+fn every_branch_of_a_split_construct_is_indexed_once() {
+    let source = r#"class A
+{
+#if X
+    public void F(string key)
+#else
+    internal void F(object other)
+#endif
+    {
+        Shared(
+#if X
+            Ascii.IsValid(key)
+#else
+            IsAscii(other)
+#endif
+        );
+    }
+
+    bool G()
+#if X
+        => New();
+#else
+    {
+        return Old();
+    }
+
+    void OnlyLegacy() { }
+#endif
+}
+
+#if X
+public
+#else
+internal
+#endif
+class B : Base
+{
+    int field;
+}
+"#;
+    let parsed = parse(source);
+    // One body is one `F`, and `B` is one class whatever its modifier.
+    assert_eq!(
+        symbols(&parsed, source, SymbolKind::Method),
+        [
+            found("F", 4, 16),
+            found("G", 18, 20),
+            found("OnlyLegacy", 26, 26)
+        ]
+    );
+    assert_eq!(
+        symbols(&parsed, source, SymbolKind::Class),
+        [found("A", 1, 28), found("B", 31, 38)]
+    );
+    assert_eq!(
+        symbols(&parsed, source, SymbolKind::Field),
+        [found("field", 37, 37)]
+    );
+    assert_eq!(
+        targets(&parsed, RelationKind::Calls),
+        [
+            ("Shared", 9),
+            ("IsValid", 11),
+            ("New", 20),
+            ("IsAscii", 13),
+            ("Old", 23)
+        ]
+    );
+    // The calls of a later branch belong to the declaration they are in.
+    let from = |name: &str| {
+        let call = parsed.relations.iter().find(|r| r.to_name == name).unwrap();
+        let owner = parsed.symbols.iter().find(|s| s.id == call.from).unwrap();
+        owner.name.as_str()
+    };
+    assert_eq!((from("IsAscii"), from("Old")), ("F", "G"));
+    let extends = targets(&parsed, RelationKind::Extends);
+    assert_eq!(extends, [("Base", 35)]);
+}
+
+#[test]
+fn branches_with_opposite_conditions_are_paired() {
+    let source = "class A {\n#if X\n void F() {\n#else\n void G() { {\n#endif\n  H();\n#if !X\n } }\n#else\n }\n#endif\n}\n";
+    let parsed = parse(source);
+    assert_eq!(
+        symbols(&parsed, source, SymbolKind::Method),
+        [found("F", 3, 11), found("G", 5, 9)]
     );
 }
 
@@ -164,6 +309,15 @@ union Shape(Circle, Square)
         assert_eq!(symbol.parent.as_deref(), Some(parent), "{name}");
     }
     assert!(!parsed.symbols.iter().any(|s| s.name == "extension"));
+    let receiver = parsed.symbols.iter().find(|s| s.name == "order").unwrap();
+    assert_eq!(
+        (
+            receiver.kind,
+            receiver.location.line,
+            receiver.location.column
+        ),
+        (SymbolKind::Variable, 3, 21)
+    );
     let references = targets(&parsed, RelationKind::References);
     for expected in [("Order", 3), ("Circle", 9), ("Square", 9)] {
         assert!(
@@ -227,4 +381,36 @@ fn deconstruction_declares_its_locals_and_a_product_is_no_pointer() {
     assert_eq!(names, ["o", "k", "v", "l", "r"]);
     let references = targets(&parsed, RelationKind::References);
     assert_eq!(references, [("A", 1), ("Red", 1), ("Color", 1)]);
+}
+
+#[test]
+fn an_extension_receiver_types_the_calls_of_its_block_only() {
+    let source = r#"static class E
+{
+    extension(Helper h)
+    {
+        public void Run() { h.Go(); }
+        public int Size => h.Count();
+        public void Shadow(Other o) { o.Stop(); }
+    }
+    extension<T>(List<T> h) { public void Each() { h.Walk(); } }
+    extension(Unnamed) { public static void Make() { Unnamed.Build(); } }
+    static void Outside() { h.Leave(); }
+}
+"#;
+    let parsed = parse(source);
+    let qualifier = |name: &str| {
+        let call = parsed.relations.iter().position(|r| r.to_name == name);
+        parsed
+            .relation_targets
+            .iter()
+            .find(|t| Some(t.relation) == call)
+            .and_then(|t| t.qualifier.as_deref())
+    };
+    assert_eq!(qualifier("Go"), Some("Helper"));
+    assert_eq!(qualifier("Count"), Some("Helper"));
+    assert_eq!(qualifier("Stop"), Some("Other"));
+    assert_eq!(qualifier("Walk"), Some("List"));
+    assert_eq!(qualifier("Build"), Some("Unnamed"));
+    assert_eq!(qualifier("Leave"), None);
 }

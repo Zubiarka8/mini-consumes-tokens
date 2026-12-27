@@ -81,32 +81,41 @@ Next step: try 2 on the 184 files with `mct-cli probe`, then do 1. Both wait unt
 
 ## Follow-up: grammar 0.25.1 and conditional compilation
 
-Changes 1, 2 and 3 of the table above, all in `mct-lang-csharp`. Measured on the same aspnetcore copy by dumping
-the parser output of every `.cs` file before (`20080d0e` code) and after.
+Changes 1, 2 and 3 of the table above, and part of 6, all in `mct-lang-csharp`. Measured on the same aspnetcore copy
+by dumping the parser output of every `.cs` file. `68b884dd` is the first version of this change, replaced after review.
 
-| Measure | Before | After |
-| --- | --- | --- |
-| Files that fail to parse | 184 | 3 |
-| Symbols | 390,237 | 399,997 |
-| Files that parsed before and fail now | | 0 |
-| Null-conditional calls (`x?.M()`) with a newly typed receiver | | 134 |
+| Measure | Before (`20080d0e`) | `68b884dd` | Now |
+| --- | --- | --- | --- |
+| Files that fail to parse | 184 | 3 | 3 |
+| Symbols | 390,237 | 399,997 | 400,187 |
+| Relations | 959,595 | 979,528 | 979,840 |
+| Files that parsed before and fail now | | 0 | 0 |
+| Conditional `namespace X;` symbols lost | | 91 in 40 files | 0 |
+| Calls lost with a split `#else` | | 2 (`IsAscii`, `IndexOf`) | 0 |
 
-- Grammar 0.25.1 alone parses 177 of the 184, but reads only the first branch of each `#if`: symbols under `#else`
-  that were indexed would vanish. `conditional.rs` blanks the directives first and keeps every offset. All branches
-  stay when each holds whole declarations or statements; only the first stays when they split a construct.
-- `extension` blocks and `union` types are indexed; before, one short `extension` block was read as a constructor.
-- `var (a, b)` in a `foreach` declares its locals (part of finding 2).
-- References that disappeared are mostly misreadings of the old grammar: `a.Size * n` was a pointer type.
+- Grammar 0.25.1 alone parses 177 of the 184, but silently skips every `#else` and `#elif`. `conditional.rs` blanks the
+  directives, keeps every offset, and parses the file until each branch was read once without an error. Branches of
+  whole declarations are read together; the others in turn, and `merge.rs` keeps what the readings share once.
+- **A file is indexed in full or reported.** A branch that never parses, directives that do not pair up, a branch the
+  grammar still skipped, or more than 64 readings or 8 MiB of them are a syntax error for the file, as any other is.
+- `68b884dd` lost `#else` code without a word when an interpolated string held `//` or `/*`, and when any branch of the
+  file had an error. Both are fixed.
+- `extension` blocks and `union` types are indexed; the receiver is a symbol and types the calls of its block. Before,
+  one short `extension` block was read as a constructor.
+- `var (a, b)` in a `foreach` declares its locals (part of finding 2). 134 null-conditional calls (`x?.M()`) got the
+  type of their receiver.
+- Of the calls and references that disappeared, those read by hand are misreadings of the old grammar (`a.Size * n` was
+  a pointer type) or the `or` pattern below. Not every one was read.
+- In the 181 recovered files a regex scan finds 2,622 type and method declarations. The 116 without a symbol of that
+  name are `new X(` expressions (94), code inside string templates (20) and attributes on type parameters (2).
 
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
   (`ILEmitTrieFactory.cs:575`) lacks a `)` in the source itself, under `#if IL_EMIT_SAVE_ASSEMBLY`.
-- Conditions are not evaluated: `#if false` counts as a first branch.
-- Under a split construct the other branches are not indexed. In files that parsed before this loses one call
-  (`IsAscii`, `UpperInvariantLookupNormalizer.cs:36`).
-  In the 181 recovered files a regex scan finds 2,622 type and method declarations (some are `new X(` false hits);
-  3 are missing for this reason: `TryGetValueSlow`, `TreeRouter.Route` and the partial `WebAssemblyRenderer`.
-- Of several conditional `namespace X;` lines the first is used; it was the last. 40 files lose 91 namespace symbols,
-  and the types in them get the first namespace as parent.
+- Conditions are not evaluated: prose or broken code under `#if false` fails the file, as it did before.
+- A declaration with several headers for one body is one symbol, with the signature and modifiers of the first.
+- A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
+  each.
+- Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
 - `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.

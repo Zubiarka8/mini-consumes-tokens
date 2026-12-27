@@ -1,23 +1,38 @@
 //! Conditional compilation. The grammar has no preprocessor: it reads the
 //! first branch of every `#if` and skips the others, so a declaration under
-//! `#else` would vanish from the index. [`parse_tree`] blanks the directives
-//! first, keeping every byte offset and line:
+//! `#else` would vanish from the index. [`parse_branches`] blanks the
+//! directives instead, keeping every byte offset and line, and parses the
+//! file as often as it takes to read each branch once without an error:
 //!
-//! - every branch stays when each one holds whole declarations or
-//!   statements, since any of them can be the one that is compiled;
-//! - only the first stays when they split a construct (two headers for one
-//!   body), as keeping both would read as neither.
+//! - branches that hold whole declarations or statements are read together;
+//! - branches that split a construct (two headers for one body), or that hold
+//!   a `namespace X;`, are read one at a time, the n-th branch of one `#if`
+//!   with the n-th of the others, since conditions tend to repeat.
 //!
-//! A file has one `namespace X;`, so of several under conditions the first
-//! stays. Conditions are never evaluated, so `#if false` counts as a first branch.
+//! A branch that never parses is an error for the file: what it declares
+//! would otherwise be missing without a trace. Conditions are never
+//! evaluated, so code under `#if false` has to parse too.
 
-use std::borrow::Cow;
+use mct_tree_sitter::first_error;
 use std::ops::Range;
-use tree_sitter::{Parser, Tree};
+use tree_sitter::{Node, Parser, Tree};
 
-/// Parses `source`; names and text are read from `source` itself. A tree with
-/// errors is the one of the untouched source.
-pub(crate) fn parse_tree(source: &str) -> Option<Tree> {
+/// Most parses of one file, and most bytes they may read between them, so
+/// hostile nesting cannot multiply the work.
+const MAX_PARSES: usize = 64;
+const MAX_PARSED_BYTES: usize = 8 << 20;
+
+/// Why, and on which 1-based line, a file cannot be read in full.
+#[derive(Debug)]
+pub(crate) struct Failure {
+    pub(crate) line: u32,
+    pub(crate) message: &'static str,
+}
+
+/// Hands `read` error-free trees of `source` that hold every branch between
+/// them, all with the offsets of `source`. The first tree is the main one.
+/// After an error, what `read` got is incomplete.
+pub(crate) fn parse_branches(source: &str, mut read: impl FnMut(&Tree)) -> Result<(), Failure> {
     let mut parser = Parser::new();
     #[allow(clippy::expect_used)]
     // SAFETY: `tree_sitter_c_sharp::LANGUAGE` is a statically linked
@@ -28,13 +43,386 @@ pub(crate) fn parse_tree(source: &str) -> Option<Tree> {
     parser
         .set_language(&tree_sitter_c_sharp::LANGUAGE.into())
         .expect("tree-sitter-c-sharp grammar is statically valid");
-    if let Cow::Owned(masked) = mask_directives(source) {
-        let tree = parser.parse(&masked, None)?;
-        if !tree.root_node().has_error() {
-            return Some(tree);
+    let mut parse = |text: &str| {
+        let tree = parser.parse(text, None).ok_or(Failure {
+            line: 1,
+            message: "tree-sitter produced no parse tree",
+        })?;
+        let root = tree.root_node();
+        if root.has_error() {
+            return Err(Failure {
+                line: first_error(root).map_or(1, line_of),
+                message: "syntax error",
+            });
+        }
+        // Every directive is blanked by now. One the scan took for text and
+        // the grammar did not would hide its branch.
+        if let Some(skipped) = skipped_branch(text, root) {
+            return Err(Failure {
+                line: line_of(skipped),
+                message: "#else branch not read",
+            });
+        }
+        Ok(tree)
+    };
+
+    let conditions = Conditions::scan(source)?;
+    if conditions.groups.is_empty() {
+        read(&parse(source)?);
+        return Ok(());
+    }
+    // A branch without code of its own has nothing to miss.
+    let mut missing: Vec<bool> = conditions.branches.iter().map(|b| b.code).collect();
+    let mut parses = 0;
+    let mut read_any = false;
+    let mut attempt = |keep: Vec<bool>, missing: &mut Vec<bool>| {
+        let adds = keep.iter().zip(missing.iter()).any(|(k, m)| *k && *m);
+        if !adds && (read_any || missing.contains(&true)) {
+            return Ok(());
+        }
+        parses += 1;
+        if parses > MAX_PARSES || (parses - 1) * source.len() > MAX_PARSED_BYTES {
+            return Err(Failure {
+                line: 1,
+                message: "too many #if branches",
+            });
+        }
+        let tree = parse(&conditions.masked(source, &keep))?;
+        read(&tree);
+        read_any = true;
+        for (missing, keep) in missing.iter_mut().zip(keep) {
+            *missing &= !keep;
+        }
+        Ok(())
+    };
+
+    let mut failure = None;
+    for together in [true, false] {
+        let widths = conditions.widths(together);
+        for variant in 0..widths.total.min(MAX_PARSES + 1) {
+            failure = attempt(conditions.variant(variant, &widths), &mut missing)
+                .err()
+                .or(failure);
+        }
+        if !missing.contains(&true) {
+            break;
         }
     }
-    parser.parse(source, None)
+    // One branch at a time, among the first and then the second branches.
+    let widths = conditions.widths(false);
+    for branch in 0..missing.len() {
+        for others in [0, 1] {
+            if missing.get(branch) == Some(&true) {
+                failure = attempt(conditions.with(branch, others, &widths), &mut missing)
+                    .err()
+                    .or(failure);
+            }
+        }
+        if missing.get(branch) == Some(&true) {
+            break;
+        }
+    }
+    match failure {
+        Some(failure) if !read_any || missing.contains(&true) => Err(failure),
+        _ => Ok(()),
+    }
+}
+
+fn line_of(node: Node) -> u32 {
+    node.start_position().row as u32 + 1
+}
+
+/// The first branch the grammar skipped in `text`.
+fn skipped_branch<'t>(text: &str, root: Node<'t>) -> Option<Node<'t>> {
+    let directive = |line: &str| {
+        let word = line.trim_start().strip_prefix('#').map(str::trim_start);
+        word.is_some_and(|word| word.starts_with("el"))
+    };
+    if !text.contains('#') || !text.lines().any(directive) {
+        return None;
+    }
+    let mut cursor = root.walk();
+    loop {
+        if cursor.node().kind() == "preproc_else" {
+            return Some(cursor.node());
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return None;
+            }
+        }
+    }
+}
+
+/// An `#if` with its branches.
+struct Group {
+    /// The branch it is nested in.
+    parent: Option<usize>,
+    /// Indexes into [`Conditions::branches`]. Without an `#else`, the last is
+    /// the empty one of no condition being true.
+    branches: Vec<usize>,
+    /// Whether each branch holds whole declarations or statements.
+    whole: bool,
+    /// Whether it ends in an `#else`.
+    has_else: bool,
+}
+
+impl Group {
+    /// Whether its branches can be read together: also a lone branch, which
+    /// competes with none.
+    fn joins(&self) -> bool {
+        self.whole || (!self.has_else && self.branches.len() == 2)
+    }
+}
+
+struct Branch {
+    range: Range<usize>,
+    /// Whether it holds code outside the `#if`s nested in it.
+    code: bool,
+}
+
+/// The conditional directives of a file. A group comes after the one it is
+/// nested in.
+#[derive(Default)]
+struct Conditions {
+    groups: Vec<Group>,
+    branches: Vec<Branch>,
+    directives: Vec<Range<usize>>,
+    /// The lines of file-scoped `namespace X;` and the branch each is in.
+    namespaces: Vec<(Range<usize>, Option<usize>)>,
+}
+
+/// How many variants it takes to keep each branch at least once.
+struct Widths {
+    /// Whether whole branches are kept together.
+    together: bool,
+    branches: Vec<usize>,
+    groups: Vec<usize>,
+    total: usize,
+}
+
+impl Conditions {
+    fn widths(&self, together: bool) -> Widths {
+        let mut widths = Widths {
+            together,
+            branches: vec![1; self.branches.len()],
+            groups: vec![1; self.groups.len()],
+            total: 1,
+        };
+        for (index, group) in self.groups.iter().enumerate().rev() {
+            let of_branches = group
+                .branches
+                .iter()
+                .filter_map(|b| widths.branches.get(*b));
+            let width = if together && group.joins() {
+                of_branches.max().copied().unwrap_or(1)
+            } else {
+                of_branches.fold(0, |sum: usize, w| sum.saturating_add(*w))
+            };
+            if let Some(slot) = widths.groups.get_mut(index) {
+                *slot = width;
+            }
+            let outer = match group.parent {
+                Some(parent) => widths.branches.get_mut(parent),
+                None => Some(&mut widths.total),
+            };
+            if let Some(outer) = outer {
+                *outer = width.max(*outer);
+            }
+        }
+        widths
+    }
+
+    /// Which branches the `variant`-th reading of the file keeps.
+    fn variant(&self, variant: usize, widths: &Widths) -> Vec<bool> {
+        self.select(variant, widths, &[])
+    }
+
+    /// The branches of variant `others`, but `branch` where it applies.
+    fn with(&self, branch: usize, others: usize, widths: &Widths) -> Vec<bool> {
+        let mut forced = Vec::new();
+        let mut current = Some(branch);
+        for group in self.groups.iter().rev() {
+            if let Some(branch) = current.filter(|b| group.branches.contains(b)) {
+                forced.push(branch);
+                current = group.parent;
+            }
+        }
+        self.select(others, widths, &forced)
+    }
+
+    fn select(&self, variant: usize, widths: &Widths, forced: &[usize]) -> Vec<bool> {
+        // The variant each kept branch hands to the groups nested in it.
+        let mut kept: Vec<Option<usize>> = vec![None; self.branches.len()];
+        for (index, group) in self.groups.iter().enumerate() {
+            let inherited = match group.parent {
+                Some(parent) => kept.get(parent).copied().flatten(),
+                None => Some(variant),
+            };
+            let Some(mut left) = inherited else { continue };
+            let all = widths.together && group.joins();
+            if !all && widths.groups.get(index).is_some_and(|width| left >= *width) {
+                left = 0;
+            }
+            let forced = group.branches.iter().find(|b| forced.contains(b));
+            for branch in &group.branches {
+                let width = widths.branches.get(*branch).copied().unwrap_or(1);
+                let chosen = match forced {
+                    Some(forced) => branch == forced,
+                    None => all || left < width,
+                };
+                if let Some(slot) = kept.get_mut(*branch).filter(|_| chosen) {
+                    *slot = Some(if forced.is_some() { variant } else { left });
+                    if !all {
+                        break;
+                    }
+                }
+                if !all {
+                    left = left.saturating_sub(width);
+                }
+            }
+        }
+        kept.iter().map(Option::is_some).collect()
+    }
+
+    /// `source` with the directives, the branches not in `keep` and every
+    /// kept `namespace X;` after the first turned into spaces.
+    fn masked(&self, source: &str, keep: &[bool]) -> String {
+        let kept = |branch: usize| keep.get(branch) == Some(&true);
+        let dropped = self.branches.iter().enumerate();
+        let namespaces = self.namespaces.iter();
+        let mut ranges: Vec<&Range<usize>> = self
+            .directives
+            .iter()
+            .chain(dropped.filter(|(i, _)| !kept(*i)).map(|(_, b)| &b.range))
+            .chain(
+                namespaces
+                    .filter(|(_, branch)| branch.is_none_or(kept))
+                    .skip(1)
+                    .map(|(line, _)| line),
+            )
+            .collect();
+        ranges.sort_unstable_by_key(|range| range.start);
+        let mut out = String::with_capacity(source.len());
+        let mut done = 0;
+        for range in ranges {
+            // A branch holds what is nested in it: blank that once.
+            let start = range.start.max(done);
+            if start >= range.end {
+                continue;
+            }
+            out.push_str(source.get(done..start).unwrap_or_default());
+            let blanked = source.get(start..range.end).unwrap_or_default();
+            out.extend(blanked.bytes().map(|byte| match byte {
+                b'\n' | b'\r' => char::from(byte),
+                _ => ' ',
+            }));
+            done = range.end;
+        }
+        out.push_str(source.get(done..).unwrap_or_default());
+        out
+    }
+
+    fn scan(source: &str) -> Result<Self, Failure> {
+        if !source.contains('#') {
+            return Ok(Self::default());
+        }
+        let bytes = source.as_bytes();
+        let unpaired = |at: usize| Failure {
+            line: bytes.iter().take(at).filter(|b| **b == b'\n').count() as u32 + 1,
+            message: "conditional directives do not pair up",
+        };
+        let mut scan = Scan {
+            found: Self::default(),
+            brackets: vec![(b'{', 0)],
+            place: Place {
+                bracket: 0,
+                last: b';',
+            },
+            open: Vec::new(),
+        };
+        // The interpolated strings whose hole is being read, innermost last.
+        let mut holes: Vec<Hole> = Vec::new();
+        let mut at = if source.starts_with('\u{feff}') { 3 } else { 0 };
+        let mut line_start = true;
+        while let Some(&byte) = bytes.get(at) {
+            if byte.is_ascii_whitespace() {
+                line_start |= byte == b'\n';
+                at += 1;
+                continue;
+            }
+            let rest = bytes.get(at..).unwrap_or_default();
+            if line_start && holes.is_empty() {
+                let line = at..line_end(bytes, at);
+                if byte == b'#' {
+                    at = line.end;
+                    let start = line.start;
+                    scan.directive(source, line)
+                        .ok_or_else(|| unpaired(start))?;
+                    continue;
+                }
+                let ends = rest.iter().find(|b| matches!(b, b';' | b'{' | b'\n'));
+                if rest.starts_with(b"namespace ") && ends == Some(&b';') {
+                    scan.namespace(line);
+                }
+            }
+            line_start = false;
+            if rest.starts_with(b"//") {
+                at = line_end(bytes, at);
+                continue;
+            }
+            if rest.starts_with(b"/*") {
+                at = find(bytes, at + 2, b"*/");
+                continue;
+            }
+            if byte == b'"' {
+                if holes.is_empty() {
+                    scan.code(byte);
+                }
+                let (text, start) = Text::open(bytes, at);
+                at = text.read(bytes, start, &mut holes);
+                continue;
+            }
+            if byte == b'\'' {
+                at = char_end(bytes, at);
+            } else if let Some(hole) = holes.last_mut() {
+                match byte {
+                    b'}' if hole.depth == 0 => {
+                        let text = hole.text;
+                        holes.pop();
+                        at = text.read(bytes, at + text.braces.max(1), &mut holes);
+                        continue;
+                    }
+                    // The format after `:` is text, whatever it looks like.
+                    b':' if hole.depth == 0 && rest.get(1) != Some(&b':') => {
+                        at += rest
+                            .iter()
+                            .position(|b| matches!(b, b'}' | b'"' | b'\n'))
+                            .unwrap_or(rest.len());
+                        continue;
+                    }
+                    b':' if hole.depth == 0 => at += 1,
+                    b'(' | b'[' | b'{' => hole.depth += 1,
+                    b')' | b']' | b'}' => hole.depth = hole.depth.saturating_sub(1),
+                    _ => {}
+                }
+                at += 1;
+                continue;
+            } else {
+                at += 1;
+            }
+            if holes.is_empty() {
+                scan.code(byte);
+            }
+        }
+        match scan.open.last() {
+            Some(open) => Err(unpaired(open.start)),
+            None => Ok(scan.found),
+        }
+    }
 }
 
 /// A position in the code: the innermost open bracket (an index into
@@ -46,99 +434,33 @@ struct Place {
 }
 
 /// An `#if` whose `#endif` is still ahead.
-struct Group {
+struct Open {
+    group: usize,
+    /// Where its `#if` is.
+    start: usize,
     entry: Place,
     /// Where the first branch ended, once an `#else` or `#elif` closed it.
     first_end: Option<Place>,
-    /// Where the current branch starts.
-    branch: usize,
-    /// The branches after the first.
-    others: Vec<Range<usize>>,
-    whole: bool,
 }
 
 struct Scan {
+    found: Conditions,
     /// Every bracket opened so far with the index of the one around it. A
     /// closed bracket's index is never reused, so two equal indexes mean the
     /// code between them is balanced. Index 0 is the file itself.
     brackets: Vec<(u8, usize)>,
     place: Place,
-    groups: Vec<Group>,
-    blanks: Vec<Range<usize>>,
-    /// Whether a file-scoped `namespace X;` was read.
-    namespace: bool,
-}
-
-/// `source` without its conditional directives and the branches that cannot
-/// be kept; borrowed when there is nothing to blank or the directives do not
-/// pair up.
-fn mask_directives(source: &str) -> Cow<'_, str> {
-    if !source.contains('#') {
-        return Cow::Borrowed(source);
-    }
-    let bytes = source.as_bytes();
-    let mut scan = Scan {
-        brackets: vec![(b'{', 0)],
-        place: Place {
-            bracket: 0,
-            last: b';',
-        },
-        groups: Vec::new(),
-        blanks: Vec::new(),
-        namespace: false,
-    };
-    let mut at = if source.starts_with('\u{feff}') { 3 } else { 0 };
-    let mut line_start = true;
-    while let Some(&byte) = bytes.get(at) {
-        if byte == b'#' && line_start {
-            let end = line_end(bytes, at);
-            if scan.directive(source, at..end).is_none() {
-                return Cow::Borrowed(source);
-            }
-            at = end;
-            continue;
-        }
-        if byte.is_ascii_whitespace() {
-            line_start |= byte == b'\n';
-            at += 1;
-            continue;
-        }
-        let rest = bytes.get(at..).unwrap_or_default();
-        if line_start && rest.starts_with(b"namespace ") {
-            let line = at..line_end(bytes, at);
-            let ends = rest.iter().find(|b| matches!(b, b';' | b'{' | b'\n'));
-            if ends == Some(&b';') {
-                if scan.namespace {
-                    scan.blanks.push(line);
-                }
-                scan.namespace = true;
-            }
-        }
-        line_start = false;
-        if rest.starts_with(b"//") {
-            at = line_end(bytes, at);
-            continue;
-        }
-        if rest.starts_with(b"/*") {
-            at = find(bytes, at + 2, b"*/");
-            continue;
-        }
-        at = match byte {
-            b'"' => string_end(bytes, at),
-            b'\'' => quoted_end(bytes, at),
-            _ => at + 1,
-        };
-        scan.code(byte);
-    }
-    if !scan.groups.is_empty() || scan.blanks.is_empty() {
-        return Cow::Borrowed(source);
-    }
-    blank(source, scan.blanks).map_or(Cow::Borrowed(source), Cow::Owned)
+    open: Vec<Open>,
 }
 
 impl Scan {
     fn code(&mut self, byte: u8) {
         self.place.last = byte;
+        if let Some(branch) = self.branch() {
+            if let Some(branch) = self.found.branches.get_mut(branch) {
+                branch.code = true;
+            }
+        }
         match byte {
             b'(' | b'[' | b'{' => {
                 self.brackets.push((byte, self.place.bracket));
@@ -158,6 +480,23 @@ impl Scan {
             .unwrap_or((b'{', 0))
     }
 
+    /// The branch being read.
+    fn branch(&self) -> Option<usize> {
+        let group = self.found.groups.get(self.open.last()?.group)?;
+        group.branches.last().copied()
+    }
+
+    /// A file has one `namespace X;`: branches that declare their own are
+    /// never read together, or one would hold the types of the other.
+    fn namespace(&mut self, line: Range<usize>) {
+        self.found.namespaces.push((line, self.branch()));
+        for open in &self.open {
+            if let Some(group) = self.found.groups.get_mut(open.group) {
+                group.whole = false;
+            }
+        }
+    }
+
     /// Reads the directive on `line`. `None` when it has no `#if` to match.
     fn directive(&mut self, source: &str, line: Range<usize>) -> Option<()> {
         let text = source.get(line.clone())?.trim_start_matches('#').trim();
@@ -165,74 +504,162 @@ impl Scan {
             .find(|c: char| !c.is_ascii_alphabetic())
             .unwrap_or(text.len());
         match text.get(..word_end)? {
-            "if" => self.groups.push(Group {
-                entry: self.place,
-                first_end: None,
-                branch: line.end,
-                others: Vec::new(),
-                whole: self.innermost().0 == b'{'
-                    && matches!(self.place.last, b';' | b'{' | b'}' | b']' | b':' | b','),
-            }),
+            "if" => {
+                self.found.groups.push(Group {
+                    parent: self.branch(),
+                    branches: Vec::new(),
+                    whole: self.innermost().0 == b'{'
+                        && matches!(self.place.last, b';' | b'{' | b'}' | b']' | b':' | b','),
+                    has_else: false,
+                });
+                self.open.push(Open {
+                    group: self.found.groups.len() - 1,
+                    start: line.start,
+                    entry: self.place,
+                    first_end: None,
+                });
+                self.start_branch(line.end)?;
+            }
             // `#elseif` is the spelling of `dotnet new` templates.
-            "elif" | "elseif" | "else" => {
-                self.close_branch(line.start)?;
-                let group = self.groups.last_mut()?;
-                group.branch = line.end;
-                self.place = group.entry;
+            word @ ("elif" | "elseif" | "else") => {
+                self.end_branch(line.start)?;
+                let group = self.found.groups.get_mut(self.open.last()?.group)?;
+                group.has_else = word == "else";
+                self.place = self.open.last()?.entry;
+                self.start_branch(line.end)?;
             }
             "endif" => {
-                self.close_branch(line.start)?;
-                let group = self.groups.pop()?;
-                self.place = group.first_end?;
-                if !group.whole {
-                    self.blanks.extend(group.others);
+                self.end_branch(line.start)?;
+                let group = self.open.last()?.group;
+                if !self.found.groups.get(group)?.has_else {
+                    self.start_branch(line.start)?;
                 }
+                self.place = self.open.pop()?.first_end?;
             }
             _ => return Some(()),
         }
-        self.blanks.push(line);
+        self.found.directives.push(line);
         Some(())
     }
 
-    fn close_branch(&mut self, end: usize) -> Option<()> {
+    fn start_branch(&mut self, start: usize) -> Option<()> {
+        let group = self.found.groups.get_mut(self.open.last()?.group)?;
+        group.branches.push(self.found.branches.len());
+        self.found.branches.push(Branch {
+            range: start..start,
+            code: false,
+        });
+        Some(())
+    }
+
+    fn end_branch(&mut self, end: usize) -> Option<()> {
+        let branch = self.branch()?;
+        self.found.branches.get_mut(branch)?.range.end = end;
         let place = self.place;
-        let group = self.groups.last_mut()?;
-        group.whole &= place == group.entry
-            || (place.bracket == group.entry.bracket
+        let open = self.open.last_mut()?;
+        open.first_end.get_or_insert(place);
+        self.found.groups.get_mut(open.group)?.whole &= place == open.entry
+            || (place.bracket == open.entry.bracket
                 && matches!(place.last, b';' | b'}' | b']' | b','));
-        if group.first_end.is_none() {
-            group.first_end = Some(place);
-        } else {
-            group.others.push(group.branch..end);
-        }
         Some(())
     }
 }
 
-/// `source` with `ranges` turned into spaces, line breaks kept.
-fn blank(source: &str, mut ranges: Vec<Range<usize>>) -> Option<String> {
-    ranges.sort_unstable_by_key(|range| range.start);
-    let mut bytes = source.as_bytes().to_vec();
-    let mut done = 0;
-    for range in ranges {
-        // A branch holds the directives nested in it: blank them once.
-        let start = range.start.max(done);
-        done = done.max(range.end);
-        for byte in bytes.get_mut(start..range.end).unwrap_or_default() {
-            if !matches!(byte, b'\n' | b'\r') {
-                *byte = b' ';
+/// The hole of an interpolated string.
+struct Hole {
+    text: Text,
+    /// Brackets open inside the hole.
+    depth: usize,
+}
+
+/// How a string literal is written.
+#[derive(Clone, Copy)]
+struct Text {
+    verbatim: bool,
+    /// The quotes around a raw string, else 0.
+    raw: usize,
+    /// The braces that open a hole: 0 in a string without holes.
+    braces: usize,
+}
+
+impl Text {
+    /// The literal whose first quote is at `at`, and where its text starts.
+    fn open(bytes: &[u8], at: usize) -> (Self, usize) {
+        let prefix = bytes.iter().take(at).rev();
+        let prefix = prefix.take_while(|b| matches!(b, b'@' | b'$'));
+        let (mut verbatim, mut braces) = (false, 0);
+        for byte in prefix {
+            verbatim |= *byte == b'@';
+            braces += usize::from(*byte == b'$');
+        }
+        let quotes = run(bytes, at, b'"');
+        let raw = if verbatim || quotes < 3 { 0 } else { quotes };
+        let text = Self {
+            verbatim,
+            raw,
+            braces,
+        };
+        (text, at + raw.max(1))
+    }
+
+    /// Past the closing quote, or in the next hole, which joins `holes`. An
+    /// unclosed one-line string ends with its line.
+    fn read(self, bytes: &[u8], mut at: usize, holes: &mut Vec<Hole>) -> usize {
+        while let Some(&byte) = bytes.get(at) {
+            match byte {
+                b'"' if self.raw > 0 => {
+                    let quotes = run(bytes, at, b'"');
+                    at += quotes;
+                    if quotes >= self.raw {
+                        return at;
+                    }
+                }
+                b'"' if self.verbatim && bytes.get(at + 1) == Some(&b'"') => at += 2,
+                b'"' => return at + 1,
+                b'{' if self.braces > 0 => {
+                    let braces = run(bytes, at, b'{');
+                    at += braces;
+                    // `{{` is an escape, except in a raw string.
+                    let opens = if self.raw > 0 {
+                        braces >= self.braces
+                    } else {
+                        braces % 2 == 1
+                    };
+                    if opens {
+                        holes.push(Hole {
+                            text: self,
+                            depth: 0,
+                        });
+                        return at;
+                    }
+                }
+                b'\n' if self.raw == 0 && !self.verbatim => return at,
+                b'\\' if self.raw == 0 && !self.verbatim => {
+                    at += if bytes.get(at + 1) == Some(&b'\n') {
+                        1
+                    } else {
+                        2
+                    };
+                }
+                _ => at += 1,
             }
         }
+        bytes.len()
     }
-    String::from_utf8(bytes).ok()
+}
+
+/// How many times `byte` repeats from `at`.
+fn run(bytes: &[u8], at: usize, byte: u8) -> usize {
+    bytes.iter().skip(at).take_while(|b| **b == byte).count()
 }
 
 fn line_end(bytes: &[u8], from: usize) -> usize {
-    bytes
-        .iter()
-        .skip(from)
-        .position(|b| *b == b'\n')
-        .map_or(bytes.len(), |n| from + n)
+    find_byte(bytes, from, b'\n').unwrap_or(bytes.len())
+}
+
+fn find_byte(bytes: &[u8], from: usize, byte: u8) -> Option<usize> {
+    let rest = bytes.get(from..)?;
+    rest.iter().position(|b| *b == byte).map(|n| from + n)
 }
 
 /// Past the next `needle` at or after `from`.
@@ -243,49 +670,15 @@ fn find(bytes: &[u8], from: usize, needle: &[u8]) -> usize {
         .map_or(bytes.len(), |n| from + n + needle.len())
 }
 
-/// Past the string opening at `at`: raw (`"""`), verbatim (`@"`) or regular.
-/// A quote inside an interpolation hole ends it early and opens the next one,
-/// which hides the same brackets.
-fn string_end(bytes: &[u8], at: usize) -> usize {
-    let quotes = |from: usize| bytes.iter().skip(from).take_while(|b| **b == b'"').count();
-    let verbatim = bytes
-        .iter()
-        .take(at)
-        .rev()
-        .take_while(|b| matches!(b, b'@' | b'$'))
-        .any(|b| *b == b'@');
-    let opening = quotes(at);
-    if !verbatim && opening < 3 {
-        return quoted_end(bytes, at);
-    }
-    let mut from = if verbatim { at + 1 } else { at + opening };
-    loop {
-        from = find(bytes, from, b"\"");
-        if from >= bytes.len() {
-            return bytes.len();
-        }
-        let run = 1 + quotes(from);
-        from += run - 1;
-        // A doubled quote is an escape in a verbatim string.
-        if (verbatim && run % 2 == 1) || (!verbatim && run >= opening) {
-            return from;
-        }
-    }
-}
-
-/// Past the one-line literal whose quote is at `at`, or at its line's end.
-fn quoted_end(bytes: &[u8], at: usize) -> usize {
-    let quote = bytes.get(at).copied();
-    let mut from = at + 1;
-    while let Some(&byte) = bytes.get(from) {
-        match byte {
-            b'\n' => return from,
-            b'\\' if bytes.get(from + 1) != Some(&b'\n') => from += 2,
-            _ if Some(byte) == quote => return from + 1,
-            _ => from += 1,
-        }
-    }
-    bytes.len()
+/// Past the character literal at `at`; only past its quote when it is not
+/// closed within the few bytes one can take.
+fn char_end(bytes: &[u8], at: usize) -> usize {
+    let escaped = bytes.get(at + 1) == Some(&b'\\');
+    let from = at + if escaped { 3 } else { 2 };
+    (from..from + 9)
+        .take_while(|i| bytes.get(*i).is_some_and(|b| *b != b'\n'))
+        .find(|i| bytes.get(*i) == Some(&b'\''))
+        .map_or(at + 1, |end| end + 1)
 }
 
 #[cfg(test)]
@@ -293,98 +686,159 @@ fn quoted_end(bytes: &[u8], at: usize) -> usize {
 mod tests {
     use super::*;
 
-    fn kept(source: &str) -> String {
-        let masked = mask_directives(source);
-        assert_eq!(masked.len(), source.len(), "offsets moved");
-        let breaks = |s: &str| s.match_indices('\n').map(|(i, _)| i).collect::<Vec<_>>();
-        assert_eq!(breaks(&masked), breaks(source), "lines moved");
-        masked.split_whitespace().collect::<Vec<_>>().join(" ")
+    /// The text of every reading, whitespace collapsed.
+    fn readings(source: &str) -> Vec<String> {
+        let conditions = Conditions::scan(source).unwrap();
+        let widths = conditions.widths(true);
+        (0..widths.total)
+            .map(|variant| {
+                let masked = conditions.masked(source, &conditions.variant(variant, &widths));
+                assert_eq!(masked.len(), source.len(), "offsets moved");
+                let breaks = |s: &str| s.match_indices('\n').map(|(i, _)| i).collect::<Vec<_>>();
+                assert_eq!(breaks(&masked), breaks(source), "lines moved");
+                masked.split_whitespace().collect::<Vec<_>>().join(" ")
+            })
+            .collect()
     }
 
     #[test]
-    fn whole_branches_are_all_kept() {
+    fn whole_branches_are_read_together() {
         assert_eq!(
-            kept("class A {\n#if X // é\n int a;\n#elif Y\n int b;\n#else\n int c;\n#endif\n}"),
-            "class A { int a; int b; int c; }"
+            readings("class A {\n#if X // é\n int a;\n#elif Y\n int b;\n#else\n int c;\n#endif\n}"),
+            ["class A { int a; int b; int c; }"]
         );
     }
 
     #[test]
-    fn branches_that_split_a_construct_keep_the_first() {
+    fn branches_that_split_a_construct_are_read_in_turn() {
         for (source, expected) in [
-            ("#if X\nclass A\n#else\nclass B\n#endif\n{ }", "class A { }"),
             (
-                "#if X\npublic\n#else\ninternal\n#endif\nclass A { }",
-                "public class A { }",
-            ),
-            (
-                "#if X\nvoid M(int a) {\n#else\nvoid M() {\n#endif\n}\n#if Y\nint a;\n#else\nint b;\n#endif",
-                "void M(int a) { } int a; int b;",
+                "#if X\nclass A\n#else\nclass B\n#endif\n{ }",
+                ["class A { }", "class B { }"],
             ),
             (
                 "void M(int a,\n#if X\nint b,\n#else\nlong b,\n#endif\nint c);",
-                "void M(int a, int b, int c);",
+                ["void M(int a, int b, int c);", "void M(int a, long b, int c);"],
+            ),
+            // The n-th branches go together.
+            (
+                "#if X\nclass A {\n#else\nclass B { {\n#endif\nint c;\n#if X\n}\n#else\n} }\n#endif",
+                ["class A { int c; }", "class B { { int c; } }"],
+            ),
+            (
+                "#if X\nnamespace A;\nclass C;\n#else\nnamespace B;\nclass D;\n#endif\nclass E;",
+                ["namespace A; class C; class E;", "namespace B; class D; class E;"],
             ),
         ] {
-            assert_eq!(kept(source), expected);
+            assert_eq!(readings(source), expected);
         }
     }
 
     #[test]
-    fn a_split_outer_group_drops_the_groups_nested_in_its_other_branch() {
+    fn nested_groups_are_read_for_each_outer_branch() {
         assert_eq!(
-            kept("int x =\n#if A\n1\n#else\n#if B\n2\n#else\n3\n#endif\n#endif\n;"),
-            "int x = 1 ;"
+            readings("int x =\n#if A\n1\n#else\n#if B\n2\n#else\n3\n#endif\n#endif\n;"),
+            ["int x = 1 ;", "int x = 2 ;", "int x = 3 ;"]
         );
     }
 
     #[test]
-    fn only_the_first_file_scoped_namespace_stays() {
-        assert_eq!(
-            kept("#if X\nnamespace A;\n#else\nusing C;\nnamespace B;\n#endif\nclass D { }"),
-            "namespace A; using C; class D { }"
-        );
-        assert_eq!(
-            kept("#if X\nnamespace A { }\n#else\nnamespace B { }\n#endif"),
-            "namespace A { } namespace B { }"
-        );
-    }
-
-    #[test]
-    fn directives_in_strings_and_comments_stay() {
+    fn directives_in_strings_and_comments_are_text() {
         for source in [
             "/*\n#if X\n*/",
             "var a = @\"\"\"q\n#if X\n\";",
             "var a = $@\"\n#else\n\";",
+            "var a = $@\"{F(@\"\n#if X\n\")}\n#if Y\n\";",
             "var a = \"\"\"\"\n\"\"\"\n#endif\n\"\"\"\";",
+            "var a = $$\"\"\"\n{ {{F(\"}}\")}} }\n#endif\n\"\"\";",
             "#region Don't {\n#pragma warning disable\n#endregion",
         ] {
             assert!(
-                matches!(mask_directives(source), Cow::Borrowed(_)),
+                Conditions::scan(source).unwrap().groups.is_empty(),
                 "{source}"
             );
         }
-        // Brackets and quotes in literals do not unbalance a branch.
-        assert_eq!(
-            kept(
-                "#if X\nvar a = '\"' + \"{\\\"\" + '\\'';\n#else\nvar b = $\"{d[\"}\"]}\";\n#endif"
-            ),
-            "var a = '\"' + \"{\\\"\" + '\\''; var b = $\"{d[\"}\"]}\";"
-        );
     }
 
     #[test]
-    fn unpaired_directives_leave_the_source_alone() {
-        for source in [
-            "#if X\nint a;",
-            "#endif\n",
-            "#else\n#endif\n",
-            "#if X\n#endif\n#endif",
+    fn literals_never_hide_a_directive() {
+        for literal in [
+            r#"$"{Url("//")}""#,
+            r#"$"{Url("/*")}""#,
+            r#"$@"{Url(@"//x")}""#,
+            r#"@$"""{Url("/*")}""#,
+            r#"$"{(a ? "{" : $"{b["}"]}//")}/*""#,
+            r#"$"{{//{a:yyyy//MM}{{""#,
+            r#"$"{a:'}""#,
+            r#"$"{a, 5:#,##0.0}{global::A.B("/*")}""#,
+            r#"$"{x switch { 1 => "/*", _ => '"' }}""#,
+            r#""\"/*" + '"' + '\'' + '\u0022' + "//""#,
+            r##"$$"""{{Url("/*")}} {/*} "" """"##,
+            r#"@"\" + "/*""#,
+            r#""" + "/*""#,
         ] {
-            assert!(
-                matches!(mask_directives(source), Cow::Borrowed(_)),
-                "{source}"
+            let source = format!("var u = {literal};\n#if X\nint a;\n#else\nint b;\n#endif\n");
+            assert_eq!(
+                Conditions::scan(&source).unwrap().branches.len(),
+                2,
+                "{literal}"
             );
         }
+    }
+
+    #[test]
+    fn a_branch_without_else_is_left_out_only_when_it_has_to_be() {
+        let read = |source: &str| {
+            let mut trees = 0;
+            parse_branches(source, |_| trees += 1).map(|()| trees)
+        };
+        let lone = "class A { void M(\n#if X\n[N]\n#endif\nint a) { } }";
+        assert_eq!(read(lone).unwrap(), 1);
+        // `M().N();` or `M();`, and `class A` or `class B`: never both.
+        for source in [
+            "#if X\nM()\n#else\nM();\n#endif\n#if X\n.N();\n#endif",
+            "#if X\nclass A\n#endif\n#if !X\nclass B\n#endif\n{ }",
+        ] {
+            assert_eq!(read(source).unwrap(), 2, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_branch_the_grammar_skips_is_found() {
+        let mut parser = Parser::new();
+        let language = tree_sitter_c_sharp::LANGUAGE.into();
+        parser.set_language(&language).unwrap();
+        for (source, line) in [
+            ("#if X\nint a;\n#else\nint b;\n#endif\n", Some(3)),
+            ("#if X\nint a;\n # elif Y\nint b;\n#endif\n", Some(3)),
+            (
+                "var a = @\"\n#else\n\";\nvar b = \"\"\"\n#elif\n\"\"\";",
+                None,
+            ),
+        ] {
+            let tree = parser.parse(source, None).unwrap();
+            let skipped = skipped_branch(source, tree.root_node());
+            assert_eq!(skipped.map(line_of), line, "{source}");
+        }
+    }
+
+    #[test]
+    fn unpaired_directives_are_reported_on_their_line() {
+        for (source, line) in [
+            ("int b;\n#if X\nint a;", 2),
+            ("#endif\n", 1),
+            ("#else\n#endif\n", 1),
+            ("#if X\n#endif\n#endif", 3),
+        ] {
+            let failure = Conditions::scan(source).err().expect("unpaired");
+            assert_eq!(failure.line, line, "{source}");
+        }
+    }
+
+    #[test]
+    fn hostile_nesting_is_refused_without_multiplying_the_work() {
+        let deep = "x;\n#if A\n1;\n#else\n2\n".repeat(2_000) + &"#endif\n".repeat(2_000);
+        let failure = parse_branches(&deep, |_| {}).unwrap_err();
+        assert!(failure.line >= 1);
     }
 }

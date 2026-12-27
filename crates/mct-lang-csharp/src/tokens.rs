@@ -36,7 +36,7 @@
 use mct_core::{
     CallableSpan, LineRange, LiteralCategory, ParseError, TokenRole, TokenSource, TokenizedFile,
 };
-use mct_tree_sitter::{tokenize_tree_with_callables, TokenClasses};
+use mct_tree_sitter::{tokenize_source_with_callables, tokenize_tree_with_callables, TokenClasses};
 use tree_sitter::Node;
 
 const CLASSES: TokenClasses = TokenClasses {
@@ -153,17 +153,25 @@ impl TokenSource for CSharpTokenSource {
     }
 
     fn tokenize(&self, relative_path: &str, source: &str) -> Result<TokenizedFile, ParseError> {
-        let tree = crate::conditional::parse_tree(source).ok_or_else(|| ParseError::Syntax {
-            path: relative_path.to_string(),
-            line: 1,
-            message: "tree-sitter produced no parse tree".to_string(),
-        })?;
-        Ok(tokenize_tree_with_callables(
-            &tree,
-            source,
-            &CLASSES,
-            parser_named,
-        ))
+        // The main reading only: tokens are one stream, so a callable whose
+        // header is in a later branch of a split `#if` is not in it.
+        let mut tokenized = None;
+        let read = crate::conditional::parse_branches(source, |tree| {
+            tokenized.get_or_insert_with(|| {
+                tokenize_tree_with_callables(tree, source, &CLASSES, parser_named)
+            });
+        });
+        match (read, tokenized) {
+            (Ok(()), Some(tokenized)) => Ok(tokenized),
+            // Tokens are wanted for a file with errors too.
+            _ => tokenize_source_with_callables(
+                &tree_sitter_c_sharp::LANGUAGE.into(),
+                &CLASSES,
+                relative_path,
+                source,
+                parser_named,
+            ),
+        }
     }
 }
 

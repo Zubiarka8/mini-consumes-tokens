@@ -95,6 +95,7 @@ pub(crate) fn locals(node: Node, source: &str, out: &mut Types, depth: u32) {
     let named = |field: &str| node.child_by_field_name(field);
     match node.kind() {
         "parameter"
+        | "receiver_parameter"
         | "foreach_statement"
         | "declaration_pattern"
         | "declaration_expression"
