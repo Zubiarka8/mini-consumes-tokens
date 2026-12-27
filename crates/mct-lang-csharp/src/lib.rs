@@ -154,14 +154,17 @@ impl<'a> Walker<'a> {
     /// expression: the `type` (or `returns`) of a field, property, parameter,
     /// local, cast, `typeof`, `catch`… and the right side of `is`/`as`. It
     /// comes from the innermost symbol whose lines hold the type. The type
-    /// of a `new` (already a call), a base type (already `extends`/
-    /// `implements`) and a type parameter add nothing.
+    /// of a `new` (already a call, unlike its type arguments), a base type
+    /// (already `extends`/`implements`) and a type parameter add nothing.
     fn push_type_uses(&mut self, node: Node, module: SymbolId, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             return;
         }
         let typed = match node.kind() {
-            "object_creation_expression" | "base_list" => None,
+            "base_list" => None,
+            "object_creation_expression" => {
+                node.child_by_field_name("type").and_then(type_arguments)
+            }
             "method_declaration" => node.child_by_field_name("returns"),
             "union_declaration" => node.child_by_field_name("cases"),
             "is_expression" | "as_expression" => node.child_by_field_name("right"),
@@ -1444,8 +1447,14 @@ fn collect_type_names<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
                 collect_type_names(child, out, depth + 1);
             }
         }
-        "type_argument_list" | "nullable_type" | "array_type" | "tuple_type" | "tuple_element"
-        | "ref_type" | "scoped_type" | "pointer_type" | "union_case_list" => {
+        // Not the name of the element: `(Row First, int)` names `Row`.
+        "tuple_element" => {
+            if let Some(ty) = node.child_by_field_name("type") {
+                collect_type_names(ty, out, depth + 1);
+            }
+        }
+        "type_argument_list" | "nullable_type" | "array_type" | "tuple_type" | "ref_type"
+        | "scoped_type" | "pointer_type" | "union_case_list" => {
             let mut cursor = node.walk();
             let children: Vec<Node> = node.named_children(&mut cursor).collect();
             for child in children {
@@ -1455,6 +1464,17 @@ fn collect_type_names<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>, depth: u32) {
             }
         }
         _ => {}
+    }
+}
+
+/// The `<…>` of `List<Row>` or `A.B.List<Row>`.
+fn type_arguments(node: Node) -> Option<Node> {
+    match node.kind() {
+        "generic_name" => find_child(node, "type_argument_list"),
+        "qualified_name" | "alias_qualified_name" => {
+            node.child_by_field_name("name").and_then(type_arguments)
+        }
+        _ => None,
     }
 }
 

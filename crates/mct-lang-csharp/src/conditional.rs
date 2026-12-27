@@ -21,6 +21,11 @@ use tree_sitter::{Node, Parser, Tree};
 /// hostile nesting cannot multiply the work.
 const MAX_PARSES: usize = 64;
 const MAX_PARSED_BYTES: usize = 8 << 20;
+const TOO_MANY: &str = "too many #if branches";
+
+fn too_much(parses: usize, source: &str) -> bool {
+    parses > MAX_PARSES || (parses - 1).saturating_mul(source.len()) > MAX_PARSED_BYTES
+}
 
 /// Why, and on which 1-based line, a file cannot be read in full.
 #[derive(Debug)]
@@ -75,6 +80,11 @@ pub(crate) fn parse_branches(
         read(&parse(source)?, source);
         return Ok(());
     }
+    // Split branches alone may take more parses than allowed: say so at once.
+    let widths = conditions.widths(true);
+    if too_much(widths.total, source) {
+        return Err(conditions.too_many(source, &widths));
+    }
     // A branch without code of its own has nothing to miss.
     let mut missing: Vec<bool> = conditions.branches.iter().map(|b| b.code).collect();
     let mut parses = 0;
@@ -85,11 +95,8 @@ pub(crate) fn parse_branches(
             return Ok(());
         }
         parses += 1;
-        if parses > MAX_PARSES || (parses - 1) * source.len() > MAX_PARSED_BYTES {
-            return Err(Failure {
-                line: 1,
-                message: "too many #if branches",
-            });
+        if too_much(parses, source) {
+            return Err(conditions.too_many(source, &conditions.widths(false)));
         }
         let masked = conditions.masked(source, &keep);
         let tree = parse(&masked)?;
@@ -162,8 +169,16 @@ fn skipped_branch<'t>(text: &str, root: Node<'t>) -> Option<Node<'t>> {
     }
 }
 
+/// The 1-based line of a byte offset.
+fn line_at(source: &str, at: usize) -> u32 {
+    let before = source.bytes().take(at);
+    before.filter(|b| *b == b'\n').count() as u32 + 1
+}
+
 /// An `#if` with its branches.
 struct Group {
+    /// The offset of its `#if`.
+    start: usize,
     /// The branch it is nested in.
     parent: Option<usize>,
     /// Indexes into [`Conditions::branches`]. Without an `#else`, the last is
@@ -210,6 +225,17 @@ struct Widths {
 }
 
 impl Conditions {
+    /// The failure of a file with too many branches, on the line of its
+    /// widest `#if`.
+    fn too_many(&self, source: &str, widths: &Widths) -> Failure {
+        let mut groups = self.groups.iter().zip(&widths.groups);
+        let widest = groups.find(|(_, width)| **width == widths.total);
+        Failure {
+            line: widest.map_or(1, |(group, _)| line_at(source, group.start)),
+            message: TOO_MANY,
+        }
+    }
+
     fn widths(&self, together: bool) -> Widths {
         let mut widths = Widths {
             together,
@@ -337,7 +363,7 @@ impl Conditions {
         }
         let bytes = source.as_bytes();
         let unpaired = |at: usize| Failure {
-            line: bytes.iter().take(at).filter(|b| **b == b'\n').count() as u32 + 1,
+            line: line_at(source, at),
             message: "conditional directives do not pair up",
         };
         let mut scan = Scan {
@@ -511,6 +537,7 @@ impl Scan {
         match text.get(..word_end)? {
             "if" => {
                 self.found.groups.push(Group {
+                    start: line.start,
                     parent: self.branch(),
                     branches: Vec::new(),
                     whole: self.innermost().0 == b'{'
@@ -842,8 +869,12 @@ mod tests {
 
     #[test]
     fn hostile_nesting_is_refused_without_multiplying_the_work() {
-        let deep = "x;\n#if A\n1;\n#else\n2\n".repeat(2_000) + &"#endif\n".repeat(2_000);
-        let failure = parse_branches(&deep, |_, _| {}).unwrap_err();
-        assert!(failure.line >= 1);
+        let deep = "x;\n#if A\n1;\n#else\n2\n".repeat(200) + &"#endif\n".repeat(200);
+        let wide = format!("int a =\n#if A\n1\n{}#endif\n;", "#elif B\n1\n".repeat(64));
+        for source in [deep, wide] {
+            let mut trees = 0;
+            let failure = parse_branches(&source, |_, _| trees += 1).unwrap_err();
+            assert_eq!((failure.line, failure.message, trees), (2, TOO_MANY, 0));
+        }
     }
 }

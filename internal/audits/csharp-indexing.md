@@ -116,13 +116,49 @@ the server over stdio for the two later versions, `mct-cli call` for the first):
 the numbers say nothing about C# at large. The two that fail, in every version, ask `find_symbol` for a name with its
 namespace (`A.B.Type`): the index stores it, the tool does not look there.
 
+### After independent QA of `7d02d389`
+
+QA found a type in a tuple type argument of `new X<(...)>()` that grammar 0.25.1 had lost. Fixed, with three related
+defects. Compared on the same 10,782 files that parse:
+
+- The type arguments of `new` are references: 8,543 more. The baseline had one of them, the one QA found
+  (`EvictionReason`); `new List<Row>()` never gave any. The constructed type itself stays a call.
+- The name of a tuple element (`Entry` in `(object Entry, int)`) is no longer a reference: 709 fewer. It was one in every
+  version, and could keep a class of that name out of the dead code.
+- Two headers with different names for one body (`RouteAsync` and `Route` in `TreeRouter.cs`) both make its calls and
+  references: 17 calls and 4 references more. Only the first had them.
+- A file whose split branches need more readings than allowed is refused before the first one, on the line of the widest
+  `#if`. It was refused after all of them, on line 1.
+
+A script checked every added and removed reference against the source text: each is a type argument of `new`, a tuple
+element name or one of the 4 above, and no owner has the same reference twice. Symbols did not change.
+Relations are now 987,695.
+
+`init --force` with release builds, runs alternated, on a machine with other work running (CPU seconds, lowest run):
+
+| Input | Before | `7d02d389` | Now |
+| --- | --- | --- | --- |
+| `src/Http` of aspnetcore | 9.62 | 9.30 | 9.86 |
+| 3,000 methods, one split `#if` of 2 branches | syntax error | 0.43 | 0.43 |
+| The same with 8 branches | syntax error | 1.40 | 1.48 |
+| The same with 40 branches | syntax error | 6.55 | 7.09 |
+| The same with 70 branches | syntax error | 8.78, then refused | refused at once |
+
+The cost of a split `#if` is one reading of the whole file per branch. Between the last two versions the difference is
+within the noise of the runs (the 40-branch medians are 8.86 and 7.35).
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
   (`ILEmitTrieFactory.cs:575`) lacks a `)` in the source itself, under `#if IL_EMIT_SAVE_ASSEMBLY`.
 - Conditions are not evaluated: prose or broken code under `#if false` fails the file, as it did before.
-- A declaration with several headers for one body is one symbol, with the signature and modifiers of the first.
+- A declaration with several headers for one body is one symbol, with the signature and modifiers of the first. If the
+  names differ it is one symbol each. The members of a type with two names have the first as parent, and the second
+  only in their qualified name: a copy of each member would make every call to it ambiguous. No tool warns about it.
+  aspnetcore has no such type.
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
 - `x is A.B or A.C` records no reference to `A`. The old grammar recorded some of these by accident.
+- The type arguments of a method call (`x.Use<Row>()`) and of a base type (`: Base<Row>`) record no reference, in any
+  version.

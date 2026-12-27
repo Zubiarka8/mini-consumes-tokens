@@ -425,3 +425,55 @@ fn an_extension_receiver_types_the_calls_of_its_block_only() {
     assert_eq!(qualifier("Build"), Some("Unnamed"));
     assert_eq!(qualifier("Leave"), None);
 }
+
+#[test]
+fn every_header_of_a_split_body_makes_its_calls() {
+    let source = "class A
+{
+#if X
+    void Split1() {
+#else
+    void Split2() {
+#endif
+        Shared(new Box<Row>()); }
+    void Shared(object o) { }
+}
+#if X
+class AA
+#else
+class BB
+#endif
+    : Base
+{ public void InBoth() { Shared(); } }
+";
+    let parsed = parse(source);
+    let owner = |id| {
+        let symbol = parsed.symbols.iter().find(|s| s.id == id).unwrap();
+        symbol.name.as_str()
+    };
+    let from = |name: &str, line: u32| {
+        let mut owners: Vec<_> = parsed
+            .relations
+            .iter()
+            .filter(|r| r.to_name == name && r.location.line == line)
+            .map(|r| owner(r.from))
+            .collect();
+        owners.sort_unstable();
+        owners
+    };
+    for name in ["Shared", "Box", "Row"] {
+        assert_eq!(from(name, 8), ["Split1", "Split2"], "{name}");
+    }
+    assert_eq!(from("Base", 16), ["AA", "BB"]);
+    // A member of a type with two names is one symbol, with one caller each.
+    assert_eq!(from("Shared", 17), ["InBoth"]);
+    let member: Vec<_> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.name == "InBoth")
+        .collect();
+    assert_eq!(member.len(), 1);
+    assert_eq!(member[0].parent.as_deref(), Some("AA"));
+    let mut aliases = parsed.symbol_aliases.iter();
+    assert!(aliases.any(|a| a.symbol == member[0].id && a.name == "BB.InBoth"));
+}

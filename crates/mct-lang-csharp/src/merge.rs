@@ -110,7 +110,8 @@ impl Merge {
             let Some(from) = ids.get(&relation.from) else {
                 continue;
             };
-            if !self.relations.contains(&key) {
+            // A second header makes its own calls from the shared body.
+            if added.contains(from) || !self.relations.contains(&key) {
                 relation.from = *from;
                 relations.insert(index, self.parsed.relations.len());
                 self.parsed.relations.push(relation);
