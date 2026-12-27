@@ -316,3 +316,37 @@ fn a_function_named_like_a_loop_macro_keeps_its_body() {
     let call = parsed.relations.iter().find(|r| r.to_name == "call_it");
     assert_eq!(call.unwrap().from, owner.id);
 }
+
+#[test]
+fn every_declarator_next_to_an_annotation_is_kept() {
+    // Each source must index exactly like the same code without its macros.
+    for (annotated, plain) in [
+        (
+            "int a MAYBE_UNUSED = 1, b MAYBE_UNUSED = 2;\nint run(void) { return take(a, b); }",
+            "int a = 1, b = 2;\nint run(void) { return take(a, b); }",
+        ),
+        (
+            "int run(void) { Foo *a MAYBE_UNUSED = one(), *b MAYBE_UNUSED = two(a); return take(b); }",
+            "int run(void) { Foo *a = one(), *b = two(a); return take(b); }",
+        ),
+        (
+            "int run(Foo *a UNUSED, Bar *b UNUSED) { return take(a, b); }",
+            "int run(Foo *a, Bar *b) { return take(a, b); }",
+        ),
+        ("void NORETURN a(Foo *), b(Bar *);", "void a(Foo *), b(Bar *);"),
+        ("MAYBE_UNUSED static Foo *a, b;", "static Foo *a, b;"),
+    ] {
+        let names = |source: &str| {
+            let parsed = parse("z.h", source);
+            let symbols: Vec<_> = parsed.symbols.iter().map(|s| (s.name.clone(), s.kind)).collect();
+            let relations: Vec<_> =
+                parsed.relations.iter().map(|r| (r.to_name.clone(), r.kind)).collect();
+            (symbols, relations)
+        };
+        let kept = names(annotated);
+        for name in ["a", "b"] {
+            assert!(kept.0.iter().any(|(n, _)| n == name), "{name}: {annotated}");
+        }
+        assert_eq!(kept, names(plain), "{annotated}");
+    }
+}
