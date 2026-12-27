@@ -302,3 +302,17 @@ fn a_struct_type_argument_does_not_drop_the_file() {
     symbol(&parsed, "run");
     assert!(parsed.relations.iter().any(|r| r.to_name == "container_of"));
 }
+
+#[test]
+fn a_type_spelled_like_an_annotation_survives_recovery() {
+    let parsed = parse(
+        "typedef int IS_UNUSED;\nNORETURN void die(void);\nIS_UNUSED counter;\n\
+         IS_UNUSED get(const IS_UNUSED);\nMAYBE_UNUSED static int spare;\n\
+         int run(void) { IS_UNUSED local = get(counter); return local; }\n",
+    );
+
+    for name in ["IS_UNUSED", "die", "counter", "spare", "run"] {
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{name}");
+    }
+    assert!(parsed.relations.iter().any(|r| r.to_name == "get"));
+}

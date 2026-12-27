@@ -88,13 +88,24 @@ fn is_annotation(source: &str, start: usize, end: usize) -> bool {
     let previous = &before[before.trim_end_matches(is_word).len()..];
     if matches!(
         previous,
-        "return" | "case" | "goto" | "sizeof" | "struct" | "union" | "enum"
+        "return" | "case" | "goto" | "sizeof" | "struct" | "union" | "enum" | "const" | "volatile"
     ) {
         return false;
     }
-    match source[end..].trim_start().chars().next() {
+    let after = source[end..].trim_start();
+    match after.chars().next() {
         // `NORETURN void die`: two words in a row, so the macro is not a value.
-        Some(c) if is_word(c) => true,
+        // `IS_UNUSED counter` may be a type and its variable, so the `UNUSED`
+        // family needs a word that can only start a declaration.
+        Some(c) if is_word(c) => {
+            let next = &after[..after.find(|c| !is_word(c)).unwrap_or(after.len())];
+            !source[start..end].ends_with("UNUSED")
+                || matches!(
+                    next,
+                    "static" | "extern" | "inline" | "struct" | "union" | "enum"
+                )
+                || is_type_word(next)
+        }
         // `void *data UNUSED)`: after a parameter's name. `int UNUSED)` is a
         // parameter of that name.
         Some(',' | ')' | '[') => {
