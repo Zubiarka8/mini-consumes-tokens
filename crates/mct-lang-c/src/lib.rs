@@ -19,7 +19,9 @@ use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
     MAX_TRAVERSAL_DEPTH,
 };
-use mct_tree_sitter::{location, module_location, module_name, parse_tree, ParseBuilder};
+use mct_tree_sitter::{
+    location, module_location, module_name, parse_tree_with, recover_c_macros, ParseBuilder,
+};
 use tree_sitter::{Language, Node};
 
 mod details;
@@ -56,7 +58,7 @@ pub fn parse_with(
     suffixes: &[&str],
     extension: Option<Extension>,
 ) -> Result<ParsedFile, ParseError> {
-    let tree = parse_tree(language, file)?;
+    let tree = parse_tree_with(language, file, recover_c_macros)?;
     let root = tree.root_node();
     let mut walker = Walker {
         source: &file.contents,

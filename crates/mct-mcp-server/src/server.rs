@@ -1651,6 +1651,17 @@ fn without_modules(defs: Vec<mct_index::SymbolHit>) -> Vec<mct_index::SymbolHit>
     defs.into_iter().filter(|d| d.kind != "module").collect()
 }
 
+/// The line that keeps an empty or short relation answer from reading as
+/// proof: empty when every file parsed.
+fn unparsed_note(index: &mct_index::Index) -> Result<String, McpError> {
+    Ok(match index.unparsed_file_count().map_err(index_error)? {
+        0 => String::new(),
+        n => format!(
+            "\nIncomplete: {n} file(s) failed to parse and were not searched (see get_indexing_status).\n"
+        ),
+    })
+}
+
 #[tool_router]
 impl MctServer {
     /// A server with [`ServerOptions::from_env`].
@@ -2772,12 +2783,13 @@ impl MctServer {
                 )
                 .map_err(index_error)?
         };
-        let text = format::relation_page_hits(
+        let mut text = format::relation_page_hits(
             symbol,
             "reference(s)",
             &hits,
             output_format == OutputFormat::Toon,
         );
+        text.push_str(&unparsed_note(&index)?);
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 
@@ -2878,8 +2890,9 @@ impl MctServer {
                 scope,
             )
             .map_err(index_error)?;
-        let text =
+        let mut text =
             format::relation_page_hits(function, label, &hits, output_format == OutputFormat::Toon);
+        text.push_str(&unparsed_note(&index)?);
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 
@@ -2937,7 +2950,7 @@ impl MctServer {
         let depth = depth.unwrap_or(1);
         let output_format = parse_output_format(format.as_deref())?;
         let scope = query_scope(optional_arg(path.as_ref()), optional_arg(language.as_ref()));
-        let (callers, references, tests) = {
+        let (callers, references, tests, note) = {
             let index = self.index.lock().await;
             let _snapshot = index.read_snapshot().map_err(index_error)?;
             let callers = index
@@ -2961,15 +2974,16 @@ impl MctServer {
             let tests = index
                 .affected_test_page(symbol, depth, (limit, offset), scope)
                 .map_err(index_error)?;
-            (callers, references, tests)
+            (callers, references, tests, unparsed_note(&index)?)
         };
-        let text = format::impact_pages(
+        let mut text = format::impact_pages(
             symbol,
             &callers,
             &references,
             &tests,
             output_format == OutputFormat::Toon,
         );
+        text.push_str(&note);
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 

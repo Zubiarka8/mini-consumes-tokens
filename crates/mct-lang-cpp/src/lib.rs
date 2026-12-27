@@ -18,7 +18,7 @@ use mct_core::{
 };
 use std::collections::{HashMap, HashSet};
 
-use mct_tree_sitter::{find_child, first_error, location, Supertype};
+use mct_tree_sitter::{find_child, first_error, location, recover_c_macros, Supertype};
 use tree_sitter::{Node, Parser};
 
 mod details;
@@ -60,6 +60,7 @@ impl LanguageParser for CppParser {
                 line: 1,
                 message: "tree-sitter produced no parse tree".to_string(),
             })?;
+        let tree = recover_c_macros(&mut parser, &file.contents, tree);
 
         let root = tree.root_node();
         if root.has_error() {

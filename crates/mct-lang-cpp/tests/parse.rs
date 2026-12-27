@@ -169,3 +169,184 @@ fn a_new_expression_of_a_std_type_is_external() {
         .iter()
         .any(|t| t.relation == index && t.external));
 }
+
+#[test]
+fn a_header_with_annotation_macros_is_indexed() {
+    let parsed = mct_core::LanguageParser::parse(
+        &CppParser,
+        &mct_core::SourceFile {
+            relative_path: "a.h".into(),
+            contents: "NORETURN void die_now(int code UNUSED);\n".into(),
+        },
+    );
+
+    assert!(parsed.unwrap().symbols.iter().any(|s| s.name == "die_now"));
+}
+
+#[test]
+fn names_spelled_like_annotations_keep_their_symbols_and_references() {
+    let parsed = parse(
+        "a.h",
+        "NORETURN void die(void);\nint IS_UNUSED(void);\nint run(int x UNUSED) { return IS_UNUSED(); }\n",
+    );
+
+    for name in ["die", "IS_UNUSED", "run"] {
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{name}");
+    }
+    assert!(parsed.relations.iter().any(|r| r.to_name == "IS_UNUSED"));
+}
+
+#[test]
+fn a_type_spelled_like_an_annotation_survives_recovery() {
+    let parsed = parse(
+        "a.h",
+        "typedef int IS_UNUSED;\nNORETURN void die(void);\nIS_UNUSED counter;\n\
+         IS_UNUSED get(const IS_UNUSED);\nMAYBE_UNUSED static int spare;\n\
+         int run(void) { IS_UNUSED local = get(counter); return local; }\n",
+    );
+
+    for name in ["IS_UNUSED", "die", "counter", "spare", "run"] {
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{name}");
+    }
+    assert!(parsed.relations.iter().any(|r| r.to_name == "get"));
+}
+
+#[test]
+fn a_type_or_variable_spelled_like_an_annotation_keeps_its_uses() {
+    // The last line cannot parse unmasked, so each case goes through recovery.
+    for (case, name) in [
+        ("NORETURN counter;", "counter"),
+        ("typedef int NORETURN;\nNORETURN counter;", "counter"),
+        ("static NORETURN counter;", "counter"),
+        ("NORETURN __attribute__((used)) counter;", "counter"),
+        ("NORETURN get(int);", "get"),
+        ("int x; // about\nNORETURN counter;", "counter"),
+        ("#define X int\nNORETURN counter;", "counter"),
+        ("IS_UNUSED count_t;", "count_t"),
+        ("IS_UNUSED static counter;", "counter"),
+        ("Foo MAYBE_UNUSED;", "MAYBE_UNUSED"),
+        ("static Foo MAYBE_UNUSED = 3;", "MAYBE_UNUSED"),
+        ("struct foo MAYBE_UNUSED;", "MAYBE_UNUSED"),
+        ("int f(Foo UNUSED) { return take(UNUSED); }", "UNUSED"),
+        ("int f(int a, struct foo UNUSED) { return a; }", "UNUSED"),
+    ] {
+        let parsed = parse("a.h", &format!("{case}\nNORETURN void die(void);\n"));
+        for name in [name, "die"] {
+            assert!(parsed.symbols.iter().any(|s| s.name == name), "{case}");
+        }
+    }
+}
+
+#[test]
+fn a_file_is_reported_when_an_annotation_name_may_be_a_type() {
+    for case in [
+        "__cdecl counter;",
+        "__stdcall counter;",
+        "EXPORT NORETURN get(int);",
+    ] {
+        let file = mct_core::SourceFile {
+            relative_path: "a.h".into(),
+            contents: format!("{case}\nNORETURN void die(void);\n"),
+        };
+        assert!(
+            mct_core::LanguageParser::parse(&CppParser, &file).is_err(),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn annotations_next_to_a_type_are_still_recovered() {
+    for (case, name) in [
+        ("void NORETURN die(void);", "die"),
+        ("char *NORETURN die(void);", "die"),
+        ("NORETURN Foo *die(void);", "die"),
+        ("NORETURN const char *die(void);", "die"),
+        (
+            "NORETURN __attribute__((cold)) static void die(void);",
+            "die",
+        ),
+        (
+            "MAYBE_UNUSED static Foo *spare(void) { return 0; }",
+            "spare",
+        ),
+        ("int a MAYBE_UNUSED = 1, spare MAYBE_UNUSED = 2;", "spare"),
+        (
+            "int f(char *const p UNUSED, int (*cb UNUSED)(int), Foo q UNUSED);",
+            "f",
+        ),
+    ] {
+        let parsed = parse("a.h", &format!("{case}\n"));
+        assert!(parsed.symbols.iter().any(|s| s.name == name), "{case}");
+    }
+}
+
+#[test]
+fn an_else_after_a_loop_macro_keeps_its_calls() {
+    let parsed = parse("a.h",
+        "void run(int a)\n{\n\tif (a)\n\t\tfor_each_x(a, \")\")\n\t\t\tif (a)\n\t\t\t\tfirst(a);\n\t\t\telse\n\t\t\t\tsecond(a);\n\telse if (a) {\n\t\tthird(a);\n\t} else\n\t\tfourth(a);\n}\n",
+    );
+
+    for callee in ["for_each_x", "first", "second", "third", "fourth"] {
+        assert!(
+            parsed
+                .relations
+                .iter()
+                .any(|r| r.to_name == callee && r.kind == mct_core::RelationKind::Calls),
+            "{callee}"
+        );
+    }
+    for stray in ["else", "if", "fourth"] {
+        assert!(parsed.symbols.iter().all(|s| s.name != stray), "{stray}");
+    }
+}
+
+#[test]
+fn a_function_named_like_a_loop_macro_keeps_its_body() {
+    let parsed = parse(
+        "a.h",
+        "namespace n {\n  void\n  for_each(int f) {\n    call_it(f);\n  }\n}\nNORETURN void die(void);\n",
+    );
+
+    let owner = parsed
+        .symbols
+        .iter()
+        .find(|s| s.name == "for_each")
+        .unwrap();
+    let call = parsed.relations.iter().find(|r| r.to_name == "call_it");
+    assert_eq!(call.unwrap().from, owner.id);
+}
+
+#[test]
+fn every_declarator_next_to_an_annotation_is_kept() {
+    // Each source must index exactly like the same code without its macros.
+    for (annotated, plain) in [
+        (
+            "int a MAYBE_UNUSED = 1, b MAYBE_UNUSED = 2;\nint run(void) { return take(a, b); }",
+            "int a = 1, b = 2;\nint run(void) { return take(a, b); }",
+        ),
+        (
+            "int run(void) { Foo *a MAYBE_UNUSED = one(), *b MAYBE_UNUSED = two(a); return take(b); }",
+            "int run(void) { Foo *a = one(), *b = two(a); return take(b); }",
+        ),
+        (
+            "int run(Foo *a UNUSED, Bar *b UNUSED) { return take(a, b); }",
+            "int run(Foo *a, Bar *b) { return take(a, b); }",
+        ),
+        ("void NORETURN a(Foo *), b(Bar *);", "void a(Foo *), b(Bar *);"),
+        ("MAYBE_UNUSED static Foo *a, b;", "static Foo *a, b;"),
+    ] {
+        let names = |source: &str| {
+            let parsed = parse("z.h", source);
+            let symbols: Vec<_> = parsed.symbols.iter().map(|s| (s.name.clone(), s.kind)).collect();
+            let relations: Vec<_> =
+                parsed.relations.iter().map(|r| (r.to_name.clone(), r.kind)).collect();
+            (symbols, relations)
+        };
+        let kept = names(annotated);
+        for name in ["a", "b"] {
+            assert!(kept.0.iter().any(|(n, _)| n == name), "{name}: {annotated}");
+        }
+        assert_eq!(kept, names(plain), "{annotated}");
+    }
+}

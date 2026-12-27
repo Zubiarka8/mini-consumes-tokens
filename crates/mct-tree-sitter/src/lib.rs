@@ -12,15 +12,17 @@ use std::ops::Range;
 use tree_sitter::Node;
 
 mod attributes;
+mod c_macros;
 mod literals;
 mod locals;
 mod parse;
 mod tokens;
 
 pub use attributes::unquote_attribute_value;
+pub use c_macros::recover_c_macros;
 pub use literals::{collect_literals, LiteralGrammar, StringStyle};
 pub use locals::{collect_locals, push_locals, push_parameters, LocalGrammar};
-pub use parse::{parse_tree, ParseBuilder};
+pub use parse::{parse_tree, parse_tree_with, ParseBuilder};
 
 pub use tokens::{
     tokenize_source, tokenize_source_with_callables, tokenize_tree, tokenize_tree_with_callables,

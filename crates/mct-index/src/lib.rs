@@ -279,6 +279,21 @@ pub struct Index {
 }
 
 impl Index {
+    /// How many files, fixtures aside, are absent from the index because
+    /// they failed to parse: relation answers cannot see inside them.
+    pub fn unparsed_file_count(&self) -> Result<usize> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT relative_path FROM index_issues WHERE issue_kind = 'syntax_error'",
+        )?;
+        let paths = stmt
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(paths
+            .iter()
+            .filter(|path| path_role(path) != FileRole::Fixture)
+            .count())
+    }
+
     /// Opens an existing index without creating it, changing journal settings,
     /// or migrating its schema. An incompatible schema is an explicit error.
     pub fn open_existing_read_only(
