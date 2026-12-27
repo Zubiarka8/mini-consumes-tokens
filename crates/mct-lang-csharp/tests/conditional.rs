@@ -477,3 +477,67 @@ class BB
     let mut aliases = parsed.symbol_aliases.iter();
     assert!(aliases.any(|a| a.symbol == member[0].id && a.name == "BB.InBoth"));
 }
+
+#[test]
+fn a_body_split_at_both_ends_is_one_method_that_calls_once() {
+    let source = "class C {
+#if X
+  public void F() {
+#else
+  internal void F() {
+#endif
+    Shared();
+#if X
+  }
+#elif Y
+    More(); }
+#else
+    Extra(); }
+#endif
+  void F(int a) { Shared(); }
+}
+";
+    let parsed = parse(source);
+    assert_eq!(
+        symbols(&parsed, source, SymbolKind::Method),
+        [found("F", 3, 9), found("F", 15, 15)]
+    );
+    let first = parsed.symbols.iter().find(|s| s.name == "F").unwrap().id;
+    let calls = parsed.relations.iter();
+    let calls: Vec<_> = calls
+        .filter(|r| r.kind == RelationKind::Calls)
+        .map(|r| (r.to_name.as_str(), r.location.line, r.from == first))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            ("Shared", 7, true),
+            ("Shared", 15, false),
+            ("More", 11, true),
+            ("Extra", 13, true)
+        ]
+    );
+}
+
+#[test]
+fn a_namespace_and_a_type_of_the_same_name_inside_another_stay_apart() {
+    // One inside the other is no second reading of it.
+    let source = "namespace N {
+#if X
+  class A { }
+#else
+  namespace N { class B { } }
+#endif
+  class D { void M() {
+#if X
+    if (a) {
+#else
+    {
+#endif
+  } } }
+}
+";
+    let parsed = parse(source);
+    let spaces = parsed.symbols.iter().filter(|s| s.name == "N").count();
+    assert_eq!(spaces, 2);
+}

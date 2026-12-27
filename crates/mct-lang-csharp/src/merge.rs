@@ -3,16 +3,17 @@
 //! them share is found by its position and kept once.
 
 use mct_core::{Location, ParsedFile, RelationKind, SymbolId, SymbolKind, MAX_LITERALS_PER_FILE};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-type SymbolKey = (SymbolKind, String, usize);
+type SymbolKey = (SymbolKind, String);
 
 pub(crate) struct Merge {
     parsed: ParsedFile,
     /// The byte offset each line starts at.
     lines: Vec<usize>,
-    starts: HashMap<SymbolKey, SymbolId>,
-    ends: HashMap<SymbolKey, SymbolId>,
+    /// The end and the symbol by where it starts.
+    starts: HashMap<SymbolKey, BTreeMap<usize, (usize, SymbolId)>>,
+    ends: HashMap<(SymbolKey, usize), SymbolId>,
     relations: HashSet<(RelationKind, String, u32, u32)>,
 }
 
@@ -48,11 +49,13 @@ impl Merge {
                 break;
             };
             let (start, end) = self.span(&s.location);
-            let (id, kind, name) = (s.id, s.kind, s.name.clone());
-            self.starts.entry((kind, name.clone(), start)).or_insert(id);
-            // The file's own module ends where a `namespace X;` does.
+            let (id, key) = (s.id, (s.kind, s.name.clone()));
+            // The file's own module, which the readings share anyway, ends
+            // where a `namespace X;` does.
             if index > 0 {
-                self.ends.entry((kind, name, end)).or_insert(id);
+                self.ends.entry((key.clone(), end)).or_insert(id);
+                let starts = self.starts.entry(key).or_default();
+                starts.entry(start).or_insert((end, id));
             }
         }
         self.relations
@@ -64,6 +67,23 @@ impl Merge {
                     r.location.column,
                 )
             }));
+    }
+
+    /// The symbol already known for a declaration of a later reading. Two
+    /// headers of one body (`public` or `internal`) start apart and end
+    /// together. With two closing braces as well they only overlap, which two
+    /// declarations never do: one is inside the other or they are apart.
+    fn known(&self, key: SymbolKey, start: usize, end: usize) -> Option<SymbolId> {
+        let starts = self.starts.get(&key)?;
+        let before = starts.range(..=start).next_back();
+        if let Some((_, (_, id))) = before.filter(|(known, _)| **known == start) {
+            return Some(*id);
+        }
+        if let Some(id) = self.ends.get(&(key, end)) {
+            return Some(*id);
+        }
+        let (_, (known_end, id)) = before?;
+        (start < *known_end && *known_end < end).then_some(*id)
     }
 
     /// Adds what `other` has and the readings before it do not.
@@ -81,14 +101,10 @@ impl Merge {
         let mut added: HashSet<SymbolId> = HashSet::new();
         for (index, mut symbol) in other.symbols.into_iter().enumerate() {
             let (start, end) = self.span(&symbol.location);
-            // Two headers of one body (`public` or `internal`) start apart
-            // and end together: still one declaration.
             let known = if index == 0 {
                 self.parsed.symbols.first().map(|module| module.id)
             } else {
-                let key = |at| (symbol.kind, symbol.name.clone(), at);
-                let starts = self.starts.get(&key(start));
-                starts.or_else(|| self.ends.get(&key(end))).copied()
+                self.known((symbol.kind, symbol.name.clone()), start, end)
             };
             let id = known.unwrap_or_else(|| {
                 next_id += 1;

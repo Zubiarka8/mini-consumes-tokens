@@ -80,8 +80,10 @@ pub(crate) fn parse_branches(
         read(&parse(source)?, source);
         return Ok(());
     }
-    // Split branches alone may take more parses than allowed: say so at once.
-    let widths = conditions.widths(true);
+    // The branches with code alone may take more parses than allowed: say so
+    // at once.
+    let code = conditions.branches.iter().map(|b| usize::from(b.code));
+    let widths = conditions.widths_from(true, code.collect());
     if too_much(widths.total, source) {
         return Err(conditions.too_many(source, &widths));
     }
@@ -237,9 +239,15 @@ impl Conditions {
     }
 
     fn widths(&self, together: bool) -> Widths {
+        self.widths_from(together, vec![1; self.branches.len()])
+    }
+
+    /// The same, where `branches` says how many readings each needs for the
+    /// code that is in no `#if` nested in it.
+    fn widths_from(&self, together: bool, branches: Vec<usize>) -> Widths {
         let mut widths = Widths {
             together,
-            branches: vec![1; self.branches.len()],
+            branches,
             groups: vec![1; self.groups.len()],
             total: 1,
         };
@@ -876,5 +884,32 @@ mod tests {
             let failure = parse_branches(&source, |_, _| trees += 1).unwrap_err();
             assert_eq!((failure.line, failure.message, trees), (2, TOO_MANY, 0));
         }
+    }
+
+    #[test]
+    fn branches_without_code_do_not_count_as_work() {
+        let elifs = "#elif B\n// same\n".repeat(70);
+        let value = format!("int a =\n#if A\n1\n{elifs}#else\n2\n#endif\n;");
+        let nested = format!("int a =\n#if A\n1\n#else\n#if C\n{elifs}#endif\n2\n#endif\n;");
+        let padding = "// padding\n".repeat(400_000);
+        let large = format!("{padding}int a =\n#if A\n1\n#elif B\n#elif C\n#else\n2\n#endif\n;");
+        for source in [value, nested, large] {
+            let mut read = Vec::new();
+            parse_branches(&source, |_, text| {
+                read.push(
+                    text.trim_end()
+                        .trim_end_matches(';')
+                        .trim_end()
+                        .ends_with('2'),
+                );
+            })
+            .unwrap();
+            assert_eq!(read, [false, true]);
+        }
+        // Empty branches do not hide the ones with code either.
+        let codes = "#elif B\n1\n#elif C\n".repeat(70);
+        let source = format!("int a =\n#if A\n1\n{codes}#endif\n;");
+        let failure = parse_branches(&source, |_, _| panic!("parsed")).unwrap_err();
+        assert_eq!((failure.line, failure.message), (2, TOO_MANY));
     }
 }
