@@ -256,6 +256,31 @@ stdio pass (4 on `b28d99e9`, 1 on main). The earlier sets do not change, but for
 read. `init --force` stays within noise, on a busy machine: `src/Http` 16.3 CPU seconds (median) and 16.7 before, a
 file of 3,000 methods that each end in an `#if` 0.69 s and 0.55 s, 1,000 nested `#if`s refused in 0.7 s.
 
+### Long conditions, and builds that the rest of the file rules out
+
+A review of `b6ca0195` found two faults in the section above:
+
+- Every value of the symbols of a condition was tried before any limit counted. One `#if` of 16 clauses (`A0 && B0 ||
+  A1 && B1 ...`, 287 bytes) kept `init` busy for more than a minute, with gigabytes of memory. A part of a condition
+  whose symbols are nowhere else in the file is now one symbol, since only its value matters. What is left is counted
+  while it is done, and so is the memory: too much of it refuses the file with a line.
+- A build that decides on an owner was read with the other symbols all unset, then all set. If neither is valid code the
+  caller was lost without a word, as in a file where `#if B` opens a block that `#if !C` closes. The brackets of the
+  whole file now choose the other symbols, then the readings that had no error, then, in a file with up to 10 symbols,
+  every build. If that rules out all of them, no valid build has the call there. With more symbols it is not known, and
+  the file is refused with a line.
+
+| Check | `b6ca0195` | Now |
+| --- | --- | --- |
+| 16 to 22 clauses, each symbol used once | stopped after 60 s | read, 0.1 s, 15 MB |
+| A condition of 3,000 clauses, three times (146 KB) | stopped after 40 s | read, 0.1 s |
+| 40 to 1,000 clauses, each symbol also asked for alone | stopped after 8 s of CPU, over 1.5 GB | refused with a line, 0.1 s, 37 MB |
+| 600 random files with such pairs (`pairs.py`), each against its 16 builds | 84 calls lost in 59 files, 3 refused | 0 lost, 2 refused |
+| 1,600 files of the generators above | 0 lost, 0 false | 0 lost, 0 false |
+| Queries over MCP | 16 of 20 | 20 of 20 |
+
+The parser output of the aspnetcore files is again the same, row by row, and the time of `init --force` is within noise.
+
 Known limits:
 
 - Three files still fail. Two pass an argument named `async:`, which the grammar rejects; the third
@@ -270,9 +295,13 @@ Known limits:
 - A type after several conditional `namespace X;` has the first as parent (it was the last) and a qualified name in
   each.
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
-- The random files have 3 symbols and calls only; they say nothing of shapes the generators do not make. A build that
-  does not parse is taken for one that nobody makes: what only it would show is not reported. A symbol that the file
+- The random files have 3 symbols and calls only; they say nothing of shapes the generators do not make. A symbol that the file
   itself sets with `#define` or `#undef` is still taken as one that can have either value.
+- A build that does not parse is taken for one that nobody makes, and what only it would show is not looked for. But a
+  caller that the conditions allow is kept even if each build with it has an error somewhere else in the file: `pairs.py`
+  has 166 of these in 111 of 600 files, the same as on `b6ca0195`.
+- A condition with nine or more clauses of two symbols that other `#if`s ask for one by one is refused as too complex.
+  So is a file with ten methods where one `#if` opens a block and an `#if` of another symbol closes it.
 - Between ten and twenty methods in a row that each end in an `#if` of their own symbol, inside one another's body, are too many
   readings: the file is refused. `6f3a0dde` took such files, without some of their calls.
 - An `#if` inside a parameter list makes one symbol, although its builds have methods with different parameters

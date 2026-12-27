@@ -916,3 +916,121 @@ f(
         ]
     );
 }
+
+/// Only a build with `B` other than `C` has valid brackets in `P`, so the
+/// symbols that decide on the owner of `c` are not enough to read it.
+#[test]
+fn an_owner_is_read_in_a_build_that_the_rest_of_the_file_allows() {
+    let owner = "void F() {\n#if A\n}\nvoid G() {\n#endif\nc();\n}\n";
+    let three = "void F() {\n#if A\n}\nvoid G() {\n#endif\n#if H\n}\nvoid J() {\n#endif\nc();\n}\n";
+    let pair = |name: &str, open: &str, close: &str| {
+        format!(
+            "void {name}() {{\n#if {open}\nif (p) {{\n#endif\nz();\n#if {close}\n}}\n#endif\n}}\n"
+        )
+    };
+    let differ = pair("P", "B", "!C");
+    let agree = pair("P", "B", "C");
+    for body in [
+        format!("{owner}{differ}"),
+        format!("{owner}{agree}"),
+        format!("{differ}{owner}"),
+        format!("{three}{differ}"),
+        format!("{differ}{three}"),
+        // The owner and the brackets share a symbol.
+        format!("{owner}{}", pair("P", "A", "!C")),
+        format!("{owner}{}", pair("P", "A || B", "C")),
+    ] {
+        assert_builds(&format!("class K {{\n{body}}}\n"), &["A", "B", "C", "H"]);
+    }
+}
+
+/// `P` has a value only where `B` is not `C`, and no bracket tells.
+#[test]
+fn an_owner_is_read_in_a_build_that_another_reading_shows_to_be_valid() {
+    assert_builds(
+        "class K {
+void F() {
+#if A
+}
+void G() {
+#endif
+c();
+}
+void P() { x =
+#if B
+a() +
+#else
+b()
+#endif
+#if !C
+d()
+#else
+#endif
+; }
+}
+",
+        &["A", "B", "C"],
+    );
+}
+
+/// `x` has a value only with `A`, so no valid build has `c` in `F`. With few
+/// symbols every build is tried; with more it is not known, and it is said.
+#[test]
+fn an_owner_that_no_reading_shows_is_ruled_out_or_reported() {
+    let source = |others: usize| {
+        let others: String = (0..others)
+            .map(|n| format!("#if B{n}\nb();\n#endif\n"))
+            .collect();
+        format!(
+            "class K {{\nvoid F() {{\n#if A\n}}\nvoid G() {{\n#endif\nc();\n}}\n\
+             void P() {{ x =\n#if A\n1\n#endif\n;\n{others}}}\n}}\n"
+        )
+    };
+    let (_, relations) = rows(&parse(&source(0)).unwrap());
+    assert_eq!(relations, ["7:1 G@5 Calls c"]);
+    let error = parse(&source(20)).unwrap_err().to_string();
+    assert!(error.contains("no #if build found that reads"), "{error}");
+}
+
+fn switched_by(condition: &str) -> String {
+    format!("class K {{\nvoid F() {{\n#if {condition}\n}}\nvoid G() {{\n#endif\nc();\n}}\n}}\n")
+}
+
+/// Every value of the symbols is too many to try: 3 to the power of 200.
+#[test]
+fn a_long_condition_costs_no_more_than_its_length() {
+    for (inner, outer) in [("&&", "||"), ("||", "&&"), ("!=", "||"), ("==", "&&")] {
+        let part = |n: usize| format!("(A{n} {inner} B{n})");
+        let parts: Vec<_> = (0..200).map(part).collect();
+        let condition = parts.join(&format!(" {outer} "));
+        // Alone, and asked for again whole, in part and by its opposite.
+        let one = switched_by(&condition);
+        let again = one.replace(
+            "c();\n}\n",
+            &format!(
+                "c();\n#if {condition}\nd();\n#endif\n#if !({condition})\ne();\n#endif\n\
+                 #if {}\nf();\n#endif\n}}\n",
+                parts[3]
+            ),
+        );
+        // One true part is enough for `||`, which has only `G` then.
+        let part = if outer == "||" { 1 } else { 2 };
+        for (source, calls) in [(one, 2), (again, 2 + 1 + 1 + part)] {
+            let parsed = parse(&source).unwrap();
+            assert_eq!(parsed.relations.len(), calls, "{inner} {outer} {source}");
+        }
+    }
+}
+
+/// Each symbol is also asked for alone, so all their values count.
+#[test]
+fn a_condition_with_too_many_builds_is_refused_on_its_line() {
+    let parts: Vec<_> = (0..40).map(|n| format!("(A{n} && B{n})")).collect();
+    let alone: String = (0..40)
+        .map(|n| format!("#if A{n}\nx();\n#endif\n#if B{n}\ny();\n#endif\n"))
+        .collect();
+    let source = switched_by(&parts.join(" || ")).replace("c();\n", &format!("c();\n{alone}"));
+    let error = parse(&source).unwrap_err().to_string();
+    assert!(error.contains("#if conditions too complex"), "{error}");
+    assert!(error.contains("line 3"), "{error}");
+}

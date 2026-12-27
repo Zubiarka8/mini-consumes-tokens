@@ -3,14 +3,16 @@
 //! allowed before any code.
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Deeper conditions are opaque, so hostile ones cannot exhaust the stack.
 const MAX_DEPTH: usize = 32;
 /// Most values tried before giving up on an answer.
 const MAX_STEPS: usize = 4096;
-/// Most conditions looked at for one file, over all its questions.
+/// Most parts of conditions looked at for one file, over all its questions.
 const MAX_WORK: usize = 8 << 20;
+/// The same for [`simplify`], which can do without an answer.
+const MAX_SIMPLIFY_WORK: usize = 1 << 20;
 
 /// What is left of [`MAX_WORK`].
 pub(crate) struct Budget(Cell<usize>);
@@ -20,6 +22,11 @@ impl Budget {
         self.0.set(self.0.get().checked_sub(work).ok_or(())?);
         Ok(())
     }
+
+    /// Counts one more; the next [`Budget::spend`] tells if it was too much.
+    fn tick(&self) {
+        self.0.set(self.0.get().saturating_sub(1));
+    }
 }
 
 impl Default for Budget {
@@ -28,7 +35,7 @@ impl Default for Budget {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Condition {
     Const(bool),
     Symbol(usize),
@@ -58,11 +65,12 @@ impl Condition {
     }
 
     /// `None` when it depends on a symbol without a value.
-    pub(crate) fn holds(&self, build: &Build) -> Option<bool> {
+    pub(crate) fn holds(&self, build: &Build, budget: &Budget) -> Option<bool> {
+        budget.tick();
         let each = |parts: &[Self], decides: bool| {
             let mut result = Some(!decides);
             for part in parts {
-                match part.holds(build) {
+                match part.holds(build, budget) {
                     Some(value) if value == decides => return Some(decides),
                     Some(_) => {}
                     None => result = None,
@@ -73,10 +81,12 @@ impl Condition {
         match self {
             Self::Const(value) => Some(*value),
             Self::Symbol(symbol) => build.get(symbol).copied(),
-            Self::Not(inner) => inner.holds(build).map(|value| !value),
+            Self::Not(inner) => inner.holds(build, budget).map(|value| !value),
             Self::All(parts) => each(parts, false),
             Self::Any(parts) => each(parts, true),
-            Self::Same(left, right) => Some(left.holds(build)? == right.holds(build)?),
+            Self::Same(left, right) => {
+                Some(left.holds(build, budget)? == right.holds(build, budget)?)
+            }
         }
     }
 
@@ -88,6 +98,16 @@ impl Condition {
             Self::Not(inner) => inner.open(build),
             Self::All(parts) | Self::Any(parts) => parts.iter().find_map(|part| part.open(build)),
             Self::Same(left, right) => left.open(build).or_else(|| right.open(build)),
+        }
+    }
+
+    fn has_const(&self) -> bool {
+        match self {
+            Self::Const(_) => true,
+            Self::Symbol(_) => false,
+            Self::Not(inner) => inner.has_const(),
+            Self::All(parts) | Self::Any(parts) => parts.iter().any(Self::has_const),
+            Self::Same(left, right) => left.has_const() || right.has_const(),
         }
     }
 
@@ -117,11 +137,11 @@ pub(crate) fn build(
     // The symbols given a value, and whether the other one is still to try.
     let mut trail: Vec<(usize, bool)> = Vec::new();
     for _ in 0..MAX_STEPS {
-        budget.spend(wanted.len())?;
+        budget.spend(1)?;
         let mut open = None;
         let mut fails = false;
         for (condition, value) in wanted {
-            match condition.holds(&build) {
+            match condition.holds(&build, budget) {
                 Some(found) if found != *value => {
                     fails = true;
                     break;
@@ -153,6 +173,110 @@ pub(crate) fn build(
     Err(())
 }
 
+/// Puts one symbol in place of each part of `conditions` whose symbols are
+/// nowhere but in that same part: its value is all that matters, and there are
+/// many ways to get it. `A && B || C && D` has seven that a file may not need.
+pub(crate) fn simplify(conditions: &mut [&mut Condition]) {
+    let mut parts = Parts::default();
+    for condition in conditions.iter() {
+        parts.count(condition);
+    }
+    let simple: Vec<_> = conditions.iter().map(|c| parts.simple(c)).collect();
+    drop(parts);
+    for (condition, simple) in conditions.iter_mut().zip(simple) {
+        **condition = simple;
+    }
+}
+
+struct Parts<'c> {
+    /// How often each symbol, and each part with several, is in the file.
+    symbols: HashMap<usize, usize>,
+    parts: HashMap<&'c Condition, usize>,
+    /// What stands for the parts done so far: a part is the same everywhere.
+    done: HashMap<&'c Condition, Condition>,
+    budget: Budget,
+}
+
+impl Default for Parts<'_> {
+    fn default() -> Self {
+        Self {
+            symbols: HashMap::new(),
+            parts: HashMap::new(),
+            done: HashMap::new(),
+            budget: Budget(Cell::new(MAX_SIMPLIFY_WORK)),
+        }
+    }
+}
+
+impl<'c> Parts<'c> {
+    fn count(&mut self, condition: &'c Condition) {
+        match condition {
+            Condition::Const(_) => return,
+            Condition::Symbol(symbol) => {
+                *self.symbols.entry(*symbol).or_default() += 1;
+                return;
+            }
+            Condition::Not(inner) => return self.count(inner),
+            Condition::All(parts) | Condition::Any(parts) => {
+                parts.iter().for_each(|part| self.count(part));
+            }
+            Condition::Same(left, right) => {
+                self.count(left);
+                self.count(right);
+            }
+        }
+        *self.parts.entry(condition).or_default() += 1;
+    }
+
+    fn simple(&mut self, condition: &'c Condition) -> Condition {
+        if let Some(simple) = self.done.get(condition) {
+            return simple.clone();
+        }
+        let simple = match condition {
+            Condition::Const(_) | Condition::Symbol(_) => return condition.clone(),
+            Condition::Not(inner) => return Condition::Not(Box::new(self.simple(inner))),
+            Condition::All(parts) => {
+                Condition::All(parts.iter().map(|part| self.simple(part)).collect())
+            }
+            Condition::Any(parts) => {
+                Condition::Any(parts.iter().map(|part| self.simple(part)).collect())
+            }
+            Condition::Same(left, right) => {
+                Condition::Same(Box::new(self.simple(left)), Box::new(self.simple(right)))
+            }
+        };
+        let mut own: HashMap<usize, usize> = HashMap::new();
+        condition.symbols(&mut |symbol| *own.entry(symbol).or_default() += 1);
+        let times = self.parts.get(condition).copied().unwrap_or(1);
+        let private = own
+            .iter()
+            .all(|(symbol, count)| self.symbols.get(symbol) == Some(&(count * times)));
+        let simple = match own.keys().min() {
+            Some(symbol) if private => self.value(&simple, *symbol).unwrap_or(simple),
+            _ => simple,
+        };
+        self.done.insert(condition, simple.clone());
+        simple
+    }
+
+    /// `symbol` if `condition` can have both values, or the only one. `None`
+    /// is not knowing.
+    fn value(&self, condition: &Condition, symbol: usize) -> Option<Condition> {
+        let mut seen = HashSet::new();
+        let mut once = !condition.has_const();
+        condition.symbols(&mut |symbol| once &= seen.insert(symbol));
+        let can = |value| {
+            // Symbols that are there once do not depend on each other.
+            let found = || build(&[(condition, value)], &Build::new(), &self.budget);
+            Some(once || found().ok()?.is_some())
+        };
+        Some(match (can(true)?, can(false)?) {
+            (true, true) => Condition::Symbol(symbol),
+            (holds, _) => Condition::Const(holds),
+        })
+    }
+}
+
 fn tokens(text: &str) -> Vec<&str> {
     let mut tokens = Vec::new();
     let mut rest = text.trim_start();
@@ -170,6 +294,17 @@ fn tokens(text: &str) -> Vec<&str> {
         rest = after.trim_start();
     }
     tokens
+}
+
+/// The only one of `parts`, or `all` of them.
+fn alone(mut parts: Vec<Condition>, all: fn(Vec<Condition>) -> Condition) -> Condition {
+    match parts.pop() {
+        Some(part) if parts.is_empty() => part,
+        last => {
+            parts.extend(last);
+            all(parts)
+        }
+    }
 }
 
 struct Parser<'t, 's> {
@@ -196,7 +331,7 @@ impl Parser<'_, '_> {
         while self.take("||") {
             parts.push(self.all(depth)?);
         }
-        Some(Condition::Any(parts))
+        Some(alone(parts, Condition::Any))
     }
 
     fn all(&mut self, depth: usize) -> Option<Condition> {
@@ -204,7 +339,7 @@ impl Parser<'_, '_> {
         while self.take("&&") {
             parts.push(self.same(depth)?);
         }
-        Some(Condition::All(parts))
+        Some(alone(parts, Condition::All))
     }
 
     fn same(&mut self, depth: usize) -> Option<Condition> {
@@ -259,7 +394,7 @@ mod tests {
     fn the_questions_of_one_file_share_a_budget() {
         let mut symbols = HashMap::new();
         let condition = Condition::parse("A", &mut symbols);
-        let budget = Budget(Cell::new(3));
+        let budget = Budget(Cell::new(5));
         assert!(build(&[(&condition, true)], &Build::new(), &budget)
             .unwrap()
             .is_some());
@@ -301,6 +436,45 @@ mod tests {
             &["!(A || B)", "B"],
         ] {
             assert_eq!(possible(never), Ok(false), "{never:?}");
+        }
+    }
+
+    /// Simplified together, conditions can have the same values together.
+    #[test]
+    fn simplified_conditions_have_the_values_they_had() {
+        for (texts, left) in [
+            // The symbols that are left in all of them.
+            (&["(A && B) || (C && D)"][..], 1),
+            (&["(A && B) || (C && D)", "!((A && B) || (C && D))"], 1),
+            (&["(A && B) || (C && D)", "(A && B)"], 2),
+            (&["(A && B) || (C && D)", "A"], 3),
+            (&["(A && B) || (A && C)", "D"], 2),
+            (&["(A && B) || (A && C)", "B || C"], 3),
+            (&["A || !A", "B && !B", "C || true"], 0),
+            (&["A == B", "A != B", "!(A == B) || C"], 2),
+            (&["A && B", "B && A"], 2),
+            (&["(A || B) && (C == D)", "(C == D) || E", "A || B"], 3),
+        ] {
+            let mut symbols = HashMap::new();
+            let parse = |text: &&str| Condition::parse(text, &mut symbols);
+            let before: Vec<_> = texts.iter().map(parse).collect();
+            let mut after = before.clone();
+            simplify(&mut after.iter_mut().collect::<Vec<_>>());
+            let mut found = HashSet::new();
+            for condition in &after {
+                condition.symbols(&mut |symbol| {
+                    found.insert(symbol);
+                });
+            }
+            assert_eq!(found.len(), left, "{texts:?} {after:?}");
+            for values in 0..1 << texts.len() {
+                let can = |conditions: &[Condition]| {
+                    let wanted = conditions.iter().enumerate();
+                    let wanted = wanted.map(|(bit, c)| (c, values & (1 << bit) != 0));
+                    solve(&wanted.collect::<Vec<_>>()).unwrap().is_some()
+                };
+                assert_eq!(can(&before), can(&after), "{texts:?} {values:b}");
+            }
         }
     }
 

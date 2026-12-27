@@ -3,7 +3,7 @@
 //! in different places, so that each owner a build gives to code is known
 //! without parsing that build.
 
-use super::{chosen, too_hard, Conditions, Failure};
+use super::{chosen, too_hard, Conditions, Failure, MAX_VALUES};
 use crate::condition::{build, Build};
 use mct_core::SymbolId;
 use std::collections::{HashMap, HashSet};
@@ -73,8 +73,10 @@ impl Brackets {
         }
     }
 
-    /// Reads `byte`, which has `next` as the next one of a step.
-    fn step(&mut self, state: &mut State, at: usize, byte: u8, next: Option<u8>) {
+    /// Reads `byte`, which has `next` as the next one of a step. False if it
+    /// closes a bracket that is not open.
+    fn step(&mut self, state: &mut State, at: usize, byte: u8, next: Option<u8>) -> bool {
+        let mut pairs = true;
         match byte {
             b'(' | b'[' | b'{' => {
                 if state.header == Header::None {
@@ -98,7 +100,10 @@ impl Brackets {
             }
             b')' | b']' | b'}' => {
                 let around = self.open.get(state.bracket).copied();
-                let (bracket, _, header, value) = around.unwrap_or((0, b'{', Header::None, false));
+                let (bracket, open, header, value) =
+                    around.unwrap_or((0, b'{', Header::None, false));
+                pairs = state.bracket != 0
+                    && matches!((open, byte), (b'(', b')') | (b'[', b']') | (b'{', b'}'));
                 // `new A { }.B()` goes on, and so does `int P { get; } = 1`.
                 let ends = byte == b'}' && !value && next != Some(b'=');
                 *state = State {
@@ -120,6 +125,7 @@ impl Brackets {
                 }
             }
         }
+        pairs
     }
 }
 
@@ -302,9 +308,50 @@ impl<'c> Walk<'c> {
         source: &str,
         splits: &[bool],
     ) -> Result<Vec<Question>, Failure> {
+        let (questions, _) = self.follow(source, splits, Build::new(), None)?;
+        Ok(questions)
+    }
+
+    /// Builds with the values in `from` and what `question` asks for, whose
+    /// brackets pair up to the end of the file. If there is none, no build
+    /// that is valid has it.
+    pub(super) fn whole(
+        &mut self,
+        source: &str,
+        splits: &[bool],
+        from: Build,
+        question: &Question,
+    ) -> Result<Vec<Build>, Failure> {
+        let mut splits = splits.to_vec();
+        // The code is there only in the builds that take the branches around it.
+        let mut around = self.conditions.branch_at(question.at);
+        while let Some(branch) = around.and_then(|b| self.conditions.branches.get(b)) {
+            if let Some(split) = splits.get_mut(branch.group) {
+                *split = true;
+            }
+            let group = self.conditions.groups.get(branch.group);
+            around = group.and_then(|g| g.parent);
+        }
+        let (_, worlds) = self.follow(source, &splits, from, Some(question))?;
+        let closed = worlds.into_iter().filter(|w| w.state.bracket == 0);
+        Ok(closed.map(|w| w.build).collect())
+    }
+
+    /// The questions, and the builds at the end of the file. With a `target`,
+    /// only builds that have it and whose brackets pair up are followed.
+    fn follow(
+        &mut self,
+        source: &str,
+        splits: &[bool],
+        from: Build,
+        target: Option<&Question>,
+    ) -> Result<(Vec<Question>, Vec<World>), Failure> {
         let conditions = self.conditions;
         let last_use = conditions.last_use();
-        let mut worlds = vec![World::new()];
+        let mut worlds = vec![World {
+            build: from,
+            ..World::new()
+        }];
         let mut questions = Vec::new();
         for index in 0..self.steps.len() {
             let Some(Step { at, what }) = self.steps.get(index).copied() else {
@@ -312,25 +359,36 @@ impl<'c> Walk<'c> {
             };
             let hard = || too_hard(super::line_at(source, at));
             let spend = |work: usize| conditions.budget.spend(work).map_err(|()| hard());
-            spend(worlds.len() - 1)?;
+            if worlds.is_empty() {
+                break;
+            }
+            // Following one build is no more than reading the file once.
+            spend(worlds.len() - usize::from(target.is_none()))?;
             let mut asks = false;
             match what {
                 What::If(group) if splits.get(group) == Some(&true) => {
                     let mut entered = Vec::new();
+                    let mut values = 0;
                     for mut world in worlds {
                         if !world.on() {
                             world.enter(None);
                             entered.push(world);
                             continue;
                         }
-                        for (takes, build) in conditions.outcomes(group, world.build.clone()) {
+                        let outcomes = conditions.outcomes(group, world.build.clone());
+                        for (takes, build) in outcomes.map_err(|()| hard())? {
                             let mut world = World {
                                 build,
                                 ..world.clone()
                             };
                             world.enter(Some(takes));
-                            spend(world.frames.len() + world.build.len())?;
+                            let size = world.frames.len() + world.build.len();
+                            spend(size)?;
+                            values += size;
                             entered.push(world);
+                        }
+                        if values > MAX_VALUES {
+                            return Err(hard());
                         }
                     }
                     worlds = entered;
@@ -349,9 +407,11 @@ impl<'c> Walk<'c> {
                 }
                 What::Code(byte) => {
                     let next = next_code(&self.steps, index);
-                    for world in worlds.iter_mut().filter(|w| w.on()) {
-                        self.brackets.step(&mut world.state, at, byte, next);
-                    }
+                    worlds.retain_mut(|world| {
+                        !world.on()
+                            || self.brackets.step(&mut world.state, at, byte, next)
+                            || target.is_none()
+                    });
                 }
                 What::Declared(id) => {
                     for world in worlds.iter_mut().filter(|w| w.on()) {
@@ -373,9 +433,15 @@ impl<'c> Walk<'c> {
                     seen.insert((world.state, world.frames.clone(), build))
                 });
                 // Every build gets here: what made them differ no longer counts.
-                if let [world] = worlds.as_mut_slice() {
+                if let ([world], None) = (worlds.as_mut_slice(), target) {
                     world.build.retain(|symbol, _| used(symbol));
                 }
+            }
+            if let Some(target) = target {
+                if index == target.step {
+                    worlds.retain(|w| w.on() && w.state == target.state);
+                }
+                continue;
             }
             if !asks {
                 continue;
@@ -398,6 +464,6 @@ impl<'c> Walk<'c> {
                 }
             }
         }
-        Ok(questions)
+        Ok((questions, worlds))
     }
 }

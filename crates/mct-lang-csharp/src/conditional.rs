@@ -15,11 +15,11 @@
 
 mod worlds;
 
-use self::worlds::{Step, Walk, What};
-use crate::condition::{build, Budget, Build, Condition};
+use self::worlds::{Question, Step, Walk, What};
+use crate::condition::{build, simplify, Budget, Build, Condition};
 use mct_core::SymbolId;
 use mct_tree_sitter::first_error;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use tree_sitter::{Node, Parser, Tree};
 
@@ -28,6 +28,11 @@ use tree_sitter::{Node, Parser, Tree};
 const MAX_PARSES: usize = 64;
 const MAX_PARSED_BYTES: usize = 8 << 20;
 const TOO_MANY: &str = "too many #if branches";
+/// Most values in the builds followed at once, so hostile conditions cannot
+/// fill the memory.
+const MAX_VALUES: usize = 1 << 19;
+/// Most symbols of a file whose builds are all tried.
+const MAX_SYMBOLS: usize = 10;
 
 fn too_much(parses: usize, source: &str) -> bool {
     parses > MAX_PARSES || (parses - 1).saturating_mul(source.len()) > MAX_PARSED_BYTES
@@ -66,6 +71,9 @@ pub(crate) fn parse_branches(
     parser
         .set_language(&tree_sitter_c_sharp::LANGUAGE.into())
         .expect("tree-sitter-c-sharp grammar is statically valid");
+    let mut conditions = Conditions::scan(source)?;
+    let all = conditions.groups.iter_mut();
+    simplify(&mut all.flat_map(|g| &mut g.conditions).collect::<Vec<_>>());
     let mut reader = Reader {
         source,
         parser,
@@ -73,7 +81,7 @@ pub(crate) fn parse_branches(
         parses: 0,
         declared: Vec::new(),
         readings: Readings {
-            conditions: Conditions::scan(source)?,
+            conditions,
             keeps: Vec::new(),
             owning: Vec::new(),
         },
@@ -196,7 +204,7 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
             if self.readings.owning.is_empty() {
                 return Ok(());
             }
-            let before = self.readings.keeps.len();
+            let before = (self.readings.keeps.len(), failed.len());
             for asked in self.missing(&failed)? {
                 let mut all = Build::new();
                 all.extend(asked.iter().flatten());
@@ -208,7 +216,7 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
                     self.read_build(build, &mut failed)?;
                 }
             }
-            if self.readings.keeps.len() == before {
+            if (self.readings.keeps.len(), failed.len()) == before {
                 return Ok(());
             }
         }
@@ -232,8 +240,8 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
             match self.parse(keep.clone()) {
                 Ok(()) => return Ok(true),
                 Err(failure) if failure.message == TOO_MANY => return Err(failure),
-                // No such build, or one with other symbols: what stays without
-                // an owner is reported by the caller.
+                // No such build, or one with other symbols: `missing` looks for
+                // those.
                 Err(_) => {
                     failed.insert(keep);
                 }
@@ -254,7 +262,7 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
         let read: Vec<_> = keeps.map(|keep| walk.reading(keep)).collect();
         let mut packs: Vec<(Build, Vec<Build>)> = Vec::new();
         // The last first: that build often has the ones before it too.
-        for question in questions.into_iter().rev() {
+        for mut question in questions.into_iter().rev() {
             let has = read.iter().enumerate();
             let has = has.filter(|(_, r)| r.get(&question.step) == Some(&question.state));
             let mut found = false;
@@ -266,9 +274,15 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
                     break;
                 }
             }
-            let fails = |others| failed.contains(&conditions.built(&question.build, others));
-            if found || (!failed.is_empty() && fails(false) && fails(true)) {
+            if found {
                 continue;
+            }
+            let fails = |others| failed.contains(&conditions.built(&question.build, others));
+            if !failed.is_empty() && fails(false) && fails(true) {
+                match self.another(&mut walk, &splits, &question, failed)? {
+                    Some(build) => question.build = build,
+                    None => continue,
+                }
             }
             let fits = |all: &Build| {
                 let mut values = question.build.iter();
@@ -286,6 +300,57 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
             }
         }
         Ok(packs.into_iter().map(|(_, asked)| asked).collect())
+    }
+
+    /// A build for `question` that was not tried, with a value for each symbol.
+    /// `None` if no valid build has it, an error if that is not known.
+    fn another(
+        &self,
+        walk: &mut Walk,
+        splits: &[bool],
+        question: &Question,
+        failed: &HashSet<Vec<bool>>,
+    ) -> Result<Option<Build>, Failure> {
+        let conditions = &self.readings.conditions;
+        let wholes = walk.whole(self.source, splits, Build::new(), question)?;
+        if wholes.is_empty() {
+            return Ok(None);
+        }
+        let untried = |build: &Build| !failed.contains(&conditions.built(build, false));
+        for whole in &wholes {
+            let filled = [false, true].map(|others| conditions.filled(whole, others));
+            if let Some(build) = filled.into_iter().find(untried) {
+                return Ok(Some(build));
+            }
+        }
+        // What the brackets do not tell, a reading without errors may.
+        for keep in &self.readings.keeps {
+            for whole in &wholes {
+                let like = conditions.filled(&conditions.like(whole, keep), false);
+                if untried(&like) {
+                    return Ok(Some(like));
+                }
+            }
+        }
+        let symbols = conditions.used();
+        if symbols.len() > MAX_SYMBOLS {
+            return Err(Failure {
+                line: line_at(self.source, question.at),
+                message: "no #if build found that reads this code",
+            });
+        }
+        for values in 0..1_usize << symbols.len() {
+            let symbols = symbols.iter().enumerate();
+            let build: Build = symbols.map(|(n, s)| (*s, values >> n & 1 == 1)).collect();
+            if untried(&build)
+                && !walk
+                    .whole(self.source, splits, build.clone(), question)?
+                    .is_empty()
+            {
+                return Ok(Some(build));
+            }
+        }
+        Ok(None)
     }
 }
 
@@ -555,19 +620,26 @@ impl Conditions {
 
     /// The branches of `group` that builds with the values in `build` take,
     /// each with the values that it takes.
-    fn outcomes(&self, group: usize, build: Build) -> Vec<(usize, Build)> {
+    /// The error is that there are too many.
+    fn outcomes(&self, group: usize, build: Build) -> Result<Vec<(usize, Build)>, ()> {
         let Some(group) = self.groups.get(group) else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let mut outcomes = Vec::new();
+        let mut values = build.len() + 1;
         let mut open = vec![(0, build)];
         while let Some((position, mut build)) = open.pop() {
+            self.budget.spend(build.len() + 1)?;
             let condition = group.conditions.get(position);
-            match condition.map(|c| (c.holds(&build), c)) {
+            match condition.map(|c| (c.holds(&build, &self.budget), c)) {
                 Some((Some(false), _)) => open.push((position + 1, build)),
                 Some((None, condition)) => {
                     if let Some(symbol) = condition.open(&build) {
                         build.insert(symbol, true);
+                        values += build.len() + 1;
+                        if values > MAX_VALUES {
+                            return Err(());
+                        }
                         open.push((position, build.clone()));
                         build.insert(symbol, false);
                         open.push((position, build));
@@ -578,25 +650,57 @@ impl Conditions {
                 }
             }
         }
-        outcomes
+        Ok(outcomes)
     }
 
     fn path_to(&self, at: usize) -> Vec<(&Condition, bool)> {
         self.branch_at(at).map_or_else(Vec::new, |b| self.path(b))
     }
 
-    /// The branches of `build`, where a symbol without a value has `others`.
-    fn built(&self, build: &Build, others: bool) -> Vec<bool> {
+    /// The symbols that some condition asks for.
+    fn used(&self) -> BTreeSet<usize> {
+        let mut used = BTreeSet::new();
+        for condition in self.groups.iter().flat_map(|g| &g.conditions) {
+            condition.symbols(&mut |symbol| {
+                used.insert(symbol);
+            });
+        }
+        used
+    }
+
+    /// `build` with `others` for the symbols without a value.
+    fn filled(&self, build: &Build, others: bool) -> Build {
         let mut build = build.clone();
         for symbol in self.symbols.values() {
             build.entry(*symbol).or_insert(others);
         }
+        build
+    }
+
+    /// `build` with values that take the branches of `keep`, where it can.
+    fn like(&self, build: &Build, keep: &[bool]) -> Build {
+        let mut like = build.clone();
+        for group in &self.groups {
+            let Some(branch) = chosen(group, keep) else {
+                continue;
+            };
+            let taken = crate::condition::build(&self.path(branch), &like, &self.budget);
+            if let Ok(Some(taken)) = taken {
+                like = taken;
+            }
+        }
+        like
+    }
+
+    /// The branches of `build`, where a symbol without a value has `others`.
+    fn built(&self, build: &Build, others: bool) -> Vec<bool> {
+        let build = self.filled(build, others);
         let mut keep = vec![false; self.branches.len()];
         for group in &self.groups {
             if group.parent.is_some_and(|b| keep.get(b) != Some(&true)) {
                 continue;
             }
-            let holds = |c: &Condition| c.holds(&build) == Some(true);
+            let holds = |c: &Condition| c.holds(&build, &self.budget) == Some(true);
             let first = group.conditions.iter().position(holds);
             let first = first.unwrap_or(group.conditions.len());
             let slot = group.branches.get(first).and_then(|b| keep.get_mut(*b));
