@@ -190,3 +190,128 @@ fn a_simple_command_coproc_parses_as_before() {
     let f = parsed.symbols.iter().find(|s| s.name == "run").unwrap();
     assert_eq!(f.location.end_line, Some(4));
 }
+
+fn grammar_rejects(source: &str) -> bool {
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&tree_sitter_bash::LANGUAGE.into())
+        .unwrap();
+    parser.parse(source, None).unwrap().root_node().has_error()
+}
+
+#[test]
+fn parses_valid_syntax_the_grammar_rejects() {
+    for gap in [
+        "HISTSIZE=-1 2> /dev/null || true",
+        "x=1 > \"$log\"",
+        "x=1 >>${DIR}/log;",
+        "x+=1 2>&1",
+        "echo \"${out:+${out};}1\"",
+        "T=${R:$offset:$MAX}",
+        "if [[ $cur = -* && $b != exec ]]; then :; fi",
+        "x=\"$(\n\t(a) <<< \"${W[@]}\")\"",
+        "echo ${a:+\"b;c\"}${d:+e;f}",
+        "[[ $a = -* && b ]] && [ x = y ]",
+        "[[ ! $a = -* || $b = \"x y\"* ]]",
+        "{ a; } <<< b",
+        "(a) >f <<< b",
+        "coproc { a; }\nx=1 >f",
+        // Words that only look reserved, in a repaired file.
+        "T=${R:$o:$M}\necho then fi } ]] a",
+        "T=${R:$o:$M}\ny=1 fi",
+        "T=${R:$o:$M}\n}\\b; \\ fi",
+        "[[ $a = -* && b ]]\\\n && ls # c",
+        "T=${R:$o:$M}\ncase a in b) ls;; c) ls ;; esac",
+        "T=${R:$o:$M}\nfor i in a; do { b; }; done >f\nls c",
+        "T=${R:$o:$M}\nif a; then b; elif c; then d; else e; fi 2>&1 | cat",
+        "T=${R:$o:$M}\ncat <<< \\\nb",
+        // Text that only looks like a gap, next to a real one.
+        "T=${R:$o:$M}\necho :+; ls",
+        "T=${R:$o:$M}\necho '${a:+;}'; ls",
+        "T=${R:$o:$M}\nif echo :+; then ls; fi",
+        "T=${R:$o:$M}\ny='a >b\nc'",
+        "T=${R:$o:$M}\ncat <<'E'\nx=1 >f\n${a:+;\nE",
+        // The same next to a redirect. It comes last because the grammar reads
+        // `x=1 >f` and a command on the next line as one valid command.
+        "echo :+; ls\nx=1 >f",
+        "echo '${a:+;}'; ls\nx=1 >f",
+        "if echo :+; then ls; fi\nx=1 >f",
+        "y='a >b\nc'\nx=1 >f",
+        "cat <<'E'\nx=1 >f\n${a:+;\nE\nx=1 >f",
+        // Valid syntax the grammar misreads as a stray `}` or `fi`.
+        "T=${R:$o:$M}\nif ! { a; }; then b; fi",
+        "T=${R:$o:$M}\na= b=c\nif d; then e; fi",
+    ] {
+        let source = format!("{gap}\nafter() {{ helper; }}\n");
+        assert!(grammar_rejects(&source), "needs no repair: {gap}");
+        let parsed = parse(&source);
+        assert!(parsed.symbols.iter().any(|s| s.name == "after"), "{gap}");
+    }
+}
+
+#[test]
+fn grammar_gap_repairs_keep_real_errors() {
+    for broken in [
+        "x=\"${a:+$(if; )}\"",
+        "[[ $a = -* && \n",
+        "T=${R:$o\n",
+        "x=1 >\n",
+        "x=1 2>\n",
+        "x=1 >>\n",
+        "x=1 >;\n",
+        "x=1 > &&\n",
+        "x=1 >&\n",
+        "x=1 >|\n",
+        "x=1 > #\n",
+        "x=1 >a(\n",
+        "x=1 >\"a\n",
+        "x=1 >${a\n",
+        "x=1 >>&1\n",
+        "x=1 >\nfoo\n",
+        "(a) <<<\nb\n",
+        "(a) <<< #b\n",
+        "(a) <<< b c\n",
+        "(a) <<<- b\n",
+        "{ a; } <<< b { c; }\n",
+        "echo :+; if\n",
+        "echo ':+'; if\n",
+        "echo '${a:+'; if\n",
+        "echo '${a:+'; if }\n",
+        "echo ${a:+'{'}; if }\n",
+        "echo ${a:+b;c}; if\n",
+        "echo ${a:+b;c\n",
+        "x=1 >}${\n",
+        "x=1 >\"}${\"\n",
+        "x=(\nx=1 >f\n)\n",
+        "T=${R:$o:$M}\necho :+; if\n",
+        "[[ $a = && c ]]\n",
+        "[[ -z = -* && b ]]\n",
+        "[[ $a = b = -* && c ]]\n",
+        "[[ $a = -* != b && c ]]\n",
+        "[[ $a = = b && c ]]\n",
+        "echo ${a:+b;c}; fi\n",
+        "[[ $a = -* && b ]]; then echo hi\n",
+        "T=${R:$o:$M}\nls; }\n",
+        "T=${R:$o:$M}\nls; done\n",
+        "T=${R:$o:$M}\nls\n]]\n",
+        "(a) <<< b;;\n",
+        "(a) <<< b >f c\n",
+        "T=${R:$o:$M} b (a)\n",
+        "[[ $a = -* && b ]]#c\n",
+        "T=${R:$o:$M}\n{ }\n",
+        "T=${R:$o:$M}\ncat <<<\nb\n",
+        "\\ (a) <<< b >f\n",
+        "(a)\\ <<< b\n",
+        "(a) <<< b || (a) <<<c >f d\n",
+        "(a) <<< b${a:+ `}\n",
+        "T=${R:$o:$M} <<< b\n{ \n",
+        "T=${R:$o:$M} <<< b\n[[ $a\n",
+        "ls; fi\nx=1 >f;\n",
+    ] {
+        let file = SourceFile {
+            relative_path: "a.sh".into(),
+            contents: broken.into(),
+        };
+        assert!(BashParser.parse(&file).is_err(), "{broken}");
+    }
+}

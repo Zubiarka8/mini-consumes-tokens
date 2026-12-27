@@ -33,9 +33,11 @@ use mct_tree_sitter::{first_error, location};
 use tree_sitter::{Node, Parser};
 
 mod details;
+mod grammar_gaps;
 mod http_routes;
 mod literals;
 mod locals;
+mod syntax;
 mod tokens;
 
 pub use tokens::BashTokenSource;
@@ -75,23 +77,15 @@ impl LanguageParser for BashParser {
         // command whose `;` and `}` close the enclosing block, with no error
         // node (issue #79). Reparse with `coproc [NAME]` blanked: the body is
         // then a brace group, at the same byte offsets.
-        if let Some(contents) = coproc_parse_buffer(tree.root_node(), &file.contents) {
-            if let Some(reparsed) = parser.parse(&contents, None) {
+        let without_coproc = coproc_parse_buffer(tree.root_node(), &file.contents);
+        let contents = without_coproc.as_deref().unwrap_or(&file.contents);
+        if without_coproc.is_some() {
+            if let Some(reparsed) = parser.parse(contents, None) {
                 tree = reparsed;
             }
         }
-
-        // tree-sitter-bash rejects literal semicolons in double-quoted
-        // ${name:+word}. Reparse that precise grammar gap with same-width
-        // word characters, retaining original source for extraction.
         if tree.root_node().has_error() {
-            if let Some(contents) =
-                quoted_alternative_parse_buffer(tree.root_node(), &file.contents)
-            {
-                if let Some(reparsed) = parser.parse(&contents, None) {
-                    tree = reparsed;
-                }
-            }
+            tree = grammar_gaps::repair(&mut parser, tree, contents);
         }
         let root = tree.root_node();
         if root.has_error() {
@@ -124,49 +118,6 @@ impl LanguageParser for BashParser {
         parsed.literals = literals::collect(root, &file.contents);
         Ok(parsed)
     }
-}
-
-/// Only repairs the observed grammar gap. The reparsed tree must still pass
-/// the normal syntax check, including errors in nested command substitutions.
-fn quoted_alternative_parse_buffer(root: Node, source: &str) -> Option<String> {
-    let mut bytes = source.as_bytes().to_vec();
-    let mut changed = false;
-    let mut pending = vec![(root, 0)];
-    while let Some((node, depth)) = pending.pop() {
-        if depth >= MAX_TRAVERSAL_DEPTH {
-            continue;
-        }
-        if node.is_error() && text(node, source) == ";" {
-            let concatenation = node.parent()?;
-            let expansion = concatenation.parent()?;
-            let string = expansion.parent()?;
-            let mut cursor = expansion.walk();
-            let has_alternative = expansion
-                .children(&mut cursor)
-                .any(|child| child.kind() == ":+");
-            if concatenation.kind() == "concatenation"
-                && expansion.kind() == "expansion"
-                && string.kind() == "string"
-                && has_alternative
-                && expansion.child(0).is_some_and(|child| child.kind() == "${")
-                && expansion
-                    .child(expansion.child_count().saturating_sub(1))
-                    .is_some_and(|child| child.kind() == "}" && !child.is_missing())
-            {
-                if let Some(byte) = bytes.get_mut(node.start_byte()) {
-                    *byte = b'_';
-                    changed = true;
-                }
-            }
-        }
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            if child.has_error() {
-                pending.push((child, depth + 1));
-            }
-        }
-    }
-    changed.then(|| String::from_utf8(bytes).ok()).flatten()
 }
 
 /// `source` with every misparsed brace coprocess's `coproc [NAME]` prefix
