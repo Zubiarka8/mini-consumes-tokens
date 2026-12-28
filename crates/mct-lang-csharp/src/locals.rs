@@ -17,6 +17,7 @@ fn opens_scope(node: Node) -> bool {
         | "class_declaration"
         | "struct_declaration"
         | "record_declaration"
+        | "union_declaration"
         | "interface_declaration"
         | "enum_declaration" => true,
         "lambda_expression" | "anonymous_method_expression" => node
@@ -29,19 +30,12 @@ fn opens_scope(node: Node) -> bool {
 fn names<'t>(node: Node<'t>, _: &str, out: &mut Vec<Node<'t>>) {
     match node.kind() {
         "variable_declarator" if crate::bound_lambda(node).is_none() => {
-            match node.child_by_field_name("name") {
-                Some(name) => out.push(name),
-                None => {
-                    let mut cursor = node.walk();
-                    let tuple = node
-                        .named_children(&mut cursor)
-                        .find(|c| c.kind() == "tuple_pattern");
-                    if let Some(tuple) = tuple {
-                        let mut cursor = tuple.walk();
-                        out.extend(tuple.children_by_field_name("name", &mut cursor));
-                    }
-                }
-            }
+            out.extend(node.child_by_field_name("name"))
+        }
+        // `var (a, b)`, also in `foreach`.
+        "parenthesized_variable_designation" => {
+            let mut cursor = node.walk();
+            out.extend(node.children_by_field_name("name", &mut cursor));
         }
         "foreach_statement" => out.extend(
             node.child_by_field_name("left")

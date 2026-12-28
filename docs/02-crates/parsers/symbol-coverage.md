@@ -226,7 +226,7 @@ snapshots and metadata. They were recounted for this review.
 | JS/TS / [`mct-lang-js-ts`](../../../crates/mct-lang-js-ts) | tree-sitter-javascript 0.25.0, tree-sitter-typescript 0.23.2 | `javascript_typescript`; .js, .jsx, .mjs, .cjs, .ts, .mts, .cts, .tsx, .astro, .vue | 1064 |
 | Java / [`mct-lang-java`](../../../crates/mct-lang-java) | tree-sitter-java 0.23.5 | `java`; .java | 401 |
 | Kotlin / [`mct-lang-kotlin`](../../../crates/mct-lang-kotlin) | tree-sitter-kotlin-ng 1.1.0 | `kotlin`; .kt, .kts | 539 |
-| C# / [`mct-lang-csharp`](../../../crates/mct-lang-csharp) | tree-sitter-c-sharp 0.23.5 | `csharp`; .cs | 591 |
+| C# / [`mct-lang-csharp`](../../../crates/mct-lang-csharp) | tree-sitter-c-sharp 0.25.1 | `csharp`; .cs | 591 |
 | C++ / [`mct-lang-cpp`](../../../crates/mct-lang-cpp) | tree-sitter-cpp 0.23.4 | `cpp`; .cpp, .cc, .cxx, .hpp, .hh, .h | 693 |
 | Go / [`mct-lang-go`](../../../crates/mct-lang-go) | tree-sitter-go 0.25.0 | `go`; .go | 458 |
 | PHP / [`mct-lang-php`](../../../crates/mct-lang-php) | tree-sitter-php 0.24.2 | `php`; .php | 854 |
@@ -499,6 +499,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | `class`, `record` | `class_declaration`, `record_declaration` | `class`; `record struct` is `struct` |
 | record positional parameters (`record P(int X)`) | `parameter` of a `record_declaration`'s `parameter_list` | `field` `X` (public, `int X` as signature), the generated property, unless the body declares a member `X`; a class or struct primary-constructor parameter is no member |
 | `struct`, `interface`, `enum` | `struct_declaration`, `interface_declaration`, `enum_declaration` | `struct`, `interface`, `enum`; members as `constant` |
+| `union U(A, B)`, `extension(T x) { … }` (C# 14 and 15) | `union_declaration`, `extension_declaration` | `struct`, its cases as type references; the receiver `x` as a `variable`, typing the calls of the block |
 | methods, constructors, destructors, operators | `method_declaration`, `constructor_declaration`, `destructor_declaration`, `operator_declaration`, `conversion_operator_declaration` | `method` |
 | fields, events | `field_declaration`, `event_field_declaration` | `field` |
 | properties, indexers, event properties | `property_declaration`, `indexer_declaration`, `event_declaration` | `field` |
@@ -516,8 +517,10 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 
 | Gap | Cause | Detail |
 |---|---|---|
-| Base list split by naming | By design | C# syntax does not separate base class from interfaces; the [documented heuristic](../../../crates/mct-lang-csharp/src/lib.rs#L420) uses the `IFoo` convention |
+| Base list split by naming | By design | C# syntax does not separate base class from interfaces; the [documented heuristic](../../../crates/mct-lang-csharp/src/lib.rs#L748) uses the `IFoo` convention |
 | A struct used as a qualifier (`Sku.Parse()`) gets an unresolved reference | Model limit | a target has one kind, and a capitalized qualifier is far more often a static class; a method named like the type (its constructor) must never be the target |
+| `#if` conditions do not leave code out | By design | every branch is indexed; conditions only decide which overload a call can belong to. A branch that never parses, a call whose owner is not certain, or over 64 readings (or 8 MiB of them), fails the file and is reported. Members of a type with two split names have the first as parent. A method with an `#if` inside its parameter list is one symbol with the signature of the first branch |
+| Type arguments of a method call or a base type, and the type of an array creation (`new T[3]`) | Not implemented | they give no reference, so dead-code output can list a type used only there |
 | Unnamed lambdas | Not implemented | a lambda passed as an argument declares no symbol; its calls and locals belong to the enclosing member. Plain locals are `variable`s of their member |
 | `.csproj`/NuGet dependencies | By design | explicitly excluded in [Dependency detection](../../../internal/checklist.md#dependency-manifest-detection) |
 

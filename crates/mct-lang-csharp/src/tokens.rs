@@ -1,7 +1,7 @@
-//! [`TokenSource`] for C#, over the `tree-sitter-c-sharp` 0.23 node kinds
+//! [`TokenSource`] for C#, over the `tree-sitter-c-sharp` 0.25 node kinds
 //! (read off its `node-types.json` and a parse-tree dump):
 //!
-//! - **Trivia:** `comment` (doc comments too) and `shebang_directive`.
+//! - **Trivia:** `comment`, `documentation_comment` and `shebang_directive`.
 //! - **Literals**, one token each: `string_literal`,
 //!   `verbatim_string_literal`, `raw_string_literal`,
 //!   `interpolated_string_expression`, `character_literal`,
@@ -36,7 +36,7 @@
 use mct_core::{
     CallableSpan, LineRange, LiteralCategory, ParseError, TokenRole, TokenSource, TokenizedFile,
 };
-use mct_tree_sitter::{tokenize_source_with_callables, TokenClasses};
+use mct_tree_sitter::{tokenize_source_with_callables, tokenize_tree_with_callables, TokenClasses};
 use tree_sitter::Node;
 
 const CLASSES: TokenClasses = TokenClasses {
@@ -46,7 +46,7 @@ const CLASSES: TokenClasses = TokenClasses {
         "local_function_statement",
     ],
     expanded_literal_kinds: &[],
-    trivia_kinds: &["comment", "shebang_directive"],
+    trivia_kinds: &["comment", "documentation_comment", "shebang_directive"],
     literal_kinds: &[
         "string_literal",
         "verbatim_string_literal",
@@ -109,6 +109,7 @@ const CLASSES: TokenClasses = TokenClasses {
         ("struct_declaration", "struct"),
         ("interface_declaration", "interface"),
         ("record_declaration", "record"),
+        ("union_declaration", "union"),
         ("enum_declaration", "enum"),
         ("method_declaration", "method"),
         ("constructor_declaration", "constructor"),
@@ -152,13 +153,26 @@ impl TokenSource for CSharpTokenSource {
     }
 
     fn tokenize(&self, relative_path: &str, source: &str) -> Result<TokenizedFile, ParseError> {
-        tokenize_source_with_callables(
-            &tree_sitter_c_sharp::LANGUAGE.into(),
-            &CLASSES,
-            relative_path,
-            source,
-            parser_named,
-        )
+        // The main reading only: tokens are one stream, so a callable whose
+        // header is in a later branch of a split `#if` is not in it.
+        let mut tokenized = None;
+        let read = crate::conditional::parse_branches(source, |tree, _| {
+            tokenized.get_or_insert_with(|| {
+                tokenize_tree_with_callables(tree, source, &CLASSES, parser_named)
+            });
+            Vec::new()
+        });
+        match (read, tokenized) {
+            (Ok(_), Some(tokenized)) => Ok(tokenized),
+            // Tokens are wanted for a file with errors too.
+            _ => tokenize_source_with_callables(
+                &tree_sitter_c_sharp::LANGUAGE.into(),
+                &CLASSES,
+                relative_path,
+                source,
+                parser_named,
+            ),
+        }
     }
 }
 

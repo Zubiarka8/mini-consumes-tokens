@@ -1,4 +1,4 @@
-# language=csharp files=6 symbols=870 relations=1180 name_matched_across_files=268
+# language=csharp files=6 symbols=878 relations=1170 name_matched_across_files=262
 
 == Warehouse/Errors.cs (379 lines)
 S 1-379 module Errors
@@ -34,6 +34,8 @@ S 62-62 variable With::key
 S 62-62 variable With::value
 S 68-76 method WarehouseException::Describe
 S 70-70 variable Describe::parts
+S 71-71 variable Describe::key
+S 71-71 variable Describe::value
 S 78-78 method WarehouseException::ToString
 S 81-96 class Warehouse.Errors::NotFoundException
 S 84-89 method NotFoundException::NotFoundException
@@ -271,6 +273,7 @@ R 101:26 references ValidationException::_errors -> List
 R 101:31 references ValidationException::_errors -> FieldError
 R 103:36 references ValidationException::ValidationException -> IEnumerable
 R 103:48 references ValidationException::ValidationException -> FieldError
+R 106:32 references ValidationException::ValidationException -> FieldError
 R 114:16 references ValidationException::Errors -> IReadOnlyList
 R 114:30 references ValidationException::Errors -> FieldError
 R 116:25 references ValidationException::Code -> ErrorCode
@@ -301,6 +304,8 @@ R 282:41 references Http::StatusFor -> ErrorCode
 R 292:24 references ErrorCatalog::Build -> Dictionary
 R 292:35 references ErrorCatalog::Build -> ErrorCode
 R 292:46 references ErrorCatalog::Build -> Entry
+R 294:42 references ErrorCatalog::Build -> ErrorCode
+R 294:53 references ErrorCatalog::Build -> Entry
 R 295:22 references Build::Add -> ErrorCode
 R 295:52 references Build::Add -> Severity
 R 307:38 references ErrorCatalog::Explain -> WarehouseException
@@ -609,7 +614,6 @@ R 76:36 references Price::operator + -> Price
 R 76:45 references Price::operator + -> Price
 R 82:19 references Price::operator * -> Price
 R 82:36 references Price::operator * -> Price
-R 82:68 references Price::operator * -> Amount
 R 84:35 references Price::operator > -> Price
 R 84:44 references Price::operator > -> Price
 R 86:35 references Price::operator < -> Price
@@ -691,6 +695,8 @@ S 34-34 variable RunAsync::command
 S 43-43 variable RunAsync::options
 S 46-46 variable RunAsync::error
 S 58-65 function PrintUsage
+S 61-61 variable PrintUsage::name
+S 61-61 variable PrintUsage::summary
 S 67-302 module Warehouse.Cli
 S 70-82 class Warehouse.Cli::CommandAttribute
 S 73-77 method CommandAttribute::CommandAttribute
@@ -961,8 +967,6 @@ R 188:29 references OrderCommand::OrderCommand -> ServiceHost (name-matched: War
 R 193:31 references OrderCommand::RunAsync -> Task
 R 193:50 references OrderCommand::RunAsync -> Options
 R 193:67 references OrderCommand::RunAsync -> CancellationToken
-R 211:32 references OrderCommand::ParseLine -> Sku (name-matched: Warehouse/Models.cs)
-R 211:41 references OrderCommand::ParseLine -> Quantity (name-matched: Warehouse/Models.cs)
 R 220:39 references Warehouse.Cli::CancelCommand -> ServiceHost (name-matched: Warehouse/Services.cs)
 R 222:31 references CancelCommand::RunAsync -> Task
 R 222:50 references CancelCommand::RunAsync -> Options
@@ -983,8 +987,6 @@ R 291:16 references CommandRegistry::Add -> CommandRegistry
 R 291:36 references CommandRegistry::Add -> Command
 R 297:16 references CommandRegistry::Find -> Command
 R 299:16 references CommandRegistry::Describe -> IEnumerable
-R 299:36 references CommandRegistry::Describe -> Name
-R 299:49 references CommandRegistry::Describe -> Summary
 
 == Warehouse/Reports.cs (319 lines)
 S 1-319 module Reports
@@ -1304,7 +1306,6 @@ R 84:65 references InventoryReport::InventoryReport -> IReadOnlyDictionary
 R 84:85 references InventoryReport::InventoryReport -> Sku
 R 93:28 references InventoryReport::Rows -> IEnumerable
 R 93:40 references InventoryReport::Rows -> InventoryRow
-R 98:97 references InventoryReport::Rows -> Price (name-matched: Warehouse/Models.cs)
 R 102:16 references InventoryReport::GrandTotal -> Price (name-matched: Warehouse/Models.cs)
 R 107:26 references BacklogReport::_orders -> IReadOnlyList
 R 107:40 references BacklogReport::_orders -> Order (name-matched: Warehouse/Models.cs)
@@ -1694,9 +1695,7 @@ R 296:22 references UnitOfWork::CommitAsync -> Task
 R 296:39 references UnitOfWork::CommitAsync -> CancellationToken
 R 308:16 references UnitOfWork::DisposeAsync -> ValueTask
 R 318:36 references Seed::Demo -> ProductRepository
-R 318:54 references Seed::Demo -> Products (name-matched: Warehouse/Reports.cs)
 R 318:76 references Seed::Demo -> StockRepository
-R 318:92 references Seed::Demo -> Stock (name-matched: Warehouse/Services.cs)
 
 == Warehouse/Services.cs (321 lines)
 S 1-321 module Services
@@ -1783,6 +1782,8 @@ S 159-159 variable DraftAsync::lines
 S 159-159 variable DraftAsync::token
 S 161-161 variable DraftAsync::errors
 S 162-162 variable DraftAsync::order
+S 163-163 variable DraftAsync::skuText
+S 163-163 variable DraftAsync::quantity
 S 165-165 variable DraftAsync::sku
 S 170-170 variable DraftAsync::product
 S 178-211 method OrderService::PlaceAsync
@@ -1795,6 +1796,8 @@ S 186-186 variable PlaceAsync::candidates
 S 187-187 variable PlaceAsync::bin
 S 197-197 variable PlaceAsync::error
 S 203-210 function PlaceAsync::Rollback
+S 205-205 variable Rollback::line
+S 205-205 variable Rollback::quantity
 S 213-230 method OrderService::PickAsync
 S 213-213 variable PickAsync::id
 S 213-213 variable PickAsync::token
@@ -1978,11 +1981,7 @@ R 34:12 references FixedClock::Now -> DateTimeOffset
 R 36:19 references FixedClock::Create -> IClock
 R 38:25 references FixedClock::Advance -> TimeSpan
 R 54:22 references RecordingNotifier::_sent -> List
-R 54:35 references RecordingNotifier::_sent -> Topic
-R 54:49 references RecordingNotifier::_sent -> Message
 R 56:12 references RecordingNotifier::Sent -> IReadOnlyList
-R 56:34 references RecordingNotifier::Sent -> Topic
-R 56:48 references RecordingNotifier::Sent -> Message
 R 64:22 references InventoryService::_stock -> StockRepository (name-matched: Warehouse/Repository.cs)
 R 65:22 references InventoryService::_products -> ProductRepository (name-matched: Warehouse/Repository.cs)
 R 66:22 references InventoryService::_notifier -> INotifier
@@ -2021,14 +2020,13 @@ R 157:12 references OrderService::PickingDeadline -> TimeSpan
 R 159:18 references OrderService::DraftAsync -> Task
 R 159:23 references OrderService::DraftAsync -> Order (name-matched: Warehouse/Models.cs)
 R 159:58 references OrderService::DraftAsync -> IEnumerable
-R 159:78 references OrderService::DraftAsync -> Sku (name-matched: Warehouse/Models.cs)
-R 159:87 references OrderService::DraftAsync -> Quantity (name-matched: Warehouse/Models.cs)
 R 159:105 references OrderService::DraftAsync -> CancellationToken
 R 178:18 references OrderService::PlaceAsync -> Task
 R 178:23 references OrderService::PlaceAsync -> Result (name-matched: Warehouse/Errors.cs)
 R 178:30 references OrderService::PlaceAsync -> Order (name-matched: Warehouse/Models.cs)
 R 178:49 references OrderService::PlaceAsync -> Guid
 R 178:58 references OrderService::PlaceAsync -> CancellationToken
+R 181:34 references OrderService::PlaceAsync -> StockLine (name-matched: Warehouse/Models.cs)
 R 197:16 references OrderService::PlaceAsync -> WarehouseException (name-matched: Warehouse/Errors.cs)
 R 197:57 references OrderService::PlaceAsync -> OutOfStockException (name-matched: Warehouse/Errors.cs)
 R 197:80 references OrderService::PlaceAsync -> ValidationException (name-matched: Warehouse/Errors.cs)

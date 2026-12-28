@@ -182,7 +182,7 @@ tracing-log 0.2.0 (MIT): https://crates.io/crates/tracing-log/0.2.0
 tracing-subscriber 0.3.23 (MIT): https://crates.io/crates/tracing-subscriber/0.3.23
 tree-sitter 0.25.10 (MIT): https://crates.io/crates/tree-sitter/0.25.10
 tree-sitter-bash 0.25.1 (MIT): https://crates.io/crates/tree-sitter-bash/0.25.1
-tree-sitter-c-sharp 0.23.5 (MIT): https://crates.io/crates/tree-sitter-c-sharp/0.23.5
+tree-sitter-c-sharp 0.25.1 (MIT): https://crates.io/crates/tree-sitter-c-sharp/0.25.1
 tree-sitter-cpp 0.23.4 (MIT): https://crates.io/crates/tree-sitter-cpp/0.23.4
 tree-sitter-css 0.25.0 (MIT): https://crates.io/crates/tree-sitter-css/0.25.0
 tree-sitter-gdscript 6.1.0 (MIT): https://crates.io/crates/tree-sitter-gdscript/6.1.0
@@ -15883,7 +15883,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-tree-sitter-c-sharp 0.23.5 (MIT) [LICENSE]
+tree-sitter-c-sharp 0.25.1 (MIT) [LICENSE]
 ========================================================================
 The MIT License (MIT)
 
