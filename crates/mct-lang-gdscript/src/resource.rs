@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 
 use mct_core::{
-    Location, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolKind, SymbolRecord,
-    SymbolRelation,
+    Location, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolAlias, SymbolKind,
+    SymbolRecord, SymbolRelation,
 };
 
 /// The module symbol every relation of the file comes from.
@@ -48,7 +48,7 @@ fn ext_resource_id(value: &str) -> Option<&str> {
 
 /// A `res://` path to a local script, scene or resource, kept `res://`-rooted
 /// for the index to root at the project.
-fn resource_path(value: &str) -> Option<&str> {
+pub(crate) fn resource_path(value: &str) -> Option<&str> {
     let path = value.strip_prefix("res://")?;
     let safe = !path.is_empty()
         && !path.contains(['\\', ':'])
@@ -144,6 +144,14 @@ pub(crate) fn parse(file: &SourceFile) -> ParsedFile {
             let attributes = attributes(rest);
             node = None;
             match tag {
+                "gd_scene" | "gd_resource" => {
+                    if let Some(uid) = attributes.get("uid").filter(|uid| crate::is_uid(uid)) {
+                        writer.parsed.symbol_aliases.push(SymbolAlias {
+                            symbol: MODULE,
+                            name: (*uid).into(),
+                        });
+                    }
+                }
                 "ext_resource" => {
                     let Some(path) = attributes.get("path").and_then(|p| resource_path(p)) else {
                         continue;

@@ -124,3 +124,25 @@ fn unsafe_or_foreign_resource_paths_are_skipped() {
     );
     assert!(file.relations.is_empty(), "{:#?}", file.relations);
 }
+
+#[test]
+fn a_scene_or_resource_is_also_named_by_its_uid() {
+    for header in [
+        "[gd_scene format=3 uid=\"uid://abc1\"]",
+        "[gd_resource type=\"Theme\" uid=\"uid://abc1\"]",
+    ] {
+        let file = parse("a.tscn", header);
+        assert_eq!(file.symbol_aliases.len(), 1, "{header}");
+        assert_eq!(file.symbol_aliases[0].name, "uid://abc1");
+    }
+    for header in [
+        "[gd_scene format=3]",
+        "[gd_scene uid=\"uid://\"]",
+        "[gd_scene uid=\"x\"]",
+    ] {
+        assert!(
+            parse("a.tscn", header).symbol_aliases.is_empty(),
+            "{header}"
+        );
+    }
+}
