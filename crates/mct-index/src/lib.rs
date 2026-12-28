@@ -22,6 +22,7 @@ mod incidents;
 mod index_compare;
 mod indexer;
 mod join_resolution;
+mod jvm;
 pub mod luarocks;
 mod manifests;
 mod parallel_parse;

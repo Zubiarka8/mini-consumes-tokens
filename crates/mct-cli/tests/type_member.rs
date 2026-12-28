@@ -87,9 +87,9 @@ const EXPECTED: &[(&str, &[&str])] = &[
     ("Gun.Fire", &["alias", "good"]),
 ];
 
-fn index() -> (tempfile::TempDir, Index) {
+fn index(files: &[(&str, &str)]) -> (tempfile::TempDir, Index) {
     let dir = tempfile::tempdir().unwrap();
-    for (path, text) in FILES {
+    for (path, text) in files {
         std::fs::write(dir.path().join(path), text).unwrap();
     }
     let mut index = Index::open_in_memory(dir.path(), ExcludeSet::default()).unwrap();
@@ -104,10 +104,8 @@ fn from(hits: Vec<mct_index::RelationHit>) -> BTreeSet<String> {
     hits.into_iter().map(|hit| hit.from_symbol).collect()
 }
 
-#[test]
-fn a_type_member_query_leaves_out_what_is_written_on_other_types() {
-    let (_dir, index) = index();
-    for (query, expected) in EXPECTED {
+fn assert_reached(index: &Index, expected: &[(&str, &[&str])]) {
+    for (query, expected) in expected {
         let expected: BTreeSet<String> = expected.iter().map(ToString::to_string).collect();
         for direction in [RelationDirection::Callers, RelationDirection::References] {
             // Depth 1 is one SQL query, a deeper walk filters its first hop.
@@ -128,8 +126,101 @@ fn a_type_member_query_leaves_out_what_is_written_on_other_types() {
 }
 
 #[test]
+fn a_type_member_query_leaves_out_what_is_written_on_other_types() {
+    let (_dir, index) = index(FILES);
+    assert_reached(&index, EXPECTED);
+}
+
+/// Java and Kotlin call each other's types. No candidate links them, so the
+/// packages, imports and supertypes of the files decide.
+const JVM: &[(&str, &str)] = &[
+    (
+        "Foo.java",
+        "package x.p;\npublic class Foo {\n public static void make() {}\n public void run() {}\n public void walk() {}\n static class In { static void deep() {} }\n}\n",
+    ),
+    (
+        "Oth.java",
+        "package x.p;\npublic class Oth {\n public static void make() {}\n public void run() {}\n}\n",
+    ),
+    (
+        "use.kt",
+        "package k\nimport x.p.Foo\nimport x.p.Foo.In\nimport x.p.Foo as Fob\nimport x.p.Oth\nimport ghost.Zed\n\
+         fun named() { Foo.make() }\nfun instance(x: Foo) { x.run() }\nfun renamed() { Fob.make() }\nfun nested() { In.deep() }\n\
+         fun other() { Oth.make() }\nfun ghost() { Zed.make() }\n",
+    ),
+    (
+        "wild.kt",
+        "package w\nimport x.p.*\nimport q.Foo as Quo\nfun wild() { Foo.make() }\nfun quo() { Quo.make() }\n",
+    ),
+    ("same.kt", "package x.p\nfun samePackage() { Foo.make() }\n"),
+    // Other types named Foo.
+    ("elsewhere.kt", "package e\nimport q.Foo\nfun elsewhere() { Foo.make() }\n"),
+    ("own.kt", "package o\nclass Foo\nfun own() { Foo.make() }\n"),
+    ("neighbour.kt", "package o\nfun neighbour() { Foo.make() }\n"),
+    (
+        "sub.kt",
+        "package s\nimport x.p.Foo\nopen class Sub : Foo() {\n    fun bare() { walk() }\n}\n\
+         class Over : Foo() {\n    fun run() {}\n}\n\
+         fun viaSub(x: Sub) { x.run() }\nfun viaOver(x: Over) { x.run() }\nclass Apart {\n    fun apart() { walk() }\n}\n",
+    ),
+    (
+        "Kob.kt",
+        "package k\nobject Kob {\n    @JvmStatic\n    fun go() {}\n}\nobject Kot {\n    @JvmStatic\n    fun go() {}\n}\n",
+    ),
+    (
+        "J.java",
+        "package j;\nimport k.Kob;\nimport k.Kot;\nimport s.Sub;\nclass J {\n void javaNamed() { Kob.go(); }\n void javaFull() { k.Kob.go(); }\n \
+         void javaOther() { Kot.go(); }\n void javaGhost() { Ghost.go(); }\n void javaSub(Sub x) { x.run(); }\n}\n",
+    ),
+    (
+        "JElsewhere.java",
+        "package j2;\nimport q.Kob;\nclass JElsewhere { void javaElsewhere() { Kob.go(); } }\n",
+    ),
+];
+
+#[test]
+fn java_and_kotlin_reach_the_types_of_each_other() {
+    let (_dir, index) = index(JVM);
+    assert_reached(
+        &index,
+        &[
+            ("Foo.make", &["named", "renamed", "samePackage", "wild"]),
+            ("Foo.run", &["instance", "javaSub", "viaSub"]),
+            ("Foo.walk", &["bare"]),
+            ("In.deep", &["nested"]),
+            ("Oth.make", &["other"]),
+            ("Oth.run", &[]),
+            ("Kob.go", &["javaFull", "javaNamed"]),
+            ("Kot.go", &["javaOther"]),
+        ],
+    );
+}
+
+#[test]
+fn a_prefixed_generic_dart_type_is_the_type_it_names() {
+    let (_dir, index) = index(&[
+        (
+            "box.dart",
+            "class Box<T> { Box.of(); }\nclass Can<T> { Can.of(); }\n",
+        ),
+        (
+            "use.dart",
+            "import 'box.dart' as bx;\nvoid generic() { bx.Box<int>.of(); }\nvoid plain() { bx.Box.of(); }\n\
+             void constant() { const bx.Box<int>.of(); }\nvoid other() { bx.Can<int>.of(); }\nvoid ghost() { bx.Ghost<int>.of(); }\n",
+        ),
+    ]);
+    assert_reached(
+        &index,
+        &[
+            ("Box.of", &["constant", "generic", "plain"]),
+            ("Can.of", &["other"]),
+        ],
+    );
+}
+
+#[test]
 fn pages_of_a_type_member_query_are_slices_of_the_whole() {
-    let (_dir, index) = index();
+    let (_dir, index) = index(FILES);
     let page = |window| {
         let scope = QueryScope::default();
         index
@@ -151,7 +242,7 @@ fn pages_of_a_type_member_query_are_slices_of_the_whole() {
 
 #[test]
 fn a_bare_member_query_still_lists_every_call_of_the_name() {
-    let (_dir, index) = index();
+    let (_dir, index) = index(FILES);
     let scope = QueryScope::default();
     let page = index
         .relation_page("make", RelationDirection::Callers, 1, (50, 0), scope)

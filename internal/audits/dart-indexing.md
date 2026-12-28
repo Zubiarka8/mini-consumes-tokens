@@ -30,7 +30,9 @@ Measured with release builds before and after the change, on a large Dart codeba
 
 A relation without a candidate now counts only when it is written on the type, on a type alias of it, or on a renamed import of it. Relations with candidates are unchanged, so `x.make()` on an unknown `x` is still listed as ambiguous. A Dart `typedef` of the same file is read as the type it names.
 
-`crates/mct-cli/tests/type_member.rs` covers it in eight languages. In 32 queries on large Dart and Java codebases, every removed row was checked against its source line and none was written on the queried type. The check adds up to about 40 ms per call. Names without a type do not run it.
+Java and Kotlin call each other's types, and relations resolve inside one language, so those calls have no candidate. They count when the packages, imports and supertypes of the files lead to the type: a `Foo` imported from another package, or declared in the caller's own, is another type. They stay unresolved. On a mixed Java and Kotlin codebase, 14 queries lost no row, and every added one names the type or inherits it in the source.
+
+`crates/mct-cli/tests/type_member.rs` covers it in eight languages, and Java and Kotlin in both directions. In 32 queries on large Dart and Java codebases, every removed row was checked against its source line and none was written on the queried type. The check adds up to about 40 ms per call. Names without a type do not run it.
 
 ## Contracts and migration
 
@@ -44,6 +46,8 @@ A relation without a candidate now counts only when it is written on the type, o
 - `x.name` outside a call is not recorded, and `x.name()` is matched by name only.
 - A member called through a `typedef` of its type from another file is unresolved.
 - `Type.member` queries, by language: a Rust `use m::Rod as Rol` stores only the new name, so `Rol::bend()` without a candidate is left out; a Kotlin `typealias` records no target, so calls on any alias stay listed as unresolved; TypeScript and Swift do not store the written type, so calls on other types stay listed as ambiguous.
+- Between Java and Kotlin, `Type.member` leaves out calls whose parser does not store the type: `p.Foo.make()` in Kotlin, `Kob.INSTANCE.go()` and `Kom.Companion.go()` in Java, a receiver of unknown type, and a Kotlin `typealias` of a Java type. Only the last segment of an imported package is stored, so `a.p.Foo` and `b.p.Foo` are not told apart.
+- Calls between Swift and Objective-C, or C and C++, are not listed by `Type.member`: the written type is not stored.
 - An extension used only through its members is still a dead code candidate.
 - An unnamed extension gives no member symbols; its calls belong to the file.
 - A type that refers to itself, or two that refer to each other, are not dead code candidates, as in the other languages.

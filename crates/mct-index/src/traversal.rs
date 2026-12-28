@@ -18,6 +18,7 @@ use std::collections::HashSet;
 
 use mct_core::MAX_QUERY_DEPTH;
 
+use crate::jvm;
 use crate::queries::{self, RelationDirection, RelationHit, Resolution, ResolvedScope};
 use crate::{Index, Result};
 
@@ -158,15 +159,17 @@ pub(crate) fn scoped_start<'n>(
         if queries::is_relation_target(&index.conn, name)? {
             break;
         }
+        let mut written = queries::relations_written_on(&index.conn, owner, member, &found)?;
+        written.extend(jvm::relations_written_on(
+            &index.conn,
+            owner,
+            member,
+            &found,
+        )?);
         return Ok(Start {
             name: member,
             ids,
-            written: Some(queries::relations_written_on(
-                &index.conn,
-                owner,
-                member,
-                &found,
-            )?),
+            written: Some(written),
         });
     }
     Ok(Start {
