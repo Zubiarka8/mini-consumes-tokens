@@ -21,6 +21,8 @@ pub(crate) enum Reach<'a> {
     Local,
     /// `Type.name`.
     Type(&'a str),
+    /// `p.Type.name`, `p` an import prefix: a type of another file.
+    ImportedType(&'a str),
     /// `this.name`.
     This,
     /// `p.name`, `p` an import prefix.
@@ -211,6 +213,7 @@ pub(crate) fn targets(
                         None => target.qualifier = Some(owner.to_string()),
                     }
                 }
+                Reach::ImportedType(owner) => target.qualifier = Some(owner.to_string()),
                 Reach::Prefix(prefix) => {
                     target.top_level = true;
                     target.external = imports.prefixes.get(prefix) == Some(&true);

@@ -294,3 +294,26 @@ fn a_typedef_of_the_file_is_the_type_it_names() {
         );
     }
 }
+
+#[test]
+fn a_type_behind_an_import_prefix_is_not_the_one_of_the_file() {
+    let head = "import 'box.dart' as bx;\nclass Box {}\nclass Arg {}\n";
+    for body in [
+        "bx.Box<Arg>.of();",
+        "bx.Box.of();",
+        "const bx.Box<Arg>.of();",
+        "new bx.Box<Arg>.of();",
+    ] {
+        let parsed = parse(&format!("{head}void main() {{ {body} }}\n"));
+        assert_eq!(names(&parsed, "main", RelationKind::Calls), ["Box.of"]);
+        let target = target_of(&parsed, "of");
+        assert_eq!(target.path, None, "{body}");
+        let references = names(&parsed, "main", RelationKind::References);
+        assert!(references.contains(&"Box".to_string()), "{body}");
+        assert_eq!(
+            references.contains(&"Arg".to_string()),
+            body.contains("Arg"),
+            "{body}"
+        );
+    }
+}

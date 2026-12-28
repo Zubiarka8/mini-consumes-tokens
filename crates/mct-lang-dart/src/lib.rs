@@ -885,7 +885,7 @@ impl<'a> Walker<'a> {
         // `factory T.a() = U.b;`.
         if let Some(target) = target {
             let constructor = signature.child_by_field_name("target_constructor");
-            self.construct(target, constructor, signature, inside, depth);
+            self.construct(target, None, constructor, signature, inside, depth);
         }
     }
 
@@ -970,7 +970,7 @@ impl<'a> Walker<'a> {
                 object.child_by_field_name("property"),
             ) {
                 (Some(Reach::Prefix(_)), Some(name)) if is_type_name(self.text(name)) => {
-                    Reach::Type(self.text(name))
+                    Reach::ImportedType(self.text(name))
                 }
                 _ => Reach::Unknown,
             },
@@ -1134,14 +1134,18 @@ impl<'a> Walker<'a> {
     /// `new T()`, `const T.name()` and `T<int>.name()`.
     fn construction(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         let constructor = node.child_by_field_name("constructor");
-        let ty = node.child_by_field_name("type");
-        if let Some(ty) = ty {
-            self.construct(ty, constructor, node, ctx, depth);
+        // `p.T<int>.name()` holds the prefix and the type side by side.
+        let types: Vec<Node<'a>> = node
+            .children_by_field_name("type", &mut node.walk())
+            .collect();
+        if let Some(ty) = types.last() {
+            let prefix = types.first().filter(|first| *first != ty);
+            self.construct(*ty, prefix.copied(), constructor, node, ctx, depth);
         }
         let mut cursor = node.walk();
         let rest: Vec<Node<'a>> = node
             .named_children(&mut cursor)
-            .filter(|child| Some(*child) != ty && Some(*child) != constructor)
+            .filter(|child| !types.contains(child) && Some(*child) != constructor)
             .collect();
         for child in rest {
             self.visit(child, ctx, depth + 1);
@@ -1153,19 +1157,26 @@ impl<'a> Walker<'a> {
     fn construct(
         &mut self,
         ty: Node<'a>,
+        prefix: Option<Node<'a>>,
         constructor: Option<Node<'a>>,
         at: Node<'a>,
         ctx: Ctx<'a>,
         depth: u32,
     ) {
         let written = match ty.kind() {
-            "type_identifier" => Some((ty, Reach::Bare, None)),
+            "type_identifier" => {
+                let reach = prefix.map_or(Reach::Bare, |p| Reach::Prefix(self.text(p)));
+                Some((ty, reach, None))
+            }
             _ => self.type_name(ty),
         };
         if let Some((name, reach, inner)) = written {
             match constructor.or(inner).filter(|c| self.text(*c) != "new") {
                 Some(constructor) => {
-                    let owner = Reach::Type(self.text(name));
+                    let owner = match reach {
+                        Reach::Prefix(_) => Reach::ImportedType(self.text(name)),
+                        _ => Reach::Type(self.text(name)),
+                    };
                     self.relate(RelationKind::Calls, constructor, owner, at, ctx);
                     self.reference(name, reach, ctx);
                 }
