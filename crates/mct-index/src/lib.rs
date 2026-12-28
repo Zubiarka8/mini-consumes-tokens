@@ -22,6 +22,7 @@ mod incidents;
 mod index_compare;
 mod indexer;
 mod join_resolution;
+mod jvm;
 pub mod luarocks;
 mod manifests;
 mod parallel_parse;
@@ -706,6 +707,9 @@ impl Index {
         mode: SymbolMatchMode,
         scope: QueryScope<'_>,
     ) -> Result<Vec<SymbolHit>> {
+        if mode == SymbolMatchMode::Exact {
+            return self.find_symbol_scoped(name, scope);
+        }
         queries::find_symbol_matching_scoped(&self.conn, name, mode, self.resolve_scope(scope))
     }
 
@@ -1019,9 +1023,10 @@ impl Index {
     }
 
     /// [`Index::find_symbol`] narrowed to `scope`. `QueryScope::default()` is
-    /// the unscoped query, hit for hit.
+    /// the unscoped query, hit for hit. `Type.member` finds that member when
+    /// no symbol is named so as written.
     pub fn find_symbol_scoped(&self, name: &str, scope: QueryScope<'_>) -> Result<Vec<SymbolHit>> {
-        queries::find_symbol_scoped(&self.conn, name, self.resolve_scope(scope))
+        queries::symbols_or_members_named(&self.conn, name, self.resolve_scope(scope))
     }
 
     /// [`Index::find_references`] narrowed to `scope`.
@@ -1339,18 +1344,22 @@ impl Index {
     ) -> Result<RelationPage> {
         let (limit, offset) = window;
         let scope = self.resolve_scope(scope);
-        if depth <= 1 {
-            let start = if matches!(direction, RelationDirection::Calls) {
-                None
-            } else {
-                Some(traversal::scoped_start(self, name, scope)?)
+        // The one-query form reads the caller by its stored name, which
+        // `Type.member` is not.
+        let by_id = matches!(direction, RelationDirection::Calls)
+            && name.contains('.')
+            && queries::find_symbol_scoped(&self.conn, name, scope)?.is_empty();
+        if depth <= 1 && !by_id {
+            let start = match direction {
+                RelationDirection::Calls => None,
+                _ => Some(traversal::scoped_start(self, name, scope)?),
             };
             return queries::direct_relation_page(
                 &self.conn,
                 direction,
-                name,
+                start.as_ref().map_or(name, |start| start.name),
                 scope,
-                start.as_deref(),
+                start.as_ref(),
                 limit,
                 offset,
             );

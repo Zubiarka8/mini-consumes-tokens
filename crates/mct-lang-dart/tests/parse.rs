@@ -142,8 +142,8 @@ fn members_are_methods_and_fields_of_their_type() {
         ("Animal", "name", SymbolKind::Field),
         ("Animal", "count", SymbolKind::Field),
         ("Animal", "Animal", SymbolKind::Method),
-        ("Animal", "Animal.named", SymbolKind::Method),
-        ("Animal", "Animal.make", SymbolKind::Method),
+        ("Animal", "named", SymbolKind::Method),
+        ("Animal", "make", SymbolKind::Method),
         ("Animal", "title", SymbolKind::Method),
         ("Animal", "greet", SymbolKind::Method),
         ("Animal", "abstractOne", SymbolKind::Method),
@@ -202,7 +202,7 @@ fn calls_attach_to_the_enclosing_member() {
     );
     assert_eq!(relations(&parsed, "swim", RelationKind::Calls), ["dive"]);
     // A constructor's initializer list and body belong to the constructor.
-    let named = member(&parsed, "Animal", "Animal.named").id;
+    let named = member(&parsed, "Animal", "named").id;
     assert!(parsed
         .relations
         .iter()

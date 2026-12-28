@@ -170,7 +170,7 @@ Done 17 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 7
 - — Objective-C: `init` is an ordinary method; there is no constructor syntax
 - [x] Swift: `init` is a method named `init`
 - [x] Ruby: `initialize` is a method named `initialize`
-- [x] Dart: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
+- [x] Dart: a constructor is a `method` named `Type`; `Type.name` is the member `name` of `Type` and answers to `Type.name` too; factory and `const` constructors included
 - [x] Solidity: `constructor` is a `method` named `constructor`; `receive` and `fallback` likewise
 - [~] R: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
 - — HTML: HTML is markup; it has no constructor
@@ -1110,7 +1110,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 - [x] Objective-C: message `[o sel:a other:b]` calls `sel:other:`; a C call calls its name
 - [x] Swift: `f(x)` calls `f`, `a.b(x)` calls `b`
 - [x] Ruby: `f(x)` and `a.f(x)` call `f`
-- [x] Dart: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
+- [x] Dart: `f(x)`, `f<T>(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`; `T.f()` calls `f` of `T`; the initializer of a top-level variable is that variable's (`tests/names.rs`)
 - [x] Solidity: `f(x)`, `a.f(x)` and header modifiers call their name
 - [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
 - — HTML: HTML is markup; it has no calls
@@ -1142,7 +1142,7 @@ Done 20 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 - — Objective-C: `[[A alloc] init]` is two messages (RE01)
 - [x] Swift: `Type(...)` calls the type name
 - [x] Ruby: `Foo.new` calls `Foo`
-- [x] Dart: `new T()`, `const T()` and `T()` call `T`
+- [x] Dart: `new T()`, `const T()`, `T()` and `T<A>()` call `T`; `T.name()`, `: this.name()`, a redirecting factory and an enum entry `a.name()` call `name` of `T` (`tests/names.rs`)
 - [x] Solidity: `new T(…)` calls `T`
 - [x] R: `Cls$new(…)`, `pkg::Cls$new(…)` and `new("Cls", …)` call `Cls` (`tests/nested_functions.rs`, `tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no constructor call
@@ -1334,7 +1334,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - [ ] Objective-C: `__attribute__` and availability macros are not recorded
 - [ ] Swift: attributes such as `@objc` and property wrappers are not recorded
 - — Ruby: Ruby has no decorators or attributes; macros such as `has_many` are calls (RE01)
-- [ ] Dart: annotations such as `@override` are not recorded
+- [x] Dart: an annotation gives `references` to its constant or class, `@override` excepted (`tests/names.rs`)
 - [ ] Solidity: `override`, `virtual` and `using for` are not recorded
 - [ ] R: R has no decorators; roxygen tags in comments are not read
 - — HTML: HTML is markup; it has no decorator / annotation / attribute
@@ -1345,7 +1345,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* Decorator or attribute gives a `references` relation.
 
-Done 8 · Partial 0 · Not done 5 · Not verified 0 · Not applicable 12
+Done 9 · Partial 0 · Not done 4 · Not verified 0 · Not applicable 12
 
 ### RE09 Struct / type embedding
 
@@ -1498,7 +1498,7 @@ Done 17 · Partial 0 · Not done 0 · Not verified 3 · Not applicable 5
 - [?] Objective-C: not verified
 - [?] Swift: not verified
 - [x] Ruby: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
-- [x] Dart: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] Dart: `find_references` lists `extends`, `implements`, `imports`, calls, written types, tear-offs, and constants or members read as `name`, `T.name` or `this.name`; `x.name` of an unknown type is not listed (`tests/names.rs`, `tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] Solidity: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] R: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - — HTML: HTML is markup; it has no every use

@@ -103,3 +103,90 @@ fn import_is_a_reference_to_the_module() {
         .collect();
     assert_eq!(imports, ["main.dart"]);
 }
+
+/// Indexes `files` in a temporary project.
+fn index_of(files: &[(&str, &str)]) -> (tempfile::TempDir, Index) {
+    let dir = tempfile::tempdir().unwrap();
+    for (path, text) in files {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let index =
+        mct_corpus::open_indexed(dir.path(), Arc::new(DartParser), files.len(), "all parse");
+    (dir, index)
+}
+
+fn page(index: &Index, name: &str, direction: mct_index::RelationDirection) -> Vec<String> {
+    let scope = mct_index::QueryScope::default();
+    let page = index
+        .relation_page(name, direction, 1, (50, 0), scope)
+        .unwrap();
+    let mut found: Vec<String> = page
+        .hits
+        .into_iter()
+        .map(|h| format!("{} {:?}", h.from_symbol, h.resolution))
+        .collect();
+    found.sort();
+    found
+}
+
+const SHAPES: &str = "\
+class Circle { Circle(int r); Circle.unit() { same(1); } static void draw() {} }
+class Square { Square.unit(); }
+void tearOff(int x) {}
+T same<T>(T x) => x;
+";
+
+#[test]
+fn a_qualified_name_finds_the_calls_of_that_type_only() {
+    use mct_index::RelationDirection::{Callers, Calls, References};
+    let (_dir, index) = index_of(&[
+        ("lib/shapes.dart", SHAPES),
+        (
+            "lib/main.dart",
+            "import 'shapes.dart';\nvoid a() { Circle.unit(); }\nvoid b() { const Square.unit(); }\n\
+             void c() { Circle.draw(); }\nvoid d() { Circle(1); }\nvoid e() { same<int>(1); [1].forEach(tearOff); }\n\
+             void f(Circle c) {}\n",
+        ),
+    ]);
+    assert_eq!(page(&index, "Circle.unit", Callers), ["a Resolved"]);
+    assert_eq!(page(&index, "Square.unit", Callers), ["b Resolved"]);
+    assert_eq!(page(&index, "unit", Callers), ["a Resolved", "b Resolved"]);
+    assert_eq!(page(&index, "Circle.draw", Callers), ["c Resolved"]);
+    assert_eq!(page(&index, "Circle", Callers), ["d Resolved"]);
+    assert_eq!(
+        page(&index, "same", Callers),
+        ["e Resolved", "unit Resolved"]
+    );
+    assert_eq!(page(&index, "tearOff", References), ["e Resolved"]);
+    assert_eq!(
+        page(&index, "Circle", References),
+        ["a Resolved", "c Resolved", "d Resolved", "f Resolved"]
+    );
+    assert!(page(&index, "Circle.nothing", Callers).is_empty());
+    assert_eq!(page(&index, "Circle.unit", Calls), ["unit Resolved"]);
+    assert!(page(&index, "Square.unit", Calls).is_empty());
+    let unit = index.find_symbol("Circle.unit").unwrap();
+    assert_eq!((unit.len(), unit[0].line), (1, 1));
+    assert!(index.find_symbol("Circle.nothing").unwrap().is_empty());
+}
+
+#[test]
+fn dead_code_counts_generic_calls_tear_offs_and_types() {
+    let (_dir, index) = index_of(&[
+        ("lib/shapes.dart", SHAPES),
+        ("lib/unused.dart", "class Lonely {}\nvoid alone() {}\n"),
+        (
+            "lib/main.dart",
+            "void main() { same<int>(1); [1].forEach(tearOff); Circle? c; Square.unit; }\n",
+        ),
+    ]);
+    let mut dead: Vec<String> = mct_index::find_dead_code_candidates(&index, None, None)
+        .unwrap()
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    dead.sort();
+    assert_eq!(dead, ["Lonely", "alone"]);
+}

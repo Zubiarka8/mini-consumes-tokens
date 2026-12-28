@@ -18,6 +18,7 @@ use std::collections::HashSet;
 
 use mct_core::MAX_QUERY_DEPTH;
 
+use crate::jvm;
 use crate::queries::{self, RelationDirection, RelationHit, Resolution, ResolvedScope};
 use crate::{Index, Result};
 
@@ -121,33 +122,79 @@ fn first_hop_filtered(
     }
 }
 
+/// Where a backward walk starts.
+pub(crate) struct Start<'n> {
+    /// The name relations to it are stored under.
+    pub name: &'n str,
+    pub ids: Vec<i64>,
+    /// Set for a `Type.member` query: the relations written on that `Type`.
+    pub written: Option<HashSet<i64>>,
+}
+
 /// The definitions named `name` a backward walk starts from: those inside
 /// `scope`, or — when the scope holds none, so it narrows only the referring
 /// sites — every one.
-pub(crate) fn scoped_start(
+///
+/// A `Type.member` that names nothing as written starts from the `member`s
+/// declared in `Type`, and its relations are stored under `member`.
+pub(crate) fn scoped_start<'n>(
     index: &Index,
-    name: &str,
+    name: &'n str,
     scope: ResolvedScope<'_>,
-) -> Result<Vec<i64>> {
-    let start = queries::symbol_ids_named(&index.conn, name, scope)?;
-    if start.is_empty() {
-        return queries::symbol_ids_named(&index.conn, name, ResolvedScope::default());
+) -> Result<Start<'n>> {
+    for scope in [scope, ResolvedScope::default()] {
+        let found = queries::symbols_or_members_named(&index.conn, name, scope)?;
+        let Some(first) = found.first() else {
+            continue;
+        };
+        let ids = found.iter().map(|hit| hit.id).collect();
+        let member = name.rsplit_once('.').filter(|_| first.name != name);
+        let Some((owner, member)) = member else {
+            return Ok(Start {
+                name,
+                ids,
+                written: None,
+            });
+        };
+        if queries::is_relation_target(&index.conn, name)? {
+            break;
+        }
+        let mut written = queries::relations_written_on(&index.conn, owner, member, &found)?;
+        written.extend(jvm::relations_written_on(
+            &index.conn,
+            owner,
+            member,
+            &found,
+        )?);
+        return Ok(Start {
+            name: member,
+            ids,
+            written: Some(written),
+        });
     }
-    Ok(start)
+    Ok(Start {
+        name,
+        ids: Vec::new(),
+        written: None,
+    })
 }
 
 /// Drops hop-1 hits that provably target a definition other than `start`:
 /// one resolved elsewhere, or ambiguous with no candidate in `start`. A
 /// scoped start (`A::run` under a path) would otherwise report relations to
 /// a same-named `B::run` outside it. Unresolved and external hits stay —
-/// nothing proves they miss `start`.
-fn reaches_start(index: &Index, hit: &RelationHit, start: &[i64]) -> Result<bool> {
+/// nothing proves they miss `start` — unless the query names the type: then
+/// only the ones written on that type do.
+fn reaches_start(index: &Index, hit: &RelationHit, start: &Start) -> Result<bool> {
     Ok(match hit.resolution {
-        Resolution::Resolved => hit.target_id.is_some_and(|id| start.contains(&id)),
+        Resolution::Resolved => hit.target_id.is_some_and(|id| start.ids.contains(&id)),
         Resolution::Ambiguous => queries::relation_candidates(&index.conn, hit.relation_id)?
             .iter()
-            .any(|c| start.contains(&c.id)),
-        Resolution::External | Resolution::Unresolved => true,
+            .any(|c| start.ids.contains(&c.id)),
+        Resolution::External | Resolution::Unresolved => start
+            .written
+            .as_ref()
+            .is_none_or(|written| written.contains(&hit.relation_id)),
     })
 }
 
@@ -168,33 +215,35 @@ pub(crate) fn find_calls_bfs(
         return Ok(Vec::new());
     }
     let start = queries::symbol_ids_named(&index.conn, function, scope)?;
-    let first = first_hop_filtered(
-        budget,
-        |limit, offset| {
-            queries::relation_hits_page(
-                &index.conn,
-                RelationDirection::Calls,
-                function,
-                scope,
-                limit,
-                offset,
-            )
-        },
-        |_| Ok(true),
-    )?;
-    bfs(
-        index,
-        first,
-        start,
-        depth,
-        budget,
-        // `scope` narrows the start definitions and hop 1 only; later hops
-        // follow exact symbol ids across files.
-        &|idx: &Index, id, limit| {
-            queries::calls_from_symbol(&idx.conn, id, ResolvedScope::default(), limit)
-        },
-        |hit| hit.target_id,
-    )
+    // `scope` narrows the start definitions and hop 1 only; later hops
+    // follow exact symbol ids across files.
+    let from_id = |idx: &Index, id, limit| {
+        queries::calls_from_symbol(&idx.conn, id, ResolvedScope::default(), limit)
+    };
+    let written = !function.contains('.')
+        || !queries::find_symbol_scoped(&index.conn, function, scope)?.is_empty();
+    let first = if written {
+        first_hop_filtered(
+            budget,
+            |limit, offset| {
+                queries::relation_hits_page(
+                    &index.conn,
+                    RelationDirection::Calls,
+                    function,
+                    scope,
+                    limit,
+                    offset,
+                )
+            },
+            |_| Ok(true),
+        )?
+    } else {
+        // `Type.member`: no caller is stored under that name.
+        first_hop(index, &start, budget, &from_id)?
+    };
+    bfs(index, first, start, depth, budget, &from_id, |hit| {
+        hit.target_id
+    })
 }
 
 pub(crate) fn find_callers_bfs(
@@ -214,7 +263,7 @@ pub(crate) fn find_callers_bfs(
             queries::relation_hits_page(
                 &index.conn,
                 RelationDirection::Callers,
-                function,
+                start.name,
                 scope,
                 limit,
                 offset,
@@ -225,7 +274,7 @@ pub(crate) fn find_callers_bfs(
     bfs(
         index,
         first,
-        start,
+        start.ids,
         depth,
         budget,
         &|idx: &Index, id, limit| {
@@ -252,7 +301,7 @@ pub(crate) fn find_references_bfs(
             queries::relation_hits_page(
                 &index.conn,
                 RelationDirection::References,
-                symbol,
+                start.name,
                 scope,
                 limit,
                 offset,
@@ -263,7 +312,7 @@ pub(crate) fn find_references_bfs(
     bfs(
         index,
         first,
-        start,
+        start.ids,
         depth,
         budget,
         &|idx: &Index, id, limit| {

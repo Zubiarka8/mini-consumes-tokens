@@ -87,14 +87,19 @@ macro_rules! same_name_symbols {
     };
 }
 
-/// [`same_name_symbols`] cut to the ones that can pass the qualifier test, read
-/// from `temp.cs` (the scope's names, indexed by name and parent). Every
-/// symbol it leaves out fails that test later in the view, so the candidates
+/// [`same_name_symbols`] cut to the ones that can pass the qualifier test and,
+/// without a qualifier, the local scope test, read from `temp.cs` (the scope's
+/// names, indexed by name and parent, and by name and only file). Every
+/// symbol it leaves out fails one of them later in the view, so the candidates
 /// stay the same; the view's cost is one test per relation and same-named
 /// symbol, which is tens of millions on a project with a common name.
 macro_rules! qualified_same_name_symbols {
     () => {
         "SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
+                      AND only_file IS NULL
+                    UNION ALL
+                    SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
+                      AND only_file = caller.file_id
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name AND parent = r.qualifier
                     UNION ALL
@@ -3135,6 +3140,10 @@ pub fn migrations() -> Migrations<'static> {
                   OR relative_path GLOB '*.hpp' OR relative_path GLOB '*.hh'
                   OR relative_path GLOB '*.mm');",
         ),
+        // 44: the Dart parser records calls with type arguments, type
+        // references and named constructors as members of their type.
+        // Forgetting the hash makes a plain reindex parse the files again.
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'dart';"),
     ])
 }
 
@@ -3803,6 +3812,25 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.py");
+        Ok(())
+    }
+
+    #[test]
+    fn dart_migration_reparses_dart_files_only() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 43)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.dart', 'dart', 'h', 0), ('a.py', 'python', 'h', 0);",
+        )?;
+        migrations().to_version(&mut conn, 44)?;
+        let reset: String = conn.query_row(
+            "SELECT group_concat(relative_path) FROM files WHERE content_hash = ''",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(reset, "a.dart");
         Ok(())
     }
 }

@@ -463,11 +463,26 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE IF EXISTS temp.cand_inh_edges;
          DROP TABLE IF EXISTS temp.cand_anc;
          DROP TABLE IF EXISTS temp.cand_own;
+         -- `only_file` is the file of a variable local to a function, which the
+         -- view's `local_scope_predicate` hides from every other file, so an
+         -- unqualified relation never tests the locals of other files. Names
+         -- such as `child` or `context` are mostly locals.
          CREATE TEMP TABLE cs AS
-             SELECT id, name, parent FROM main.symbols
+             SELECT id, name, parent,
+                    CASE WHEN kind = 'variable' AND parent IS NOT NULL
+                          AND EXISTS (SELECT 1 FROM main.symbols p
+                                      WHERE p.file_id = s.file_id AND p.name = s.parent
+                                        AND p.kind IN ('function', 'method'))
+                          AND NOT EXISTS (SELECT 1 FROM main.symbols p
+                                          WHERE p.file_id = s.file_id AND p.name = s.parent
+                                            AND p.kind NOT IN ('function', 'method', 'variable',
+                                                               'constant', 'field'))
+                         THEN file_id END AS only_file
+             FROM main.symbols s
              WHERE name IN (SELECT to_name FROM main.relations
                             WHERE id IN (SELECT id FROM temp.cand_scope));
          CREATE INDEX temp.cs_name_parent ON cs(name, parent);
+         CREATE INDEX temp.cs_name_file ON cs(name, only_file);
          CREATE TEMP TABLE cand_combos AS
              SELECT DISTINCT r.qualifier AS q, r.to_name AS n,
                              COALESCE(r.target_language, cf.language) AS lang
@@ -510,27 +525,43 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE IF EXISTS temp.cand_keys;
          DROP TABLE IF EXISTS temp.cand_rep;
          DROP TABLE IF EXISTS temp.cand_vars;
-         -- The view reads a relation's own columns and its caller's file, and
-         -- its line only to place it inside a function of that file, which
-         -- matters only when the file declares a variable of that name. So
-         -- relations that agree on all of those have the same candidates:
-         -- evaluate one per group. A name defined hundreds of times is
-         -- written in thousands of places, many of them alike.
+         -- The view reads a relation's own columns, the language and role of
+         -- its caller's file, and which file that is only
+         --   * to offer the symbols other files cannot see (a variable or a
+         --     function inside a function, a file-scoped symbol), which
+         --     matters only when the file declares one of that name;
+         --   * to place the file under a manifest or an include directory,
+         --     for a relation with a `module` or an `include_spec`.
+         -- It reads the line only to place the relation inside a function that
+         -- declares a variable of that name. So relations that agree on all of
+         -- those have the same candidates, whatever their files: evaluate one
+         -- per group. A name defined hundreds of times is written in
+         -- thousands of places, many of them alike.
          CREATE TEMP TABLE cand_vars AS
-             SELECT file_id, name FROM main.symbols WHERE kind = 'variable'
-             UNION SELECT s.file_id, a.alias FROM main.symbol_aliases a
-                   JOIN main.symbols s ON s.id = a.symbol_id WHERE s.kind = 'variable';
-         CREATE INDEX temp.cand_vars_key ON cand_vars(file_id, name);
+             SELECT file_id, name, MAX(kind = 'variable') AS variable
+             FROM (SELECT file_id, name, kind FROM main.symbols
+                   WHERE kind IN ('variable', 'function') OR file_scoped <> 0
+                   UNION ALL
+                   SELECT s.file_id, a.alias, s.kind FROM main.symbol_aliases a
+                   JOIN main.symbols s ON s.id = a.symbol_id
+                   WHERE s.kind IN ('variable', 'function') OR s.file_scoped <> 0)
+             GROUP BY file_id, name;
+         CREATE UNIQUE INDEX temp.cand_vars_key ON cand_vars(file_id, name);
          CREATE TEMP TABLE cand_rep AS
              SELECT r.id AS id,
-                    MIN(r.id) OVER (PARTITION BY c.file_id, r.kind, r.to_name, r.qualifier,
+                    MIN(r.id) OVER (PARTITION BY r.to_name, r.kind, r.qualifier,
+                        CASE WHEN v.name IS NOT NULL OR r.module IS NOT NULL
+                                  OR r.include_spec IS NOT NULL
+                             THEN c.file_id END,
+                        CASE WHEN v.variable THEN r.line END,
+                        cf.language, cf.role,
                         r.target_path, r.target_language, r.external, r.targets_parsed,
                         r.module, r.member, r.target_kind, r.target_module, r.not_field,
-                        r.top_level, r.web_app, r.include_spec, r.package,
-                        CASE WHEN EXISTS (SELECT 1 FROM temp.cand_vars v
-                                          WHERE v.file_id = c.file_id AND v.name = r.to_name)
-                             THEN r.line ELSE 0 END) AS rep
-             FROM main.relations r JOIN main.symbols c ON c.id = r.from_symbol_id
+                        r.top_level, r.web_app, r.include_spec, r.package) AS rep
+             FROM main.relations r
+             JOIN main.symbols c ON c.id = r.from_symbol_id
+             JOIN main.files cf ON cf.id = c.file_id
+             LEFT JOIN temp.cand_vars v ON v.file_id = c.file_id AND v.name = r.to_name
              WHERE r.id IN (SELECT id FROM temp.cand_scope);
          CREATE INDEX temp.cand_rep_rep ON cand_rep(rep);
          CREATE TEMP TABLE cand_rc (
@@ -909,6 +940,92 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM candidate_sets", [], |r| r.get(0))
             .unwrap();
         assert_eq!(sets, 2);
+    }
+
+    /// Relations of different files share one evaluation, except where the
+    /// caller's file decides: a symbol only its own file sees, the file's
+    /// language or role, or its place under a manifest or include directory.
+    #[test]
+    fn alike_relations_of_different_files_share_candidates_unless_the_file_decides() {
+        let conn = database();
+        let mut setup = String::new();
+        for (f, path, language, role) in [
+            (1, "a/one.rs", "rust", "production"),
+            (2, "b/two.rs", "rust", "production"),
+            (3, "c/three.rs", "rust", "test"),
+            (4, "d/four.x", "alpha", "production"),
+            (5, "e/five.rs", "rust", "fixture"),
+            (6, "f/six.rs", "rust", "production"),
+        ] {
+            setup.push_str(&format!(
+                "INSERT INTO files (id, relative_path, language, role, content_hash, last_indexed_at)
+                     VALUES ({f}, '{path}', '{language}', '{role}', '', 0);
+                 INSERT INTO symbols (id, file_id, name, kind, line, end_line, column, byte_len)
+                     VALUES ({f}00, {f}, 'user{f}', 'function', 1, 90, 1, 1);"
+            ));
+            for name in ["shared", "fixed", "hidden", "nested", "local", "short"] {
+                setup.push_str(&format!(
+                    "INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len,
+                                            targets_parsed)
+                         VALUES ({f}00, 'calls', '{name}', 5, 1, 1, 1);"
+                ));
+            }
+            setup.push_str(&format!(
+                "INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len,
+                                        targets_parsed, module, target_path, include_spec) VALUES
+                     ({f}00, 'calls', 'shared', 6, 1, 1, 1, 'ren', NULL, NULL),
+                     ({f}00, 'calls', 'shared', 7, 1, 1, 1, NULL, 'inc.x', 'one.rs'),
+                     ({f}00, 'calls', 'short', 8, 1, 1, 1, NULL, 'a/one.rs', NULL);"
+            ));
+        }
+        setup.push_str(
+            "INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len,
+                                  file_scoped) VALUES
+                 (1, 1, 'shared', 'function', NULL, 91, 92, 1, 1, 0),
+                 (2, 3, 'shared', 'function', NULL, 91, 92, 1, 1, 0),
+                 (3, 5, 'fixed', 'function', NULL, 91, 92, 1, 1, 0),
+                 (4, 1, 'hidden', 'constant', NULL, 93, 93, 1, 1, 1),
+                 (5, 2, 'nested', 'function', NULL, 10, 12, 1, 1, 0),
+                 (6, 1, 'local', 'variable', 'user1', 2, 2, 1, 1, 0),
+                 (7, 1, 'long', 'variable', 'user1', 3, 3, 1, 1, 0);
+             INSERT INTO symbol_aliases (symbol_id, alias) VALUES (7, 'short');
+             INSERT INTO include_dirs (manifest_path, directory, position, include_path)
+                 VALUES ('b/CMakeLists.txt', 'b', 0, 'a');
+             INSERT INTO cargo_renames (manifest_path, alias, directory, target_directory)
+                 VALUES ('b/Cargo.toml', 'ren', 'b', 'a');",
+        );
+        conn.execute_batch(&setup).unwrap();
+        refresh_all(&conn).unwrap();
+        assert_eq!(differences_from_view(&conn).unwrap(), vec![]);
+        let callers = |symbol: i64, line: i64| -> Vec<i64> {
+            conn.prepare(
+                "SELECT r.from_symbol_id / 100 FROM relation_candidates c
+                 JOIN relations r ON r.id = c.relation_id
+                 WHERE c.symbol_id = ?1 AND r.line = ?2 ORDER BY 1",
+            )
+            .unwrap()
+            .query_map([symbol, line], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+        };
+        assert_eq!(
+            callers(1, 5),
+            vec![1, 2, 3, 5, 6],
+            "other language left out"
+        );
+        assert_eq!(callers(3, 5), vec![3, 5], "a fixture, not from production");
+        for symbol in [4, 6] {
+            assert_eq!(callers(symbol, 5), vec![1], "only its own file sees it");
+        }
+        assert_eq!(callers(5, 5), vec![2], "a nested function");
+        assert_eq!(callers(1, 6), vec![2], "the crate renamed by one manifest");
+        assert_eq!(
+            callers(1, 7),
+            vec![2],
+            "the include directory of one project"
+        );
+        assert_eq!(callers(7, 8), vec![1], "a local alias");
     }
 
     /// A set that lost a member is not reused when a new symbol takes the
