@@ -1,5 +1,5 @@
 //! Keeps the stored `relation_candidates` table equal to what the
-//! `relation_candidates_view` of migration 42 would return (ADR-056).
+//! `relation_candidates_view` of migration 45 would return (ADR-056).
 //!
 //! A reindex calls [`begin`] before it writes and [`finish`] after. A fresh
 //! table (migration 42 leaves it empty and `ready` unset) is filled in full.
@@ -27,7 +27,7 @@
 //! * paths: a file added or removed can be `r.target_path` or a Svelte config;
 //!   a module symbol in the run reaches the `@/` and `#` imports, which
 //!   resolve through files by path.
-//! * a file's language or role changing in place.
+//! * a file's language, role or project changing in place.
 //! * the config tables in [`CONFIG_TABLES`]: their digest is stored, and a
 //!   different one rebuilds everything.
 //!
@@ -161,6 +161,7 @@ const TRACKING: &str = "
     CREATE TEMP TRIGGER cand_file_changed AFTER UPDATE ON main.files
     WHEN NEW.language IS NOT OLD.language OR NEW.role IS NOT OLD.role
         OR NEW.relative_path IS NOT OLD.relative_path
+        OR NEW.project IS NOT OLD.project
     BEGIN
         INSERT INTO cand_files VALUES (NEW.id);
         INSERT INTO cand_paths VALUES (OLD.relative_path), (NEW.relative_path);
@@ -325,7 +326,7 @@ fn reached(conn: &Connection) -> Result<bool> {
     conn.execute_batch(
         "DROP TABLE IF EXISTS temp.cand_scope;
          CREATE TEMP TABLE cand_scope (id INTEGER PRIMARY KEY);
-         -- Symbols of a file whose language or role changed in place.
+         -- Symbols of a file whose language, role or project changed in place.
          INSERT INTO cand_names SELECT name FROM main.symbols
              WHERE file_id IN (SELECT id FROM cand_files);
          INSERT INTO cand_wide SELECT name FROM main.symbols
@@ -485,48 +486,55 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          CREATE INDEX temp.cs_name_file ON cs(name, only_file);
          CREATE TEMP TABLE cand_combos AS
              SELECT DISTINCT r.qualifier AS q, r.to_name AS n,
-                             COALESCE(r.target_language, cf.language) AS lang
+                             COALESCE(r.target_language, cf.language) AS lang,
+                             cf.project AS project
              FROM main.relations r
              JOIN main.symbols c ON c.id = r.from_symbol_id
              JOIN main.files cf ON cf.id = c.file_id
              WHERE r.qualifier IS NOT NULL AND r.targets_parsed = 1
                AND r.id IN (SELECT id FROM temp.cand_scope);
          CREATE TEMP TABLE cand_inh_edges AS
-             SELECT DISTINCT t.name AS from_name, tf.language AS lang, ir.to_name AS to_name
+             SELECT DISTINCT t.name AS from_name, tf.language AS lang, tf.project AS project,
+                             ir.to_name AS to_name
              FROM main.relations ir
              JOIN main.symbols t ON t.id = ir.from_symbol_id
              JOIN main.files tf ON tf.id = t.file_id
              WHERE ir.kind IN ('extends', 'implements');
          CREATE INDEX temp.cand_inh_edges_from ON cand_inh_edges(from_name, lang);
          CREATE TEMP TABLE cand_anc AS
-             WITH RECURSIVE anc(q, lang, name, depth) AS (
-                 SELECT DISTINCT q, lang, q, 0 FROM cand_combos
+             WITH RECURSIVE anc(q, lang, project, name, depth) AS (
+                 SELECT DISTINCT q, lang, project, q, 0 FROM cand_combos
                  UNION
-                 SELECT a.q, a.lang, e.to_name, a.depth + 1
+                 SELECT a.q, a.lang, a.project, e.to_name, a.depth + 1
                  FROM anc a JOIN cand_inh_edges e ON e.from_name = a.name AND e.lang = a.lang
+                  AND (a.project IS NULL OR e.project IS NULL OR e.project = a.project)
                  WHERE a.depth < 8)
-             SELECT q, lang, name, depth FROM anc;
+             SELECT q, lang, project, name, depth FROM anc;
          CREATE INDEX temp.cand_anc_q ON cand_anc(q, lang, depth);
          CREATE TEMP TABLE cand_own AS
-             SELECT DISTINCT own.name AS name, own.parent AS parent, ownf.language AS lang
+             SELECT DISTINCT own.name AS name, own.parent AS parent, ownf.language AS lang,
+                             ownf.project AS project
              FROM main.symbols own JOIN main.files ownf ON ownf.id = own.file_id
              WHERE own.parent IS NOT NULL;
          CREATE INDEX temp.cand_own_key ON cand_own(name, parent, lang);
          CREATE TEMP TABLE qa AS
-             SELECT DISTINCT c.q, c.n, c.lang, a.name
+             SELECT DISTINCT c.q, c.n, c.lang, c.project, a.name
              FROM cand_combos c
-             JOIN cand_anc a ON a.q = c.q AND a.lang = c.lang AND a.depth > 0
+             JOIN cand_anc a ON a.q = c.q AND a.lang = c.lang AND a.project IS c.project
+                             AND a.depth > 0
              WHERE NOT EXISTS (
                  SELECT 1 FROM cand_anc b
                  JOIN cand_own o ON o.name = c.n AND o.parent = b.name AND o.lang = c.lang
-                 WHERE b.q = c.q AND b.lang = c.lang AND b.depth < a.depth);
+                  AND (c.project IS NULL OR o.project IS NULL OR o.project = c.project)
+                 WHERE b.q = c.q AND b.lang = c.lang AND b.project IS c.project
+                   AND b.depth < a.depth);
          CREATE INDEX temp.qa_key ON qa(q, n, lang);
          DROP TABLE IF EXISTS temp.cand_rc;
          DROP TABLE IF EXISTS temp.cand_keys;
          DROP TABLE IF EXISTS temp.cand_rep;
          DROP TABLE IF EXISTS temp.cand_vars;
-         -- The view reads a relation's own columns, the language and role of
-         -- its caller's file, and which file that is only
+         -- The view reads a relation's own columns, the language, role and
+         -- project of its caller's file, and which file that is only
          --   * to offer the symbols other files cannot see (a variable or a
          --     function inside a function, a file-scoped symbol), which
          --     matters only when the file declares one of that name;
@@ -554,7 +562,7 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
                                   OR r.include_spec IS NOT NULL
                              THEN c.file_id END,
                         CASE WHEN v.variable THEN r.line END,
-                        cf.language, cf.role,
+                        cf.language, cf.role, cf.project,
                         r.target_path, r.target_language, r.external, r.targets_parsed,
                         r.module, r.member, r.target_kind, r.target_module, r.not_field,
                         r.top_level, r.web_app, r.include_spec, r.package) AS rep
@@ -1026,6 +1034,48 @@ mod tests {
             "the include directory of one project"
         );
         assert_eq!(callers(7, 8), vec![1], "a local alias");
+    }
+
+    /// Two projects declare the same class and member: each sees its own, by
+    /// name and through inheritance, and a file outside them sees both. Moving
+    /// a file between projects in place recomputes what it reaches.
+    #[test]
+    fn a_name_reaches_no_symbol_of_another_project() {
+        let conn = database();
+        conn.execute_batch(
+            "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at, project) VALUES
+                 (1, 'a/lib.x', 'alpha', '', 0, 'a'), (2, 'b/lib.x', 'alpha', '', 0, 'b'),
+                 (3, 'a/use.x', 'alpha', '', 0, 'a'), (4, 'b/use.x', 'alpha', '', 0, 'b'),
+                 (5, 'use.x', 'alpha', '', 0, NULL);
+             -- In a, `Game` inherits `go`; in b it declares its own.
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len) VALUES
+                 (1, 1, 'Game', 'class', NULL, 1, 1, 1), (2, 1, 'Base', 'class', NULL, 2, 1, 1),
+                 (3, 1, 'go', 'method', 'Base', 3, 1, 1),
+                 (4, 2, 'Game', 'class', NULL, 1, 1, 1), (5, 2, 'go', 'method', 'Game', 2, 1, 1),
+                 (13, 3, 'u', 'function', NULL, 1, 1, 1), (14, 4, 'u', 'function', NULL, 1, 1, 1),
+                 (15, 5, 'u', 'function', NULL, 1, 1, 1);
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, qualifier, line, column,
+                                    byte_len, targets_parsed) VALUES
+                 (1, 1, 'extends', 'Base', NULL, 1, 1, 1, 1),
+                 (31, 13, 'references', 'Game', NULL, 5, 1, 1, 1),
+                 (32, 13, 'calls', 'go', 'Game', 6, 1, 1, 1),
+                 (41, 14, 'references', 'Game', NULL, 5, 1, 1, 1),
+                 (42, 14, 'calls', 'go', 'Game', 6, 1, 1, 1),
+                 (51, 15, 'references', 'Game', NULL, 5, 1, 1, 1);",
+        )
+        .unwrap();
+        refresh_all(&conn).unwrap();
+        assert_eq!(differences_from_view(&conn).unwrap(), vec![]);
+        assert_eq!(
+            candidates(&conn),
+            [(1, 2), (31, 1), (32, 3), (41, 4), (42, 5), (51, 1), (51, 4)]
+        );
+        let run = begin(&conn).unwrap();
+        finish(&conn, run).unwrap();
+        tracked(&conn, "UPDATE files SET project = 'b' WHERE id = 3;");
+        assert!(candidates(&conn).contains(&(32, 5)));
+        tracked(&conn, "UPDATE files SET project = NULL WHERE id = 2;");
+        tracked(&conn, "UPDATE files SET project = 'a' WHERE id IN (2, 3);");
     }
 
     /// A set that lost a member is not reused when a new symbol takes the
