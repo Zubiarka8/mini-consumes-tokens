@@ -79,6 +79,7 @@ impl LanguageParser for DartParser {
             bound: None,
             type_parameters: Vec::new(),
             constructors: HashSet::new(),
+            unnamed_extension: false,
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".dart"]),
@@ -142,6 +143,8 @@ struct Walker<'a> {
     type_parameters: Vec<&'a str>,
     /// Named constructors.
     constructors: HashSet<SymbolId>,
+    /// Inside an extension with no name.
+    unnamed_extension: bool,
 }
 
 impl<'a> Walker<'a> {
@@ -387,7 +390,14 @@ impl<'a> Walker<'a> {
     fn extension(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         let Some(name_node) = node.child_by_field_name("name") else {
             // An unnamed extension has no name to index its members under.
+            let id = ctx.owner;
+            let scope = self.open_type_parameters(node, id, ctx, depth);
+            let opened = self.bind(node);
+            self.unnamed_extension = true;
             self.visit_children(node, ctx, depth);
+            self.unnamed_extension = false;
+            self.unbind(opened);
+            self.type_parameters.truncate(scope);
             return;
         };
         let name = self.text(name_node);
@@ -911,6 +921,7 @@ impl<'a> Walker<'a> {
                 name,
                 reach,
                 parent: ctx.parent,
+                in_type: ctx.parent.is_some() || self.unnamed_extension,
             });
         }
     }

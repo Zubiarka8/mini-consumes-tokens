@@ -36,6 +36,8 @@ pub(crate) struct Site<'a> {
     pub reach: Reach<'a>,
     /// The type whose member the site is in.
     pub parent: Option<&'a str>,
+    /// Inside a type, named or not: a bare name may be an inherited member.
+    pub in_type: bool,
 }
 
 /// What the imports of the file say about names.
@@ -220,7 +222,7 @@ pub(crate) fn targets(
                     None => {
                         target.external = !imports.has_parts && imports.sdk_names.contains(name);
                         // In a type, a lowercase name may be inherited.
-                        target.top_level = site.parent.is_none() || is_type_name(name);
+                        target.top_level = !site.in_type || is_type_name(name);
                     }
                 },
                 Reach::Local | Reach::Unknown => return None,

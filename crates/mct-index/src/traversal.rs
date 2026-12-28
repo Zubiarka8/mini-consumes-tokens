@@ -134,20 +134,18 @@ pub(crate) fn scoped_start<'n>(
     scope: ResolvedScope<'_>,
 ) -> Result<(&'n str, Vec<i64>)> {
     for scope in [scope, ResolvedScope::default()] {
-        let start = queries::symbol_ids_named(&index.conn, name, scope)?;
-        if !start.is_empty() {
-            return Ok((name, start));
-        }
-    }
-    if let Some((owner, member)) = name.rsplit_once('.') {
-        if !queries::is_relation_target(&index.conn, name)? {
-            for scope in [scope, ResolvedScope::default()] {
-                let start = queries::member_ids(&index.conn, owner, member, scope)?;
-                if !start.is_empty() {
-                    return Ok((member, start));
-                }
-            }
-        }
+        let start = queries::symbols_or_members_named(&index.conn, name, scope)?;
+        let Some(first) = start.first() else {
+            continue;
+        };
+        let stored = if first.name == name {
+            name
+        } else if queries::is_relation_target(&index.conn, name)? {
+            break;
+        } else {
+            name.rsplit_once('.').map_or(name, |(_, member)| member)
+        };
+        return Ok((stored, start.iter().map(|hit| hit.id).collect()));
     }
     Ok((name, Vec::new()))
 }
@@ -184,33 +182,35 @@ pub(crate) fn find_calls_bfs(
         return Ok(Vec::new());
     }
     let start = queries::symbol_ids_named(&index.conn, function, scope)?;
-    let first = first_hop_filtered(
-        budget,
-        |limit, offset| {
-            queries::relation_hits_page(
-                &index.conn,
-                RelationDirection::Calls,
-                function,
-                scope,
-                limit,
-                offset,
-            )
-        },
-        |_| Ok(true),
-    )?;
-    bfs(
-        index,
-        first,
-        start,
-        depth,
-        budget,
-        // `scope` narrows the start definitions and hop 1 only; later hops
-        // follow exact symbol ids across files.
-        &|idx: &Index, id, limit| {
-            queries::calls_from_symbol(&idx.conn, id, ResolvedScope::default(), limit)
-        },
-        |hit| hit.target_id,
-    )
+    // `scope` narrows the start definitions and hop 1 only; later hops
+    // follow exact symbol ids across files.
+    let from_id = |idx: &Index, id, limit| {
+        queries::calls_from_symbol(&idx.conn, id, ResolvedScope::default(), limit)
+    };
+    let written = !function.contains('.')
+        || !queries::find_symbol_scoped(&index.conn, function, scope)?.is_empty();
+    let first = if written {
+        first_hop_filtered(
+            budget,
+            |limit, offset| {
+                queries::relation_hits_page(
+                    &index.conn,
+                    RelationDirection::Calls,
+                    function,
+                    scope,
+                    limit,
+                    offset,
+                )
+            },
+            |_| Ok(true),
+        )?
+    } else {
+        // `Type.member`: no caller is stored under that name.
+        first_hop(index, &start, budget, &from_id)?
+    };
+    bfs(index, first, start, depth, budget, &from_id, |hit| {
+        hit.target_id
+    })
 }
 
 pub(crate) fn find_callers_bfs(

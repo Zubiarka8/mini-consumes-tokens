@@ -1571,24 +1571,29 @@ pub(crate) fn symbol_ids_named(
     name: &str,
     scope: ResolvedScope<'_>,
 ) -> Result<Vec<i64>> {
-    Ok(find_symbol_scoped(conn, name, scope)?
+    Ok(symbols_or_members_named(conn, name, scope)?
         .into_iter()
         .map(|hit| hit.id)
         .collect())
 }
 
-/// The ids of the symbols named `member` declared in `owner`.
-pub(crate) fn member_ids(
+/// The symbols named `name` or, when no symbol of the project is and `name` is
+/// `Type.member`, every `member` declared in `Type`.
+pub(crate) fn symbols_or_members_named(
     conn: &Connection,
-    owner: &str,
-    member: &str,
+    name: &str,
     scope: ResolvedScope<'_>,
-) -> Result<Vec<i64>> {
-    Ok(find_symbol_scoped(conn, member, scope)?
-        .into_iter()
-        .filter(|hit| hit.parent.as_deref() == Some(owner))
-        .map(|hit| hit.id)
-        .collect())
+) -> Result<Vec<SymbolHit>> {
+    let hits = find_symbol_scoped(conn, name, scope)?;
+    let Some((owner, member)) = name.rsplit_once('.') else {
+        return Ok(hits);
+    };
+    if !hits.is_empty() || !find_symbol_scoped(conn, name, ResolvedScope::default())?.is_empty() {
+        return Ok(hits);
+    }
+    let mut members = find_symbol_scoped(conn, member, scope)?;
+    members.retain(|hit| hit.parent.as_deref() == Some(owner));
+    Ok(members)
 }
 
 /// Whether any relation is written with exactly this name.

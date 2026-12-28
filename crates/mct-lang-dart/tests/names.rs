@@ -262,3 +262,16 @@ fn a_name_bound_in_another_block_claims_nothing() {
     let parsed = parse("void main() { test(1); { final test = 2; } }\nvoid test(int a) {}\n");
     assert_eq!(target_of(&parsed, "test"), RelationTarget::default());
 }
+
+#[test]
+fn an_unnamed_extension_keeps_its_parameters_and_members_apart() {
+    let parsed = parse("extension<T> on List<T> { void go(int p) { use(p); helper(); } }\n");
+    let found: Vec<&str> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::References)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(found, ["List"]);
+    assert!(!target_of(&parsed, "helper").top_level);
+}

@@ -132,7 +132,7 @@ fn page(index: &Index, name: &str, direction: mct_index::RelationDirection) -> V
 }
 
 const SHAPES: &str = "\
-class Circle { Circle(int r); Circle.unit(); static void draw() {} }
+class Circle { Circle(int r); Circle.unit() { same(1); } static void draw() {} }
 class Square { Square.unit(); }
 void tearOff(int x) {}
 T same<T>(T x) => x;
@@ -140,7 +140,7 @@ T same<T>(T x) => x;
 
 #[test]
 fn a_qualified_name_finds_the_calls_of_that_type_only() {
-    use mct_index::RelationDirection::{Callers, References};
+    use mct_index::RelationDirection::{Callers, Calls, References};
     let (_dir, index) = index_of(&[
         ("lib/shapes.dart", SHAPES),
         (
@@ -155,13 +155,21 @@ fn a_qualified_name_finds_the_calls_of_that_type_only() {
     assert_eq!(page(&index, "unit", Callers), ["a Resolved", "b Resolved"]);
     assert_eq!(page(&index, "Circle.draw", Callers), ["c Resolved"]);
     assert_eq!(page(&index, "Circle", Callers), ["d Resolved"]);
-    assert_eq!(page(&index, "same", Callers), ["e Resolved"]);
+    assert_eq!(
+        page(&index, "same", Callers),
+        ["e Resolved", "unit Resolved"]
+    );
     assert_eq!(page(&index, "tearOff", References), ["e Resolved"]);
     assert_eq!(
         page(&index, "Circle", References),
         ["a Resolved", "c Resolved", "d Resolved", "f Resolved"]
     );
     assert!(page(&index, "Circle.nothing", Callers).is_empty());
+    assert_eq!(page(&index, "Circle.unit", Calls), ["unit Resolved"]);
+    assert!(page(&index, "Square.unit", Calls).is_empty());
+    let unit = index.find_symbol("Circle.unit").unwrap();
+    assert_eq!((unit.len(), unit[0].line), (1, 1));
+    assert!(index.find_symbol("Circle.nothing").unwrap().is_empty());
 }
 
 #[test]
