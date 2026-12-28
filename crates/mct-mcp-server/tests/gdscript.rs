@@ -214,6 +214,68 @@ fn names_resolve_inside_their_godot_project() {
     assert_eq!(targets(&index, "run")[0], call("play", "a/music.gd"));
 }
 
+/// The files `b/user.gd` imports, and every relation with its candidates.
+fn uid_state(index: &Index) -> (Vec<String>, Vec<(String, Vec<String>)>) {
+    let graph = index.dependency_graph("b/user.gd", 1, 20).unwrap();
+    let mut edges: Vec<_> = graph.edges.into_iter().map(|edge| edge.to).collect();
+    edges.sort();
+    let mut calls = targets(index, "run");
+    calls.sort();
+    (edges, calls)
+}
+
+/// A scene is found by an alias, its uid. A marker added or removed above it
+/// changes its project without reading it again: every incremental state must
+/// equal a fresh index, whichever reindex saw the marker.
+#[test]
+fn a_uid_link_follows_a_project_marker_like_a_fresh_index() {
+    let dir = tempdir::tempdir("mct-godot-uid-");
+    write(
+        &dir,
+        &[
+            ("b/project.godot", "config_version=5\n"),
+            (
+                "b/user.gd",
+                "extends Node\nfunc run():\n\tload(\"uid://abc1\")\n\tload(\"uid://own1\")\n",
+            ),
+            ("b/own.tscn", "[gd_scene format=3 uid=\"uid://own1\"]\n"),
+            (
+                "shared/scene.tscn",
+                "[gd_scene format=3 uid=\"uid://abc1\"]\n",
+            ),
+        ],
+    );
+    let registry = mct_languages::build_registry();
+    let mut index = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+    index.reindex(&registry, true).unwrap();
+    let marker = dir.join("shared/project.godot");
+    let linked = ["b/own.tscn".to_string(), "shared/scene.tscn".to_string()];
+    assert_eq!(uid_state(&index).0, linked);
+
+    for by_path in [false, true] {
+        for present in [true, false] {
+            if present {
+                std::fs::write(&marker, "config_version=5\n").unwrap();
+            } else {
+                std::fs::remove_file(&marker).unwrap();
+            }
+            if by_path {
+                index
+                    .reindex_paths(&registry, std::slice::from_ref(&marker))
+                    .unwrap();
+            } else {
+                index.reindex(&registry, false).unwrap();
+            }
+            let expected = if present { &linked[..1] } else { &linked[..] };
+            let state = uid_state(&index);
+            assert_eq!(state.0, expected, "by path {by_path}, marker {present}");
+            let mut fresh = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+            fresh.reindex(&registry, true).unwrap();
+            assert_eq!(state, uid_state(&fresh));
+        }
+    }
+}
+
 #[tokio::test]
 async fn the_skeleton_of_project_godot_lists_its_autoloads() {
     let dir = tempdir::tempdir("mct-godot-skeleton-");

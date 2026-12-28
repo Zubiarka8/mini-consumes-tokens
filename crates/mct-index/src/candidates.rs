@@ -27,7 +27,8 @@
 //! * paths: a file added or removed can be `r.target_path` or a Svelte config;
 //!   a module symbol in the run reaches the `@/` and `#` imports, which
 //!   resolve through files by path.
-//! * a file's language, role or project changing in place.
+//! * a file's language, role or project changing in place, which reaches the
+//!   relations with the name or an alias of one of its symbols.
 //! * the config tables in [`CONFIG_TABLES`]: their digest is stored, and a
 //!   different one rebuilds everything.
 //!
@@ -326,11 +327,18 @@ fn reached(conn: &Connection) -> Result<bool> {
     conn.execute_batch(
         "DROP TABLE IF EXISTS temp.cand_scope;
          CREATE TEMP TABLE cand_scope (id INTEGER PRIMARY KEY);
-         -- Symbols of a file whose language, role or project changed in place.
-         INSERT INTO cand_names SELECT name FROM main.symbols
-             WHERE file_id IN (SELECT id FROM cand_files);
-         INSERT INTO cand_wide SELECT name FROM main.symbols
-             WHERE file_id IN (SELECT id FROM cand_files);
+         -- Symbols of a file whose language, role or project changed in place,
+         -- under every name a relation can use for them.
+         CREATE TEMP TABLE cand_moved AS
+             SELECT name FROM main.symbols
+                 WHERE file_id IN (SELECT id FROM cand_files)
+             UNION
+             SELECT a.alias FROM main.symbol_aliases a
+                 JOIN main.symbols s ON s.id = a.symbol_id
+                 WHERE s.file_id IN (SELECT id FROM cand_files);
+         INSERT INTO cand_names SELECT name FROM cand_moved;
+         INSERT INTO cand_wide SELECT name FROM cand_moved;
+         DROP TABLE cand_moved;
          -- A name reaches every relation of that name when an inserted symbol
          -- carrying it is visible from other files: anything but a variable
          -- local to a function, by the view's `local_scope_predicate`.
@@ -1061,7 +1069,14 @@ mod tests {
                  (32, 13, 'calls', 'go', 'Game', 6, 1, 1, 1),
                  (41, 14, 'references', 'Game', NULL, 5, 1, 1, 1),
                  (42, 14, 'calls', 'go', 'Game', 6, 1, 1, 1),
-                 (51, 15, 'references', 'Game', NULL, 5, 1, 1, 1);",
+                 (51, 15, 'references', 'Game', NULL, 5, 1, 1, 1);
+             -- a's library is also a module that b imports by an alias.
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 VALUES (6, 1, 'lib.x', 'module', 1, 1, 1);
+             INSERT INTO symbol_aliases (symbol_id, alias) VALUES (6, 'id://lib');
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, target_kind, line, column,
+                                    byte_len, targets_parsed)
+                 VALUES (43, 14, 'imports', 'id://lib', 'module', 7, 1, 1, 1);",
         )
         .unwrap();
         refresh_all(&conn).unwrap();
@@ -1076,6 +1091,11 @@ mod tests {
         assert!(candidates(&conn).contains(&(32, 5)));
         tracked(&conn, "UPDATE files SET project = NULL WHERE id = 2;");
         tracked(&conn, "UPDATE files SET project = 'a' WHERE id IN (2, 3);");
+        // Only the aliased file moves: out of every project, then into another.
+        tracked(&conn, "UPDATE files SET project = NULL WHERE id = 1;");
+        assert!(candidates(&conn).contains(&(43, 6)));
+        tracked(&conn, "UPDATE files SET project = 'c' WHERE id = 1;");
+        assert!(!candidates(&conn).contains(&(43, 6)));
     }
 
     /// A set that lost a member is not reused when a new symbol takes the

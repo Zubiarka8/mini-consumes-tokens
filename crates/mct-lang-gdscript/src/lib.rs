@@ -172,7 +172,7 @@ fn parse_tree(source: &str) -> Option<Tree> {
 /// `source` with what Godot accepts and tree-sitter-gdscript 6.1.0 does not
 /// written as something it does, byte for byte as long: `$%Name` as the
 /// unique node `%_Name`, `$%"Name"` as `+ "Name"`, and the letters of a
-/// non-ASCII identifier as `_`. `None` when there is nothing to change.
+/// non-ASCII identifier, with their combining accents, as `_`. `None` when there is nothing to change.
 fn mask(source: &str) -> Option<String> {
     let mut masked = String::with_capacity(source.len());
     let mut chars = source.chars().peekable();
@@ -180,7 +180,7 @@ fn mask(source: &str) -> Option<String> {
         if ch == '$' && chars.next_if_eq(&'%').is_some() {
             let quoted = matches!(chars.peek(), Some('"' | '\''));
             masked.push_str(if quoted { "+ " } else { "%_" });
-        } else if !ch.is_ascii() && ch.is_alphanumeric() {
+        } else if !ch.is_ascii() && (ch.is_alphanumeric() || matches!(ch, '\u{300}'..='\u{36f}')) {
             masked.extend(std::iter::repeat_n('_', ch.len_utf8()));
         } else {
             masked.push(ch);

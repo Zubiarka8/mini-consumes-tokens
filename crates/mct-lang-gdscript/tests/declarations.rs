@@ -381,8 +381,10 @@ fn syntax_only_the_grammar_rejects_is_indexed_with_its_own_names() {
             "\tprint(café, box)\n",
             "func 名前():\n",
             "\taño()\n",
+            "var cafe\u{301} := 2\n",
         ),
     );
+    symbol(&file, "cafe\u{301}", SymbolKind::Field);
     let field = symbol(&file, "café", SymbolKind::Field);
     assert_eq!((field.location.line, field.location.column), (2, 1));
     symbol(&file, "año", SymbolKind::Method);

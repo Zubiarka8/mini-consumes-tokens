@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
-- The index advances to schema migrations 41 to 44. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 45. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Godot projects in one repository no longer resolve names into each other. Autoloads, `class_name` globals and members are looked up inside the nearest `project.godot`; files under no `project.godot` stay visible to every project. On a collection of 140 projects, relations with a candidate in another project went from 723 to 0, and relations with several candidates from 889 to 331. Other languages keep their candidates. Migration 45 records each file's project and makes the next reindex parse GDScript files again, the rejected ones included. After adding, moving or deleting a `project.godot`, run `reindex --force` to root the `res://` paths of unchanged files again (ADR-057).
+- GDScript files that use `$%Name` or non-ASCII identifiers are indexed instead of rejected. `uid://` paths in `preload`, `load`, autoloads and the main scene link to the scene or resource that declares the uid; the uid of a script does not resolve. `project.godot` imports its main scene, and its skeleton lists the autoloads.
+- `find_symbol`, `list_symbols` and `build_context_pack` say when an empty answer may be incomplete because files failed to parse.
 - Storing the candidates of relations is faster in every language: locals of other files are no longer tested, and like relations of different files share one evaluation. `init` executes 2% to 43% fewer instructions on 16 projects, with the same candidates.
 - Dart calls with type arguments (`f<T>()`, `x.f<T>()`, `T<A>.name()`), delegating constructors and the calls of top-level variable initializers are recorded. Types, annotations, tear-offs, constants, and members read as `name`, `T.name` or `this.name` are references, so `find_references` lists them and `find_dead_code` no longer reports what they use. A call or a supertype is qualified by its type, import prefix or SDK import when the file proves it, so about three times as many calls resolve to one definition on a large codebase. An import prefix (`ui.Paint()`) is no longer taken for the type.
 - A Dart named constructor is indexed as the member `name` of its type instead of a symbol called `Type.name`. `find_symbol`, `find_callers`, `find_calls`, `find_references`, `find_path`, `find_tests`, `impact_analysis` and `build_context_pack` accept `Type.member`, in every language, when no symbol is named so as written. Migration 44 makes the next reindex parse Dart files again; the index of a Dart project grows by about 50% to 90%. Its first `init` takes about 10% to 25% longer, or less time than before in a large project that mixes languages; a reindex after editing a large file can take about twice as long.
