@@ -196,6 +196,100 @@ fn java_and_kotlin_reach_the_types_of_each_other() {
     );
 }
 
+/// How a file sees a type of another package: a member import, a wildcard, the
+/// outer type or, in Java, the name written in full. Nothing else does.
+const VISIBLE: &[(&str, &str)] = &[
+    (
+        "Foo.java",
+        "package x.p;\npublic class Foo {\n public static void make() {}\n public void run() {}\n public static class In { public static void deep() {} }\n}\n",
+    ),
+    ("Kob.kt", "package k\nobject Kob {\n    @JvmStatic\n    fun go() {}\n}\n"),
+    (
+        "member.kt",
+        "package m\nimport x.p.Foo.make\nimport x.p.Foo.In.deep\nfun memberImport() { make() }\nfun nestedMember() { deep() }\nfun receiver(x: Any) { pick(x).make() }\n",
+    ),
+    ("Con.java", "package x.p;\npublic class Con {\n public Con() {}\n}\n"),
+    (
+        "con.kt",
+        "package c\nimport x.p.Con\nfun constructs() { Con() }\nfun checks(x: Any) = x is Con\n",
+    ),
+    ("othermember.kt", "package m2\nimport q.Foo.make\nfun otherMember() { make() }\n"),
+    ("nomember.kt", "package m3\nimport x.p.Foo\nfun noMemberImport() { make() }\n"),
+    ("none.kt", "package e\nfun noImport() { Foo.make() }\nfun noImportNested() { In.deep() }\n"),
+    ("otherwild.kt", "package e2\nimport q.*\nfun otherWildcard() { Foo.make() }\nclass Far : Foo()\nfun viaFar(x: Far) { x.run() }\n"),
+    ("wild.kt", "package w\nimport x.p.*\nfun wildcard() { Foo.make() }\n"),
+    ("full.kt", "package f\nclass Full : x.p.Foo()\nfun viaFull(x: Full) { x.run() }\n"),
+    (
+        "Outer.java",
+        "package j;\nimport x.p.Foo;\nclass Outer { void outer() { Foo.In.deep(); } }\n",
+    ),
+    (
+        "Stat.java",
+        "package j2;\nimport static k.Kob.go;\nclass Stat { void staticImport() { go(); } }\n",
+    ),
+    (
+        "OtherStat.java",
+        "package j3;\nimport static q.Kob.go;\nclass OtherStat { void otherStatic() { go(); } }\n",
+    ),
+    ("InFull.java", "package j4;\nclass InFull { void inFull() { k.Kob.go(); } }\n"),
+    (
+        "JWild.java",
+        "package j5;\nimport q.*;\nclass JWild { void javaOtherWildcard() { Kob.go(); } }\n",
+    ),
+];
+
+#[test]
+fn a_jvm_type_of_another_package_needs_to_be_visible() {
+    let (_dir, index) = index(VISIBLE);
+    assert_reached(
+        &index,
+        &[
+            ("Foo.make", &["memberImport", "wildcard"]),
+            ("Foo.run", &["viaFull"]),
+            ("In.deep", &["nestedMember", "outer"]),
+            ("Kob.go", &["inFull", "staticImport"]),
+            ("Con.Con", &["constructs"]),
+        ],
+    );
+}
+
+/// The work grows with the files, not with files times declarations: this
+/// took over five seconds when every call looked its file up again.
+#[test]
+fn many_calls_of_a_jvm_homonym_are_told_apart_quickly() {
+    let mut files = vec![(
+        "Foo.java".to_string(),
+        "package x.p;\npublic class Foo { public static void make() {} }\n".to_string(),
+    )];
+    for i in 0..50 {
+        files.push((format!("d{i}.kt"), format!("package d{i}\nclass Foo\n")));
+    }
+    let calls = " Foo.make();".repeat(20);
+    for i in 0..400 {
+        let import = if i % 2 == 0 { "import x.p.Foo\n" } else { "" };
+        files.push((
+            format!("u{i}.kt"),
+            format!("package d{}\n{import}fun u{i}() {{{calls} }}\n", i % 50),
+        ));
+    }
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (&**p, &**t)).collect();
+    let (_dir, index) = index(&files);
+    let page = |name| {
+        let start = std::time::Instant::now();
+        let scope = QueryScope::default();
+        let page = index
+            .relation_page(name, RelationDirection::References, 1, (50, 0), scope)
+            .unwrap();
+        (page.total, start.elapsed())
+    };
+    let (all, _) = page("make");
+    assert_eq!(all, Some(400 * 20));
+    let (total, elapsed) = page("Foo.make");
+    assert_eq!(total, Some(200 * 20));
+    // Far above the time it takes, far below the quadratic one.
+    assert!(elapsed.as_secs_f64() < 2.0, "{elapsed:?}");
+}
+
 #[test]
 fn a_prefixed_generic_dart_type_is_the_type_it_names() {
     let (_dir, index) = index(&[
