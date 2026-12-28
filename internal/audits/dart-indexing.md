@@ -20,9 +20,28 @@ Measured with release builds before and after the change, on a large Dart codeba
 - About three times as many calls resolve to one definition, and `extends` relations with one candidate go from 20% to 87%. References, which were not recorded, now are.
 - No call site was lost. A random sample of 40 relations with one candidate was read against the source: 40 correct.
 - Dead code candidates in library code drop to about one in thirteen of the earlier count.
-- Cost: `init` takes about 60% longer, the index grows by about 40%, `find_dead_code` takes about twice as long and `get_indexing_status` about three times. Peak memory, a reindex without changes and the other queries stay about the same.
+- Cost of indexing: see below. `find_dead_code` takes about twice as long and `get_indexing_status` about three times. A reindex without changes and the other queries stay about the same.
 - All 28 MCP tools were called on small fixtures: 47 of 48 checks pass (31 before). The one that fails is the extension limit below. The 8 watcher checks pass (edit, new file, rename, delete).
-- Not tested: `semantic_search` with a model, `get_dependency_graph` `export`, review groups, the query cache and the groups of `find_duplicate_code`. `pubspec.yaml` is not read.
+- Scoped queries: 36 `find_references` and `find_callers` queries with `path` and `language` return exactly the rows of the unscoped query under that path (19,485 rows), and 12 with another language return none.
+- The `dot` and `mermaid` exports of `get_dependency_graph` have the edges of the plain answer. A repeated `search_symbols` gets the short cached reply, `cache: false` the full one, and an edit drops it. A duplicate group dismissed in the dashboard leaves `find_duplicate_code`, and `include_reviewed` lists it again.
+- Not tested: `semantic_search` and `hybrid_search` with a model, because the build has none; the reuse of cached answers for similar queries needs one too. `pubspec.yaml` is not read.
+
+## Cost of indexing
+
+Release builds before the change and now, on one machine in normal use, a new index each time and the builds in alternating order: medians of 5 runs, 2 for the mixed tree. The CPU instructions vary by less than 1% between runs, the times by up to 25%.
+
+| Code | `init` time | Instructions | Database |
+| --- | --- | --- | --- |
+| Large Dart package, 1,700 files | 14.3 to 17.7 s (+23%) | +14% | 92 to 172 MB (+87%) |
+| Dart command line tool, 900 files | 4.0 to 4.6 s (+14%) | +14% | 30 to 49 MB (+60%) |
+| Small Dart apps, 1,200 files | 1.5 to 1.7 s (+11%) | +11% | 9.6 to 15.5 MB (+61%) |
+| Mixed tree, 6,600 Dart files of about 11,600 | 107 to 72 s | -11% | 302 to 464 MB (+53%) |
+
+- An earlier version of this document gave +60% time and +40% size. It was measured on the mixed tree only, whose other files dilute the cost, and the size was that of the whole index folder, notes included. On the large package that build took about twice the time (+63% instructions).
+- Most of the added time was not parsing but storing the candidates of each relation: every relation was tested against every symbol of its name, and most symbols of a common name are locals of other files, which can never match. They are now skipped, and relations that differ only in their file share one evaluation when the file cannot change the answer. This serves every language: over the same rows, the stored candidates of 16 projects in 15 languages (3.7 million relations) are identical, with 2% to 43% fewer instructions for `init`.
+- A reindex after editing one file costs more, because more relations carry each changed name: on the large package 0.7 to 1.4 s for a small file and 2.4 to 4.3 s for one of the largest (5.2 and 12.2 s before the candidates were fixed).
+- The size is the data itself: the large package goes from 500,000 to 1,000,000 relations, 457,000 of them references, each with its indexes and candidates. Nothing was found to remove without losing answers.
+- Peak memory varies between runs; it grows by about a third on the tool and by a quarter on the apps (15 MB), and stays about the same on the others.
 
 ## `Type.member` queries
 
@@ -46,7 +65,7 @@ Java and Kotlin call each other's types, and relations resolve inside one langua
 - `x.name` outside a call is not recorded, and `x.name()` is matched by name only.
 - A member called through a `typedef` of its type from another file is unresolved.
 - `Type.member` queries, by language: a Rust `use m::Rod as Rol` stores only the new name, so `Rol::bend()` without a candidate is left out; a Kotlin `typealias` records no target, so calls on any alias stay listed as unresolved; TypeScript and Swift do not store the written type, so calls on other types stay listed as ambiguous.
-- Between Java and Kotlin, `Type.member` leaves out calls whose parser does not store the type: `p.Foo.make()` in Kotlin, `Kob.INSTANCE.go()` and `Kom.Companion.go()` in Java, a receiver of unknown type, and a Kotlin `typealias` of a Java type. Nor does it list a call through `import p.Foo.*` or `import p.Foo.make as mk` in Kotlin, one through `import static p.Kob.*` in Java, a parameter type written in full in Kotlin, or a type written in full in a file with a wildcard import of another package. A type named as one of `java.lang` and written in full (`p.Math.abs()`), and an unqualified call in a class nested in a subtype, are not listed either. An import with backticks or unusual spacing counts for the outer type and the nested one. Inside one language, a renamed import (`import q.Foo as F`) or one of a nested type (`import q.Foo.In`) counts for every `Foo`, whatever its package. A member import whose name also exists in the caller's language stays with the candidates of that language. Only the last segment of an imported package is stored, so `a.p.Foo` and `b.p.Foo` are not told apart.
+- Between Java and Kotlin, `Type.member` leaves out calls whose parser does not store the type: `p.Foo.make()` in Kotlin, `Kob.INSTANCE.go()` and `Kom.Companion.go()` in Java, a receiver of unknown type, and a Kotlin `typealias` of a Java type. Nor does it list a call through `import p.Foo.*` or `import p.Foo.make as mk` in Kotlin, one through `import static p.Kob.*` in Java, a parameter type written in full in Kotlin, or a type written in full in a file with a wildcard import of another package. A type named as one of `java.lang` and written in full (`p.Math.abs()`), and an unqualified call in a class nested in a subtype, are not listed either. An import with backticks or unusual spacing counts for the outer type and the nested one. A renamed import of a nested type (`import s.Shapes.Aaa as Z`) also counts for a sibling whose name is as long (`Bbb`). A supertype written in full whose last segment is also the name of a local type is not followed. Inside one language, a renamed import (`import q.Foo as F`) or one of a nested type (`import q.Foo.In`) counts for every `Foo`, whatever its package. A member import whose name also exists in the caller's language stays with the candidates of that language. Only the last segment of an imported package is stored, so `a.p.Foo` and `b.p.Foo` are not told apart.
 - Calls between Swift and Objective-C, or C and C++, are not listed by `Type.member`: the written type is not stored.
 - An extension used only through its members is still a dead code candidate.
 - An unnamed extension gives no member symbols; its calls belong to the file.
