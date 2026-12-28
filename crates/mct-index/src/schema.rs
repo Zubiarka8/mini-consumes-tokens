@@ -3135,6 +3135,10 @@ pub fn migrations() -> Migrations<'static> {
                   OR relative_path GLOB '*.hpp' OR relative_path GLOB '*.hh'
                   OR relative_path GLOB '*.mm');",
         ),
+        // 44: the Dart parser records calls with type arguments, type
+        // references and named constructors as members of their type.
+        // Forgetting the hash makes a plain reindex parse the files again.
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'dart';"),
     ])
 }
 
@@ -3803,6 +3807,25 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.py");
+        Ok(())
+    }
+
+    #[test]
+    fn dart_migration_reparses_dart_files_only() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 43)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.dart', 'dart', 'h', 0), ('a.py', 'python', 'h', 0);",
+        )?;
+        migrations().to_version(&mut conn, 44)?;
+        let reset: String = conn.query_row(
+            "SELECT group_concat(relative_path) FROM files WHERE content_hash = ''",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(reset, "a.dart");
         Ok(())
     }
 }

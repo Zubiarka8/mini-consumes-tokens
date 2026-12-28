@@ -287,7 +287,8 @@ fn php_qualified_name(query: &str) -> Option<&str> {
 /// The languages whose parsers declare qualified-name aliases
 /// (`mct_core::add_qualified_aliases`). PHP has its own form.
 const QUALIFIED_ALIAS_LANGUAGES: &str =
-    "('java', 'kotlin', 'csharp', 'cpp', 'go', 'rust', 'python', 'swift')";
+    "('java', 'kotlin', 'csharp', 'cpp', 'go', 'rust', 'python', 'swift',
+     'dart')";
 
 /// `hits` with the declarations that answer to `query` as a qualified name
 /// (`a.b.C` or `a::b::C`, whole or a trailing part of it: `models.Order`

@@ -124,16 +124,32 @@ fn first_hop_filtered(
 /// The definitions named `name` a backward walk starts from: those inside
 /// `scope`, or — when the scope holds none, so it narrows only the referring
 /// sites — every one.
-pub(crate) fn scoped_start(
+///
+/// A `Type.member` that names nothing as written starts from the `member`s
+/// declared in `Type`. The returned name is the one relations are stored
+/// under: `member` then, `name` otherwise.
+pub(crate) fn scoped_start<'n>(
     index: &Index,
-    name: &str,
+    name: &'n str,
     scope: ResolvedScope<'_>,
-) -> Result<Vec<i64>> {
-    let start = queries::symbol_ids_named(&index.conn, name, scope)?;
-    if start.is_empty() {
-        return queries::symbol_ids_named(&index.conn, name, ResolvedScope::default());
+) -> Result<(&'n str, Vec<i64>)> {
+    for scope in [scope, ResolvedScope::default()] {
+        let start = queries::symbol_ids_named(&index.conn, name, scope)?;
+        if !start.is_empty() {
+            return Ok((name, start));
+        }
     }
-    Ok(start)
+    if let Some((owner, member)) = name.rsplit_once('.') {
+        if !queries::is_relation_target(&index.conn, name)? {
+            for scope in [scope, ResolvedScope::default()] {
+                let start = queries::member_ids(&index.conn, owner, member, scope)?;
+                if !start.is_empty() {
+                    return Ok((member, start));
+                }
+            }
+        }
+    }
+    Ok((name, Vec::new()))
 }
 
 /// Drops hop-1 hits that provably target a definition other than `start`:
@@ -207,7 +223,7 @@ pub(crate) fn find_callers_bfs(
     if budget == 0 {
         return Ok(Vec::new());
     }
-    let start = scoped_start(index, function, scope)?;
+    let (function, start) = scoped_start(index, function, scope)?;
     let first = first_hop_filtered(
         budget,
         |limit, offset| {
@@ -245,7 +261,7 @@ pub(crate) fn find_references_bfs(
     if budget == 0 {
         return Ok(Vec::new());
     }
-    let start = scoped_start(index, symbol, scope)?;
+    let (symbol, start) = scoped_start(index, symbol, scope)?;
     let first = first_hop_filtered(
         budget,
         |limit, offset| {

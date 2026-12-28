@@ -1577,6 +1577,27 @@ pub(crate) fn symbol_ids_named(
         .collect())
 }
 
+/// The ids of the symbols named `member` declared in `owner`.
+pub(crate) fn member_ids(
+    conn: &Connection,
+    owner: &str,
+    member: &str,
+    scope: ResolvedScope<'_>,
+) -> Result<Vec<i64>> {
+    Ok(find_symbol_scoped(conn, member, scope)?
+        .into_iter()
+        .filter(|hit| hit.parent.as_deref() == Some(owner))
+        .map(|hit| hit.id)
+        .collect())
+}
+
+/// Whether any relation is written with exactly this name.
+pub(crate) fn is_relation_target(conn: &Connection, name: &str) -> Result<bool> {
+    Ok(conn
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM relations WHERE to_name = ?1)")?
+        .query_row([name], |row| row.get(0))?)
+}
+
 /// The symbol rows with the given ids, in id order; unknown ids are skipped.
 pub fn symbols_by_ids(conn: &Connection, ids: &[i64]) -> Result<Vec<SymbolHit>> {
     let ids = serde_json::to_string(ids).unwrap_or_else(|_| "[]".to_string());

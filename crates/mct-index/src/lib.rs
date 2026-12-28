@@ -1340,10 +1340,11 @@ impl Index {
         let (limit, offset) = window;
         let scope = self.resolve_scope(scope);
         if depth <= 1 {
-            let start = if matches!(direction, RelationDirection::Calls) {
-                None
+            let (name, start) = if matches!(direction, RelationDirection::Calls) {
+                (name, None)
             } else {
-                Some(traversal::scoped_start(self, name, scope)?)
+                let (name, start) = traversal::scoped_start(self, name, scope)?;
+                (name, Some(start))
             };
             return queries::direct_relation_page(
                 &self.conn,
