@@ -463,11 +463,26 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE IF EXISTS temp.cand_inh_edges;
          DROP TABLE IF EXISTS temp.cand_anc;
          DROP TABLE IF EXISTS temp.cand_own;
+         -- `only_file` is the file of a variable local to a function, which the
+         -- view's `local_scope_predicate` hides from every other file, so an
+         -- unqualified relation never tests the locals of other files. Names
+         -- such as `child` or `context` are mostly locals.
          CREATE TEMP TABLE cs AS
-             SELECT id, name, parent FROM main.symbols
+             SELECT id, name, parent,
+                    CASE WHEN kind = 'variable' AND parent IS NOT NULL
+                          AND EXISTS (SELECT 1 FROM main.symbols p
+                                      WHERE p.file_id = s.file_id AND p.name = s.parent
+                                        AND p.kind IN ('function', 'method'))
+                          AND NOT EXISTS (SELECT 1 FROM main.symbols p
+                                          WHERE p.file_id = s.file_id AND p.name = s.parent
+                                            AND p.kind NOT IN ('function', 'method', 'variable',
+                                                               'constant', 'field'))
+                         THEN file_id END AS only_file
+             FROM main.symbols s
              WHERE name IN (SELECT to_name FROM main.relations
                             WHERE id IN (SELECT id FROM temp.cand_scope));
          CREATE INDEX temp.cs_name_parent ON cs(name, parent);
+         CREATE INDEX temp.cs_name_file ON cs(name, only_file);
          CREATE TEMP TABLE cand_combos AS
              SELECT DISTINCT r.qualifier AS q, r.to_name AS n,
                              COALESCE(r.target_language, cf.language) AS lang

@@ -87,14 +87,19 @@ macro_rules! same_name_symbols {
     };
 }
 
-/// [`same_name_symbols`] cut to the ones that can pass the qualifier test, read
-/// from `temp.cs` (the scope's names, indexed by name and parent). Every
-/// symbol it leaves out fails that test later in the view, so the candidates
+/// [`same_name_symbols`] cut to the ones that can pass the qualifier test and,
+/// without a qualifier, the local scope test, read from `temp.cs` (the scope's
+/// names, indexed by name and parent, and by name and only file). Every
+/// symbol it leaves out fails one of them later in the view, so the candidates
 /// stay the same; the view's cost is one test per relation and same-named
 /// symbol, which is tens of millions on a project with a common name.
 macro_rules! qualified_same_name_symbols {
     () => {
         "SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
+                      AND only_file IS NULL
+                    UNION ALL
+                    SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
+                      AND only_file = caller.file_id
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name AND parent = r.qualifier
                     UNION ALL
