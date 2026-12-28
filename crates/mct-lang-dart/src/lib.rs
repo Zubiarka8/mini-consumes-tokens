@@ -34,7 +34,7 @@
 //! - [`names`] says what each of those names can reach.
 //! - String text is kept for exact-text search.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolId,
@@ -79,6 +79,7 @@ impl LanguageParser for DartParser {
             bound: None,
             type_parameters: Vec::new(),
             constructors: HashSet::new(),
+            aliases: HashMap::new(),
             unnamed_extension: false,
         };
         let module = walker.out.push_symbol(
@@ -102,6 +103,7 @@ impl LanguageParser for DartParser {
             &parsed,
             &walker.imports,
             &walker.constructors,
+            &walker.aliases,
             &file.relative_path,
         );
         parsed.relation_targets.extend(evidence);
@@ -143,6 +145,8 @@ struct Walker<'a> {
     type_parameters: Vec<&'a str>,
     /// Named constructors.
     constructors: HashSet<SymbolId>,
+    /// `typedef A = B;`: `A` to `B`.
+    aliases: HashMap<&'a str, &'a str>,
     /// Inside an extension with no name.
     unnamed_extension: bool,
 }
@@ -440,6 +444,9 @@ impl<'a> Walker<'a> {
             .or_else(|| find_named(node, "type_identifier"));
         if let Some(name) = name {
             let id = self.declare(self.text(name), SymbolKind::TypeAlias, node, ctx);
+            if let Some((target, ..)) = find_named(node, "type").and_then(|ty| self.type_name(ty)) {
+                self.aliases.insert(self.text(name), self.text(target));
+            }
             let scope = self.open_type_parameters(node, id, ctx, depth);
             let mut cursor = node.walk();
             let written: Vec<Node<'a>> = node

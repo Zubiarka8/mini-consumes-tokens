@@ -1081,7 +1081,7 @@ fn query_relations_page(
     limit: Option<usize>,
     offset: usize,
 ) -> Result<Vec<RelationHit>> {
-    let (sql, bound) = relation_selection(RELATION_COLUMNS, predicate, param, scope, None);
+    let (sql, bound) = relation_selection(RELATION_COLUMNS, predicate, param, scope, None, None);
     query_relation_rows(conn, sql, bound, limit, offset)
 }
 
@@ -1091,6 +1091,7 @@ fn relation_selection(
     param: impl rusqlite::ToSql + 'static,
     scope: ResolvedScope<'_>,
     start: Option<&[i64]>,
+    written: Option<&HashSet<i64>>,
 ) -> (String, BoundValues) {
     let mut sql = format!("{columns}{RELATION_FROM}{predicate}");
     let mut bound: BoundValues = vec![Box::new(param)];
@@ -1104,16 +1105,92 @@ fn relation_selection(
         if start.is_empty() {
             sql.push_str(" AND (r.external = 1 OR NOT EXISTS (SELECT 1 FROM relation_candidates c WHERE c.relation_id = r.id))");
         } else {
-            sql.push_str(&format!(" AND (r.external = 1 OR COALESCE((SELECT MAX(c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?{}))) FROM relation_candidates c WHERE c.relation_id = r.id), 1) = 1)", bound.len() + 1));
+            let ids_at = bound.len() + 1;
+            // With no candidate: kept, or for `Type.member` only if written
+            // on that type.
+            let (external, unknown) = match written {
+                None => ("r.external = 1 OR", "1".to_string()),
+                Some(_) => (
+                    "",
+                    format!("r.id IN (SELECT value FROM json_each(?{}))", ids_at + 1),
+                ),
+            };
+            sql.push_str(&format!(" AND ({external} COALESCE((SELECT MAX(c.symbol_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?{ids_at}))) FROM relation_candidates c WHERE c.relation_id = r.id), {unknown}) = 1)"));
             let ids = start
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
                 .join(",");
             bound.push(Box::new(format!("[{ids}]")));
+            if let Some(written) = written {
+                bound.push(Box::new(serde_json::to_string(written).unwrap_or_default()));
+            }
         }
     }
     (sql, bound)
+}
+
+/// The relations to `member` that are written on the type `owner`, whose
+/// definitions of it are `members`. It decides for the ones without a
+/// candidate: the member exists, so the evidence of such a relation rules it
+/// out (another type, the SDK, another language) unless its qualifier is
+/// `owner` or a name that may stand for it:
+///
+/// - a type alias that refers to it, directly or through another alias, or
+///   whose parser records no target, since nothing proves it is another type;
+/// - a renamed import of it: both names are stored at one place, or, in
+///   Python, the file binds the qualifier in no way the index knows.
+pub(crate) fn relations_written_on(
+    conn: &Connection,
+    owner: &str,
+    member: &str,
+    members: &[SymbolHit],
+) -> Result<HashSet<i64>> {
+    let languages: HashSet<&str> = members.iter().map(|hit| hit.language.as_str()).collect();
+    let languages = serde_json::to_string(&languages).unwrap_or_default();
+    let mut stmt = conn.prepare_cached(
+        "WITH RECURSIVE spelled(name) AS (
+             SELECT ?1
+             UNION
+             SELECT s.name FROM spelled
+             JOIN relations r ON r.to_name = spelled.name
+             JOIN symbols s ON s.id = r.from_symbol_id AND s.kind = 'type_alias'
+         ),
+         written(id, qualifier, file_id, language) AS MATERIALIZED (
+             SELECT r.id, r.qualifier, s.file_id, f.language
+             FROM relations r
+             JOIN symbols s ON s.id = r.from_symbol_id
+             JOIN files f ON f.id = s.file_id
+             WHERE r.to_name = ?2 AND r.external = 0 AND r.qualifier IS NOT NULL
+               AND f.language IN (SELECT value FROM json_each(?3))
+         ),
+         imported(file_id, from_id, line, col) AS MATERIALIZED (
+             SELECT s.file_id, s.id, r.line, r.column
+             FROM relations r JOIN symbols s ON s.id = r.from_symbol_id
+             WHERE r.to_name = ?1 AND r.kind = 'imports'
+         )
+         SELECT w.id FROM written w
+         WHERE w.qualifier IN (SELECT name FROM spelled)
+            OR EXISTS (SELECT 1 FROM symbols s
+                       WHERE s.name = w.qualifier AND s.kind = 'type_alias'
+                         AND NOT EXISTS (SELECT 1 FROM relations r WHERE r.from_symbol_id = s.id))
+            OR EXISTS (SELECT 1 FROM imported i
+                       JOIN relations r ON r.from_symbol_id = i.from_id AND r.kind = 'imports'
+                                       AND r.line = i.line AND r.column = i.col
+                       WHERE i.file_id = w.file_id AND r.to_name = w.qualifier)
+            OR (w.language = 'python'
+                AND w.file_id IN (SELECT file_id FROM imported)
+                AND NOT EXISTS (SELECT 1 FROM symbols s
+                                WHERE s.file_id = w.file_id AND s.name = w.qualifier)
+                AND NOT EXISTS (SELECT 1 FROM symbols s
+                                JOIN relations r ON r.from_symbol_id = s.id
+                                WHERE s.file_id = w.file_id AND r.kind = 'imports'
+                                  AND r.to_name = w.qualifier))",
+    )?;
+    let ids = stmt
+        .query_map([owner, member, &languages], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
 }
 
 /// The start filter keeps a relation unless its candidates are all outside
@@ -1148,7 +1225,7 @@ pub(crate) fn direct_relation_page(
     direction: RelationDirection,
     name: &str,
     scope: ResolvedScope<'_>,
-    start: Option<&[i64]>,
+    start: Option<&crate::traversal::Start>,
     limit: usize,
     offset: usize,
 ) -> Result<RelationPage> {
@@ -1157,9 +1234,10 @@ pub(crate) fn direct_relation_page(
     // so the total and the page share it; only the page's rows are read in full.
     let start = match start {
         // Only where the relation's own name is the one asked about.
-        Some(ids)
+        Some(start)
             if !matches!(direction, RelationDirection::Calls)
-                && start_keeps_every_relation(conn, name, ids)? =>
+                && start.written.is_none()
+                && start_keeps_every_relation(conn, name, &start.ids)? =>
         {
             None
         }
@@ -1170,7 +1248,8 @@ pub(crate) fn direct_relation_page(
         direction.predicate(),
         name.to_string(),
         scope,
-        start,
+        start.map(|start| start.ids.as_slice()),
+        start.and_then(|start| start.written.as_ref()),
     );
     sql.push_str(" ORDER BY f.relative_path, r.line, r.column, r.id");
     let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|b| b.as_ref()).collect();
@@ -2027,12 +2106,17 @@ mod relation_page_tests {
                 for start in starts.into_iter().chain([every]) {
                     for window in [(50, 0), (1, 0), (2, 1), (3, 10)] {
                         let (total, hits) = reference(conn, direction, name, start, window);
+                        let from = start.map(|ids| crate::traversal::Start {
+                            name,
+                            ids: ids.to_vec(),
+                            written: None,
+                        });
                         let page = direct_relation_page(
                             conn,
                             direction,
                             name,
                             ResolvedScope::default(),
-                            start,
+                            from.as_ref(),
                             window.0,
                             window.1,
                         )
@@ -2075,6 +2159,7 @@ mod relation_page_tests {
             predicate,
             symbol_id,
             ResolvedScope::default(),
+            None,
             None,
         );
         format!(

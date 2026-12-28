@@ -1349,18 +1349,16 @@ impl Index {
             && name.contains('.')
             && queries::find_symbol_scoped(&self.conn, name, scope)?.is_empty();
         if depth <= 1 && !by_id {
-            let (name, start) = if matches!(direction, RelationDirection::Calls) {
-                (name, None)
-            } else {
-                let (name, start) = traversal::scoped_start(self, name, scope)?;
-                (name, Some(start))
+            let start = match direction {
+                RelationDirection::Calls => None,
+                _ => Some(traversal::scoped_start(self, name, scope)?),
             };
             return queries::direct_relation_page(
                 &self.conn,
                 direction,
-                name,
+                start.as_ref().map_or(name, |start| start.name),
                 scope,
-                start.as_deref(),
+                start.as_ref(),
                 limit,
                 offset,
             );

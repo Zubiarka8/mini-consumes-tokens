@@ -162,12 +162,14 @@ pub(crate) fn bound_names<'a>(node: Node<'a>, source: &'a str) -> HashSet<&'a st
 }
 
 /// The evidence of every site, read from what the file declares and imports.
-/// `constructors` are the named ones, which a bare name never reaches.
+/// `constructors` are the named ones, which a bare name never reaches;
+/// `aliases` maps a `typedef` to the type it names.
 pub(crate) fn targets(
     sites: Vec<Site>,
     parsed: &ParsedFile,
     imports: &Imports,
     constructors: &HashSet<SymbolId>,
+    aliases: &HashMap<&str, &str>,
     path: &str,
 ) -> Vec<RelationTarget> {
     let mut top_level: HashMap<&str, SymbolKind> = HashMap::new();
@@ -197,15 +199,18 @@ pub(crate) fn targets(
             };
             match site.reach {
                 Reach::This => target.qualifier = Some(site.parent?.to_string()),
-                Reach::Type(owner) => match top_level.get(owner) {
-                    Some(SymbolKind::Class | SymbolKind::Trait | SymbolKind::Enum) => {
-                        target.qualifier = Some(owner.to_string());
-                        target.path = here();
+                Reach::Type(written) => {
+                    let owner = aliased(written, aliases);
+                    match top_level.get(owner) {
+                        Some(SymbolKind::Class | SymbolKind::Trait | SymbolKind::Enum) => {
+                            target.qualifier = Some(owner.to_string());
+                            target.path = here();
+                        }
+                        // A value, or an alias of no named type.
+                        Some(_) => return None,
+                        None => target.qualifier = Some(owner.to_string()),
                     }
-                    // An alias or a value: its members are another type's.
-                    Some(_) => return None,
-                    None => target.qualifier = Some(owner.to_string()),
-                },
+                }
                 Reach::Prefix(prefix) => {
                     target.top_level = true;
                     target.external = imports.prefixes.get(prefix) == Some(&true);
@@ -234,4 +239,17 @@ pub(crate) fn targets(
             (target != empty).then_some(target)
         })
         .collect()
+}
+
+/// The type `name` stands for, through the aliases of the file.
+fn aliased<'n>(name: &'n str, aliases: &HashMap<&'n str, &'n str>) -> &'n str {
+    let mut name = name;
+    // Bounded: `typedef A = B; typedef B = A;` parses.
+    for _ in 0..aliases.len() {
+        match aliases.get(name) {
+            Some(target) => name = target,
+            None => break,
+        }
+    }
+    name
 }

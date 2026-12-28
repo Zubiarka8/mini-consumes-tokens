@@ -121,47 +121,77 @@ fn first_hop_filtered(
     }
 }
 
+/// Where a backward walk starts.
+pub(crate) struct Start<'n> {
+    /// The name relations to it are stored under.
+    pub name: &'n str,
+    pub ids: Vec<i64>,
+    /// Set for a `Type.member` query: the relations written on that `Type`.
+    pub written: Option<HashSet<i64>>,
+}
+
 /// The definitions named `name` a backward walk starts from: those inside
 /// `scope`, or — when the scope holds none, so it narrows only the referring
 /// sites — every one.
 ///
 /// A `Type.member` that names nothing as written starts from the `member`s
-/// declared in `Type`. The returned name is the one relations are stored
-/// under: `member` then, `name` otherwise.
+/// declared in `Type`, and its relations are stored under `member`.
 pub(crate) fn scoped_start<'n>(
     index: &Index,
     name: &'n str,
     scope: ResolvedScope<'_>,
-) -> Result<(&'n str, Vec<i64>)> {
+) -> Result<Start<'n>> {
     for scope in [scope, ResolvedScope::default()] {
-        let start = queries::symbols_or_members_named(&index.conn, name, scope)?;
-        let Some(first) = start.first() else {
+        let found = queries::symbols_or_members_named(&index.conn, name, scope)?;
+        let Some(first) = found.first() else {
             continue;
         };
-        let stored = if first.name == name {
-            name
-        } else if queries::is_relation_target(&index.conn, name)? {
-            break;
-        } else {
-            name.rsplit_once('.').map_or(name, |(_, member)| member)
+        let ids = found.iter().map(|hit| hit.id).collect();
+        let member = name.rsplit_once('.').filter(|_| first.name != name);
+        let Some((owner, member)) = member else {
+            return Ok(Start {
+                name,
+                ids,
+                written: None,
+            });
         };
-        return Ok((stored, start.iter().map(|hit| hit.id).collect()));
+        if queries::is_relation_target(&index.conn, name)? {
+            break;
+        }
+        return Ok(Start {
+            name: member,
+            ids,
+            written: Some(queries::relations_written_on(
+                &index.conn,
+                owner,
+                member,
+                &found,
+            )?),
+        });
     }
-    Ok((name, Vec::new()))
+    Ok(Start {
+        name,
+        ids: Vec::new(),
+        written: None,
+    })
 }
 
 /// Drops hop-1 hits that provably target a definition other than `start`:
 /// one resolved elsewhere, or ambiguous with no candidate in `start`. A
 /// scoped start (`A::run` under a path) would otherwise report relations to
 /// a same-named `B::run` outside it. Unresolved and external hits stay —
-/// nothing proves they miss `start`.
-fn reaches_start(index: &Index, hit: &RelationHit, start: &[i64]) -> Result<bool> {
+/// nothing proves they miss `start` — unless the query names the type: then
+/// only the ones written on that type do.
+fn reaches_start(index: &Index, hit: &RelationHit, start: &Start) -> Result<bool> {
     Ok(match hit.resolution {
-        Resolution::Resolved => hit.target_id.is_some_and(|id| start.contains(&id)),
+        Resolution::Resolved => hit.target_id.is_some_and(|id| start.ids.contains(&id)),
         Resolution::Ambiguous => queries::relation_candidates(&index.conn, hit.relation_id)?
             .iter()
-            .any(|c| start.contains(&c.id)),
-        Resolution::External | Resolution::Unresolved => true,
+            .any(|c| start.ids.contains(&c.id)),
+        Resolution::External | Resolution::Unresolved => start
+            .written
+            .as_ref()
+            .is_none_or(|written| written.contains(&hit.relation_id)),
     })
 }
 
@@ -223,14 +253,14 @@ pub(crate) fn find_callers_bfs(
     if budget == 0 {
         return Ok(Vec::new());
     }
-    let (function, start) = scoped_start(index, function, scope)?;
+    let start = scoped_start(index, function, scope)?;
     let first = first_hop_filtered(
         budget,
         |limit, offset| {
             queries::relation_hits_page(
                 &index.conn,
                 RelationDirection::Callers,
-                function,
+                start.name,
                 scope,
                 limit,
                 offset,
@@ -241,7 +271,7 @@ pub(crate) fn find_callers_bfs(
     bfs(
         index,
         first,
-        start,
+        start.ids,
         depth,
         budget,
         &|idx: &Index, id, limit| {
@@ -261,14 +291,14 @@ pub(crate) fn find_references_bfs(
     if budget == 0 {
         return Ok(Vec::new());
     }
-    let (symbol, start) = scoped_start(index, symbol, scope)?;
+    let start = scoped_start(index, symbol, scope)?;
     let first = first_hop_filtered(
         budget,
         |limit, offset| {
             queries::relation_hits_page(
                 &index.conn,
                 RelationDirection::References,
-                symbol,
+                start.name,
                 scope,
                 limit,
                 offset,
@@ -279,7 +309,7 @@ pub(crate) fn find_references_bfs(
     bfs(
         index,
         first,
-        start,
+        start.ids,
         depth,
         budget,
         &|idx: &Index, id, limit| {

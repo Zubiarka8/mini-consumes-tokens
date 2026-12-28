@@ -275,3 +275,22 @@ fn an_unnamed_extension_keeps_its_parameters_and_members_apart() {
     assert_eq!(found, ["List"]);
     assert!(!target_of(&parsed, "helper").top_level);
 }
+
+#[test]
+fn a_typedef_of_the_file_is_the_type_it_names() {
+    let head = "typedef Near = Box<int>;\ntypedef Far = Near;\ntypedef Fn = void Function();\ntypedef A = B;\ntypedef B = A;\n";
+    for (body, expected) in [
+        ("Near.of();", "Box.of"),
+        ("Far.of();", "Box.of"),
+        ("const Near.of();", "Box.of"),
+        ("Fn.of();", "of"),
+        ("A.of();", "of"),
+    ] {
+        let parsed = parse(&format!("{head}void main() {{ {body} }}\n"));
+        assert_eq!(
+            names(&parsed, "main", RelationKind::Calls),
+            [expected],
+            "{body}"
+        );
+    }
+}
