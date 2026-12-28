@@ -28,20 +28,20 @@ Measured with release builds before and after the change, on a large Dart codeba
 
 ## Cost of indexing
 
-Release builds before the change and now, on one machine in normal use, a new index each time and the builds in alternating order: medians of 5 runs, 2 for the mixed tree. The CPU instructions vary by less than 1% between runs, the times by up to 25%.
+Release builds before the change and now, a new index each time and the builds in alternating order. The two larger sets were measured twice, by the author and by an independent check (5 runs and 2 runs each, on slightly different copies of the mixed tree); the other two once, 5 runs. Times are medians on one machine in normal use, and single runs differ by up to 25%, so read them as an order of magnitude. The instruction counts are steadier.
 
 | Code | `init` time | Instructions | Database |
 | --- | --- | --- | --- |
-| Large Dart package, 1,700 files | 14.3 to 17.7 s (+23%) | +14% | 92 to 172 MB (+87%) |
-| Dart command line tool, 900 files | 4.0 to 4.6 s (+14%) | +14% | 30 to 49 MB (+60%) |
-| Small Dart apps, 1,200 files | 1.5 to 1.7 s (+11%) | +11% | 9.6 to 15.5 MB (+61%) |
-| Mixed tree, 6,600 Dart files of about 11,600 | 107 to 72 s | -11% | 302 to 464 MB (+53%) |
+| Large Dart package, 1,700 files | about 20% longer (14 to 18 s, 20 to 24 s) | +13% to +14% | 92 to 172 MB (+87%) |
+| Dart command line tool, 900 files | about 15% longer (4.0 to 4.6 s) | +14% | 30 to 49 MB (+60%) |
+| Small Dart apps, 1,200 files | about 10% longer (1.5 to 1.7 s) | +11% | 9.6 to 15.5 MB (+61%) |
+| Mixed tree, over 11,000 files, more than half Dart | 25% to 33% shorter (107 to 80 s, 107 to 72 s) | -11% to -12% | 273 to 423 MB, 302 to 464 MB (+53% to +55%) |
 
 - An earlier version of this document gave +60% time and +40% size. It was measured on the mixed tree only, whose other files dilute the cost, and the size was that of the whole index folder, notes included. On the large package that build took about twice the time (+63% instructions).
 - Most of the added time was not parsing but storing the candidates of each relation: every relation was tested against every symbol of its name, and most symbols of a common name are locals of other files, which can never match. They are now skipped, and relations that differ only in their file share one evaluation when the file cannot change the answer. This serves every language: over the same rows, the stored candidates of 16 projects in 15 languages (3.7 million relations) are identical, with 2% to 43% fewer instructions for `init`.
-- A reindex after editing one file costs more, because more relations carry each changed name: on the large package 0.7 to 1.4 s for a small file and 2.4 to 4.3 s for one of the largest (5.2 and 12.2 s before the candidates were fixed).
+- A reindex after editing one file costs more, because more relations carry each changed name, and how much depends on the names in the file. On the large package, two small files took 0.7 to 1.4 s and 0.9 to 1.0 s, and one of the largest 2.4 to 4.3 s and 2.7 to 4.8 s in the two measurements, about 1.8 times as long. Before the candidates were fixed, the large file took 12 to 18 s.
 - The size is the data itself: the large package goes from 500,000 to 1,000,000 relations, 457,000 of them references, each with its indexes and candidates. Nothing was found to remove without losing answers.
-- Peak memory varies between runs; it grows by about a third on the tool and by a quarter on the apps (15 MB), and stays about the same on the others.
+- Peak memory varies between runs. It stays within about 10% on the two larger sets and grows by about a third on the tool (45 MB) and a quarter on the apps (15 MB).
 
 ## `Type.member` queries
 
