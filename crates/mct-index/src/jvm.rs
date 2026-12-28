@@ -4,11 +4,12 @@
 //! has no candidate. What the files say about the written type decides here:
 //! their packages, their imports and the supertypes they declare.
 //!
-//! A type may have thousands of subtypes, so the walk goes by levels: the
-//! types of one level that share a name are looked up together, and the
-//! relations to the member are read once.
+//! A type may have thousands of subtypes, in one file or in many, so nothing is
+//! looked up per subtype and import, or per subtype and call: each import is
+//! filed once under the types it may name, each name a file writes is decided
+//! once, and the walk goes by levels of inheritance.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use rusqlite::{Connection, OptionalExtension};
@@ -68,11 +69,18 @@ struct Type {
 
 /// A type declaration of a file, as stored.
 struct Declared {
-    id: i64,
     name: String,
-    parent: Option<String>,
     line: u32,
     end_line: Option<u32>,
+    chain: Vec<String>,
+}
+
+/// The type declarations of a file, in source order.
+#[derive(Default)]
+struct Declarations {
+    types: Vec<Declared>,
+    by_id: HashMap<i64, usize>,
+    by_outermost: HashMap<String, Vec<usize>>,
 }
 
 /// An import, stored as two relations at one place: the first type of its path
@@ -80,36 +88,48 @@ struct Declared {
 struct Import {
     file_id: i64,
     java: bool,
-    segment: String,
     bound: String,
     /// How long the import is in the source.
-    len: i64,
+    len: usize,
 }
 
-/// A call or reference of the member that no candidate decides.
-struct Use {
-    id: i64,
-    file_id: i64,
-    line: u32,
-    /// The type it is in.
-    parent: Option<String>,
-    module: Option<String>,
+/// Imports by the first type of their path and the last segment of its
+/// package.
+type Imports = HashMap<String, HashMap<String, Vec<Import>>>;
+
+/// What an import names among the types of one file that share their outermost
+/// type. Only that type is stored, so the length of the path tells the ones
+/// nested in it apart; an import written in another way may be of any.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Target {
+    /// The types with a path of this length and this name.
+    Plain(usize, String),
+    /// `import p.Outer.Type as T`: the types with a path of this length.
+    Renamed(usize),
+    /// Any type of this name.
+    Named(String),
+    /// The outermost type.
+    Outermost,
+    /// The member of the types with a path of this length.
+    Member(usize),
+    /// The member of any type.
+    AnyMember,
 }
 
-type UsesByFile = HashMap<i64, Vec<Use>>;
-type UsesByQualifier = HashMap<String, Vec<Use>>;
+/// The file and the outermost type a [`Target`] is about.
+type Key = (i64, String, Target);
 
-/// Types of one name, nested alike. Reaching any of them is enough.
-struct Group {
-    name: String,
-    files: HashSet<i64>,
-    packages: HashSet<Option<String>>,
-    /// The last segments of the packages, which is what an import stores.
-    segments: HashSet<String>,
-    /// The files that import one of them, with the name each gives it.
-    imported: HashSet<(i64, String)>,
-    /// The types they are nested in, which make them visible as `Outer.Type`.
-    outer: Option<Box<Group>>,
+/// A name as one file writes it.
+type Written = (i64, String);
+
+/// How far a file sees a type by its own name.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sight {
+    No,
+    /// Only if the name is written in full, which is stored without its
+    /// package.
+    InFull,
+    Yes,
 }
 
 /// What one file says about the names it uses.
@@ -122,12 +142,50 @@ struct File {
     wildcard: bool,
 }
 
-/// Reads each file, and the packages declaring each name, once.
+/// The types of one level that share a name, by what lets a file see them.
+#[derive(Default)]
+struct Named<'t> {
+    files: HashSet<i64>,
+    by_package: HashMap<Option<&'t str>, Vec<&'t Type>>,
+    by_segment: HashMap<&'t str, Vec<&'t Type>>,
+    by_outer: HashMap<&'t str, Vec<&'t Type>>,
+    /// One type for each chain.
+    chains: HashMap<&'t [String], &'t Type>,
+    /// What a static import stores before the type at a call: the last segment
+    /// of its package, or its outer type.
+    modules: HashSet<&'t str>,
+}
+
+/// Uses with their lines, by the type they are in.
+type UsesByType = HashMap<Option<String>, Vec<(i64, u32)>>;
+
+/// The undecided uses of the member.
+#[derive(Default)]
+struct Uses {
+    /// The unqualified ones by file.
+    bare: HashMap<i64, UsesByType>,
+    /// The others by qualifier and file.
+    qualified: HashMap<String, HashMap<i64, Vec<i64>>>,
+    /// The ones through a static import, by qualifier, with what is written
+    /// before it.
+    statics: HashMap<String, Vec<(i64, String)>>,
+}
+
+/// Reads each file, name and import once.
 struct Reader<'c> {
     conn: &'c Connection,
     files: HashMap<i64, Rc<File>>,
-    types: HashMap<i64, Rc<Vec<Declared>>>,
+    declarations: HashMap<i64, Rc<Declarations>>,
     declaring: HashMap<String, Rc<HashSet<Option<String>>>>,
+    subtypes: HashMap<String, Rc<HashMap<i64, Vec<i64>>>>,
+    /// The lines that declare the member, by file and type.
+    overrides: HashMap<(i64, String), Vec<u32>>,
+    /// The imports of the member, and those of a type by its outermost one.
+    member_imports: Imports,
+    type_imports: Imports,
+    /// The files and outermost types whose imports are in `importers`.
+    filed: HashSet<Written>,
+    importers: HashMap<Key, HashSet<Written>>,
 }
 
 /// The relations without a proven target that reach `member` of `owner` from
@@ -153,8 +211,14 @@ pub(crate) fn relations_written_on(
     let mut reader = Reader {
         conn,
         files: HashMap::new(),
-        types: HashMap::new(),
+        declarations: HashMap::new(),
         declaring: HashMap::new(),
+        subtypes: HashMap::new(),
+        overrides: overrides(conn, member)?,
+        member_imports: imports(conn, member, true)?,
+        type_imports: Imports::new(),
+        filed: HashSet::new(),
+        importers: HashMap::new(),
     };
     let mut seen = HashSet::new();
     let mut level = Vec::new();
@@ -166,187 +230,232 @@ pub(crate) fn relations_written_on(
     if level.is_empty() {
         return Ok(found);
     }
-    let (bare, qualified) = undecided(conn, owner, member)?;
-    let member_imports = imports_binding(conn, member)?;
+    let uses = Uses::read(conn, owner, member)?;
+    // Names known to be one of the types, and targets whose imports are read.
+    let mut reached: HashSet<Written> = HashSet::new();
+    let mut done: HashSet<Key> = HashSet::new();
     while !level.is_empty() {
-        let mut groups: BTreeMap<Vec<String>, Vec<Type>> = BTreeMap::new();
-        for ty in std::mem::take(&mut level) {
-            groups.entry(ty.chain.clone()).or_default().push(ty);
+        let mut new = Vec::new();
+        for ty in &level {
+            reader.file_imports(ty, member)?;
+            for key in ty.keys().into_iter().chain(ty.member_keys()) {
+                if done.contains(&key) {
+                    continue;
+                }
+                let of_member = matches!(key.2, Target::Member(_) | Target::AnyMember);
+                for import in reader.importers.get(&key).into_iter().flatten() {
+                    if of_member {
+                        let bare = uses.bare.get(&import.0).into_iter().flatten();
+                        found.extend(bare.flat_map(|(_, uses)| uses).map(|(id, _)| id));
+                    } else if reached.insert(import.clone()) {
+                        new.push(import.clone());
+                    }
+                }
+                done.insert(key);
+            }
         }
-        for (chain, types) in groups {
-            for import in member_imports.get(&chain[0]).into_iter().flatten() {
-                if reader.imports_any(import, &types, chain.len(), Some(member))? {
-                    let uses = bare.get(&import.file_id).into_iter().flatten();
-                    found.extend(uses.map(|u| u.id));
+        let mut supertypes = Vec::new();
+        for (name, named) in by_name(&level) {
+            for (id, module) in uses.statics.get(name).into_iter().flatten() {
+                if named.modules.contains(module.as_str()) {
+                    found.insert(*id);
                 }
             }
-            let Some(group) = reader.group(&types, chain.len())? else {
-                continue;
-            };
-            let names: HashSet<&str> = group
-                .imported
-                .iter()
-                .map(|(_, name)| name.as_str())
-                .chain([group.name.as_str()])
+            let subtypes = reader.subtypes(name)?;
+            let calls = uses.qualified.get(name);
+            let writing: HashSet<i64> = calls
+                .into_iter()
+                .flat_map(HashMap::keys)
+                .chain(subtypes.keys())
+                .copied()
                 .collect();
-            for name in names {
-                let mut visible: HashMap<i64, bool> = HashMap::new();
-                for call in qualified.get(name).into_iter().flatten() {
-                    let is_type = if let Some(module) = &call.module {
-                        // A static import stores what is written before the
-                        // type at the call: its package or its outer type.
-                        name == group.name
-                            && match &group.outer {
-                                Some(outer) => outer.name == *module,
-                                None => group.segments.contains(module),
-                            }
-                    } else if let Some(known) = visible.get(&call.file_id) {
-                        *known
-                    } else {
-                        let in_full = reader.file(call.file_id)?.java;
-                        let is_type = reader.names_type(name, call.file_id, &group, in_full)?;
-                        visible.insert(call.file_id, is_type);
-                        is_type
-                    };
-                    if is_type {
-                        found.insert(call.id);
+            for file_id in writing {
+                let written = (file_id, name.to_string());
+                if reached.contains(&written) {
+                    continue;
+                }
+                match reader.sight(&written, &named)? {
+                    Sight::No => {}
+                    Sight::Yes => {
+                        reached.insert(written.clone());
+                        new.push(written);
+                    }
+                    Sight::InFull => {
+                        // A Kotlin call written in full has no qualifier.
+                        if reader.file(file_id)?.java {
+                            let calls = calls.and_then(|files| files.get(&file_id));
+                            found.extend(calls.into_iter().flatten());
+                        }
+                        supertypes.push(written);
                     }
                 }
-                for (id, file_id) in subtypes(conn, name, member)? {
-                    if seen.contains(&id) || !reader.names_type(name, file_id, &group, true)? {
-                        continue;
-                    }
-                    seen.insert(id);
-                    let Some(subtype) = reader.declared(file_id, id)? else {
-                        continue;
-                    };
-                    let inside = bare.get(&file_id).into_iter().flatten().filter(|u| {
-                        u.parent.as_ref() == subtype.chain.last() && subtype.holds(u.line)
-                    });
-                    found.extend(inside.map(|u| u.id));
-                    level.push(subtype);
+            }
+        }
+        for (file_id, name) in &new {
+            let calls = uses.qualified.get(name).and_then(|f| f.get(file_id));
+            found.extend(calls.into_iter().flatten());
+        }
+        level.clear();
+        for (file_id, name) in new.iter().chain(&supertypes) {
+            for id in reader.subtypes(name)?.get(file_id).into_iter().flatten() {
+                if !seen.insert(*id) {
+                    continue;
                 }
+                let Some(subtype) = reader.declared(*file_id, *id)? else {
+                    continue;
+                };
+                if reader.declares_member(&subtype) {
+                    continue;
+                }
+                let bare = uses
+                    .bare
+                    .get(file_id)
+                    .and_then(|types| types.get(&subtype.chain.last().cloned()));
+                let inside = bare.into_iter().flatten();
+                found.extend(
+                    inside
+                        .filter(|(_, line)| subtype.holds(*line))
+                        .map(|(id, _)| id),
+                );
+                level.push(subtype);
             }
         }
     }
     Ok(found)
 }
 
-/// The undecided uses of `member`: the unqualified ones by file, the others by
-/// qualifier. `member = 1` is a call on a receiver of unknown type.
-///
-/// Only a call reaches a constructor, which is named as its type: any other
-/// unqualified use of the name is the type itself.
-fn undecided(
-    conn: &Connection,
-    owner: &str,
-    member: &str,
-) -> Result<(UsesByFile, UsesByQualifier)> {
-    let mut stmt = conn.prepare_cached(&format!(
-        "SELECT r.id, s.file_id, r.line, s.parent, r.module, r.qualifier {UNDECIDED}
-           AND (r.qualifier IS NOT NULL
-                OR (r.member <> 1 AND r.kind <> 'imports' AND (r.kind = 'calls' OR ?1 <> ?2)))"
-    ))?;
-    let mut rows = stmt.query([member, owner])?;
-    let mut bare = UsesByFile::new();
-    let mut qualified = UsesByQualifier::new();
-    while let Some(row) = rows.next()? {
-        let found = Use {
-            id: row.get(0)?,
-            file_id: row.get(1)?,
-            line: row.get(2)?,
-            parent: row.get(3)?,
-            module: row.get(4)?,
+fn by_name(types: &[Type]) -> HashMap<&str, Named<'_>> {
+    let mut names: HashMap<&str, Named> = HashMap::new();
+    for ty in types {
+        let Some((name, outers)) = ty.chain.split_last() else {
+            continue;
         };
-        match row.get(5)? {
-            Some(qualifier) => qualified.entry(qualifier).or_default().push(found),
-            None => bare.entry(found.file_id).or_default().push(found),
+        let named = names.entry(name).or_default();
+        named.files.insert(ty.file_id);
+        named
+            .by_package
+            .entry(ty.package.as_deref())
+            .or_default()
+            .push(ty);
+        if let Some(segment) = ty.segment() {
+            named.by_segment.entry(segment).or_default().push(ty);
         }
+        for outer in outers {
+            named.by_outer.entry(outer).or_default().push(ty);
+        }
+        named.chains.entry(&ty.chain).or_insert(ty);
+        named
+            .modules
+            .extend(outers.last().map(String::as_str).or(ty.segment()));
     }
-    Ok((bare, qualified))
+    names
 }
 
-/// The imports that bind `name`, by the first type of their path.
-fn imports_binding(conn: &Connection, name: &str) -> Result<HashMap<String, Vec<Import>>> {
+/// The lines that declare `member`, by file and type.
+fn overrides(conn: &Connection, member: &str) -> Result<HashMap<(i64, String), Vec<u32>>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT s.file_id, f.language = 'java', r.module, bound.to_name, r.byte_len, r.to_name
-         FROM relations bound
-         JOIN symbols s ON s.id = bound.from_symbol_id
-         JOIN files f ON f.id = s.file_id
-         JOIN relations r ON r.from_symbol_id = bound.from_symbol_id
-              AND r.kind = 'imports' AND r.line = bound.line AND r.column = bound.column
-         WHERE bound.to_name = ?1 AND bound.kind = 'imports' AND bound.module IS NULL
-           AND r.module IS NOT NULL",
+        "SELECT s.file_id, s.parent, s.line FROM symbols s JOIN files f ON f.id = s.file_id
+         WHERE s.name = ?1 AND s.parent IS NOT NULL AND f.language IN ('java', 'kotlin')",
     )?;
-    let mut rows = stmt.query([name])?;
-    let mut imports: HashMap<String, Vec<Import>> = HashMap::new();
+    let mut rows = stmt.query([member])?;
+    let mut lines: HashMap<_, Vec<u32>> = HashMap::new();
     while let Some(row) = rows.next()? {
+        lines
+            .entry((row.get(0)?, row.get(1)?))
+            .or_default()
+            .push(row.get(2)?);
+    }
+    Ok(lines)
+}
+
+/// The imports that bind `name`, or the ones whose path starts with the type
+/// `name`. For the form of the query, see [`Reader::subtypes`].
+fn imports(conn: &Connection, name: &str, bound: bool) -> Result<Imports> {
+    let named = if bound { "bound" } else { "r" };
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT s.file_id, f.language = 'java', bound.to_name, r.byte_len, r.to_name, r.module
+         FROM relations {named}
+         CROSS JOIN relations {other} ON {other}.from_symbol_id = {named}.from_symbol_id
+              AND +{other}.kind = 'imports'
+              AND {other}.line = {named}.line AND {other}.column = {named}.column
+         CROSS JOIN symbols s ON s.id = r.from_symbol_id
+         CROSS JOIN files f ON f.id = s.file_id
+         WHERE {named}.to_name = ?1 AND +{named}.kind = 'imports'
+           AND bound.module IS NULL AND r.module IS NOT NULL",
+        other = if bound { "r" } else { "bound" },
+    ))?;
+    let mut rows = stmt.query([name])?;
+    let mut imports = Imports::new();
+    while let Some(row) = rows.next()? {
+        let len: u32 = row.get(3)?;
         imports
+            .entry(row.get(4)?)
+            .or_default()
             .entry(row.get(5)?)
             .or_default()
-            .push(Import::read(row)?);
+            .push(Import {
+                file_id: row.get(0)?,
+                java: row.get(1)?,
+                bound: row.get(2)?,
+                len: usize::try_from(len).unwrap_or(usize::MAX),
+            });
     }
     Ok(imports)
 }
 
-/// The imports whose path starts with the type `first`.
-fn imports_through(conn: &Connection, first: &str) -> Result<Vec<Import>> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT s.file_id, f.language = 'java', r.module, bound.to_name, r.byte_len
-         FROM relations r
-         JOIN symbols s ON s.id = r.from_symbol_id
-         JOIN files f ON f.id = s.file_id
-         JOIN relations bound ON bound.from_symbol_id = r.from_symbol_id
-              AND bound.kind = 'imports' AND bound.module IS NULL
-              AND bound.line = r.line AND bound.column = r.column
-         WHERE r.to_name = ?1 AND r.kind = 'imports' AND r.module IS NOT NULL",
-    )?;
-    let mut rows = stmt.query([first])?;
-    let mut imports = Vec::new();
-    while let Some(row) = rows.next()? {
-        imports.push(Import::read(row)?);
+impl Uses {
+    /// `member = 1` is a call on a receiver of unknown type.
+    ///
+    /// Only a call reaches a constructor, which is named as its type: any
+    /// other unqualified use of the name is the type itself.
+    fn read(conn: &Connection, owner: &str, member: &str) -> Result<Self> {
+        let mut stmt = conn.prepare_cached(&format!(
+            "SELECT r.id, s.file_id, r.line, s.parent, r.module, r.qualifier {UNDECIDED}
+               AND (r.qualifier IS NOT NULL
+                    OR (r.member <> 1 AND r.kind <> 'imports' AND (r.kind = 'calls' OR ?1 <> ?2)))"
+        ))?;
+        let mut rows = stmt.query([member, owner])?;
+        let mut uses = Self::default();
+        while let Some(row) = rows.next()? {
+            let (id, file_id) = (row.get(0)?, row.get(1)?);
+            match (row.get(5)?, row.get(4)?) {
+                (Some(qualifier), Some(module)) => {
+                    uses.statics
+                        .entry(qualifier)
+                        .or_default()
+                        .push((id, module));
+                }
+                (Some(qualifier), None) => {
+                    let files = uses.qualified.entry(qualifier).or_default();
+                    files.entry(file_id).or_default().push(id);
+                }
+                (None, _) => {
+                    let types = uses.bare.entry(file_id).or_default();
+                    types
+                        .entry(row.get(3)?)
+                        .or_default()
+                        .push((id, row.get(2)?));
+                }
+            }
+        }
+        Ok(uses)
     }
-    Ok(imports)
 }
 
-/// The types that extend or implement `name` without declaring `member`, with
-/// their files.
-fn subtypes(conn: &Connection, name: &str, member: &str) -> Result<Vec<(i64, i64)>> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT DISTINCT s.id, s.file_id FROM relations r
-         JOIN symbols s ON s.id = r.from_symbol_id
-         JOIN files f ON f.id = s.file_id
-         WHERE r.to_name = ?1 AND r.kind IN ('extends', 'implements')
-           AND f.language IN ('java', 'kotlin')
-           AND NOT EXISTS (SELECT 1 FROM symbols own
-                           WHERE own.name = ?2 AND own.file_id = s.file_id
-                             AND own.parent = s.name AND own.line >= s.line
-                             AND own.line <= COALESCE(s.end_line, own.line))",
-    )?;
-    let rows = stmt.query_map([name, member], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+/// How long `package.Outer.Type` is.
+fn path_len(package: &str, chain: &[String]) -> usize {
+    package.len() + chain.iter().map(|name| name.len() + 1).sum::<usize>()
 }
 
 impl Import {
-    fn read(row: &rusqlite::Row) -> rusqlite::Result<Self> {
-        Ok(Self {
-            file_id: row.get(0)?,
-            java: row.get(1)?,
-            segment: row.get(2)?,
-            bound: row.get(3)?,
-            len: row.get(4)?,
-        })
-    }
-
-    /// Whether the import is as long as one of `path`, written plainly.
-    fn is_as_long_as(&self, path: &[&str], of_member: bool) -> bool {
-        let mut len = "import ".len() + path.iter().map(|part| part.len() + 1).sum::<usize>() - 1;
-        if self.java {
-            len += ";".len() + if of_member { "static ".len() } else { 0 };
-        } else if path.last() != Some(&self.bound.as_str()) {
-            len += " as ".len() + self.bound.len();
-        }
-        i64::try_from(len) == Ok(self.len)
+    /// How long its path is, if it is written plainly.
+    fn path_len(&self, of_member: bool) -> Option<usize> {
+        let around = match (self.java, of_member) {
+            (true, true) => "import static ;".len(),
+            (true, false) => "import ;".len(),
+            (false, _) => "import ".len(),
+        };
+        self.len.checked_sub(around)
     }
 }
 
@@ -359,26 +468,44 @@ impl Type {
         self.lines
             .is_none_or(|(first, last)| (first..=last).contains(&line))
     }
+
+    fn key(&self, target: Target) -> Key {
+        (self.file_id, self.chain[0].clone(), target)
+    }
+
+    fn keys(&self) -> Vec<Key> {
+        self.keys_around(self.chain.len())
+    }
+
+    /// Where the imports of the type named by the first `depth` names are.
+    fn keys_around(&self, depth: usize) -> Vec<Key> {
+        let chain = &self.chain[..depth];
+        let len = path_len(self.package.as_deref().unwrap_or_default(), chain);
+        let mut keys = vec![self.key(Target::Renamed(len))];
+        if let Some(name) = chain.last() {
+            keys.push(self.key(Target::Plain(len, name.clone())));
+            keys.push(self.key(Target::Named(name.clone())));
+        }
+        if depth == 1 {
+            keys.push(self.key(Target::Outermost));
+        }
+        keys
+    }
+
+    /// Where the imports of its member are.
+    fn member_keys(&self) -> [Key; 2] {
+        let package = self.package.as_deref().unwrap_or_default();
+        [
+            self.key(Target::Member(path_len(package, &self.chain))),
+            self.key(Target::AnyMember),
+        ]
+    }
 }
 
 impl Declared {
     fn holds(&self, line: u32) -> bool {
         self.line <= line && self.end_line.is_none_or(|end| line <= end)
     }
-}
-
-/// The names from the outermost type around `types[at]` to its own.
-fn chain(types: &[Declared], at: usize) -> Vec<String> {
-    let mut chain = vec![types[at].name.clone()];
-    let mut inner = at;
-    // The types come in source order, so the nearest one around is before.
-    while let Some(outer) = types[..inner].iter().rposition(|ty| {
-        types[inner].parent.as_ref() == Some(&ty.name) && ty.holds(types[inner].line)
-    }) {
-        chain.insert(0, types[outer].name.clone());
-        inner = outer;
-    }
-    chain
 }
 
 impl Reader<'_> {
@@ -393,13 +520,18 @@ impl Reader<'_> {
             .conn
             .prepare_cached("SELECT file_id FROM symbols WHERE id = ?1")?
             .query_row([hit.id], |row| row.get(0))?;
-        let types = self.types(file_id)?;
-        let around = types
+        let declarations = self.declarations(file_id)?;
+        let around = declarations
+            .by_id
             .iter()
-            .rfind(|ty| ty.name == owner && ty.holds(hit.line));
-        if let Some(ty) = around {
-            return if seen.insert(ty.id) {
-                self.declared(file_id, ty.id)
+            .filter(|(_, at)| {
+                let ty = &declarations.types[**at];
+                ty.name == owner && ty.holds(hit.line)
+            })
+            .max_by_key(|(_, at)| **at);
+        if let Some((id, _)) = around {
+            return if seen.insert(*id) {
+                self.declared(file_id, *id)
             } else {
                 Ok(None)
             };
@@ -413,21 +545,34 @@ impl Reader<'_> {
     }
 
     fn declared(&mut self, file_id: i64, id: i64) -> Result<Option<Type>> {
-        let types = self.types(file_id)?;
-        let Some(at) = types.iter().position(|ty| ty.id == id) else {
+        let declarations = self.declarations(file_id)?;
+        let Some(ty) = declarations
+            .by_id
+            .get(&id)
+            .map(|at| &declarations.types[*at])
+        else {
             return Ok(None);
         };
         Ok(Some(Type {
             file_id,
             package: self.file(file_id)?.package.clone(),
-            chain: chain(&types, at),
-            lines: types[at].end_line.map(|end| (types[at].line, end)),
+            chain: ty.chain.clone(),
+            lines: ty.end_line.map(|end| (ty.line, end)),
         }))
     }
 
-    fn types(&mut self, file_id: i64) -> Result<Rc<Vec<Declared>>> {
-        if let Some(types) = self.types.get(&file_id) {
-            return Ok(Rc::clone(types));
+    fn declares_member(&self, ty: &Type) -> bool {
+        let Some(name) = ty.chain.last() else {
+            return false;
+        };
+        self.overrides
+            .get(&(ty.file_id, name.clone()))
+            .is_some_and(|lines| lines.iter().any(|line| ty.holds(*line)))
+    }
+
+    fn declarations(&mut self, file_id: i64) -> Result<Rc<Declarations>> {
+        if let Some(declarations) = self.declarations.get(&file_id) {
+            return Ok(Rc::clone(declarations));
         }
         let mut stmt = self.conn.prepare_cached(
             "SELECT id, name, parent, line, end_line FROM symbols
@@ -435,91 +580,136 @@ impl Reader<'_> {
                AND kind IN ('class', 'interface', 'enum', 'struct', 'trait', 'type_alias')
              ORDER BY line, column",
         )?;
-        let types = stmt
-            .query_map([file_id], |row| {
-                Ok(Declared {
-                    id: row.get(0)?,
-                    name: row.get(1)?,
-                    parent: row.get(2)?,
-                    line: row.get(3)?,
-                    end_line: row.get(4)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        let types = Rc::new(types);
-        self.types.insert(file_id, Rc::clone(&types));
-        Ok(types)
-    }
-
-    /// The first `depth` names of the chain of `types`, which share it.
-    fn group(&mut self, types: &[Type], depth: usize) -> Result<Option<Group>> {
-        let Some(name) = types.first().and_then(|ty| ty.chain.get(..depth)?.last()) else {
-            return Ok(None);
-        };
-        let mut imported = HashSet::new();
-        for import in imports_through(self.conn, &types[0].chain[0])? {
-            if self.imports_any(&import, types, depth, None)? {
-                imported.insert((import.file_id, import.bound));
-            }
-        }
-        Ok(Some(Group {
-            name: name.clone(),
-            files: types.iter().map(|ty| ty.file_id).collect(),
-            packages: types.iter().map(|ty| ty.package.clone()).collect(),
-            segments: types
+        let mut rows = stmt.query([file_id])?;
+        let mut found = Declarations::default();
+        // The types around the current one, outermost first.
+        let mut around: Vec<usize> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let (name, parent): (String, Option<String>) = (row.get(1)?, row.get(2)?);
+            let line = row.get(3)?;
+            while around.pop_if(|at| !found.types[*at].holds(line)).is_some() {}
+            let outer = around
                 .iter()
-                .filter_map(|ty| ty.segment().map(String::from))
-                .collect(),
-            imported,
-            outer: self.group(types, depth - 1)?.map(Box::new),
-        }))
+                .rev()
+                .map(|at| &found.types[*at])
+                .find(|ty| parent.as_ref() == Some(&ty.name));
+            let mut chain = outer.map_or_else(Vec::new, |ty| ty.chain.clone());
+            chain.push(name.clone());
+            let at = found.types.len();
+            let same = found.by_outermost.entry(chain[0].clone()).or_default();
+            same.push(at);
+            found.by_id.insert(row.get(0)?, at);
+            found.types.push(Declared {
+                name,
+                line,
+                end_line: row.get(4)?,
+                chain,
+            });
+            around.push(at);
+        }
+        let found = Rc::new(found);
+        self.declarations.insert(file_id, Rc::clone(&found));
+        Ok(found)
     }
 
-    /// Whether `import` is of one of `types`, cut to `depth` names, or of its
-    /// `member`. Only the first type of the path is stored, so the length of
-    /// the import tells which of the types nested in it is meant; an import
-    /// written in another way may be of any.
-    fn imports_any(
-        &mut self,
-        import: &Import,
-        types: &[Type],
-        depth: usize,
-        member: Option<&str>,
-    ) -> Result<bool> {
-        for ty in types {
-            if ty.segment() != Some(&import.segment) {
-                continue;
-            }
-            let package = ty.package.as_deref().unwrap_or_default();
-            let fits = |chain: &[String]| {
-                let mut path = vec![package];
-                path.extend(chain.iter().map(String::as_str));
-                path.extend(member);
-                import.is_as_long_as(&path, member.is_some())
-            };
-            let chain_of_type = &ty.chain[..depth];
-            if fits(chain_of_type) {
-                return Ok(true);
-            }
-            // The name it binds is the type's, or a new one for an outer type.
-            let may_bind =
-                member.is_some() || depth == 1 || chain_of_type.last() == Some(&import.bound);
-            if !may_bind {
-                continue;
-            }
-            let declared = self.types(ty.file_id)?;
-            let other = (0..declared.len()).any(|at| {
-                let chain = chain(&declared, at);
-                chain != chain_of_type
-                    && chain.first() == chain_of_type.first()
-                    && (member.is_some() || !import.java || chain.last() == Some(&import.bound))
-                    && fits(&chain)
-            });
-            if !other {
-                return Ok(true);
-            }
+    /// The types that extend or implement `name`, by file.
+    ///
+    /// This runs once for each name, so it has to start from the index by name.
+    /// Left to choose, the planner reads every type or every supertype of the
+    /// project in some of them: `CROSS JOIN` fixes the order of the tables, and
+    /// `+r.kind` rules out the index by kind.
+    fn subtypes(&mut self, name: &str) -> Result<Rc<HashMap<i64, Vec<i64>>>> {
+        if let Some(subtypes) = self.subtypes.get(name) {
+            return Ok(Rc::clone(subtypes));
         }
-        Ok(false)
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT DISTINCT s.file_id, s.id FROM relations r
+             CROSS JOIN symbols s ON s.id = r.from_symbol_id
+             CROSS JOIN files f ON f.id = s.file_id
+             WHERE r.to_name = ?1 AND +r.kind IN ('extends', 'implements')
+               AND f.language IN ('java', 'kotlin')",
+        )?;
+        let mut rows = stmt.query([name])?;
+        let mut subtypes: HashMap<i64, Vec<i64>> = HashMap::new();
+        while let Some(row) = rows.next()? {
+            subtypes.entry(row.get(0)?).or_default().push(row.get(1)?);
+        }
+        let subtypes = Rc::new(subtypes);
+        self.subtypes.insert(name.to_string(), Rc::clone(&subtypes));
+        Ok(subtypes)
+    }
+
+    /// Files the imports through the outermost type of `ty` under what they
+    /// name in its file, once for all the types in there.
+    fn file_imports(&mut self, ty: &Type, member: &str) -> Result<()> {
+        let first = &ty.chain[0];
+        let Some(segment) = ty.segment() else {
+            return Ok(());
+        };
+        if !self.filed.insert((ty.file_id, first.clone())) {
+            return Ok(());
+        }
+        if !self.type_imports.contains_key(first) {
+            let mut through = imports(self.conn, first, false)?;
+            let through = through.remove(first).unwrap_or_default();
+            self.type_imports.insert(first.clone(), through);
+        }
+        let package = ty.package.as_deref().unwrap_or_default();
+        let declarations = self.declarations(ty.file_id)?;
+        let mut names = HashSet::new();
+        let mut paths = HashSet::new();
+        let mut lens = HashSet::new();
+        let inside = declarations.by_outermost.get(first);
+        for at in inside.into_iter().flatten() {
+            let ty = &declarations.types[*at];
+            let len = path_len(package, &ty.chain);
+            names.insert(ty.name.as_str());
+            paths.insert((len, ty.name.as_str()));
+            lens.insert(len);
+        }
+        let of_type = |import: &Import| {
+            let bound = import.bound.as_str();
+            let len = import.path_len(false);
+            if let Some(len) = len.filter(|len| paths.contains(&(*len, bound))) {
+                return vec![Target::Plain(len, bound.to_string())];
+            }
+            let renamed = len.and_then(|len| len.checked_sub(" as ".len() + bound.len()));
+            if let Some(len) = renamed.filter(|len| !import.java && lens.contains(len)) {
+                return vec![Target::Renamed(len)];
+            }
+            // An unusual spelling, or a constant of the outermost type.
+            let named = Target::Named(bound.to_string());
+            match (names.contains(bound), import.java) {
+                (true, true) => vec![named],
+                (true, false) => vec![named, Target::Outermost],
+                (false, _) => vec![Target::Outermost],
+            }
+        };
+        let of_member = |import: &Import| {
+            let len = import.path_len(true);
+            let len = len.and_then(|len| len.checked_sub(1 + member.len()));
+            len.filter(|len| lens.contains(len))
+                .map_or(Target::AnyMember, Target::Member)
+        };
+        let types = self.type_imports.get(first).and_then(|i| i.get(segment));
+        let members = self.member_imports.get(first).and_then(|i| i.get(segment));
+        let filed = types
+            .into_iter()
+            .flatten()
+            .flat_map(|import| of_type(import).into_iter().map(move |to| (to, import)))
+            .chain(
+                members
+                    .into_iter()
+                    .flatten()
+                    .map(|import| (of_member(import), import)),
+            );
+        for (target, import) in filed {
+            self.importers
+                .entry((ty.file_id, first.clone(), target))
+                .or_default()
+                .insert((import.file_id, import.bound.clone()));
+        }
+        Ok(())
     }
 
     fn file(&mut self, file_id: i64) -> Result<Rc<File>> {
@@ -533,25 +723,26 @@ impl Reader<'_> {
         // The file's own module symbol comes first and holds its imports; the
         // package it declares is the next one.
         let mut stmt = self.conn.prepare_cached(
-            "SELECT r.to_name, EXISTS (SELECT 1 FROM relations t
-                     WHERE t.from_symbol_id = r.from_symbol_id AND t.kind = 'imports'
-                       AND t.module IS NOT NULL AND t.line = r.line AND t.column = r.column)
-             FROM relations r
-             WHERE r.from_symbol_id = (SELECT MIN(id) FROM symbols WHERE file_id = ?1)
-               AND r.kind = 'imports' AND r.module IS NULL",
+            "SELECT to_name, module, line, column FROM relations
+             WHERE from_symbol_id = (SELECT MIN(id) FROM symbols WHERE file_id = ?1)
+               AND kind = 'imports'",
         )?;
         let mut rows = stmt.query([file_id])?;
-        let mut bound = HashSet::new();
-        let mut wildcard = false;
+        let mut bound = HashMap::new();
+        let mut of_types = HashSet::new();
         while let Some(row) = rows.next()? {
-            bound.insert(row.get(0)?);
-            wildcard |= !row.get::<_, bool>(1)?;
+            let at: (u32, u32) = (row.get(2)?, row.get(3)?);
+            if row.get::<_, Option<String>>(1)?.is_some() {
+                of_types.insert(at);
+            } else {
+                bound.insert(row.get::<_, String>(0)?, at);
+            }
         }
         let file = Rc::new(File {
             java,
             package: package(self.conn, file_id)?,
-            bound,
-            wildcard,
+            wildcard: bound.values().any(|at| !of_types.contains(at)),
+            bound: bound.into_keys().collect(),
         });
         self.files.insert(file_id, Rc::clone(&file));
         Ok(file)
@@ -563,7 +754,7 @@ impl Reader<'_> {
             return Ok(Rc::clone(packages));
         }
         let mut stmt = self.conn.prepare_cached(
-            "SELECT DISTINCT s.file_id FROM symbols s JOIN files f ON f.id = s.file_id
+            "SELECT DISTINCT s.file_id FROM symbols s CROSS JOIN files f ON f.id = s.file_id
              WHERE s.name = ?1 AND s.kind <> 'module' AND s.parent IS NULL
                AND f.language IN ('java', 'kotlin')",
         )?;
@@ -578,41 +769,72 @@ impl Reader<'_> {
         Ok(packages)
     }
 
-    /// Whether `name`, written in a file, is a type of `group`: imported as
-    /// such, or its own name where the file's package, a wildcard or its outer
-    /// type makes it visible. `in_full`: a name written in full is stored
-    /// without its package, so it may be one where nothing else explains it.
-    fn names_type(
-        &mut self,
-        name: &str,
-        file_id: i64,
-        group: &Group,
-        in_full: bool,
-    ) -> Result<bool> {
-        if group.imported.contains(&(file_id, name.to_string())) {
-            return Ok(true);
+    /// Whether a file that does not import one of `named` still sees it by its
+    /// name. Only the types that something in the file points to are tried.
+    fn sight(&mut self, written: &Written, named: &Named) -> Result<Sight> {
+        let (file_id, name) = written;
+        if named.files.contains(file_id) {
+            return Ok(Sight::Yes);
         }
-        if name != group.name {
-            return Ok(false);
-        }
-        if group.files.contains(&file_id) {
-            return Ok(true);
-        }
-        let file = self.file(file_id)?;
+        let file = self.file(*file_id)?;
         if file.bound.contains(name) {
-            return Ok(false);
+            return Ok(Sight::No);
         }
-        if let Some(outer) = &group.outer {
-            return self.names_type(&outer.name, file_id, outer, in_full);
+        let of_package = named.by_package.get(&file.package.as_deref());
+        let pointed = file.bound.iter().flat_map(|bound| {
+            let segment = named.by_segment.get(bound.as_str());
+            segment
+                .into_iter()
+                .chain(named.by_outer.get(bound.as_str()))
+        });
+        for ty in of_package.into_iter().chain(pointed).flatten() {
+            if self.sees(*file_id, &file, ty)? == Sight::Yes {
+                return Ok(Sight::Yes);
+            }
         }
-        if group.packages.contains(&file.package) {
-            return Ok(true);
+        if !file.wildcard {
+            for ty in named.chains.values() {
+                if self.sees(*file_id, &file, ty)? != Sight::No {
+                    return Ok(Sight::InFull);
+                }
+            }
         }
-        if self.declaring(name)?.contains(&file.package) {
-            return Ok(false);
+        Ok(Sight::No)
+    }
+
+    /// Whether the file's package, a wildcard or a type around it makes `ty`
+    /// visible, or nothing else explains its name.
+    fn sees(&mut self, file_id: i64, file: &File, ty: &Type) -> Result<Sight> {
+        for depth in (1..ty.chain.len()).rev() {
+            let outer = &ty.chain[depth - 1];
+            if file.bound.contains(outer) {
+                let written = (file_id, outer.clone());
+                let imported = ty.keys_around(depth).iter().any(|key| {
+                    let importers = self.importers.get(key);
+                    importers.is_some_and(|files| files.contains(&written))
+                });
+                return Ok(if imported { Sight::Yes } else { Sight::No });
+            }
         }
-        Ok(file.bound.iter().any(|b| group.segments.contains(b))
-            || (in_full && !file.wildcard && !is_default(name, file.java)))
+        if file.package == ty.package {
+            return Ok(Sight::Yes);
+        }
+        let first = &ty.chain[0];
+        if self.declaring(first)?.contains(&file.package) {
+            return Ok(Sight::No);
+        }
+        Ok(
+            if ty
+                .segment()
+                .is_some_and(|segment| file.bound.contains(segment))
+            {
+                Sight::Yes
+            } else if file.wildcard || is_default(first, file.java) {
+                Sight::No
+            } else {
+                Sight::InFull
+            },
+        )
     }
 }
 

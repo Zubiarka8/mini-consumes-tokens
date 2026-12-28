@@ -378,6 +378,93 @@ fn many_jvm_subtypes_are_walked_quickly() {
     assert!(elapsed.as_secs_f64() < 2.5, "{elapsed:?}");
 }
 
+/// Siblings nested in one type, whose imports are equally long in Java.
+#[test]
+fn nested_jvm_siblings_are_told_apart() {
+    let (_dir, index) = index(&[
+        ("Base.java", "package x.p;\npublic class Base { public void run() {} }\n"),
+        ("Other.java", "package x.p;\npublic class Other { public void run() {} }\n"),
+        (
+            "Shapes.kt",
+            "package s\nimport x.p.Base\nimport x.p.Other\nclass Shapes {\n    class Aaa : Base()\n    class Bbb : Other()\n    class Ccc : Base() {\n        fun inside() { run() }\n    }\n    \
+             class Ddd : Base() {\n        fun run() {}\n    }\n    class Deep {\n        class Eee : Base()\n    }\n}\n",
+        ),
+        ("JA.java", "package j;\nimport s.Shapes.Aaa;\nclass JA { void javaA(Aaa x) { x.run(); } }\n"),
+        ("JB.java", "package j;\nimport s.Shapes.Bbb;\nclass JB { void javaB(Bbb x) { x.run(); } }\n"),
+        ("JO.java", "package j;\nimport s.Shapes;\nclass JO { void javaOuter(Shapes.Ccc x) { x.run(); } }\n"),
+        ("JE.java", "package j;\nimport s.Shapes.Deep.Eee;\nclass JE { void javaDeep(Eee x) { x.run(); } }\n"),
+        ("JQ.java", "package j;\nimport q.Shapes.Aaa;\nclass JQ { void javaElsewhere(Aaa x) { x.run(); } }\n"),
+        ("JD.java", "package j;\nimport s.Shapes.Ddd;\nclass JD { void javaOverride(Ddd x) { x.run(); } }\n"),
+    ]);
+    assert_reached(
+        &index,
+        &[
+            ("Base.run", &["javaA", "javaDeep", "javaOuter"]),
+            ("Other.run", &["javaB"]),
+        ],
+    );
+}
+
+/// Subtypes nested in one type and imported one by one: every one of them read
+/// all those imports again, which took minutes.
+#[test]
+fn many_nested_jvm_subtypes_are_walked_quickly() {
+    let count = 1000;
+    let mut shapes = "package s\nimport x.p.Base\nobject Shapes {\n".to_string();
+    let mut files = vec![(
+        "Base.java".to_string(),
+        "package x.p;\npublic class Base { public void run() {} }\n".to_string(),
+    )];
+    for i in 0..count {
+        // Half of them declare the member, so what is written on them is not
+        // of the base type.
+        let own = if i % 2 == 0 {
+            ""
+        } else {
+            "        fun run() {}\n"
+        };
+        shapes += &format!("    class S{i} : Base() {{\n{own}    }}\n");
+        let (import, name) = if i % 4 < 2 {
+            ("", format!("S{i}"))
+        } else {
+            (" as T", "T".to_string())
+        };
+        files.push((
+            format!("u{i}.kt"),
+            format!(
+                "package u{i}\nimport s.Shapes.S{i}{import}\nfun use{i}(x: {name}) {{ x.run() }}\n"
+            ),
+        ));
+    }
+    files.push(("Shapes.kt".to_string(), shapes + "}\n"));
+    // Top-level ones in one file, which nobody imports.
+    let flat: String = (0..3000)
+        .map(|i| format!("class F{i} : Base()\n"))
+        .collect();
+    files.push((
+        "Flat.kt".to_string(),
+        format!("package f\nimport x.p.Base\n{flat}"),
+    ));
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (&**p, &**t)).collect();
+    let (_dir, index) = index(&files);
+    let start = std::time::Instant::now();
+    let scope = QueryScope::default();
+    let page = index
+        .relation_page("Base.run", RelationDirection::Callers, 1, (2000, 0), scope)
+        .unwrap();
+    let elapsed = start.elapsed();
+    println!("walked nested in {elapsed:?}");
+    let names = from(page.hits);
+    for i in (0..count).filter(|i| i % 4 < 2) {
+        assert_eq!(names.contains(&format!("use{i}")), i % 2 == 0, "use{i}");
+    }
+    for i in (0..count).filter(|i| i % 4 == 2) {
+        assert!(names.contains(&format!("use{i}")), "use{i}");
+    }
+    // Far above the time it takes, far below the one it took.
+    assert!(elapsed.as_secs_f64() < 5.0, "{elapsed:?}");
+}
+
 #[test]
 fn a_prefixed_generic_dart_type_is_the_type_it_names() {
     let (_dir, index) = index(&[
