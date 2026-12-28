@@ -713,8 +713,8 @@ checklist is the GDScript section of
 [language gaps](language-gaps.md). Every applicable feature is done; the
 index-level checks are in `tests/showcase.rs` and
 `mct-mcp-server/tests/gdscript_showcase.rs`. Known limits:
-tree-sitter-gdscript 6.1.0 rejects non-ASCII identifiers, so such a file is
-not indexed; a member reached through an autoload, or through
+a connection to or from a node of an instanced scene, and a script named by
+`uid://` (its uid is in a `.gd.uid` file), are not linked; a member reached through an autoload, or through
 `extends "x.gd"`, of a script that declares another `class_name` stays
 unresolved; a call through an untyped value stays ambiguous.
 

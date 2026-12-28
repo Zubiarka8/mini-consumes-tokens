@@ -841,7 +841,7 @@ Done 33 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 - [x] TY08 Enum: Named enums are indexed. An unnamed enum is not a symbol: its entries are constants of the class.
 - [x] TY09 Enum members: Enum entries are constants owned by their enum, or by the class for an unnamed enum.
 - [x] TY11 Nested / inner class: Inner classes preserve their class parent.
-- [x] TY14 Singleton / companion object: Autoloads from `project.godot` are indexed and extend their script's class, so `GameState.f()` resolves to the script's method. An autoload whose script declares another `class_name` does not reach its members.
+- [x] TY14 Singleton / companion object: Autoloads from `project.godot` are indexed and extend their script's class, so `GameState.f()` resolves to the script's method. An autoload whose script declares another `class_name` does not reach its members. Names resolve inside the nearest `project.godot`.
 - [x] TY16 Module / namespace / package: A module identifies each script file.
 
 **Fields, constants and variables**
@@ -856,7 +856,7 @@ Done 33 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 - [x] RE01 Calls: Local, typed, `:=`-inferred, self, super, inherited bare and preloaded-script calls carry evidence. A PascalCase receiver (a `class_name` global, an autoload or an engine class) is the call's qualifier. Untyped values stay ambiguous.
 - [x] RE02 Constructor call: `X.new()` calls `_init` of X, also through a preload constant. A computed constructor is unresolved.
 - [x] RE03 Super / base constructor call: An explicit super() in _init links to the base constructor.
-- [x] RE04 Imports: Literal `preload`/`load` paths, `extends "x.gd"`, `.tscn`/`.tres` `ext_resource` lines and `project.godot` autoloads import the file. A computed path is skipped.
+- [x] RE04 Imports: Literal `preload`/`load` paths, `extends "x.gd"`, `.tscn`/`.tres` `ext_resource` lines and `project.godot` autoloads and main scene import the file. A `uid://` finds the scene or resource that declares it; a script's uid stays unresolved. A computed path is skipped.
 - [x] RE05 Class extends class: A named base links to its class. `extends "x.gd"` links to the script's class and imports the file; members are not inherited through it when that script declares `class_name`.
 - [x] RE08 Decorator / annotation / attribute: Annotations are recorded as references.
 - [x] RE10 Cross-language HTTP link: `HTTPRequest.request` with a literal URL to this machine, or a constant holding one, and a known method is a use linked to the server handler.
