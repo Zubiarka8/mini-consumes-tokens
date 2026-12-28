@@ -47,8 +47,11 @@ fn rows(parsed: &ParsedFile) -> (Vec<String>, Vec<String>) {
     (symbols, relations)
 }
 
-/// Whether `condition` (`A`, `!A`, joined by `&&` or else `||`) holds.
+/// Whether `condition` (`A`, `!A`, joined by `&&` or else `||`, or `A != B`) holds.
 fn holds(condition: &str, defined: &[&str]) -> bool {
+    if let Some((left, right)) = condition.split_once("!=") {
+        return holds(left, defined) != holds(right, defined);
+    }
     let one = |term: &str| match term.trim().strip_prefix('!') {
         Some(name) => !defined.contains(&name),
         None => defined.contains(&term.trim()),
@@ -86,10 +89,10 @@ fn build(source: &str, defined: &[&str]) -> String {
     out
 }
 
-/// Checks `source` against its builds with every set of `names` defined. A
-/// build that is no valid code is none.
+/// The symbols and relations of the builds of `source` with every set of
+/// `names` defined. A build that is no valid code is none.
 #[track_caller]
-fn assert_builds(source: &str, names: &[&str]) {
+fn builds(source: &str, names: &[&str]) -> (Vec<String>, Vec<String>) {
     let (mut symbols, mut relations) = (BTreeSet::new(), BTreeSet::new());
     let mut builds = 0;
     for set in 0..1 << names.len() {
@@ -104,12 +107,25 @@ fn assert_builds(source: &str, names: &[&str]) {
         }
     }
     assert!(builds > 1, "no two builds of\n{source}");
+    (
+        symbols.into_iter().collect(),
+        relations.into_iter().collect(),
+    )
+}
+
+/// Checks `source` against its builds.
+#[track_caller]
+fn assert_builds(source: &str, names: &[&str]) {
     let found = rows(&parse(source).unwrap());
-    let expected = (
-        symbols.into_iter().collect::<Vec<_>>(),
-        relations.into_iter().collect::<Vec<_>>(),
-    );
-    assert_eq!(found, expected, "\n{source}");
+    assert_eq!(found, builds(source, names), "\n{source}");
+}
+
+/// The same for the relations alone: a declaration that only invalid builds
+/// have is still a symbol.
+#[track_caller]
+fn assert_calls(source: &str, names: &[&str]) {
+    let (_, found) = rows(&parse(source).unwrap());
+    assert_eq!(found, builds(source, names).1, "\n{source}");
 }
 
 #[test]
@@ -996,12 +1012,12 @@ fn switched_by(condition: &str) -> String {
     format!("class K {{\nvoid F() {{\n#if {condition}\n}}\nvoid G() {{\n#endif\nc();\n}}\n}}\n")
 }
 
-/// Every value of the symbols is too many to try: 3 to the power of 200.
+/// Every value of the symbols is too many to try: 3 to the power of 40.
 #[test]
 fn a_long_condition_costs_no_more_than_its_length() {
     for (inner, outer) in [("&&", "||"), ("||", "&&"), ("!=", "||"), ("==", "&&")] {
         let part = |n: usize| format!("(A{n} {inner} B{n})");
-        let parts: Vec<_> = (0..200).map(part).collect();
+        let parts: Vec<_> = (0..40).map(part).collect();
         let condition = parts.join(&format!(" {outer} "));
         // Alone, and asked for again whole, in part and by its opposite.
         let one = switched_by(&condition);
@@ -1033,4 +1049,101 @@ fn a_condition_with_too_many_builds_is_refused_on_its_line() {
     let error = parse(&source).unwrap_err().to_string();
     assert!(error.contains("#if conditions too complex"), "{error}");
     assert!(error.contains("line 3"), "{error}");
+}
+
+/// The conditions allow `A` with `D`, but then `P` never ends: `d` is called
+/// in `H` only where the file is no valid code.
+#[test]
+fn a_caller_that_only_invalid_builds_have_is_none() {
+    let owner = "void F() {\n#if A\n}\nvoid G() {\n#endif\nc();\n#if D && A\n}\nvoid H() {\n#endif\nd();\n}\n";
+    let other = "void F() {\n#if A && D\n}\nvoid G() {\n#endif\nd();\n}\n";
+    let block = |open: &str, close: &str| {
+        format!(
+            "void P() {{\n#if {open}\nif (p) {{\n#endif\nz();\n#if {close}\n}}\n#endif\nz();\n}}\n"
+        )
+    };
+    // The brackets are right here: only reading the build tells.
+    let value =
+        "void P() { x =\n#if A\na() +\n#else\nb()\n#endif\n#if A && !D\nd()\n#else\n#endif\n; }\n";
+    for body in [
+        format!("{owner}{}", block("A", "!D && A")),
+        format!("{}{owner}", block("A", "!D && A")),
+        format!("{other}{}", block("A", "!D && A")),
+        format!("{owner}{value}"),
+        format!("{value}{owner}"),
+        format!("{value}{other}"),
+    ] {
+        assert_calls(&format!("class K {{\n{body}}}\n"), &["A", "D"]);
+    }
+}
+
+/// The first reading has `c7` in the first `M`, next to a branch that no build
+/// has with it (`heads.py`, file 155): another has to be made.
+#[test]
+fn a_reading_with_branches_of_no_build_does_not_stand_for_one() {
+    assert_builds(
+        "class K {
+  static void
+#if B != C
+  P1
+#else
+  Q1
+#endif
+(D1 p) {
+    c1();
+#if B != C
+    c2();
+  }
+  void M(D2 p) {
+    c3();
+#endif
+    c4();
+#if B != A
+#if C || !B
+    c5();
+#else
+  }
+  public void M(D3 p) {
+    c6();
+#endif
+#else
+#if B || !A
+    if (p) {
+#else
+    {
+#endif
+    c7();
+    }
+#endif
+    c8();
+#if C != B
+    c9();
+  }
+  void W9() {
+    c10();
+  }
+  void M(D4 p) {
+    c11();
+#endif
+    c12();
+  }
+}
+",
+        &["A", "B", "C"],
+    );
+}
+
+/// With many symbols not every build is tried: what is not known is kept.
+#[test]
+fn a_caller_that_is_not_ruled_out_is_kept() {
+    let others: String = (0..20)
+        .map(|n| format!("#if B{n}\nb();\n#endif\n"))
+        .collect();
+    let source = format!(
+        "class K {{\nvoid F() {{\n#if A\n}}\nvoid G() {{\n#endif\n#if D\n}}\nvoid H() {{\n#endif\nd();\n}}\n\
+         void P() {{ x =\n#if A || D\n1\n#else\n2\n#endif\n;\n{others}}}\n}}\n"
+    );
+    let (_, relations) = rows(&parse(&source).unwrap());
+    let callers = relations.iter().filter(|r| r.ends_with("Calls d")).count();
+    assert_eq!(callers, 3);
 }

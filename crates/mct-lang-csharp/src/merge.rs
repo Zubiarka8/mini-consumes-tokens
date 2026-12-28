@@ -15,6 +15,15 @@ type PointKey = (SymbolId, String, u32, u32);
 /// The readings, one bit each, that have something.
 type Seen = u64;
 
+/// Whether a build has something in the declaration a reading has it in.
+#[derive(PartialEq)]
+enum Owner {
+    Valid,
+    /// Only builds with an error somewhere in the file.
+    Invalid,
+    Never,
+}
+
 pub(crate) struct Merge<'s> {
     source: &'s str,
     parsed: ParsedFile,
@@ -56,24 +65,43 @@ impl<'s> Merge<'s> {
         let possible = |from: SymbolId, seen: Seen, line: u32, column: u32| {
             let at = self.offset(line, column);
             let from = starts.get(&from).copied().unwrap_or_default();
+            let mut owner = Owner::Never;
             for reading in (0..Seen::BITS).filter(|r| seen & (1 << r) != 0) {
                 if readings.possible(self.source, reading as usize, from, at)? {
-                    return Ok(true);
+                    if !readings.invalid(reading as usize, at) {
+                        return Ok(Owner::Valid);
+                    }
+                    owner = Owner::Invalid;
                 }
             }
             // Code that no build has is where the readings have it.
-            readings.dead(self.source, at)
+            if readings.dead(self.source, at)? {
+                owner = Owner::Valid;
+            }
+            Ok(owner)
         };
         let mut owned = HashSet::new();
         let mut never: Vec<&RelationKey> = Vec::new();
+        let mut invalid: Vec<&RelationKey> = Vec::new();
         for (key, seen) in &self.relations {
             let (from, kind, to, line, column) = key;
-            if possible(*from, *seen, *line, *column)? {
-                owned.insert((kind, to, line, column));
-            } else {
-                never.push(key);
+            match possible(*from, *seen, *line, *column)? {
+                Owner::Valid => {
+                    owned.insert((kind, to, line, column));
+                }
+                Owner::Invalid => invalid.push(key),
+                Owner::Never => never.push(key),
             }
         }
+        // Code that no valid build has stays where the readings have it too.
+        let elsewhere =
+            |(_, kind, to, line, column): &&RelationKey| owned.contains(&(kind, to, line, column));
+        let (invalid, kept): (Vec<_>, Vec<_>) = invalid.into_iter().partition(elsewhere);
+        owned.extend(
+            kept.iter()
+                .map(|(_, kind, to, line, column)| (kind, to, line, column)),
+        );
+        never.extend(invalid);
         // A call of some build that has no owner left would be lost.
         let lost = never
             .iter()
@@ -88,7 +116,7 @@ impl<'s> Merge<'s> {
         }
         let mut points = HashSet::new();
         for (key, seen) in &self.join_points {
-            if !possible(key.0, *seen, key.2, key.3)? {
+            if possible(key.0, *seen, key.2, key.3)? == Owner::Never {
                 points.insert(key.clone());
             }
         }

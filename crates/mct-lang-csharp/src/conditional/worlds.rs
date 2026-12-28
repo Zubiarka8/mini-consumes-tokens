@@ -301,6 +301,32 @@ impl<'c> Walk<'c> {
         found
     }
 
+    /// The step that [`Walk::questions`] asks about for the code from each
+    /// offset on, if there is one.
+    pub(super) fn asked(&self, splits: &[bool]) -> Vec<(usize, Option<usize>)> {
+        let mut asked = Vec::new();
+        let mut around = Vec::new();
+        let mut current = None;
+        for (index, step) in self.steps.iter().enumerate() {
+            match step.what {
+                What::If(_) => around.push(current),
+                What::Branch(branch) => {
+                    let code = self.conditions.branches.get(branch).is_some_and(|b| b.code);
+                    let outer = around.last().copied().flatten();
+                    current = if code { Some(index) } else { outer };
+                }
+                What::EndIf(group) => {
+                    let outer = around.pop().flatten();
+                    let split = splits.get(group) == Some(&true);
+                    current = if split { Some(index) } else { outer };
+                }
+                What::Code(_) | What::Declared(_) => continue,
+            }
+            asked.push((step.at, current));
+        }
+        asked
+    }
+
     /// Each owner that a build gives to the code of a branch, or to the code
     /// after an `#if` of `splits`, whose branches end in different places.
     pub(super) fn questions(

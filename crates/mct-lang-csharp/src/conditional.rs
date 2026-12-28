@@ -15,7 +15,7 @@
 
 mod worlds;
 
-use self::worlds::{Question, Step, Walk, What};
+use self::worlds::{Question, State, Step, Walk, What};
 use crate::condition::{build, simplify, Budget, Build, Condition};
 use mct_core::SymbolId;
 use mct_tree_sitter::first_error;
@@ -83,7 +83,10 @@ pub(crate) fn parse_branches(
         readings: Readings {
             conditions,
             keeps: Vec::new(),
+            frames: Vec::new(),
             owning: Vec::new(),
+            asked: Vec::new(),
+            invalid: HashSet::new(),
         },
     };
     let conditions = &reader.readings.conditions;
@@ -205,7 +208,20 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
                 return Ok(());
             }
             let before = (self.readings.keeps.len(), failed.len());
-            for asked in self.missing(&failed)? {
+            for keep in self.readings.keeps.iter().skip(self.readings.frames.len()) {
+                self.readings
+                    .frames
+                    .push(self.readings.conditions.frame(keep));
+            }
+            let missing = self.missing(&failed)?;
+            self.readings.asked = missing.asked;
+            self.readings.invalid = missing.invalid;
+            for build in missing.doubts {
+                if self.can_doubt() {
+                    self.read_build(&build, &mut failed)?;
+                }
+            }
+            for asked in missing.packs {
                 let mut all = Build::new();
                 all.extend(asked.iter().flatten());
                 if self.read_build(&all, &mut failed)? || asked.len() == 1 {
@@ -238,7 +254,11 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
                 continue;
             }
             match self.parse(keep.clone()) {
-                Ok(()) => return Ok(true),
+                Ok(()) => {
+                    let build = self.readings.conditions.filled(build, others);
+                    self.readings.frames.push(Some(build));
+                    return Ok(true);
+                }
                 Err(failure) if failure.message == TOO_MANY => return Err(failure),
                 // No such build, or one with other symbols: `missing` looks for
                 // those.
@@ -250,9 +270,15 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
         Ok(false)
     }
 
-    /// Builds to read for each owner of code that no reading has it in, those
-    /// that one build can meet together.
-    fn missing(&self, failed: &HashSet<Vec<bool>>) -> Result<Vec<Vec<Build>>, Failure> {
+    /// Whether there are parses left for owners in doubt: half of them, so
+    /// that they are not missed for those that no reading has.
+    fn can_doubt(&self) -> bool {
+        !too_much((self.parses + 1) * 2, self.source)
+    }
+
+    /// Builds to read for each owner of code that no reading has it in and,
+    /// once there are none, for those that no valid build may have.
+    fn missing(&self, failed: &HashSet<Vec<bool>>) -> Result<Missing, Failure> {
         let conditions = &self.readings.conditions;
         let starts = self.declared.iter().map(|(range, id)| (range.start, *id));
         let mut walk = Walk::new(conditions, starts, conditions.names(&self.declared));
@@ -261,27 +287,46 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
         let keeps = self.readings.keeps.iter();
         let read: Vec<_> = keeps.map(|keep| walk.reading(keep)).collect();
         let mut packs: Vec<(Build, Vec<Build>)> = Vec::new();
+        let mut doubts = Vec::new();
+        let mut invalid = HashSet::new();
         // The last first: that build often has the ones before it too.
+        let mut states: HashMap<usize, (usize, HashSet<State>)> = HashMap::new();
+        for question in &questions {
+            let (at, states) = states.entry(question.step).or_default();
+            *at = question.at;
+            states.insert(question.state);
+        }
         for mut question in questions.into_iter().rev() {
             let has = read.iter().enumerate();
             let has = has.filter(|(_, r)| r.get(&question.step) == Some(&question.state));
+            let has: Vec<_> = has.map(|(reading, _)| reading).collect();
             let mut found = false;
-            for (reading, _) in has {
-                found = self
+            let mut backed = false;
+            for reading in has.iter().copied() {
+                let possible = self
                     .readings
                     .possible(self.source, reading, 0, question.at)?;
-                if found {
+                found |= possible;
+                backed = possible && self.readings.backs(reading, question.at);
+                if backed {
                     break;
                 }
             }
+            if backed {
+                continue;
+            }
             if found {
+                doubts.push((question, has));
                 continue;
             }
             let fails = |others| failed.contains(&conditions.built(&question.build, others));
             if !failed.is_empty() && fails(false) && fails(true) {
                 match self.another(&mut walk, &splits, &question, failed)? {
                     Some(build) => question.build = build,
-                    None => continue,
+                    None => {
+                        invalid.extend(has.into_iter().map(|reading| (reading, question.step)));
+                        continue;
+                    }
                 }
             }
             let fits = |all: &Build| {
@@ -299,7 +344,46 @@ impl<F: FnMut(&Tree, &str) -> Vec<Declared>> Reader<'_, F> {
                 return Err(conditions.too_many(self.source, &conditions.widths(false)));
             }
         }
-        Ok(packs.into_iter().map(|(_, asked)| asked).collect())
+        let mut missing = Missing {
+            packs: packs.into_iter().map(|(_, asked)| asked).collect(),
+            doubts: Vec::new(),
+            asked: walk.asked(&splits),
+            invalid,
+        };
+        if missing.packs.is_empty() {
+            // Not knowing is no failure here, nor may it lead to one.
+            conditions.budget.swap(&conditions.spare);
+            for (question, has) in doubts {
+                match self.another(&mut walk, &splits, &question, failed) {
+                    Ok(None) => {
+                        let invalid = has.into_iter().map(|reading| (reading, question.step));
+                        missing.invalid.extend(invalid);
+                    }
+                    // Not known, or not yet.
+                    build => {
+                        states.remove(&question.step);
+                        if let Ok(Some(build)) = build {
+                            if !missing.doubts.contains(&build) {
+                                missing.doubts.push(build);
+                            }
+                        }
+                    }
+                }
+            }
+            conditions.budget.swap(&conditions.spare);
+            // Branches read together can leave open what no build does.
+            for (reading, has) in read.iter().enumerate() {
+                let none = has.iter().filter(|(step, state)| {
+                    let asked = states.get(step);
+                    asked.is_some_and(|(at, states)| {
+                        !states.contains(state) && !self.readings.backs(reading, *at)
+                    })
+                });
+                let none = none.map(|(step, _)| (reading, *step));
+                missing.invalid.extend(none);
+            }
+        }
+        Ok(missing)
     }
 
     /// A build for `question` that was not tried, with a value for each symbol.
@@ -373,7 +457,23 @@ fn chosen(group: &Group, keep: &[bool]) -> Option<usize> {
 pub(crate) struct Readings {
     conditions: Conditions,
     keeps: Vec<Vec<bool>>,
+    /// See [`Conditions::frame`].
+    frames: Vec<Option<Build>>,
     owning: Vec<Owning>,
+    /// See [`Walk::asked`].
+    asked: Vec<(usize, Option<usize>)>,
+    /// The readings and steps where the owner is one of no valid build.
+    invalid: HashSet<(usize, usize)>,
+}
+
+/// What is still to read, and what is known not to be of any valid build.
+struct Missing {
+    /// Builds for owners that no reading has, those that go together.
+    packs: Vec<Vec<Build>>,
+    /// Builds for owners that only a reading of no build has.
+    doubts: Vec<Build>,
+    asked: Vec<(usize, Option<usize>)>,
+    invalid: HashSet<(usize, usize)>,
 }
 
 impl Readings {
@@ -407,6 +507,29 @@ impl Readings {
         let build = build(&wanted, &Build::new(), &conditions.budget)
             .map_err(|()| too_hard(line_at(source, at)))?;
         Ok(build.is_some())
+    }
+
+    /// Whether a build that is valid, since `reading` is, has the code at `at`
+    /// as `reading` does. It may not find it.
+    fn backs(&self, reading: usize, at: usize) -> bool {
+        let Some(Some(frame)) = self.frames.get(reading) else {
+            return false;
+        };
+        let conditions = &self.conditions;
+        let mut path = conditions.path_to(at);
+        path.retain(|(c, value)| c.holds(frame, &conditions.spare) != Some(*value));
+        // Most have nothing left to look for.
+        path.is_empty() || matches!(build(&path, frame, &conditions.spare), Ok(Some(_)))
+    }
+
+    /// Whether it is known that no valid build has the code at `at` where
+    /// `reading` has it.
+    pub(crate) fn invalid(&self, reading: usize, at: usize) -> bool {
+        let next = self.asked.partition_point(|(start, _)| *start <= at);
+        let asked = next.checked_sub(1).and_then(|last| self.asked.get(last));
+        asked
+            .and_then(|(_, step)| *step)
+            .is_some_and(|step| self.invalid.contains(&(reading, step)))
     }
 
     /// Whether no build has the code at `at`.
@@ -509,6 +632,8 @@ struct Conditions {
     /// The symbols of the conditions, by name.
     symbols: HashMap<String, usize>,
     budget: Budget,
+    /// For the owners in doubt.
+    spare: Budget,
     steps: Vec<Step>,
     /// The lines of file-scoped `namespace X;` and the branch each is in.
     namespaces: Vec<(Range<usize>, Option<usize>)>,
@@ -690,6 +815,36 @@ impl Conditions {
             }
         }
         like
+    }
+
+    /// Values that take the branches of `keep`, but for an `#if` with all its
+    /// branches read together: they are whole, and any of them will do. `None`
+    /// if no build is found, as when `keep` has branches that exclude each
+    /// other.
+    fn frame(&self, keep: &[bool]) -> Option<Build> {
+        let mut frame = Build::new();
+        self.budget.swap(&self.spare);
+        let fits = self.groups.iter().all(|group| {
+            let kept = |b: &usize| keep.get(*b) == Some(&true);
+            if group.whole && group.branches.iter().all(kept) {
+                return true;
+            }
+            let Some(position) = group.branches.iter().position(kept) else {
+                return true;
+            };
+            let conditions = group.conditions.iter().take(position + 1).enumerate();
+            let wanted: Vec<_> = conditions.map(|(n, c)| (c, n == position)).collect();
+            if wanted
+                .iter()
+                .all(|(c, v)| c.holds(&frame, &self.budget) == Some(*v))
+            {
+                return true;
+            }
+            let found = build(&wanted, &frame, &self.budget).ok().flatten();
+            found.map(|found| frame = found).is_some()
+        });
+        self.budget.swap(&self.spare);
+        fits.then_some(frame)
     }
 
     /// The branches of `build`, where a symbol without a value has `others`.

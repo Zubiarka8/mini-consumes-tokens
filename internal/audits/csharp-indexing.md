@@ -270,16 +270,22 @@ A review of `b6ca0195` found two faults in the section above:
   every build. If that rules out all of them, no valid build has the call there. With more symbols it is not known, and
   the file is refused with a line.
 
+The random files of this check showed a third one, older: a caller was kept if its conditions can hold together, even if
+each build with it has an error somewhere else in the file, or if a reading only had it because it puts branches
+together that no build does. Such a caller is now checked against real builds, and goes if no valid build has it and
+the call has another owner. The check has its own limits: what it cannot find out leaves the caller where it was.
+
 | Check | `b6ca0195` | Now |
 | --- | --- | --- |
 | 16 to 22 clauses, each symbol used once | stopped after 60 s | read, 0.1 s, 15 MB |
 | A condition of 3,000 clauses, three times (146 KB) | stopped after 40 s | read, 0.1 s |
 | 40 to 1,000 clauses, each symbol also asked for alone | stopped after 8 s of CPU, over 1.5 GB | refused with a line, 0.1 s, 37 MB |
-| 600 random files with such pairs (`pairs.py`), each against its 16 builds | 84 calls lost in 59 files, 3 refused | 0 lost, 2 refused |
-| 1,600 files of the generators above | 0 lost, 0 false | 0 lost, 0 false |
-| Queries over MCP | 16 of 20 | 20 of 20 |
+| 600 random files with such pairs (`pairs.py`), each against its 16 builds | 84 calls lost in 59 files, 166 false callers in 111, 3 refused | 0 lost, 0 false, 2 refused |
+| 2,800 files of the generators above | 0 lost, 0 false | 0 lost, 0 false |
+| Queries over MCP | 17 of 25 | 25 of 25 |
 
-The parser output of the aspnetcore files is again the same, row by row, and the time of `init --force` is within noise.
+The parser output of the aspnetcore files has one row more: a local variable of `RouteValueDictionary.cs` (line 695) that
+only the builds without its `#if` declare. The time of `init --force` is within noise.
 
 Known limits:
 
@@ -297,9 +303,9 @@ Known limits:
 - Duplicate-code analysis reads the main reading only: callables of a later branch of a split `#if` are not in it.
 - The random files have 3 symbols and calls only; they say nothing of shapes the generators do not make. A symbol that the file
   itself sets with `#define` or `#undef` is still taken as one that can have either value.
-- A build that does not parse is taken for one that nobody makes, and what only it would show is not looked for. But a
-  caller that the conditions allow is kept even if each build with it has an error somewhere else in the file: `pairs.py`
-  has 166 of these in 111 of 600 files, the same as on `b6ca0195`.
+- A build that does not parse is taken for one that nobody makes, and what only it would show is not looked for. A
+  declaration or a call that is written only there is kept where it was read. A false caller can stay in a file with
+  more than 10 symbols, or with so many readings that there is no room to check.
 - A condition with nine or more clauses of two symbols that other `#if`s ask for one by one is refused as too complex.
   So is a file with ten methods where one `#if` opens a block and an `#if` of another symbol closes it.
 - Between ten and twenty methods in a row that each end in an `#if` of their own symbol, inside one another's body, are too many

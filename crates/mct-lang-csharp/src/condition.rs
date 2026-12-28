@@ -10,7 +10,7 @@ const MAX_DEPTH: usize = 32;
 /// Most values tried before giving up on an answer.
 const MAX_STEPS: usize = 4096;
 /// Most parts of conditions looked at for one file, over all its questions.
-const MAX_WORK: usize = 8 << 20;
+const MAX_WORK: usize = 16 << 20;
 /// The same for [`simplify`], which can do without an answer.
 const MAX_SIMPLIFY_WORK: usize = 1 << 20;
 
@@ -21,6 +21,11 @@ impl Budget {
     pub(crate) fn spend(&self, work: usize) -> Result<(), ()> {
         self.0.set(self.0.get().checked_sub(work).ok_or(())?);
         Ok(())
+    }
+
+    /// Trades what is left of both.
+    pub(crate) fn swap(&self, other: &Self) {
+        self.0.swap(&other.0);
     }
 
     /// Counts one more; the next [`Budget::spend`] tells if it was too much.
