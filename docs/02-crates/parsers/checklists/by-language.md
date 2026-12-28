@@ -41,7 +41,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Objective-C | 24 | 1 | 6 | 7 | 15 |
 | Swift | 23 | 5 | 6 | 10 | 9 |
 | Ruby | 31 | 3 | 2 | 0 | 17 |
-| Dart | 36 | 2 | 3 | 0 | 12 |
+| Dart | 37 | 2 | 2 | 0 | 12 |
 | Solidity | 35 | 1 | 3 | 0 | 14 |
 | R | 25 | 3 | 4 | 0 | 21 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
@@ -1369,7 +1369,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Dart (`dart`)
 
-Done 36 · Partial 2 · Not done 3 · Not verified 0 · Not applicable 12
+Done 37 · Partial 2 · Not done 2 · Not verified 0 · Not applicable 12
 
 **Functions and methods**
 
@@ -1377,7 +1377,7 @@ Done 36 · Partial 2 · Not done 3 · Not verified 0 · Not applicable 12
 - [x] FN02 Nested function: a local function is a `function` with the function or method around it as parent; its calls are its own (`tests/nested_functions.rs`)
 - [x] FN03 Lambda or closure assigned to a name: `final f = (x) => …` and `var f = (x) {…}` are `function`s of the type, file or function they are bound in, with their parameters in details (`tests/nested_functions.rs`, `tests/details.rs`)
 - [x] FN04 Method: members of a class, mixin, enum or extension are `method`s of it
-- [x] FN05 Constructor: a constructor is a `method` named `Type` or `Type.name`, factory and `const` constructors included
+- [x] FN05 Constructor: a constructor is a `method` named `Type`; `Type.name` is the member `name` of `Type` and answers to `Type.name` too; factory and `const` constructors included
 - [x] FN07 Operator overload: `operator ==` and other operators are `method`s named `operator <op>`
 - [x] FN08 Abstract / pure virtual method: an abstract signature (`void f();`, `int get x;`) is a `method`
 - [x] FN09 Property accessors (get/set): a getter and a setter are two `method` rows with the same name and parent
@@ -1401,20 +1401,20 @@ Done 36 · Partial 2 · Not done 3 · Not verified 0 · Not applicable 12
 - [x] DA06 Parameter: positional, optional `[…]`, named `{…}` and `this.x` parameters are `variable`s of their callable; type, kind and default are in its details (`tests/details.rs`)
 **Relations**
 
-- [x] RE01 Calls: `f(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`
-- [x] RE02 Constructor call: `new T()`, `const T()` and `T()` call `T`
+- [x] RE01 Calls: `f(x)`, `f<T>(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`; `T.f()` calls `f` of `T`; the initializer of a top-level variable is that variable's (`tests/names.rs`)
+- [x] RE02 Constructor call: `new T()`, `const T()`, `T()` and `T<A>()` call `T`; `T.name()`, `: this.name()`, a redirecting factory and an enum entry `a.name()` call `name` of `T` (`tests/names.rs`)
 - [x] RE03 Super / base constructor call: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
 - [x] RE04 Imports: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
 - [x] RE05 Class extends class: `extends` gives `extends`
 - [x] RE06 Implements interface / trait: `with` and `implements` give `implements`
 - [x] RE07 Interface extends interface / supertrait: a mixin's `on` clause gives `extends`
-- [ ] RE08 Decorator / annotation / attribute: annotations such as `@override` are not recorded
+- [x] RE08 Decorator / annotation / attribute: an annotation gives `references` to its constant or class, `@override` excepted (`tests/names.rs`)
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
 - [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
-- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE03 Every use: `find_references` lists `extends`, `implements`, `imports`, calls, written types, tear-offs, and constants or members read as `name`, `T.name` or `this.name`; `x.name` of an unknown type is not listed (`tests/names.rs`, `tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] SE04 Blast radius and context: `impact_analysis(Cart)` reaches its caller `emptyCart` (`omni_tools.rs`)
 - [x] SE05 Exact text in strings: single, double and triple-quoted string text is collected, cut at each `$x` or `${…}`; raw strings are skipped (`tests/literals.rs`)
 **Code quality**
