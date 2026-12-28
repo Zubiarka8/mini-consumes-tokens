@@ -1168,16 +1168,23 @@ pub(crate) fn relations_written_on(
              SELECT s.file_id, s.id, r.line, r.column
              FROM relations r JOIN symbols s ON s.id = r.from_symbol_id
              WHERE r.to_name = ?1 AND r.kind = 'imports'
+         ),
+         -- Sets, not a lookup per row: a popular qualifier has thousands of
+         -- relations, and the planner would read them for each row.
+         renamed(file_id, name) AS MATERIALIZED (
+             SELECT i.file_id, r.to_name FROM imported i
+             JOIN relations r ON r.from_symbol_id = i.from_id AND r.kind = 'imports'
+                             AND r.line = i.line AND r.column = i.col
+         ),
+         untargeted(name) AS MATERIALIZED (
+             SELECT q.qualifier FROM (SELECT DISTINCT qualifier FROM written) q
+             JOIN symbols s ON s.name = q.qualifier AND s.kind = 'type_alias'
+             WHERE NOT EXISTS (SELECT 1 FROM relations r WHERE r.from_symbol_id = s.id)
          )
          SELECT w.id FROM written w
          WHERE w.qualifier IN (SELECT name FROM spelled)
-            OR EXISTS (SELECT 1 FROM symbols s
-                       WHERE s.name = w.qualifier AND s.kind = 'type_alias'
-                         AND NOT EXISTS (SELECT 1 FROM relations r WHERE r.from_symbol_id = s.id))
-            OR EXISTS (SELECT 1 FROM imported i
-                       JOIN relations r ON r.from_symbol_id = i.from_id AND r.kind = 'imports'
-                                       AND r.line = i.line AND r.column = i.col
-                       WHERE i.file_id = w.file_id AND r.to_name = w.qualifier)
+            OR w.qualifier IN (SELECT name FROM untargeted)
+            OR (w.file_id, w.qualifier) IN (SELECT file_id, name FROM renamed)
             OR (w.language = 'python'
                 AND w.file_id IN (SELECT file_id FROM imported)
                 AND NOT EXISTS (SELECT 1 FROM symbols s

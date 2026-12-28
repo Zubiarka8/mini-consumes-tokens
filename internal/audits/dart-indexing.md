@@ -24,16 +24,26 @@ Measured with release builds before and after the change, on a large Dart codeba
 - All 28 MCP tools were called on small fixtures: 47 of 48 checks pass (31 before). The one that fails is the extension limit below. The 8 watcher checks pass (edit, new file, rename, delete).
 - Not tested: `semantic_search` with a model, `get_dependency_graph` `export`, review groups, the query cache and the groups of `find_duplicate_code`. `pubspec.yaml` is not read.
 
+## `Type.member` queries
+
+`Foo.make` also listed `Ghost.make()`: the query kept every relation to `make` without a candidate, in every language that stores the written type.
+
+A relation without a candidate now counts only when it is written on the type, on a type alias of it, or on a renamed import of it. Relations with candidates are unchanged, so `x.make()` on an unknown `x` is still listed as ambiguous. A Dart `typedef` of the same file is read as the type it names.
+
+`crates/mct-cli/tests/type_member.rs` covers it in eight languages. In 32 queries on large Dart and Java codebases, every removed row was checked against its source line and none was written on the queried type. The check adds up to about 40 ms per call. Names without a type do not run it.
+
 ## Contracts and migration
 
 - `Circle.unit` is no longer a symbol name. A lookup by that text still finds it, through `Type.member`. That fallback works for every language, and only when no symbol has the written name.
 - Migration 44 clears the hash of Dart files, so a plain reindex parses them again. An older binary cannot open the index afterwards, as with 41 to 43.
+- The `Type.member` fix changes queries only and needs no reindex. The same-file `typedef` reading does: it is covered by migration 44, except in an index already built by a development binary of this branch, which needs `mct-cli init --force`.
 
 ## Limits
 
 - An unqualified name inside a class, such as `refresh()`, may be inherited or imported, so it stays ambiguous when several definitions share the name. Choosing by the imports needs the export graph, which the resolver does not read.
 - `x.name` outside a call is not recorded, and `x.name()` is matched by name only.
 - A member called through a `typedef` of its type from another file is unresolved.
+- `Type.member` queries, by language: a Rust `use m::Rod as Rol` stores only the new name, so `Rol::bend()` without a candidate is left out; a Kotlin `typealias` records no target, so calls on any alias stay listed as unresolved; TypeScript and Swift do not store the written type, so calls on other types stay listed as ambiguous.
 - An extension used only through its members is still a dead code candidate.
 - An unnamed extension gives no member symbols; its calls belong to the file.
 - A type that refers to itself, or two that refer to each other, are not dead code candidates, as in the other languages.
