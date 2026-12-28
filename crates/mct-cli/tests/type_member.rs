@@ -290,6 +290,94 @@ fn many_calls_of_a_jvm_homonym_are_told_apart_quickly() {
     assert!(elapsed.as_secs_f64() < 2.0, "{elapsed:?}");
 }
 
+/// What the stored name alone does not tell apart: a type and one nested in
+/// it, two types of a file that nest the same name, and `java.lang`.
+const NESTED: &[(&str, &str)] = &[
+    (
+        "Foo.java",
+        "package x.p;\npublic class Foo {\n public static void make() {}\n public static class In { public static void make() {} }\n}\n",
+    ),
+    ("inner.kt", "package a\nimport x.p.Foo.In.make\nfun innerImport() { make() }\n"),
+    ("outer.kt", "package b\nimport x.p.Foo.make\nfun outerImport() { make() }\n"),
+    ("type.kt", "package c\nimport x.p.Foo.In\nfun innerType() { In.make() }\n"),
+    ("alias.kt", "package d\nimport x.p.Foo.In as Inn\nimport x.p.Foo as Fob\nfun innerAlias() { Inn.make() }\nfun outerAlias() { Fob.make() }\n"),
+    // Spelled so that the length of the import tells nothing.
+    ("quoted.kt", "package q\nimport x.`p`.Foo.make\nfun quoted() { make() }\n"),
+    (
+        "Obj.kt",
+        "package x.k\nobject Obj {\n    @JvmStatic\n    fun go() {}\n    object In {\n        @JvmStatic\n        fun go() {}\n    }\n}\n\
+         object Math {\n    @JvmStatic\n    fun abs() {}\n}\nopen class Thread {\n    fun halt() {}\n}\n",
+    ),
+    ("JIn.java", "package j;\nimport static x.k.Obj.In.go;\nclass JIn { void javaInner() { go(); } }\n"),
+    ("JOut.java", "package j;\nimport static x.k.Obj.go;\nclass JOut { void javaOuter() { go(); } }\n"),
+    ("Lang.java", "package j;\nclass Lang { void lang() { Math.abs(); } }\nclass Job extends Thread { void job() { this.halt(); } }\n"),
+    ("NotLang.java", "package j2;\nimport x.k.Math;\nclass NotLang { void imported() { Math.abs(); } }\n"),
+    ("Same.java", "package x.k;\nclass SamePackage { void samePackage() { Math.abs(); } }\n"),
+    (
+        "Two.java",
+        "package t;\nclass A {\n static class Builder { static void of() {} }\n}\nclass B {\n static class Builder { static void of() {} }\n}\n\
+         class C {\n static class Builder {}\n}\n",
+    ),
+    ("a.kt", "package ka\nimport t.A.Builder\nfun viaA() { Builder.of() }\n"),
+    ("b.kt", "package kb\nimport t.B.Builder\nfun viaB() { Builder.of() }\n"),
+    ("c.kt", "package kc\nimport t.C.Builder\nfun viaC() { Builder.of() }\n"),
+];
+
+#[test]
+fn a_jvm_type_is_told_from_the_ones_that_share_its_name() {
+    let (_dir, index) = index(NESTED);
+    assert_reached(
+        &index,
+        &[
+            ("Foo.make", &["outerAlias", "outerImport", "quoted"]),
+            ("Obj.go", &["javaOuter"]),
+            ("Math.abs", &["imported", "samePackage"]),
+            ("Thread.halt", &[]),
+            ("Builder.of", &["viaA", "viaB"]),
+        ],
+    );
+    // An import written with backticks may be of either type.
+    let inner: &[&str] = &["innerAlias", "innerImport", "innerType", "quoted"];
+    assert_reached(&index, &[("In.make", inner), ("In.go", &["javaInner"])]);
+}
+
+/// Subtypes were walked one by one, each reading every call again: this took
+/// about twelve seconds. Half of them share one name.
+#[test]
+fn many_jvm_subtypes_are_walked_quickly() {
+    let count = 2000;
+    let mut files = vec![(
+        "Base.java".to_string(),
+        "package x.p;\npublic class Base { public void run() {} }\n".to_string(),
+    )];
+    for i in 0..count {
+        let name = if i % 2 == 0 {
+            "Sub".to_string()
+        } else {
+            format!("Sub{i}")
+        };
+        files.push((
+            format!("s{i}.kt"),
+            format!(
+                "package k{i}\nimport x.p.Base\nclass {name} : Base() {{\n    fun go() {{ run() }}\n}}\n\
+                 fun via(x: {name}) {{ x.run() }}\n"
+            ),
+        ));
+    }
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (&**p, &**t)).collect();
+    let (_dir, index) = index(&files);
+    let start = std::time::Instant::now();
+    let scope = QueryScope::default();
+    let page = index
+        .relation_page("Base.run", RelationDirection::References, 1, (50, 0), scope)
+        .unwrap();
+    let elapsed = start.elapsed();
+    println!("walked in {elapsed:?}");
+    assert_eq!(page.total, Some(2 * count));
+    // Far above the time it takes, far below the quadratic one.
+    assert!(elapsed.as_secs_f64() < 2.5, "{elapsed:?}");
+}
+
 #[test]
 fn a_prefixed_generic_dart_type_is_the_type_it_names() {
     let (_dir, index) = index(&[
