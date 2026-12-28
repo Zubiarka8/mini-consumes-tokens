@@ -21,7 +21,17 @@ Proposed (2026-12-28). It changes the SQLite schema and what a `LanguageParser` 
 
 ## Upgrade and rollback
 - Upgrade: open the index with the new binary and run a plain `reindex`. Migration 45 adds a nullable column, replaces a view and clears the hashes of GDScript files. It deletes no rows, and review decisions stay.
-- An older binary refuses the migrated index. To go back, delete the index and run `init` with the old binary, as in ADR-056.
+- An older binary refuses the migrated index, and there is no in-place downgrade. To go back, stop every MCP server and dashboard that uses the index, then run, with the old binary:
+
+  ```sh
+  mct-cli --root <project> clean --yes --all
+  mct-cli --root <project> init
+  ```
+
+  - Kept: review decisions (`review-decisions.toon`) and finding numbers, which cannot be rebuilt. Do not add `--include-reviews`, and do not delete `.mct-index/` by hand: both lose them.
+  - Rebuilt by `init`: the index and the Obsidian vault.
+  - Lost: the dashboard settings, its remembered port and the local error log.
+  - `clean --yes` without `--all` only compacts the database, so the old binary still refuses it.
 
 ## Verification
 - `mct-index/src/candidates.rs` `a_name_reaches_no_symbol_of_another_project`.
