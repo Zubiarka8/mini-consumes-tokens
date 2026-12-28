@@ -145,3 +145,116 @@ fn an_incremental_edit_replaces_autoload_and_plugin_rows() {
     drop(index);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+fn write(root: &Path, files: &[(&str, &str)]) {
+    for (path, contents) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
+    }
+}
+
+/// Two projects with the same names in one repository, and a script that
+/// belongs to neither.
+const TWO_PROJECTS: &[(&str, &str)] = &[
+    ("a/project.godot", "[application]\nrun/main_scene=\"uid://main1\"\n[autoload]\nMusic=\"*res://music.gd\"\n"),
+    ("a/music.gd", "extends Node\nfunc play():\n\tpass\n"),
+    ("a/main.tscn", "[gd_scene format=3 uid=\"uid://main1\"]\n"),
+    ("a/user.gd", "extends Node\nfunc run():\n\tMusic.play()\n\tShared.help()\nfunc only_b():\n\tOther.go()\n"),
+    ("b/project.godot", "[autoload]\nOther=\"*res://other.gd\"\n"),
+    // An own `play` of b's `Music` must not hide a's inherited one.
+    ("b/music.gd", "class_name Music\nfunc play():\n\tpass\n"),
+    ("b/other.gd", "extends Node\nfunc go():\n\tpass\n"),
+    ("shared.gd", "class_name Shared\nstatic func help():\n\tpass\n"),
+];
+
+fn targets(index: &Index, function: &str) -> Vec<(String, Vec<String>)> {
+    index
+        .find_calls(function)
+        .unwrap()
+        .into_iter()
+        .map(|hit| {
+            let paths = hit.candidates.iter().map(|c| c.relative_path.clone());
+            (hit.to_name.clone(), paths.collect())
+        })
+        .collect()
+}
+
+#[test]
+fn names_resolve_inside_their_godot_project() {
+    let dir = tempdir::tempdir("mct-godot-projects-");
+    write(&dir, TWO_PROJECTS);
+    let mut index = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+    let registry = mct_languages::build_registry();
+    index.reindex(&registry, true).unwrap();
+
+    let call = |name: &str, path: &str| (name.to_string(), vec![path.to_string()]);
+    assert_eq!(
+        targets(&index, "run"),
+        [call("play", "a/music.gd"), call("help", "shared.gd")]
+    );
+    assert_eq!(targets(&index, "only_b"), [("go".to_string(), vec![])]);
+    let graph = index.dependency_graph("a/project.godot", 1, 20).unwrap();
+    assert!(
+        graph.edges.iter().any(|edge| edge.to == "a/main.tscn"),
+        "{graph:?}"
+    );
+
+    // Without b's marker its files belong to no project, so a sees them
+    // although no file of a was read again; with it back, the names part.
+    let marker = dir.join("b/project.godot");
+    std::fs::remove_file(&marker).unwrap();
+    index.reindex(&registry, false).unwrap();
+    assert_eq!(targets(&index, "run")[0].1.len(), 1);
+    assert_eq!(targets(&index, "run")[0].1[0], "b/music.gd");
+    write(&dir, &TWO_PROJECTS[4..5]);
+    index
+        .reindex_paths(&registry, std::slice::from_ref(&marker))
+        .unwrap();
+    assert_eq!(targets(&index, "run")[0], call("play", "a/music.gd"));
+}
+
+#[tokio::test]
+async fn the_skeleton_of_project_godot_lists_its_autoloads() {
+    let dir = tempdir::tempdir("mct-godot-skeleton-");
+    write(&dir, TWO_PROJECTS);
+    let mut index = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+    index
+        .reindex(&mct_languages::build_registry(), true)
+        .unwrap();
+    let server = MctServer::new(index, mct_languages::build_registry());
+    let skeleton = server
+        .get_file_skeleton(Parameters(GetFileSkeletonArgs {
+            path: "a/project.godot".into(),
+        }))
+        .await
+        .unwrap();
+    let text = content::content_of(&skeleton);
+    assert!(text.contains("Music="), "{text}");
+}
+
+#[tokio::test]
+async fn an_empty_answer_says_that_files_failed_to_parse() {
+    let dir = tempdir::tempdir("mct-godot-unparsed-");
+    write(&dir, &[("a.gd", "func lost():\n\tpass\nfunc bad(:\n")]);
+    let mut index = Index::open_in_memory(&dir, ExcludeSet::default()).unwrap();
+    let registry = mct_languages::build_registry();
+    index.reindex(&registry, true).unwrap();
+    let server = MctServer::new(index, mct_languages::build_registry());
+    let found = server
+        .find_symbol(Parameters(
+            serde_json::from_value(serde_json::json!({"name": "lost"})).unwrap(),
+        ))
+        .await
+        .unwrap();
+    let listed = server
+        .list_symbols(Parameters(
+            serde_json::from_value(serde_json::json!({"path": "a.gd"})).unwrap(),
+        ))
+        .await
+        .unwrap();
+    for answer in [found, listed] {
+        let text = content::content_of(&answer);
+        assert!(text.contains("Incomplete: 1 file(s) failed"), "{text}");
+    }
+}

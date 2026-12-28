@@ -488,7 +488,8 @@ fn is_top_level(entry: &mct_index::SymbolListEntry, shape: &FileShape) -> bool {
 
 /// The skeleton of a file whose language declares every file one class
 /// (`LanguageParser::file_is_class`): that class's members, with the class's
-/// signature as the header. `None` when the file has no such class.
+/// signature as the header. `None` when the file has no such class, or one
+/// with nothing to show.
 fn class_file_skeleton(
     index: &Index,
     path: &str,
@@ -519,6 +520,10 @@ fn class_file_skeleton(
             })
         })
         .collect::<Result<Vec<_>, McpError>>()?;
+    // The language's settings files (`project.godot`) are not one class.
+    if header.is_none() && members.is_empty() {
+        return Ok(None);
+    }
     Ok(Some(format::class_file_skeleton(
         path,
         header.as_deref(),
@@ -1662,6 +1667,16 @@ fn unparsed_note(index: &mct_index::Index) -> Result<String, McpError> {
     })
 }
 
+/// [`unparsed_note`] for an answer that found nothing: the symbol may be in a
+/// file that failed to parse, which keeps no symbols.
+fn unparsed_note_if(empty: bool, index: &mct_index::Index) -> Result<String, McpError> {
+    if empty {
+        unparsed_note(index)
+    } else {
+        Ok(String::new())
+    }
+}
+
 #[tool_router]
 impl MctServer {
     /// A server with [`ServerOptions::from_env`].
@@ -2227,6 +2242,7 @@ impl MctServer {
             OutputFormat::Text => format::list_symbols(path, is_file, &hits, total, limit),
             OutputFormat::Toon => format::list_symbols_toon(path, is_file, &hits, total, limit),
         };
+        let text = text + &unparsed_note_if(total == 0, &index)?;
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 
@@ -2258,6 +2274,7 @@ impl MctServer {
             OutputFormat::Text => format::symbol_hits(name, &hits, limit, &signatures),
             OutputFormat::Toon => format::symbol_hits_toon(name, &hits, limit, &signatures),
         };
+        let text = text + &unparsed_note_if(hits.is_empty(), &index)?;
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 
@@ -3047,7 +3064,8 @@ impl MctServer {
                 .collect::<Vec<_>>()
                 .join(", ");
             let text = format!(
-                "No symbol named {names} found in the index — try search_symbols for a partial name."
+                "No symbol named {names} found in the index — try search_symbols for a partial name.{}",
+                unparsed_note(&index)?
             );
             let text = match &pack_request {
                 Some(request) => request.fit_response(text),
