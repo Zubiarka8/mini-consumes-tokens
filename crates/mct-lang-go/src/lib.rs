@@ -87,9 +87,11 @@ impl LanguageParser for GoParser {
         walker.structs = receivers::structs(root, &file.contents);
         walker.std_imports = stdlib::StdImports::of(root, &file.contents);
         walker.packages = repo_packages(root, &file.contents);
-        walker
-            .packages
-            .retain(|name, _| !walker.std_imports.is_imported(name));
+        walker.packages.retain(|name, _| {
+            // A file cannot import and declare the same name, so the
+            // import of that path binds another one.
+            !walker.std_imports.is_imported(name) && !walker.globals.contains_key(name)
+        });
         walker.aliased_packages = receivers::aliased_repo_packages(root, &file.contents);
         let file_loc = file_location(root);
         let file_module_id = walker.push_symbol(module_name, SymbolKind::Module, file_loc, None);
@@ -1077,6 +1079,10 @@ impl<'a> Walker<'a> {
         if let Some(path) = self.packages.get(package) {
             return Some(RelationTarget {
                 qualifier: Some(package.to_string()),
+                // Two imports may bind the name: any package of that name is
+                // a candidate. Stating it as the module too keeps the index
+                // from reading the name as this file's own package.
+                module: path.is_none().then(|| package.to_string()),
                 kind,
                 package: path.clone(),
                 ..Default::default()
@@ -1203,9 +1209,9 @@ impl<'a> Walker<'a> {
 /// `import "example.com/app/store"`. Code can name such a package by its
 /// directory only if its `package` clause uses that name, so the name is
 /// the package's. A path that ends in no such name (`yaml.v3`, `go-yaml`) is
-/// taken to bind the usual one (see `conventional_name`). A name an aliased
-/// import also binds is left out, and one two import paths end in has no path
-/// (`None`).
+/// taken to bind the usual one (see `conventional_name`), unless another path
+/// ends in that very name. A name an aliased import also binds is left out, and
+/// one that two paths have an equal claim to has no path (`None`).
 fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
     let mut specs = Vec::new();
     for declaration in root.named_children(&mut root.walk()) {
@@ -1215,8 +1221,9 @@ fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
     }
     let mut aliases = HashSet::new();
     let mut packages: HashMap<String, Option<String>> = HashMap::new();
-    let mut bind = |name: String, path: &str| {
-        packages
+    let mut usual: HashMap<String, Option<String>> = HashMap::new();
+    let bind = |names: &mut HashMap<String, Option<String>>, name: String, path: &str| {
+        names
             .entry(name)
             .and_modify(|known| *known = known.take().filter(|k| k == path))
             .or_insert_with(|| Some(path.to_string()));
@@ -1227,12 +1234,15 @@ fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
         } else if let Some(path) = spec.child_by_field_name("path") {
             let path = text(path, source).trim_matches(|c| c == '"' || c == '`');
             if let Some(name) = Walker::package_dir_name(path) {
-                if let Some(usual) = conventional_name(&name) {
-                    bind(usual, path);
+                if let Some(name) = conventional_name(&name) {
+                    bind(&mut usual, name, path);
                 }
-                bind(name, path);
+                bind(&mut packages, name, path);
             }
         }
+    }
+    for (name, path) in usual {
+        packages.entry(name).or_insert(path);
     }
     packages.retain(|name, _| !aliases.contains(name));
     packages

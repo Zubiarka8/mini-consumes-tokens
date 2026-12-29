@@ -333,3 +333,75 @@ func (a *App) Run(local clock.Clock) {
     assert_eq!(calls(&index, "app/app.go", "Round"), ["22 "]);
     assert_eq!(calls(&index, "app/app.go", "Base"), ["23 base/base.go"]);
 }
+
+/// `store` is the last element of one import and the usual name of another,
+/// which really is `gostore`.
+const TWO_STORES: &str =
+    "import (\n\t\"m.test/a/store\"\n\t\"third.party/go-store\"\n)\n\nfunc Use() {\n\tstore.New()\n}\n\nvar Made store.Made\n";
+
+#[test]
+fn the_usual_name_of_an_import_never_overrides_an_exact_one() {
+    let caller = format!("package app\n\n{TWO_STORES}");
+    let same_name = format!("package store\n\n{TWO_STORES}\nfunc New() {{}}\n\ntype Made int\n");
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("app/app.go", &caller),
+        ("dup/store/dup.go", &same_name),
+        (
+            "store/store.go",
+            "package store\n\nfunc New() {}\n\ntype Made int\n",
+        ),
+        ("old/store/store.go", "package store\n\nfunc New() {}\n"),
+    ]);
+    for file in ["app/app.go", "dup/store/dup.go"] {
+        assert_eq!(calls(&index, file, "New"), ["9 store/store.go"], "{file}");
+        let made: Vec<_> = index
+            .find_references("Made")
+            .unwrap()
+            .into_iter()
+            .filter(|h| h.relative_path == file && h.line == 12)
+            .flat_map(|h| h.candidates)
+            .map(|c| c.relative_path)
+            .collect();
+        assert_eq!(made, ["store/store.go"], "{file}");
+    }
+}
+
+#[test]
+fn a_name_two_imports_may_bind_is_ambiguous_not_the_files_own_package() {
+    for (first, second) in [
+        // Both end in the name: one package must be called something else.
+        ("m.test/a/one/store", "m.test/a/two/store"),
+        // Both have it as their usual name.
+        ("m.test/a/one/go-store", "m.test/a/two/store.v2"),
+    ] {
+        let caller = format!(
+            "package store\n\nimport (\n\t\"{first}\"\n\t\"{second}\"\n)\n\nfunc New() {{}}\n\nfunc Use() {{\n\tstore.New()\n}}\n"
+        );
+        let path = |import: &str| format!("{}/s.go", import.trim_start_matches("m.test/a/"));
+        let (one, two) = (path(first), path(second));
+        let (_dir, index) = indexed(&[
+            ("go.mod", "module m.test/a\n"),
+            ("caller/store/c.go", &caller),
+            (&one, "package store\n\nfunc New() {}\n"),
+            (&two, "package other\n\nfunc New() {}\n"),
+        ]);
+        assert_eq!(
+            calls(&index, "caller/store/c.go", "New"),
+            [format!("11 ?caller/store/c.go,{one}")]
+        );
+    }
+}
+
+#[test]
+fn a_variable_with_the_usual_name_of_an_import_is_the_variable() {
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        (
+            "app/app.go",
+            "package app\n\nimport \"third.party/go-store\"\n\ntype Repo struct{}\n\nfunc (Repo) Load() {}\n\nvar store = Repo{}\n\nfunc Use() {\n\tstore.Load()\n\tgostore.New()\n}\n",
+        ),
+        ("other/other.go", "package other\n\ntype Other struct{}\n\nfunc (Other) Load() {}\n"),
+    ]);
+    assert_eq!(calls(&index, "app/app.go", "Load"), ["12 app/app.go"]);
+}
