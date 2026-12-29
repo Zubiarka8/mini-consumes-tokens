@@ -2,9 +2,9 @@
 //!
 //! The parser sees one file, so it can only name an imported package by the
 //! last element of its path, which unrelated packages share. With a `go.mod`
-//! the index knows each file's import path: it becomes the `parent` of the
-//! file's package symbol and an alias of it, and a relation that names a package by path states
-//! that path as its `module`, which the candidate rules match exactly. A file
+//! the index knows each file's import path. The path becomes an alias of the
+//! file's package symbol and, as an [`identity`], its `parent`. A relation that
+//! names a package by path states the same identity as its `module`. A file
 //! under no `go.mod` of the project keeps the parser's own evidence.
 
 use std::collections::HashMap;
@@ -17,15 +17,24 @@ use crate::{Index, Result};
 
 const MANIFEST: &str = "go.mod";
 
-/// The import path of the package in `directory` (relative to `root`), by
-/// the nearest `go.mod` at or above it inside `root`. A vendored package
-/// goes by the path it is imported with.
-fn package_path(root: &Path, directory: &Path) -> Option<String> {
+/// Where a directory's packages are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Place {
+    /// The path of the module that holds the directory.
+    module: String,
+    /// The directory's import path.
+    path: String,
+}
+
+/// The place of `directory` (relative to `root`), by the nearest `go.mod` at
+/// or above it inside `root`. A vendored package goes by the path it is
+/// imported with.
+fn place_of(root: &Path, directory: &Path) -> Option<Place> {
     let (module_directory, module) = directory.ancestors().find_map(|ancestor| {
         let bytes = crate::read_repository_file(&root.join(ancestor).join(MANIFEST)).ok()?;
         Some((ancestor, module_path(&String::from_utf8_lossy(&bytes))?))
     })?;
-    let mut path = module;
+    let mut path = module.clone();
     for component in directory.strip_prefix(module_directory).ok()?.iter() {
         let name = component.to_str()?;
         if name == "vendor" {
@@ -37,63 +46,97 @@ fn package_path(root: &Path, directory: &Path) -> Option<String> {
         }
         path.push_str(name);
     }
-    (!path.is_empty()).then_some(path)
+    (!path.is_empty()).then_some(Place { module, path })
+}
+
+/// An import path as stored in `parent` and `module`. The candidate rules also
+/// accept a file whose directories contain the `module`, which for a bare path
+/// takes `testdata/src/dep.test/lib` for `dep.test/lib`; no file path contains
+/// the tag, so only the equal identity matches.
+fn identity(path: &str) -> String {
+    format!("go:{path}")
+}
+
+/// The identity of a command. Go code cannot import one, and a generator
+/// (`//go:build ignore`, `package main`) often shares the directory of a
+/// package that code does import. No import path holds a `:`.
+fn command_identity(directory_path: &str) -> String {
+    identity(&format!("{directory_path}:main"))
 }
 
 fn directory_of(relative_path: &str) -> &Path {
     Path::new(relative_path).parent().unwrap_or(Path::new(""))
 }
 
-/// `package app_test` beside `package app` is a package of its own, which
-/// the toolchain names `<path>_test`.
-fn own_path(directory_path: &str, package: &str, relative_path: &str) -> String {
+/// The identity of the package a file states. `package app_test` beside
+/// `package app` is a package of its own, which the toolchain names
+/// `<path>_test`.
+fn own_identity(directory_path: &str, package: &str, relative_path: &str) -> String {
     if package.ends_with("_test") && relative_path.ends_with("_test.go") {
-        format!("{directory_path}_test")
+        identity(&format!("{directory_path}_test"))
+    } else if package == "main" {
+        command_identity(directory_path)
     } else {
-        directory_path.to_string()
+        identity(directory_path)
     }
+}
+
+/// Whether the import path `path` is inside the module `module`.
+fn is_within(path: &str, module: &str) -> bool {
+    path.strip_prefix(module)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// States import paths in `parsed`, the Go file at `relative_path`.
 pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile) {
-    let directory_path = package_path(root, directory_of(relative_path));
+    let place = place_of(root, directory_of(relative_path));
     // The first module symbol is the file's own, the second its package's.
     let package = parsed
         .symbols
         .iter_mut()
         .filter(|s| s.kind == SymbolKind::Module)
         .nth(1);
-    let own = match (directory_path, package) {
-        (Some(directory_path), Some(package)) => {
-            let path = own_path(&directory_path, &package.name, relative_path);
-            package.parent = Some(path.clone());
+    let own = match (place, package) {
+        (Some(place), Some(package)) => {
+            let own = own_identity(&place.path, &package.name, relative_path);
             // An import names the path, whatever the package calls itself.
             parsed.symbol_aliases.push(SymbolAlias {
                 symbol: package.id,
-                name: path.clone(),
+                name: place.path.clone(),
             });
-            Some((package.name.clone(), path))
+            package.parent = Some(own.clone());
+            Some((package.name.clone(), own, place))
         }
         _ => None,
     };
     for target in &mut parsed.relation_targets {
         // Not stored: the column is matched against npm package names.
         let imported = target.package.take();
-        let Some((name, path)) = &own else {
+        let type_package = target.target_module.take();
+        let Some((name, identity_here, place)) = &own else {
             continue;
         };
+        // The method of an imported type is in that type's package, or, when
+        // promoted, in another one of its module. The rule checks one package,
+        // so it is stated only for another module's type.
+        target.target_module = type_package.filter(|path| !is_within(path, &place.module));
         if let Some(imported) = imported {
-            target.module = Some(imported);
+            // Only a command's own external test can import it.
+            target.module = Some(if name == "main_test" && imported == place.path {
+                command_identity(&imported)
+            } else {
+                identity(&imported)
+            });
             target.qualifier = None;
         } else if target.module.is_none() && target.qualifier.as_deref() == Some(name) {
             // A name of this package, not of another that shares its name.
-            target.module = Some(path.clone());
+            target.module = Some(identity_here.clone());
         }
     }
 }
 
-/// Forgets the content hash of every indexed Go file whose stored import
-/// path is not the one its `go.mod` gives now, so that this run parses it
+/// Forgets the content hash of every indexed Go file whose stored identity
+/// is not the one its `go.mod` gives now, so that this run parses it
 /// again: the `go.mod` changed, or the index predates import paths.
 pub(crate) fn expire_moved(index: &Index) -> Result<()> {
     let rows: Vec<(String, Option<String>, Option<String>)> = index
@@ -107,15 +150,18 @@ pub(crate) fn expire_moved(index: &Index) -> Result<()> {
         )?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
-    let mut paths: HashMap<&Path, Option<String>> = HashMap::new();
+    let mut places: HashMap<&Path, Option<Place>> = HashMap::new();
     let mut moved = false;
     for (relative_path, stored, package) in &rows {
         let directory = directory_of(relative_path);
-        let expected = paths
+        let expected = places
             .entry(directory)
-            .or_insert_with(|| package_path(&index.root, directory))
-            .as_deref()
-            .map(|path| own_path(path, package.as_deref().unwrap_or_default(), relative_path));
+            .or_insert_with(|| place_of(&index.root, directory))
+            .as_ref()
+            .map(|place| {
+                let package = package.as_deref().unwrap_or_default();
+                own_identity(&place.path, package, relative_path)
+            });
         if expected != *stored {
             moved = true;
             index
@@ -164,7 +210,9 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(
-                package_path(root.path(), Path::new(directory)).as_deref(),
+                place_of(root.path(), Path::new(directory))
+                    .map(|place| place.path)
+                    .as_deref(),
                 path,
                 "{directory}"
             );

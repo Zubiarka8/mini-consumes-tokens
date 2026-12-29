@@ -16,7 +16,8 @@ use crate::text;
 /// What the syntax proves about a name's type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Ty {
-    /// A named type: `Invoice` for `x *Invoice`.
+    /// A named type: `Invoice` for `x *Invoice`, `billing.Invoice` for `x
+    /// billing.Invoice`.
     Named(String),
     /// A declared type without a name: `[]T`, `map[K]V`, `interface{ … }`.
     Unnamed,
@@ -50,7 +51,7 @@ fn inferred(value: Option<&Node>, source: &str) -> Ty {
 }
 
 /// The named type a type node is: `Invoice`, `*Invoice`, `Stack[T]` (its
-/// `Stack`), `pkg.Invoice` (its `Invoice`). Slices, maps, channels, function
+/// `Stack`), `pkg.Invoice` with its package. Slices, maps, channels, function
 /// types and the rest are not proven.
 pub(crate) fn named_type(node: Node, source: &str) -> Option<String> {
     match node.kind() {
@@ -59,9 +60,11 @@ pub(crate) fn named_type(node: Node, source: &str) -> Option<String> {
         "generic_type" => node
             .child_by_field_name("type")
             .and_then(|t| named_type(t, source)),
-        "qualified_type" => node
-            .child_by_field_name("name")
-            .map(|n| text(n, source).to_string()),
+        "qualified_type" => {
+            let package = node.child_by_field_name("package")?;
+            let name = node.child_by_field_name("name")?;
+            Some(format!("{}.{}", text(package, source), text(name, source)))
+        }
         "parenthesized_type" => node.named_child(0).and_then(|t| named_type(t, source)),
         _ => None,
     }
@@ -239,7 +242,8 @@ pub(crate) fn structs(root: Node, source: &str) -> Structs {
                 // Embedded: `Base` or `*Base` is the field `Base`.
                 out.embedding.insert(text(name, source).to_string());
                 if let Ty::Named(embedded) = &field_type {
-                    record(&mut fields, embedded, field_type.clone());
+                    let field = embedded.rsplit('.').next().unwrap_or(embedded);
+                    record(&mut fields, field, field_type.clone());
                 }
             }
             for n in field_names {

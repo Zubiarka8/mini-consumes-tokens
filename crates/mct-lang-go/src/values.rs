@@ -16,6 +16,14 @@ pub(crate) fn bound_names(node: Node, source: &str, out: &mut HashSet<String>, d
     if depth >= mct_core::MAX_TRAVERSAL_DEPTH {
         return;
     }
+    declared_here(node, source, out);
+    for child in node.named_children(&mut node.walk()) {
+        bound_names(child, source, out, depth + 1);
+    }
+}
+
+/// Adds the names `node` itself declares.
+fn declared_here(node: Node, source: &str, out: &mut HashSet<String>) {
     let field = match node.kind() {
         "parameter_declaration" | "variadic_parameter_declaration" | "var_spec" | "const_spec" => {
             Some("name")
@@ -36,9 +44,72 @@ pub(crate) fn bound_names(node: Node, source: &str, out: &mut HashSet<String>, d
             }
         }
     }
-    for child in node.named_children(&mut node.walk()) {
-        bound_names(child, source, out, depth + 1);
+}
+
+/// Whether `operand` is in the value of the `:=` that declares its own name,
+/// where the name still has its outer meaning: the package in `assert :=
+/// assert.New(t)`.
+pub(crate) fn in_own_declaration(operand: Node, source: &str) -> bool {
+    let name = text(operand, source);
+    let mut node = operand;
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "short_var_declaration" => {
+                return parent.child_by_field_name("right") == Some(node)
+                    && declares(parent, name, source)
+            }
+            "block" | "source_file" => return false,
+            _ => node = parent,
+        }
     }
+    false
+}
+
+fn declares(declaration: Node, name: &str, source: &str) -> bool {
+    declaration.child_by_field_name("left").is_some_and(|left| {
+        left.named_children(&mut left.walk())
+            .any(|n| n.kind() == "identifier" && text(n, source) == name)
+    })
+}
+
+/// Whether every declaration of `name` below `node` is a `:=` whose value
+/// uses that name, as in `assert := assert.New(t)`: then nothing but the
+/// package gives the first one its value. `item := item.Copy()` in a loop
+/// over `item` has another declaration.
+pub(crate) fn only_declared_from_itself(node: Node, name: &str, source: &str, depth: u32) -> bool {
+    if depth >= mct_core::MAX_TRAVERSAL_DEPTH {
+        return false;
+    }
+    let from_itself = node.kind() == "short_var_declaration"
+        && node
+            .child_by_field_name("right")
+            .is_some_and(|right| uses(right, name, source, depth + 1));
+    if !from_itself {
+        let mut own = HashSet::new();
+        declared_here(node, source, &mut own);
+        if own.contains(name) {
+            return false;
+        }
+    }
+    let mut cursor = node.walk();
+    let children: Vec<_> = node.named_children(&mut cursor).collect();
+    children
+        .into_iter()
+        .all(|child| only_declared_from_itself(child, name, source, depth + 1))
+}
+
+fn uses(node: Node, name: &str, source: &str, depth: u32) -> bool {
+    if depth >= mct_core::MAX_TRAVERSAL_DEPTH {
+        return false;
+    }
+    if node.kind() == "identifier" {
+        return text(node, source) == name;
+    }
+    let mut cursor = node.walk();
+    let children: Vec<_> = node.named_children(&mut cursor).collect();
+    children
+        .into_iter()
+        .any(|child| uses(child, name, source, depth + 1))
 }
 
 /// Whether the identifier `node` is an expression, not the name a

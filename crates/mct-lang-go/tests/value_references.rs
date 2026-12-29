@@ -42,7 +42,7 @@ fn a_package_name_used_as_a_value_is_a_reference() {
 #[test]
 fn a_member_of_an_imported_package_is_a_reference() {
     let source = "package app\n\nimport (\n\t\"net/http\"\n\t\"m.test/kinds\"\n\tk \"m.test/other\"\n\t\"third.party/yaml.v3\"\n)\n\nfunc run() {\n\tuse(kinds.A, k.B, http.StatusOK, yaml.Node)\n\tkinds.Call()\n\tkinds.Generic[int](1)\n}\n";
-    assert_eq!(references(source), ["A@11", "B@11"]);
+    assert_eq!(references(source), ["A@11", "B@11", "Node@11"]);
 }
 
 #[test]

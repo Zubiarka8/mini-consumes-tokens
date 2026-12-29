@@ -229,10 +229,13 @@ fn package_name(path: &str) -> Option<&str> {
     }
 }
 
-/// The standard packages a file names and can't have rebound.
+/// The standard packages a file names.
 #[derive(Default)]
 pub(crate) struct StdImports {
+    /// The ones the file can't have rebound anywhere.
     names: HashSet<String>,
+    /// Every one: the package wherever no function rebinds the name.
+    imported: HashSet<String>,
 }
 
 impl StdImports {
@@ -247,13 +250,23 @@ impl StdImports {
         if opaque {
             std.clear();
         }
+        let imported = std.clone();
         std.retain(|name| !other.contains(name));
-        Self { names: std }
+        Self {
+            names: std,
+            imported,
+        }
     }
 
     /// `name` in `name.F(…)` is a standard package of this file.
     pub(crate) fn is_std(&self, name: &str) -> bool {
         self.names.contains(name)
+    }
+
+    /// The file imports a standard package as `name`, which a function may
+    /// rebind.
+    pub(crate) fn is_imported(&self, name: &str) -> bool {
+        self.imported.contains(name)
     }
 }
 

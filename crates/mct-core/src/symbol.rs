@@ -164,7 +164,8 @@ pub struct RelationTarget {
     pub kind: Option<SymbolKind>,
     /// Name of a `Module` symbol the target's file must declare — scopes a
     /// target to "inside the note/module named X" without knowing its path
-    /// (`[[beta#Shared]]`: a `Shared` in a file whose note is `beta`).
+    /// (`[[beta#Shared]]`: a `Shared` in a file whose note is `beta`). For a
+    /// method of an imported Go type: the import path of the type's package.
     pub target_module: Option<String>,
     /// The parser has positive evidence the target lies outside the indexed
     /// repository (e.g. Rust's `std::`). Never set merely because no
