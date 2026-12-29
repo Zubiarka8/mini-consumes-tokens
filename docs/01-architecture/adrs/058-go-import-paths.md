@@ -1,7 +1,7 @@
 # ADR-058: Go packages are identified by import path
 
 ## Status
-Proposed (2026-12-29). Needs the owner's sign-off before it is published: it gives `RelationTarget::package` and `target_module` a second use and lets `get_dependency_graph` return directories for Go.
+Accepted (2026-12-29). The owner chose this approach, with the limits listed under *Consequences*; the decision is recorded in issue [#811](https://github.com/Zubiarka8/mini-consumes-tokens/issues/811). It gives `RelationTarget::package` and `target_module` a second use and lets `get_dependency_graph` return directories for Go.
 
 ## Context
 - The Go parser sees one file. It could name an imported package only by the last element of its path, which unrelated packages share: `third.party/yaml` resolved to a local `internal/yaml`, and `time` to any `time.go`.
