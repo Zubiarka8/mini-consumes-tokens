@@ -1593,6 +1593,7 @@ dependencies = [
  "mct-tree-sitter",
  "tree-sitter",
  "tree-sitter-html",
+ "tree-sitter-javascript",
 ]
 
 [[package]]

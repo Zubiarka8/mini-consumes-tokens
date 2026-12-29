@@ -80,6 +80,81 @@ fn no_other_attribute_or_markup_calls_anything() {
     assert!(calls_in("<a href=\"javascript:void(0)\" on=\"y()\">a</a>\n").is_empty());
 }
 
+#[test]
+fn an_inline_script_calls_each_function_it_names() {
+    assert_eq!(
+        calls_in(
+            "<script>\n// skip()\nboot(); window.go(); app.member(); const s = 'no()';\n\
+             if (/[\"(]/.test(s)) { nested(inner()) }\n</script>\n\
+             <script type=\"module\">start()</script>\n"
+        ),
+        [
+            "3 boot javascript_typescript",
+            "3 go javascript_typescript",
+            "4 nested javascript_typescript",
+            "4 inner javascript_typescript",
+            "6 start javascript_typescript",
+        ]
+    );
+}
+
+/// A name the page declares itself, or imports from a package, is not a
+/// function of another file; data blocks are not JavaScript.
+#[test]
+fn a_name_the_page_binds_is_not_another_files_function() {
+    assert_eq!(
+        calls_in(
+            "<script>function save() {} const f = (cb) => cb(); save(); f(); ({ m() {} })</script>\n\
+             <button onclick=\"save(); other()\">x</button>\n\
+             <script type=\"module\">import v, { ref } from 'vue'; ref(); v();\n\
+             import { boot as b } from './a.js'; b()</script>\n\
+             <script type=\"application/json\">data()</script>\n\
+             <script type=\"text/template\">tpl()</script>\n"
+        ),
+        [
+            "2 other javascript_typescript",
+            "4 boot javascript_typescript",
+        ]
+    );
+}
+
+#[test]
+fn template_values_in_a_script_or_handler_are_not_calls() {
+    assert_eq!(
+        calls_in(
+            "<script>go({{ url_for('x') }}); {% if has('y') %}run();{% endif %}</script>\n\
+             <b onclick=\"open_({{ id_of(x) }})\">x</b>\n\
+             <b onclick=\"{% if a > has('y') %}shut(){% endif %}\">x</b>\n"
+        ),
+        [
+            "1 go javascript_typescript",
+            "1 run javascript_typescript",
+            "2 open_ javascript_typescript",
+            "3 shut javascript_typescript",
+        ]
+    );
+}
+
+#[test]
+fn a_module_import_links_the_local_file() {
+    let parsed = mct_corpus::parse_source(
+        &HtmlParser,
+        "index.html",
+        "HTML",
+        "<script type=\"module\">import { a } from './js/a.js'; import 'vue';</script>\n",
+    );
+    let imports: Vec<_> = parsed
+        .relations
+        .iter()
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(imports, ["./js/a.js", "a"]);
+    assert!(parsed
+        .relation_targets
+        .iter()
+        .any(|t| t.path.as_deref() == Some("js/a.js")));
+}
+
 fn indexed() -> (Index, PathBuf) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

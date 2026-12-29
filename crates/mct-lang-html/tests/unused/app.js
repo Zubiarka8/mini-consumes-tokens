@@ -9,3 +9,7 @@ function validate(value) {
 function neverWired() {
   return 0;
 }
+
+function bootPage() {
+  return 1;
+}

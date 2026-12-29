@@ -70,15 +70,12 @@ fn id_and_class_tokens_reference_their_selectors() {
 }
 
 #[test]
-fn classes_without_an_id_are_the_documented_limit() {
+fn classes_without_an_id_are_referenced_by_their_owner() {
     let c = corpus();
-    // Known limit (module doc): `<a class="skip-link">`, `<nav
-    // class="breadcrumbs">` and the card links have no id, so their classes
-    // are never referenced.
     for class in [".skip-link", ".breadcrumbs", ".product-card__link"] {
         assert!(
-            !c.relations().iter().any(|r| r.to == class),
-            "{class} was referenced"
+            c.relations().iter().any(|r| r.to == class),
+            "{class} was not referenced"
         );
     }
 }
@@ -179,5 +176,5 @@ fn index_answers_selector_and_asset_queries() {
         ]
     );
     let refs = index.find_references(".add-to-cart").unwrap();
-    assert!(refs.is_empty(), "the add-to-cart buttons have no id");
+    assert!(!refs.is_empty(), "the add-to-cart buttons have no id");
 }
