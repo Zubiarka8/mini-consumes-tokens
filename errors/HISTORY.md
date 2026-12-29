@@ -396,3 +396,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-29 ERR-048, ERR-049: opened and resolved during the Go indexing audit (rejected `new(expr)` files; packages matched by the last element of their path).
 
 2026-12-29 ERR-016 recurrence: in a linked worktree, the connected `mini-consumes-tokens` server was started with the primary checkout as `--root`. Its answers were not used; queries went to a server started with the worktree's root. Next: point the worktree's local `.mcp.json` at it and reconnect.
+
+2026-12-29 ERR-050: opened and resolved (tests of `find_path.rs` deleted each other's directory).
