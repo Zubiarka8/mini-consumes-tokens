@@ -217,6 +217,42 @@ fn the_import_meant_follows_changes_in_files_the_caller_does_not_hold() {
 }
 
 #[test]
+fn a_change_in_the_calling_file_alone_is_settled() {
+    let (dir, mut index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("sib/go.mod", "module sib.test\n"),
+        ("sib/b/v2/b.go", &package("v2")),
+        ("sib/c/v2/c.go", &package("c")),
+        ("decoy/v2/d.go", &package("v2")),
+        ("app/app.go", "package app\n"),
+    ]);
+    let root = dir.path().to_path_buf();
+    let app = ["app/app.go"];
+    let first = caller(["sib.test/c/v2", "sib.test/b/v2"], "v2");
+    let second = caller(["sib.test/b/v2", "sib.test/c/v2"], "v2");
+
+    // The first edit brings the ambiguous imports, the second swaps them.
+    write(&root, &[("app/app.go", &first)]);
+    index
+        .reindex_paths(&registry(), &app.map(Into::into))
+        .unwrap();
+    assert_all(&index, "app/app.go", "sib/b/v2/b.go");
+    assert_as_fresh(&root, &index, &app);
+    write(&root, &[("app/app.go", &second)]);
+    index.reindex(&registry(), false).unwrap();
+    assert_all(&index, "app/app.go", "sib/b/v2/b.go");
+    assert_as_fresh(&root, &index, &app);
+
+    // Those edits left the imports known: a package's change reaches them.
+    write(&root, &[("sib/b/v2/b.go", &package("b"))]);
+    index
+        .reindex_paths(&registry(), &["sib/b/v2/b.go".into()])
+        .unwrap();
+    assert_all(&index, "app/app.go", "");
+    assert_as_fresh(&root, &index, &app);
+}
+
+#[test]
 fn a_package_renamed_one_file_at_a_time_reaches_uses_of_the_other_files_names() {
     // Only `new.go` changes, so no name of `types.go` does: the caller's
     // `t.Hit()` is computed again because its import changed, or not at all.
