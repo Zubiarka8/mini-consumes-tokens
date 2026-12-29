@@ -26,6 +26,7 @@ mod literals;
 mod locals;
 mod receivers;
 mod stdlib;
+mod syntax;
 mod tokens;
 mod values;
 
@@ -54,9 +55,8 @@ impl LanguageParser for GoParser {
             .set_language(&tree_sitter_go::LANGUAGE.into())
             .expect("tree-sitter-go grammar is statically valid");
 
-        let tree = parser
-            .parse(&file.contents, None)
-            .ok_or_else(|| ParseError::Syntax {
+        let tree =
+            syntax::parse(&mut parser, &file.contents).ok_or_else(|| ParseError::Syntax {
                 path: file.relative_path.clone(),
                 line: 1,
                 message: "tree-sitter produced no parse tree".to_string(),

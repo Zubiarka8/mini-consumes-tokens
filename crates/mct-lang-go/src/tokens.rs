@@ -31,7 +31,7 @@
 use mct_core::{
     CallableSpan, LineRange, LiteralCategory, ParseError, TokenRole, TokenSource, TokenizedFile,
 };
-use mct_tree_sitter::{tokenize_source_with_callables, TokenClasses};
+use mct_tree_sitter::{tokenize_tree_with_callables, TokenClasses};
 use tree_sitter::Node;
 
 const CLASSES: TokenClasses = TokenClasses {
@@ -122,13 +122,22 @@ impl TokenSource for GoTokenSource {
     }
 
     fn tokenize(&self, relative_path: &str, source: &str) -> Result<TokenizedFile, ParseError> {
-        tokenize_source_with_callables(
-            &tree_sitter_go::LANGUAGE.into(),
-            &CLASSES,
-            relative_path,
+        let failure = || ParseError::Syntax {
+            path: relative_path.to_string(),
+            line: 1,
+            message: "tree-sitter produced no parse tree".to_string(),
+        };
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_go::LANGUAGE.into())
+            .map_err(|_| failure())?;
+        let tree = crate::syntax::parse(&mut parser, source).ok_or_else(failure)?;
+        Ok(tokenize_tree_with_callables(
+            &tree,
             source,
+            &CLASSES,
             func_value_name,
-        )
+        ))
     }
 }
 
