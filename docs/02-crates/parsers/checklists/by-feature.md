@@ -96,7 +96,7 @@ Done 6 · Partial 6 · Not done 1 · Not verified 0 · Not applicable 12
 - [ ] Kotlin: `val f = { … }` has no symbol
 - [ ] C#: assigned lambda variable `f` has no symbol (MCT probe)
 - [ ] C++: lambda `l` has no symbol
-- [ ] Go: `f := func()` has no symbol
+- [x] Go: package-level `var f = func…` is a `function`; `f := func…` in a function is a `variable`
 - [x] PHP: `$f = function` → `function`
 - [x] Lua: `local p_lam = function`
 - [x] GDScript: `var f := func(..)`, `const F = func(..)` and `f = func(..)` give a function owned by the enclosing scope. An anonymous lambda passed as an argument stays part of its callable.
@@ -1000,7 +1000,7 @@ Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 - [ ] Kotlin: `find_symbol(local)` returns no symbol
 - [ ] C#: `find_symbol(local)` returns no symbol
 - [ ] C++: `auto l` not indexed
-- [ ] Go: `find_symbol(local)` returns no symbol
+- [x] Go: `:=`, `var`, `range`, `select` and type-switch names are a `variable` owned by the function
 - [ ] PHP: `find_symbol(local)` returns no symbol
 - [x] Lua: `find_symbol(local_value)` returns a variable under `method`
 - [x] GDScript: Local declarations, loop variables and match bindings are variables.
@@ -1032,7 +1032,7 @@ Done 7 · Partial 0 · Not done 13 · Not verified 0 · Not applicable 5
 - [ ] Kotlin: `find_symbol(input)` returns no symbol
 - [ ] C#: `find_symbol(input)` returns no symbol
 - [ ] C++: `find_symbol(input)` returns no symbol
-- [ ] Go: `find_symbol(input)` returns no symbol
+- [x] Go: each named parameter is a `variable` owned by the function
 - [ ] PHP: `find_symbol(input)` returns no symbol
 - [ ] Lua: `find_symbol(input)` returns no symbol
 - [x] GDScript: Callable, signal and setter parameters are indexed.
@@ -1488,7 +1488,7 @@ Done 17 · Partial 0 · Not done 0 · Not verified 3 · Not applicable 5
 - [x] Kotlin: references to `p_helper`
 - [~] C#: static class used only as a qualifier gets no reference
 - [~] C++: `P_St s;` gives no reference
-- [~] Go: a composite literal references its type; a type named only in a declaration (`var w Widget`) gets no reference
+- [~] Go: constants, variables, functions and types, qualified or not; a method value (`x.M` not called), a receiver type and a dot-imported name get no resolved reference
 - [x] PHP: references to `p_helper`
 - [~] Lua: `find_references`: a nested table class (`W.Widget`) used only as a qualifier (`W.Widget.make()`) gets no reference; the call to `make` resolves
 - [x] GDScript: Identifier, member, signal and annotation uses are references. Scenes, resources, autoloads and preloads reference the scripts they use.
@@ -1520,7 +1520,7 @@ Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 - [x] Kotlin: `build_context_pack(outer)` returns the nested callee
 - [~] C#: `impact_analysis`, `build_context_pack`: same gaps as references
 - [~] C++: `impact_analysis`, `build_context_pack`: same gaps as references
-- [~] Go: `impact_analysis`, `build_context_pack`: same gaps as references
+- [x] Go: `build_context_pack(P_Helper)` returned the cross-file caller
 - [x] PHP: `build_context_pack`
 - [~] Lua: `impact_analysis`, `build_context_pack`: same gaps as references
 - [x] GDScript: `impact_analysis` and `build_context_pack` include callers, references and GUT tests (`test_*.gd`, `tests/`).
@@ -1552,7 +1552,7 @@ Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 - [ ] Kotlin: literal not collected
 - [ ] C#: literal not collected
 - [ ] C++: literal not collected
-- [ ] Go: literal not collected
+- [x] Go: a `"quoted"` query finds string literals with file and line
 - [ ] PHP: literal not collected
 - [ ] Lua: literal not collected
 - [x] GDScript: Prose string literals are available for exact text search.
@@ -1588,7 +1588,7 @@ The review reports. Dead code and repeated code are heuristics: a hit is a candi
 - [x] Kotlin: top-level function and class reported
 - [~] C#: methods skipped; unused class reported
 - [~] C++: unused function and class reported; declaration-only case not exercised
-- [~] Go: unused struct and function reported; a struct used only as a declared type is reported
+- [~] Go: `init` and types used only in declarations are not reported; a method set used only through an interface is not checked
 - [x] PHP: function and class reported
 - [~] Lua: free functions are candidates; table methods not exercised
 - [x] GDScript: A class used only by a scene, a resource, an autoload or a preload is not reported. Engine callbacks such as `_ready` are methods, which dead code does not check.
@@ -1620,7 +1620,7 @@ Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 - [ ] Kotlin: listed under `unsupported_languages`
 - [ ] C#: listed under `unsupported_languages`
 - [ ] C++: listed under `unsupported_languages`
-- [ ] Go: listed under `unsupported_languages`
+- [x] Go: `CartTotal` and `OrderTotal` form a candidate group; listed as supported by `duplicates`
 - [ ] PHP: listed under `unsupported_languages`
 - [x] Lua: listed as supported by `duplicates` (group not exercised)
 - [x] GDScript: The shared token registry includes GDScript.
@@ -1656,7 +1656,7 @@ How the project fits together: the import graph, the outline of a file and the d
 - [~] Kotlin: alias import adds a false external entry
 - [x] C#: `get_dependency_graph`
 - [x] C++: edge `main.cpp → lib.h`, no external
-- [~] Go: `get_dependency_graph`: edges correct; the module import path is also listed as external
+- [x] Go: `get_dependency_graph`: with a `go.mod`, exactly the packages imported; one of several files is a directory node
 - [x] PHP: edge `main.php → lib.php` for `'lib.php'`, `"lib.php"` and `("lib.php")`, no external
 - [x] Lua: edge `main → lib`, no external
 - [x] GDScript: Literal script, scene and resource paths resolve within the Godot project (`res://` or relative), with no false externals. A computed load is outside the graph.

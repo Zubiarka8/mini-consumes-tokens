@@ -36,10 +36,7 @@ The following queries were checked against this fixture:
   `StoreItem` satisfies it implicitly. `find_calls` for `DiscountedPrice`
   reported the promoted `PriceCents` call as ambiguous between the interface
   declaration and `StoreItem` method.
-- `find_references` for `StoreCurrency` returned no references despite its
-  use in `DisplayPrice`. The function signature records result types, but
-  these checks do not establish that return expressions or runtime values are
-  separately indexed.
+- `find_references` for `StoreCurrency` returns its use in `DisplayPrice`.
 
 These are observations for this fixture and index version, not a complete
 measurement of Go support. No automatic comparison was run.
