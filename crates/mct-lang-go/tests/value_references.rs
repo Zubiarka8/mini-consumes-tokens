@@ -136,3 +136,9 @@ fn a_name_an_import_binds_is_not_a_variable() {
     let source = "package app\n\n// #include <stdio.h>\nimport \"C\"\nimport (\n\t\"image/shop/store\"\n\t\"math/rand/v2\"\n\tk \"m.test/kinds\"\n\t\"m.test/yaml/v3\"\n\t\"third.party/goyaml.v2\"\n\t\"third.party/json-patch\"\n\t\"unsafe\"\n)\n\nfunc run() {\n\tC.puts()\n\tstore.New()\n\trand.Int()\n\tk.New()\n\tyaml.New()\n\tgoyaml.New()\n\tjsonpatch.New()\n\tunsafe.Pointer()\n}\n";
     assert_eq!(references(source), [""; 0]);
 }
+
+#[test]
+fn a_variable_wins_over_an_import_whose_name_only_contains_it() {
+    let source = "package app\n\nimport \"third.party/goyaml.v2\"\n\ntype R struct{ N int }\n\nvar yaml = R{}\n\nfunc run() {\n\tuse(yaml.N)\n}\n";
+    assert_eq!(references(source), ["R@7", "yaml@10"]);
+}

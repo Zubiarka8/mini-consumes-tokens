@@ -121,13 +121,14 @@ pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile)
         // so it is stated only for another module's type.
         target.target_module = type_package.filter(|path| !is_within(path, &place.module));
         if let Some(imported) = imported {
+            // The qualifier stays: an import without an alias binds the name
+            // the package gives itself, so the package must have that name.
             // Only a command's own external test can import it.
             target.module = Some(if name == "main_test" && imported == place.path {
                 command_identity(&imported)
             } else {
                 identity(&imported)
             });
-            target.qualifier = None;
         } else if target.module.is_none() && target.qualifier.as_deref() == Some(name) {
             // A name of this package, not of another that shares its name.
             target.module = Some(identity_here.clone());

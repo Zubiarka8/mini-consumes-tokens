@@ -205,6 +205,35 @@ pub(crate) fn globals(root: Node, source: &str) -> Types {
     out
 }
 
+/// The package-level names this file declares, each with the kind of its
+/// declaration (`type_spec`, `type_alias`, `var_spec`, `const_spec`,
+/// `function_declaration`). Go lets no import of the file bind one of them.
+pub(crate) fn package_names<'s>(root: Node, source: &'s str) -> HashMap<&'s str, &'static str> {
+    let mut out = HashMap::new();
+    let mut pending = named_children(root);
+    while let Some(node) = pending.pop() {
+        match node.kind() {
+            "var_declaration" | "const_declaration" | "type_declaration" | "var_spec_list" => {
+                pending.extend(named_children(node));
+            }
+            kind @ ("function_declaration"
+            | "var_spec"
+            | "const_spec"
+            | "type_spec"
+            | "type_alias") => {
+                let mut cursor = node.walk();
+                for name in node.children_by_field_name("name", &mut cursor) {
+                    if name.is_named() {
+                        out.insert(text(name, source), kind);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// What this file declares about its types.
 #[derive(Debug, Default)]
 pub(crate) struct Structs {

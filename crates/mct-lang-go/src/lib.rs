@@ -87,10 +87,12 @@ impl LanguageParser for GoParser {
         walker.structs = receivers::structs(root, &file.contents);
         walker.std_imports = stdlib::StdImports::of(root, &file.contents);
         walker.packages = repo_packages(root, &file.contents);
+        walker.package_names = receivers::package_names(root, &file.contents);
         walker.packages.retain(|name, _| {
             // A file cannot import and declare the same name, so the
             // import of that path binds another one.
-            !walker.std_imports.is_imported(name) && !walker.globals.contains_key(name)
+            !walker.std_imports.is_imported(name)
+                && !walker.package_names.contains_key(name.as_str())
         });
         walker.aliased_packages = receivers::aliased_repo_packages(root, &file.contents);
         let file_loc = file_location(root);
@@ -142,6 +144,9 @@ struct Walker<'a> {
     locals: receivers::Types,
     /// Declared types of the file's package-level `var`s.
     globals: receivers::Types,
+    /// The package-level names this file declares, each with the kind of its
+    /// declaration (see `receivers::package_names`).
+    package_names: HashMap<&'a str, &'static str>,
     /// The structs and methods this file declares.
     structs: receivers::Structs,
     /// Declaration details of the symbols recorded so far (ADR-034).
@@ -158,9 +163,10 @@ struct Walker<'a> {
     rebound: HashSet<String>,
     /// Start of each type name already recorded, which a walk may meet again.
     seen_types: HashSet<usize>,
-    /// What each import of this file binds: its alias, or the element of its
-    /// path that names the package (`yaml.v3` when that is no identifier).
-    import_names: Vec<String>,
+    /// What each import of this file binds, and its path: its alias, or the
+    /// element of the path that names the package (`yaml.v3` when that is no
+    /// identifier).
+    import_names: Vec<(String, String)>,
     /// The names this file's aliased repository imports bind, each to the
     /// directory its import path ends in and that path: `database` for `db
     /// "example.com/app/database"` (see `receivers::aliased_repo_packages`).
@@ -199,7 +205,7 @@ impl<'a> Walker<'a> {
         let is_operand = node
             .parent()
             .is_some_and(|p| p.kind() == "selector_expression");
-        if is_operand && !self.globals.contains_key(name) && self.may_name_import(name) {
+        if is_operand && self.may_name_import(name) {
             return;
         }
         if let Some(package) = package_name {
@@ -217,13 +223,26 @@ impl<'a> Walker<'a> {
     }
 
     /// Whether `name` in `name.X` is, or may be, a package this file imports.
-    /// The name of a package whose directory is no identifier is not proven:
-    /// `yaml` may be the package of `goyaml.v2`.
     fn may_name_import(&self, name: &str) -> bool {
         self.packages.contains_key(name)
-            || self.import_names.iter().any(|import| {
-                import == name || (import.contains(['-', '.']) && import.contains(name))
+            || self.import_names.iter().any(|(import, _)| import == name)
+            || self.partly_named(name).next().is_some()
+    }
+
+    /// The paths of the imports whose package may be `name` because the
+    /// element that names it is no identifier and, without its `-` and `.`,
+    /// contains it: `goyaml.v2` may be `package yaml`, `go-store` `gostore`. None when the file gives `name` a meaning.
+    fn partly_named<'s>(&'s self, name: &'s str) -> impl Iterator<Item = &'s str> {
+        let known = self.package_names.contains_key(name)
+            || self.import_names.iter().any(|(import, _)| import == name);
+        self.import_names
+            .iter()
+            .filter(move |(import, _)| {
+                !known
+                    && import.contains(['-', '.'])
+                    && import.replace(['-', '.'], "").contains(name)
             })
+            .map(|(_, path)| path.as_str())
     }
 
     /// `pkg.Name` used as a value, through a repository import of `pkg`.
@@ -377,11 +396,11 @@ impl<'a> Walker<'a> {
                     if let Some(path_node) = spec.child_by_field_name("path") {
                         let raw = text(path_node, self.source);
                         let clean = raw.trim_matches(|c| c == '"' || c == '`').to_string();
-                        self.import_names
-                            .push(match spec.child_by_field_name("name") {
-                                Some(alias) => text(alias, self.source).to_string(),
-                                None => package_element(&clean).to_string(),
-                            });
+                        let bound = match spec.child_by_field_name("name") {
+                            Some(alias) => text(alias, self.source),
+                            None => package_element(&clean),
+                        };
+                        self.import_names.push((bound.to_string(), clean.clone()));
                         self.push_package_import(owner, &clean, location(spec));
                         // The path names a package, never a same-named
                         // field or variable (`import "log"`), and a standard
@@ -942,7 +961,15 @@ impl<'a> Walker<'a> {
     fn push_receiver(&mut self, operand: Node, method: &str) {
         use receivers::Ty;
         let ty = match operand.kind() {
-            "identifier" => self.declared(text(operand, self.source)).cloned(),
+            "identifier" => {
+                let name = text(operand, self.source);
+                // `T.M(x)`: a method expression of a type of this file.
+                let is_type = !self.bound.contains(name)
+                    && self.package_names.get(name) == Some(&"type_spec");
+                self.declared(name)
+                    .cloned()
+                    .or_else(|| is_type.then(|| Ty::Named(name.to_string())))
+            }
             // `s.repo.M()`: the field's type, when this file declares the
             // struct `s` is.
             "selector_expression" => {
@@ -1086,29 +1113,41 @@ impl<'a> Walker<'a> {
     /// declaration of `package` through an unaliased import (its name is
     /// the package's), or one under the import path's last directory
     /// through an aliased import (`db "…/database"`: under `database/`,
-    /// whatever its `package` clause says). `None` when no repository
-    /// import binds `package`.
+    /// whatever its `package` clause says). Without either, the import that
+    /// may bind it (see `partly_named`). `None` when no repository import
+    /// binds `package`. An unaliased import states its name as the qualifier:
+    /// the index accepts only a package that has it, so a wrong guess of the
+    /// name reaches nothing.
     fn package_target(&self, package: &str, kind: Option<SymbolKind>) -> Option<RelationTarget> {
-        if let Some(path) = self.packages.get(package) {
-            return Some(RelationTarget {
-                qualifier: Some(package.to_string()),
-                // Two imports may bind the name: any package of that name is
-                // a candidate. Stating it as the module too keeps the index
-                // from reading the name as this file's own package.
-                module: path.is_none().then(|| package.to_string()),
-                kind,
-                package: path.clone(),
-                ..Default::default()
-            });
-        }
-        self.aliased_packages
-            .get(package)
-            .map(|(directory, path)| RelationTarget {
-                module: Some(directory.clone()),
-                kind,
-                package: Some(path.clone()),
-                ..Default::default()
-            })
+        let path = match (
+            self.packages.get(package),
+            self.aliased_packages.get(package),
+        ) {
+            (Some(path), _) => path.clone(),
+            (None, Some((directory, path))) => {
+                return Some(RelationTarget {
+                    module: Some(directory.clone()),
+                    kind,
+                    package: Some(path.clone()),
+                    ..Default::default()
+                })
+            }
+            (None, None) => {
+                let mut paths = self.partly_named(package);
+                let first = paths.next()?;
+                paths.all(|path| path == first).then(|| first.to_string())
+            }
+        };
+        Some(RelationTarget {
+            qualifier: Some(package.to_string()),
+            // Two imports may bind the name: any package of that name is a
+            // candidate. Stating it as the module too keeps the index from
+            // reading the name as this file's own package.
+            module: path.is_none().then(|| package.to_string()),
+            kind,
+            package: path,
+            ..Default::default()
+        })
     }
 
     /// `target` for the relation about to be pushed.

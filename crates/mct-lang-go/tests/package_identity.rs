@@ -422,3 +422,105 @@ fn a_grouped_variable_is_seen_like_a_single_one() {
     assert_eq!(calls(&index, "app/app.go", "Load"), ["20 app/app.go"]);
     assert_eq!(calls(&index, "app/app.go", "Lock"), ["21 "]);
 }
+
+/// `go-store` in this module: `package gostore`, with a function named like
+/// the methods below.
+const GOSTORE: (&str, &str) = (
+    "go-store/s.go",
+    "package gostore\n\nfunc Load() {}\n\nfunc New() {}\n",
+);
+
+#[test]
+fn an_import_is_not_a_name_its_package_does_not_have() {
+    // `store` is a variable of another file, and the imported package has a
+    // `Load` of its own.
+    let (_dir, mut index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        GOSTORE,
+        (
+            "app/app.go",
+            "package app\n\nimport \"m.test/a/go-store\"\n\nfunc Use() {\n\tstore.Load()\n\tgostore.New()\n}\n",
+        ),
+        (
+            "app/vars.go",
+            "package app\n\ntype Repo struct{}\n\nfunc (Repo) Load() {}\n\nvar store = Repo{}\n",
+        ),
+        // A directory whose name is an identifier proves no more.
+        ("cache/c.go", "package caching\n\nfunc Load() {}\n"),
+        (
+            "web/web.go",
+            "package web\n\nimport \"m.test/a/cache\"\n\nfunc Use() {\n\tcache.Load()\n\tcaching.Load()\n}\n",
+        ),
+        ("web/vars.go", "package web\n\nimport \"sync\"\n\nvar cache sync.Map\n"),
+        ("z/z.go", "package z\n\nfunc New() {}\n"),
+    ]);
+    assert_eq!(calls(&index, "app/app.go", "Load"), ["6 "]);
+    assert_eq!(calls(&index, "app/app.go", "New"), ["7 go-store/s.go"]);
+    assert_eq!(calls(&index, "web/web.go", "Load")[0], "6 ");
+
+    // The package takes the usual name: now `store` is the import.
+    write(
+        index.root(),
+        &[("go-store/s.go", "package store\n\nfunc Load() {}\n")],
+    );
+    index.reindex(&registry(), false).unwrap();
+    assert!(index.relation_candidate_differences().unwrap().is_empty());
+    assert_eq!(calls(&index, "app/app.go", "Load"), ["6 go-store/s.go"]);
+}
+
+#[test]
+fn a_type_or_constant_of_the_file_is_not_an_import() {
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        GOSTORE,
+        (
+            "typ/typ.go",
+            "package typ\n\nimport \"m.test/a/go-store\"\n\ntype store struct{}\n\nfunc (store) Load() {}\n\nfunc Use() {\n\tstore.Load(store{})\n\tgostore.New()\n}\n",
+        ),
+        (
+            "con/con.go",
+            "package con\n\nimport \"m.test/a/go-store\"\n\ntype kind int\n\nfunc (kind) Dump() {}\n\nconst (\n\tother = 1\n\tstore = kind(2)\n)\n\nfunc Use() {\n\tstore.Dump()\n\tgostore.New()\n}\n",
+        ),
+        // Another type's method of the same name.
+        ("z/z.go", "package z\n\ntype Z struct{}\n\nfunc (Z) Load() {}\n"),
+    ]);
+    assert_eq!(calls(&index, "typ/typ.go", "Load"), ["10 typ/typ.go"]);
+    assert_eq!(calls(&index, "con/con.go", "Dump"), ["15 con/con.go"]);
+}
+
+#[test]
+fn a_local_of_a_function_value_does_not_hide_an_import() {
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("store/s.go", "package store\n\nfunc New() int { return 1 }\n"),
+        (
+            "app/app.go",
+            "package app\n\nimport \"m.test/a/store\"\n\nvar run = func() int {\n\tstore := 1\n\treturn store\n}\n\nfunc Use() { store.New() }\n",
+        ),
+        ("z/z.go", "package z\n\nfunc New() {}\n"),
+    ]);
+    assert_eq!(calls(&index, "app/app.go", "New"), ["10 store/s.go"]);
+}
+
+#[test]
+fn a_name_inside_an_import_path_may_be_the_package() {
+    let user = |import: &str| {
+        format!("package app\n\nimport \"{import}\"\n\nfunc Use() {{\n\tyaml.New()\n}}\n")
+    };
+    let own = user("m.test/a/goyaml.v2");
+    let foreign = user("third.party/goyaml.v2");
+    let shadowed = format!("{own}\ntype R struct{{}}\n\nfunc (R) New() {{}}\n\nvar yaml = R{{}}\n");
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("goyaml.v2/y.go", "package yaml\n\nfunc New() {}\n"),
+        ("own/app.go", &own),
+        ("foreign/app.go", &foreign),
+        ("shadowed/app.go", &shadowed),
+    ]);
+    assert_eq!(calls(&index, "own/app.go", "New"), ["6 goyaml.v2/y.go"]);
+    assert_eq!(calls(&index, "foreign/app.go", "New"), ["6 "]);
+    assert_eq!(
+        calls(&index, "shadowed/app.go", "New"),
+        ["6 shadowed/app.go"]
+    );
+}
