@@ -636,7 +636,7 @@ Done 25 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 23
 - [x] QU02 Repeated code: `CartTotal` and `OrderTotal` form a candidate group; listed as supported by `duplicates`
 **Structure**
 
-- [x] ST01 Import graph: `get_dependency_graph`: with a `go.mod`, exactly the packages imported; one of several files is a directory node
+- [x] ST01 Import graph: `get_dependency_graph`: with a `go.mod`, every package of the project that is imported; one of several files is a directory node
 - [x] ST02 File outline: braces collapsed
 - [x] ST03 Declared dependencies: `go.mod` counted
 

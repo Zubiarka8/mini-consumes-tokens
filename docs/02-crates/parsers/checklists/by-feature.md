@@ -1656,7 +1656,7 @@ How the project fits together: the import graph, the outline of a file and the d
 - [~] Kotlin: alias import adds a false external entry
 - [x] C#: `get_dependency_graph`
 - [x] C++: edge `main.cpp → lib.h`, no external
-- [x] Go: `get_dependency_graph`: with a `go.mod`, exactly the packages imported; one of several files is a directory node
+- [x] Go: `get_dependency_graph`: with a `go.mod`, every package of the project that is imported; one of several files is a directory node
 - [x] PHP: edge `main.php → lib.php` for `'lib.php'`, `"lib.php"` and `("lib.php")`, no external
 - [x] Lua: edge `main → lib`, no external
 - [x] GDScript: Literal script, scene and resource paths resolve within the Godot project (`res://` or relative), with no false externals. A computed load is outside the graph.
