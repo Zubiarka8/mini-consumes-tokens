@@ -276,6 +276,10 @@ fn reindex_inner(
     remove_missing_manifests(index, &seen_manifest_paths, &unreadable)?;
     crate::join_resolution::resolve(&index.conn)?;
     assign_projects(index, registry)?;
+    crate::go_packages::settle(
+        &index.conn,
+        candidates_run == crate::candidates::Run::Incremental,
+    )?;
     crate::candidates::finish(&index.conn, candidates_run)?;
     // A change of rules publishes even when it moved no row: responses that
     // read the filesystem through the rules (the file tree) are cached by
@@ -1233,6 +1237,10 @@ fn reindex_paths_inner(
     }
     crate::join_resolution::resolve(&index.conn)?;
     assign_projects(index, registry)?;
+    crate::go_packages::settle(
+        &index.conn,
+        candidates_run == crate::candidates::Run::Incremental,
+    )?;
     crate::candidates::finish(&index.conn, candidates_run)?;
     report.published = publish_if_changed(index, changes_before, false, false)?;
     symbol_changes::finish(&index.conn, &mut report)?;

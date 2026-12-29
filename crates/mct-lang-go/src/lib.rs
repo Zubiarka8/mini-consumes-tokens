@@ -1155,12 +1155,16 @@ impl<'a> Walker<'a> {
         };
         Some(RelationTarget {
             qualifier: Some(package.to_string()),
-            // Several imports may bind the name: the index picks among their
-            // paths. Stating the name as the module too keeps it from reading
-            // the name as this file's own package.
+            // Several imports may bind the name: the index finds the one whose
+            // package has it. Stating the name as the module too keeps it
+            // from reading the name as this file's own package.
             module: (paths.len() > 1).then(|| package.to_string()),
             kind,
-            package: Some(paths.join(" ")),
+            package: Some(if paths.len() > 1 {
+                format!("{package}={}", paths.join(" "))
+            } else {
+                paths.join("")
+            }),
             ..Default::default()
         })
     }

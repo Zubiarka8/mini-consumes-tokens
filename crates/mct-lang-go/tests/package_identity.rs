@@ -368,7 +368,7 @@ fn the_usual_name_of_an_import_never_overrides_an_exact_one() {
 }
 
 #[test]
-fn a_name_two_imports_may_bind_is_ambiguous_not_the_files_own_package() {
+fn a_name_two_imports_may_bind_is_the_one_that_has_it_not_the_files_own_package() {
     for (first, second) in [
         // Both end in the name: one package must be called something else.
         ("m.test/a/one/store", "m.test/a/two/store"),
@@ -388,7 +388,7 @@ fn a_name_two_imports_may_bind_is_ambiguous_not_the_files_own_package() {
         ]);
         assert_eq!(
             calls(&index, "caller/store/c.go", "New"),
-            [format!("11 ?caller/store/c.go,{one}")]
+            [format!("11 {one}")]
         );
     }
 }
@@ -698,12 +698,16 @@ fn a_local_hides_a_type_of_the_file() {
         ("go.mod", "module m.test/a\n"),
         (
             "app/app.go",
-            "package app\n\ntype item struct{}\n\nfunc (item) Run() {}\n\nfunc mk() Other { return Other{} }\n\nfunc Use() {\n\titem := mk()\n\titem.Run()\n}\n\nfunc Expr() { item.Run(item{}) }\n",
+            "package app\n\ntype item struct{}\n\nfunc (item) Run() {}\n\nfunc mk() Other { return Other{} }\n\nfunc Use() {\n\titem := mk()\n\titem.Run()\n}\n\nfunc Expr() { item.Run(item{}) }\n\nfunc Switch(x any) {\n\tswitch item := x.(type) {\n\tcase Other:\n\t\titem.Run()\n\t}\n}\n",
         ),
         ("app/other.go", "package app\n\ntype Other struct{}\n\nfunc (Other) Run() {}\n"),
     ]);
     assert_eq!(
         calls(&index, "app/app.go", "Run"),
-        ["11 ?app/app.go,app/other.go", "14 app/app.go"]
+        [
+            "11 ?app/app.go,app/other.go",
+            "14 app/app.go",
+            "19 ?app/app.go,app/other.go"
+        ]
     );
 }

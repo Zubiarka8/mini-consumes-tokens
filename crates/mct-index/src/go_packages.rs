@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use mct_core::{ParsedFile, SymbolAlias, SymbolKind};
+use rusqlite::Connection;
 
 use crate::manifests::go::module_path;
 use crate::{Index, Result};
@@ -87,16 +88,31 @@ fn is_within(path: &str, module: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-/// The import that a name goes to, of the `paths` (separated by spaces) that
-/// may bind it. Go lets one import bind a name and the relation states the
-/// name too, so whichever is picked, a package that matches both is the right
-/// one. `None` when several are in `module`: the picked one may be another.
-fn picked<'p>(paths: &'p str, module: &str) -> Option<&'p str> {
-    let mut within = paths.split(' ').filter(|path| is_within(path, module));
-    match (within.next(), within.next()) {
-        (Some(_), Some(_)) => None,
-        (Some(path), None) => Some(path),
-        _ => paths.split(' ').next(),
+/// A name that several imports of a file may bind, as the parser states it
+/// (`v2=m.test/b/v2 m.test/c/v2`) and, after the [`CLAIM`] tag and the file's
+/// module, as `relations.package` stores it. Go binds the name to the import
+/// whose `package` clause has it, which only the indexed packages tell:
+/// [`settle`] looks after each run.
+struct Claim<'c> {
+    name: &'c str,
+    paths: &'c str,
+}
+
+/// Starts a stored claim. No npm package name, which the column holds for
+/// JS and TS, contains a `:`.
+const CLAIM: &str = "go:";
+
+impl<'c> Claim<'c> {
+    /// `None` for a single import path, which holds no `=`.
+    fn of(stated: &'c str) -> Option<Self> {
+        let (name, paths) = stated.split_once('=')?;
+        Some(Self { name, paths })
+    }
+
+    /// The identity a relation states while no package has the name: the
+    /// relation states the name too, so it reaches nothing.
+    fn unmet(&self) -> String {
+        identity(self.paths.split(' ').next().unwrap_or_default())
     }
 }
 
@@ -123,7 +139,8 @@ pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile)
         _ => None,
     };
     for target in &mut parsed.relation_targets {
-        // Not stored: the column is matched against npm package names.
+        // Only a claim is stored: the column is matched against npm package
+        // names.
         let imported = target.package.take();
         let type_package = target.target_module.take();
         let Some((name, identity_here, place)) = &own else {
@@ -132,15 +149,19 @@ pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile)
         // The method of an imported type is in that type's package, or, when
         // promoted, in another one of its module. The rule checks one package,
         // so it is stated only for another module's type.
-        target.target_module = type_package
-            .as_deref()
-            .and_then(|paths| picked(paths, &place.module))
-            .filter(|path| !is_within(path, &place.module))
-            .map(str::to_string);
-        let imported = imported
-            .as_deref()
-            .and_then(|paths| picked(paths, &place.module));
-        if let Some(imported) = imported {
+        let stored = |stated: &str| Some(format!("{CLAIM}{} {stated}", place.module));
+        if let Some(stated) = type_package {
+            if let Some(claim) = Claim::of(&stated) {
+                target.package = stored(&stated);
+                target.target_module = Some(claim.unmet());
+            } else if !is_within(&stated, &place.module) {
+                target.target_module = Some(stated);
+            }
+        }
+        if let Some(claim) = imported.as_deref().and_then(Claim::of) {
+            target.package = imported.as_deref().and_then(stored);
+            target.module = Some(claim.unmet());
+        } else if let Some(imported) = imported.as_deref() {
             // The qualifier stays: an import without an alias binds the name
             // the package gives itself, so the package must have that name.
             // Only a command's own external test can import it.
@@ -154,6 +175,73 @@ pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile)
             target.module = Some(identity_here.clone());
         }
     }
+}
+
+/// Points each relation with a stored [`Claim`] at the claimed package that
+/// has the name. Any file of the run may have changed which one that is.
+/// `tracked`: the run is incremental, and recomputes the candidates of the
+/// relations it is told changed.
+pub(crate) fn settle(conn: &Connection, tracked: bool) -> Result<()> {
+    let rows: Vec<(i64, String, Option<String>, Option<String>)> = conn
+        .prepare_cached(
+            "SELECT id, package, module, target_module FROM relations
+             WHERE package >= 'go:' AND package < 'go;'",
+        )?
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut named = conn.prepare_cached(
+        "SELECT EXISTS (SELECT 1 FROM symbols
+                        WHERE name = ?1 AND kind = 'module' AND parent = ?2)",
+    )?;
+    let mut settled: HashMap<String, (String, Option<String>)> = HashMap::new();
+    for (id, stored, module, target_module) in rows {
+        if !settled.contains_key(&stored) {
+            let Some((own_module, claim)) = stored
+                .strip_prefix(CLAIM)
+                .and_then(|rest| rest.split_once(' '))
+                .and_then(|(module, stated)| Some((module, Claim::of(stated)?)))
+            else {
+                continue;
+            };
+            let mut having = Vec::new();
+            for path in claim.paths.split(' ') {
+                if named.query_row([claim.name, &identity(path)], |row| row.get(0))? {
+                    having.push(path);
+                }
+            }
+            let targets = match having[..] {
+                [] => (claim.unmet(), Some(claim.unmet())),
+                // As in `qualify`: a type's package is stated only when it is
+                // in another module.
+                [path] => (
+                    identity(path),
+                    (!is_within(path, own_module)).then(|| path.to_string()),
+                ),
+                // Go rejects the file: any package of the name may be meant.
+                _ => (claim.name.to_string(), None),
+            };
+            settled.insert(stored.clone(), targets);
+        }
+        let (for_name, for_type) = &settled[&stored];
+        // A name's relation states a module, a method's only its type's.
+        let (new_module, new_target) = if module.is_some() {
+            (Some(for_name), None)
+        } else {
+            (None, for_type.as_ref())
+        };
+        if (new_module, new_target) == (module.as_ref(), target_module.as_ref()) {
+            continue;
+        }
+        conn.prepare_cached("UPDATE relations SET module = ?2, target_module = ?3 WHERE id = ?1")?
+            .execute(rusqlite::params![id, new_module, new_target])?;
+        if tracked {
+            conn.prepare_cached("INSERT INTO temp.cand_new_rel VALUES (?1)")?
+                .execute([id])?;
+        }
+    }
+    Ok(())
 }
 
 /// Forgets the content hash of every indexed Go file whose stored identity

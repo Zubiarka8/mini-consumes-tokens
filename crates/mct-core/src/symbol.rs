@@ -183,8 +183,9 @@ pub struct RelationTarget {
     /// For a JS/TS import binding from a bare specifier: the npm package it
     /// names (`@acme/ui` for `@acme/ui/button`). The index matches it to a
     /// workspace `package.json` of that name (issue #563). For a name reached
-    /// through a Go import: the import path (or, separated by spaces, those of
-    /// the imports that may bind the name), which the index matches to the
-    /// package of that path when a `go.mod` gives the files theirs.
+    /// through a Go import: the import path, which the index matches to the
+    /// package of that path when a `go.mod` gives the files theirs. When
+    /// several imports may bind the name: `name=path path…`, of which the
+    /// index takes the package that has the name.
     pub package: Option<String>,
 }
