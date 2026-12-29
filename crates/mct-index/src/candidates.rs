@@ -279,7 +279,7 @@ pub(crate) fn differences_from_view(conn: &Connection) -> Result<Vec<(i64, i64, 
     Ok(out)
 }
 
-fn state(conn: &Connection, key: &str) -> Result<Option<String>> {
+pub(crate) fn state(conn: &Connection, key: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT value FROM relation_candidates_state WHERE key = ?1",
@@ -289,7 +289,7 @@ fn state(conn: &Connection, key: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-fn set_state(conn: &Connection, key: &str, value: &str) -> Result<()> {
+pub(crate) fn set_state(conn: &Connection, key: &str, value: &str) -> Result<()> {
     conn.execute(
         "INSERT INTO relation_candidates_state (key, value) VALUES (?1, ?2)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value",

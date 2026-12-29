@@ -7,14 +7,14 @@
 //! names a package by path states the same identity as its `module`. A file
 //! under no `go.mod` of the project keeps the parser's own evidence.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use mct_core::{ParsedFile, SymbolAlias, SymbolKind};
 use rusqlite::Connection;
 
 use crate::manifests::go::module_path;
-use crate::{Index, Result};
+use crate::{candidates, Index, Result};
 
 const MANIFEST: &str = "go.mod";
 
@@ -102,6 +102,10 @@ struct Claim<'c> {
 /// JS and TS, contains a `:`.
 const CLAIM: &str = "go:";
 
+/// The key of the claimed import paths in `relation_candidates_state`,
+/// separated by spaces.
+const CLAIMED_PATHS: &str = "go_claimed_paths";
+
 impl<'c> Claim<'c> {
     /// `None` for a single import path, which holds no `=`.
     fn of(stated: &'c str) -> Option<Self> {
@@ -109,10 +113,40 @@ impl<'c> Claim<'c> {
         Some(Self { name, paths })
     }
 
+    fn paths(&self) -> impl Iterator<Item = &'c str> {
+        self.paths.split(' ')
+    }
+
+    /// The claimed paths whose package has the name. An ignored file
+    /// (`//go:build ignore`) can give a directory a second name, so when
+    /// several have it and only one has no other name, it is that one: Go
+    /// lets no other import bind the name beside it.
+    fn holders(&self, conn: &Connection) -> Result<Vec<&'c str>> {
+        let mut names = conn.prepare_cached(
+            "SELECT DISTINCT s.name FROM symbol_aliases a
+             JOIN symbols s ON s.id = a.symbol_id AND s.kind = 'module'
+             WHERE a.alias = ?1 AND s.parent = ?2",
+        )?;
+        let mut holders = Vec::new();
+        let mut certain = Vec::new();
+        for path in self.paths() {
+            let found: Vec<String> = names
+                .query_map([path, &identity(path)], |row| row.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            if found.iter().any(|name| name == self.name) {
+                holders.push(path);
+                if found.len() == 1 {
+                    certain.push(path);
+                }
+            }
+        }
+        Ok(if certain.len() == 1 { certain } else { holders })
+    }
+
     /// The identity a relation states while no package has the name: the
     /// relation states the name too, so it reaches nothing.
     fn unmet(&self) -> String {
-        identity(self.paths.split(' ').next().unwrap_or_default())
+        identity(self.paths().next().unwrap_or_default())
     }
 }
 
@@ -178,23 +212,35 @@ pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile)
 }
 
 /// Points each relation with a stored [`Claim`] at the claimed package that
-/// has the name. Any file of the run may have changed which one that is.
-/// `tracked`: the run is incremental, and recomputes the candidates of the
-/// relations it is told changed.
+/// has the name. `tracked`: the run is incremental, and recomputes the
+/// candidates of the relations it is told changed.
+///
+/// No index finds the claims, so the paths they name are kept in the state
+/// table: a run that touches none of those packages looks at its own
+/// relations only, not at the whole table.
 pub(crate) fn settle(conn: &Connection, tracked: bool) -> Result<()> {
+    let known = candidates::state(conn, CLAIMED_PATHS)?;
+    let mut claimed: BTreeSet<String> = known
+        .iter()
+        .flat_map(|paths| paths.split_whitespace())
+        .map(str::to_string)
+        .collect();
+    let own_only = tracked && known.is_some() && !any_changed(conn, &claimed)?;
+    let of_run = if own_only {
+        "AND id IN (SELECT id FROM temp.cand_new_rel)"
+    } else {
+        claimed.clear();
+        ""
+    };
     let rows: Vec<(i64, String, Option<String>, Option<String>)> = conn
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT id, package, module, target_module FROM relations
-             WHERE package >= 'go:' AND package < 'go;'",
-        )?
+             WHERE package >= 'go:' AND package < 'go;' {of_run}",
+        ))?
         .query_map([], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
         })?
         .collect::<rusqlite::Result<_>>()?;
-    let mut named = conn.prepare_cached(
-        "SELECT EXISTS (SELECT 1 FROM symbols
-                        WHERE name = ?1 AND kind = 'module' AND parent = ?2)",
-    )?;
     let mut settled: HashMap<String, (String, Option<String>)> = HashMap::new();
     for (id, stored, module, target_module) in rows {
         if !settled.contains_key(&stored) {
@@ -205,13 +251,8 @@ pub(crate) fn settle(conn: &Connection, tracked: bool) -> Result<()> {
             else {
                 continue;
             };
-            let mut having = Vec::new();
-            for path in claim.paths.split(' ') {
-                if named.query_row([claim.name, &identity(path)], |row| row.get(0))? {
-                    having.push(path);
-                }
-            }
-            let targets = match having[..] {
+            claimed.extend(claim.paths().map(str::to_string));
+            let targets = match claim.holders(conn)?[..] {
                 [] => (claim.unmet(), Some(claim.unmet())),
                 // As in `qualify`: a type's package is stated only when it is
                 // in another module.
@@ -219,7 +260,7 @@ pub(crate) fn settle(conn: &Connection, tracked: bool) -> Result<()> {
                     identity(path),
                     (!is_within(path, own_module)).then(|| path.to_string()),
                 ),
-                // Go rejects the file: any package of the name may be meant.
+                // Nothing tells which: any package of the name may be meant.
                 _ => (claim.name.to_string(), None),
             };
             settled.insert(stored.clone(), targets);
@@ -241,7 +282,24 @@ pub(crate) fn settle(conn: &Connection, tracked: bool) -> Result<()> {
                 .execute([id])?;
         }
     }
-    Ok(())
+    let claimed: Vec<String> = claimed.into_iter().collect();
+    candidates::set_state(conn, CLAIMED_PATHS, &claimed.join(" "))
+}
+
+/// Whether the run indexed or removed a file of a package at one of `paths`,
+/// which are aliases of the package's symbols.
+fn any_changed(conn: &Connection, paths: &BTreeSet<String>) -> Result<bool> {
+    if paths.is_empty() {
+        return Ok(false);
+    }
+    let mut changed = conn.prepare_cached("SELECT name FROM temp.cand_names")?;
+    let mut rows = changed.query([])?;
+    while let Some(row) = rows.next()? {
+        if paths.contains(row.get_ref(0)?.as_str().unwrap_or_default()) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Forgets the content hash of every indexed Go file whose stored identity

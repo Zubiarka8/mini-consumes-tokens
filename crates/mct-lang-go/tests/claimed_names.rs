@@ -215,3 +215,71 @@ fn the_import_meant_follows_changes_in_files_the_caller_does_not_hold() {
     assert_all(&index, "app/app.go", "");
     assert_as_fresh(&root, &index, &files);
 }
+
+#[test]
+fn a_package_renamed_one_file_at_a_time_reaches_uses_of_the_other_files_names() {
+    // Only `new.go` changes, so no name of `types.go` does: the caller's
+    // `t.Hit()` is computed again because its import changed, or not at all.
+    let source = caller(["sib.test/c/v2", "sib.test/b/v2"], "v2");
+    let (dir, mut index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("sib/go.mod", "module sib.test\n"),
+        ("sib/b/v2/new.go", "package b\n\nfunc New() {}\n"),
+        (
+            "sib/b/v2/types.go",
+            "package b\n\ntype T struct{}\n\nfunc (T) Hit() {}\n",
+        ),
+        ("app/app.go", &source),
+    ]);
+    let root = dir.path().to_path_buf();
+    let hit = |index: &Index| uses(index, "app/app.go", "Hit");
+    assert_eq!(hit(&index), ["10 "]);
+
+    let rename = |file: &str, from: &str, to: &str| {
+        let path = root.join(file);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(path, text.replace(from, to)).unwrap();
+    };
+    rename("sib/b/v2/new.go", "package b", "package v2");
+    index
+        .reindex_paths(&registry(), &["sib/b/v2/new.go".into()])
+        .unwrap();
+    assert_eq!(hit(&index), ["10 sib/b/v2/types.go"]);
+    assert_as_fresh(&root, &index, &["app/app.go"]);
+
+    rename("sib/b/v2/new.go", "package v2", "package b");
+    index.reindex(&registry(), false).unwrap();
+    assert_eq!(hit(&index), ["10 "]);
+    assert_as_fresh(&root, &index, &["app/app.go"]);
+}
+
+#[test]
+fn an_ignored_file_does_not_give_its_directory_a_second_name() {
+    // `c/v2` is `package c`; its generator says `package v2`.
+    let generator = format!("//go:build ignore\n\n{}", package("v2"));
+    let first = caller(["sib.test/b/v2", "sib.test/c/v2"], "v2");
+    let second = caller(["sib.test/c/v2", "sib.test/b/v2"], "v2");
+    let (dir, mut index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("sib/go.mod", "module sib.test\n"),
+        ("sib/b/v2/b.go", &package("v2")),
+        ("sib/b/v2/b_test.go", "package v2_test\n"),
+        ("sib/c/v2/c.go", &package("c")),
+        ("sib/c/v2/gen.go", &generator),
+        ("decoy/v2/d.go", &package("v2")),
+        ("first/app.go", &first),
+        ("second/app.go", &second),
+    ]);
+    let files = ["first/app.go", "second/app.go"];
+    for file in files {
+        assert_all(&index, file, "sib/b/v2/b.go");
+    }
+    // Both directories hold two names: nothing tells which one is meant.
+    write(dir.path(), &[("sib/b/v2/gen.go", "package main2\n")]);
+    index.reindex(&registry(), false).unwrap();
+    for file in files {
+        let new = uses(&index, file, "New");
+        assert_eq!(new, ["9 decoy/v2/d.go,sib/b/v2/b.go,sib/c/v2/gen.go"]);
+    }
+    assert_as_fresh(dir.path(), &index, &files);
+}
