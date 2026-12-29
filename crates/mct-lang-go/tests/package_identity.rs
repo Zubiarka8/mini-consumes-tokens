@@ -405,3 +405,20 @@ fn a_variable_with_the_usual_name_of_an_import_is_the_variable() {
     ]);
     assert_eq!(calls(&index, "app/app.go", "Load"), ["12 app/app.go"]);
 }
+
+#[test]
+fn a_grouped_variable_is_seen_like_a_single_one() {
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        (
+            "app/app.go",
+            "package app\n\nimport (\n\t\"sync\"\n\n\t\"third.party/go-store\"\n)\n\ntype Repo struct{}\n\nfunc (Repo) Load() {}\n\nvar (\n\tother = 1\n\tstore = Repo{}\n\tmu    sync.Mutex\n)\n\nfunc Use() {\n\tstore.Load()\n\tmu.Lock()\n\tgostore.New(other)\n}\n",
+        ),
+        (
+            "local/local.go",
+            "package local\n\ntype Other struct{}\n\nfunc (Other) Load() {}\n\nfunc (Other) Lock() {}\n",
+        ),
+    ]);
+    assert_eq!(calls(&index, "app/app.go", "Load"), ["20 app/app.go"]);
+    assert_eq!(calls(&index, "app/app.go", "Lock"), ["21 "]);
+}

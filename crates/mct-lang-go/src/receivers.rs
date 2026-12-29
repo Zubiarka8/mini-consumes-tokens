@@ -191,8 +191,11 @@ pub(crate) fn globals(root: Node, source: &str) -> Types {
     let mut cursor = root.walk();
     for declaration in root.named_children(&mut cursor) {
         if declaration.kind() == "var_declaration" {
-            let mut specs = declaration.walk();
-            for spec in declaration.named_children(&mut specs) {
+            // `var ( … )` holds its specs in a list of their own.
+            let holder =
+                mct_tree_sitter::find_child(declaration, "var_spec_list").unwrap_or(declaration);
+            let mut specs = holder.walk();
+            for spec in holder.named_children(&mut specs) {
                 if spec.kind() == "var_spec" {
                     locals(spec, source, &mut out, 1);
                 }

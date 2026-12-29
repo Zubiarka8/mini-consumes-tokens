@@ -158,8 +158,9 @@ struct Walker<'a> {
     rebound: HashSet<String>,
     /// Start of each type name already recorded, which a walk may meet again.
     seen_types: HashSet<usize>,
-    /// The paths this file imports.
-    import_paths: Vec<String>,
+    /// What each import of this file binds: its alias, or the element of its
+    /// path that names the package (`yaml.v3` when that is no identifier).
+    import_names: Vec<String>,
     /// The names this file's aliased repository imports bind, each to the
     /// directory its import path ends in and that path: `database` for `db
     /// "example.com/app/database"` (see `receivers::aliased_repo_packages`).
@@ -195,12 +196,10 @@ impl<'a> Walker<'a> {
         {
             return;
         }
-        // `yaml.Node` through `import "third.party/yaml.v3"`: the operand of a
-        // selector may be a package whose name differs from its path.
         let is_operand = node
             .parent()
             .is_some_and(|p| p.kind() == "selector_expression");
-        if is_operand && self.import_paths.iter().any(|path| path.contains(name)) {
+        if is_operand && !self.globals.contains_key(name) && self.may_name_import(name) {
             return;
         }
         if let Some(package) = package_name {
@@ -215,6 +214,16 @@ impl<'a> Walker<'a> {
             name.to_string(),
             location(node),
         );
+    }
+
+    /// Whether `name` in `name.X` is, or may be, a package this file imports.
+    /// The name of a package whose directory is no identifier is not proven:
+    /// `yaml` may be the package of `goyaml.v2`.
+    fn may_name_import(&self, name: &str) -> bool {
+        self.packages.contains_key(name)
+            || self.import_names.iter().any(|import| {
+                import == name || (import.contains(['-', '.']) && import.contains(name))
+            })
     }
 
     /// `pkg.Name` used as a value, through a repository import of `pkg`.
@@ -368,7 +377,11 @@ impl<'a> Walker<'a> {
                     if let Some(path_node) = spec.child_by_field_name("path") {
                         let raw = text(path_node, self.source);
                         let clean = raw.trim_matches(|c| c == '"' || c == '`').to_string();
-                        self.import_paths.push(clean.clone());
+                        self.import_names
+                            .push(match spec.child_by_field_name("name") {
+                                Some(alias) => text(alias, self.source).to_string(),
+                                None => package_element(&clean).to_string(),
+                            });
                         self.push_package_import(owner, &clean, location(spec));
                         // The path names a package, never a same-named
                         // field or variable (`import "log"`), and a standard
@@ -1159,14 +1172,7 @@ impl<'a> Walker<'a> {
         }
         let mut segments = import_path.rsplit('/').filter(|s| !s.is_empty());
         let mut last = segments.next()?;
-        let is_version = |s: &str| {
-            // `/v0` and `/v1` are no version suffix: such a directory is a
-            // package of that name.
-            s.strip_prefix('v').is_some_and(|d| {
-                !matches!(d, "" | "0" | "1") && d.bytes().all(|b| b.is_ascii_digit())
-            })
-        };
-        if is_version(last) {
+        if is_major_version(last) {
             last = segments.next()?;
         }
         if matches!(last, "C" | "unsafe" | "." | "..") {
@@ -1246,6 +1252,26 @@ fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
     }
     packages.retain(|name, _| !aliases.contains(name));
     packages
+}
+
+/// The element of an import path that names the package: the last one, or the
+/// one before a `/vN` major-version suffix.
+fn package_element(import_path: &str) -> &str {
+    let mut elements = import_path.rsplit('/');
+    let last = elements.next().unwrap_or_default();
+    if is_major_version(last) {
+        elements.next().unwrap_or(last)
+    } else {
+        last
+    }
+}
+
+/// `v2` and up: `/v0` and `/v1` are no version suffix, such a directory is a
+/// package of that name.
+fn is_major_version(element: &str) -> bool {
+    element.strip_prefix('v').is_some_and(|digits| {
+        !matches!(digits, "" | "0" | "1") && digits.bytes().all(|b| b.is_ascii_digit())
+    })
 }
 
 /// The name a package usually has when its directory's name is no

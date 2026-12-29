@@ -121,3 +121,18 @@ fn a_callee_with_type_arguments_is_recorded_as_a_call_or_a_reference() {
         assert_eq!(kinds.len(), 1, "{name}: {kinds:?}");
     }
 }
+
+#[test]
+fn a_variable_named_like_part_of_an_import_path_is_a_reference() {
+    let source = "package app\n\nimport (\n\t\"database/sql\"\n\t\"log/slog\"\n\tkinds \"m.test/store\"\n\t\"m.test/data/base2\"\n)\n\nfunc run() {\n\tlog.Info()\n\tbase.Get()\n\tdatabase.Get()\n\tuse(store.Name, data.Name, sql.ErrNoRows, slog.LevelInfo)\n}\n";
+    assert_eq!(
+        references(source),
+        ["log@11", "base@12", "database@13", "store@14", "data@14"]
+    );
+}
+
+#[test]
+fn a_name_an_import_binds_is_not_a_variable() {
+    let source = "package app\n\n// #include <stdio.h>\nimport \"C\"\nimport (\n\t\"image/shop/store\"\n\t\"math/rand/v2\"\n\tk \"m.test/kinds\"\n\t\"m.test/yaml/v3\"\n\t\"third.party/goyaml.v2\"\n\t\"third.party/json-patch\"\n\t\"unsafe\"\n)\n\nfunc run() {\n\tC.puts()\n\tstore.New()\n\trand.Int()\n\tk.New()\n\tyaml.New()\n\tgoyaml.New()\n\tjsonpatch.New()\n\tunsafe.Pointer()\n}\n";
+    assert_eq!(references(source), [""; 0]);
+}
