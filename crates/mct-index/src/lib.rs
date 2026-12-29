@@ -18,6 +18,7 @@ mod error;
 mod exclude;
 mod file_role;
 mod file_tree;
+mod go_packages;
 mod incidents;
 mod index_compare;
 mod indexer;

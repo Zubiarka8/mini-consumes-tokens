@@ -181,6 +181,8 @@ pub struct RelationTarget {
     pub include_spec: Option<String>,
     /// For a JS/TS import binding from a bare specifier: the npm package it
     /// names (`@acme/ui` for `@acme/ui/button`). The index matches it to a
-    /// workspace `package.json` of that name (issue #563).
+    /// workspace `package.json` of that name (issue #563). For a name reached
+    /// through a Go import: the import path, which the index matches to the
+    /// package of that path when a `go.mod` gives the files theirs.
     pub package: Option<String>,
 }

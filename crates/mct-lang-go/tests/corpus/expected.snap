@@ -1,4 +1,4 @@
-# language=go files=7 symbols=1021 relations=1305 name_matched_across_files=384
+# language=go files=7 symbols=1021 relations=1549 name_matched_across_files=462
 
 == cmd/ledger/main.go (342 lines)
 S 1-342 module main
@@ -140,15 +140,30 @@ R 53:11 references main::app -> MemoryStore (name-matched: ledger/store.go)
 R 54:11 references main::app -> Service (name-matched: ledger/service.go)
 R 55:11 references main::app -> Report (name-matched: ledger/report.go)
 R 56:11 references main::app -> File
+R 59:18 references main -> command
+R 60:79 references main -> runDemo
+R 61:62 references main -> runBalance
+R 62:67 references main -> runTransfer
+R 63:56 references main -> runSheet
+R 64:61 references main -> runRates
+R 65:59 references main -> Context
+R 65:79 references main -> app
 R 66:7 calls main -> Fprintln
+R 66:33 references main -> version
 R 72:7 calls main::init -> Slice
+R 72:13 references main::init -> commands
+R 72:52 references main::init -> commands
+R 72:71 references main::init -> commands
 R 76:5 calls main::main -> Exit
 R 76:10 calls main::main -> run
 R 80:15 calls main::run -> parseFlags
 R 82:13 calls main::run -> Is (name-matched: ledger/errors.go)
+R 83:11 references main::run -> exitOK
 R 85:7 calls main::run -> Fprintln
+R 86:10 references main::run -> exitUsage
 R 88:5 calls main::run -> len
 R 89:3 calls main::run -> usage
+R 90:10 references main::run -> exitUsage
 R 93:22 calls main::run -> NotifyContext
 R 93:44 calls main::run -> Background
 R 94:8 calls main::run -> stop
@@ -156,13 +171,17 @@ R 95:25 calls main::run -> WithTimeout
 R 96:8 calls main::run -> cancel
 R 98:14 calls main::run -> newApp
 R 100:7 calls main::run -> Errorf
+R 101:10 references main::run -> exitFailure
 R 103:18 calls main::run -> Close (name-matched: ledger/service.go)
 R 105:13 calls main::run -> lookup
 R 107:7 calls main::run -> Fprintf
 R 108:3 calls main::run -> usage
+R 109:10 references main::run -> exitUsage
 R 112:3 calls main::run -> hook
 R 114:16 calls main::run -> run
 R 115:3 calls main::run -> report
+R 116:10 references main::run -> exitFailure
+R 118:9 references main::run -> exitOK
 R 121:33 references main::parseFlags -> options
 R 122:11 references main::parseFlags -> options
 R 124:13 calls main::parseFlags -> NewFlagSet
@@ -180,17 +199,25 @@ R 135:20 calls main::parseFlags -> Errorf
 R 137:17 calls main::parseFlags -> Args
 R 142:6 calls main::usage -> Fprintln
 R 143:6 calls main::usage -> Fprintln
+R 144:20 references main::usage -> commands
 R 145:7 calls main::usage -> Fprintf
 R 149:27 references main::lookup -> command
+R 150:20 references main::lookup -> commands
 R 155:9 references main::lookup -> command
 R 159:18 references main::newApp -> options
 R 159:29 references main::newApp -> app
 R 160:18 calls main::newApp -> NewMemoryStore (name-matched: ledger/store.go)
+R 160:40 references main::newApp -> SystemClock (name-matched: ledger/account.go)
 R 161:18 calls main::newApp -> NewRateTable (name-matched: ledger/money.go)
+R 161:38 references main::newApp -> EUR (name-matched: ledger/money.go)
 R 162:8 calls main::newApp -> Set (name-matched: ledger/money.go)
 R 162:12 references main::newApp -> Rate (name-matched: ledger/money.go)
+R 162:37 references main::newApp -> EUR (name-matched: ledger/money.go)
+R 162:53 references main::newApp -> USD (name-matched: ledger/money.go)
 R 163:8 calls main::newApp -> Set (name-matched: ledger/money.go)
 R 163:12 references main::newApp -> Rate (name-matched: ledger/money.go)
+R 163:37 references main::newApp -> EUR (name-matched: ledger/money.go)
+R 163:53 references main::newApp -> GBP (name-matched: ledger/money.go)
 R 165:13 references main::newApp -> Logger (name-matched: ledger/service.go)
 R 165:36 calls main::newApp -> DefaultLogger (name-matched: ledger/service.go)
 R 167:12 references main::newApp -> quiet
@@ -204,15 +231,31 @@ R 176:26 calls main::newApp -> LimitHook (name-matched: ledger/service.go)
 R 176:43 calls main::newApp -> Of (name-matched: ledger/money.go)
 R 178:8 references main::newApp -> app
 R 182:19 calls main::newApp -> NewReport (name-matched: ledger/report.go)
+R 182:43 references main::newApp -> SystemClock (name-matched: ledger/account.go)
 R 185:12 calls main::newApp -> openChart
 R 196:21 references main::openChart -> Service (name-matched: ledger/service.go)
 R 196:39 references main::openChart -> Currency (name-matched: ledger/account.go)
+R 198:8 references main::openChart -> AccountID (name-matched: ledger/account.go)
+R 200:8 references main::openChart -> Kind (name-matched: ledger/account.go)
+R 201:10 references main::openChart -> AccountOption (name-matched: ledger/account.go)
+R 203:31 references main::openChart -> Asset (name-matched: ledger/account.go)
+R 204:34 references main::openChart -> Asset (name-matched: ledger/account.go)
+R 204:43 references main::openChart -> AccountOption (name-matched: ledger/account.go)
 R 204:71 calls main::openChart -> WithParent (name-matched: ledger/account.go)
+R 205:34 references main::openChart -> Asset (name-matched: ledger/account.go)
+R 205:43 references main::openChart -> AccountOption (name-matched: ledger/account.go)
 R 206:11 calls main::openChart -> WithParent (name-matched: ledger/account.go)
 R 207:11 calls main::openChart -> WithLimit (name-matched: ledger/account.go)
 R 207:28 calls main::openChart -> Of (name-matched: ledger/money.go)
+R 209:41 references main::openChart -> Liability (name-matched: ledger/account.go)
+R 210:46 references main::openChart -> Liability (name-matched: ledger/account.go)
+R 210:59 references main::openChart -> AccountOption (name-matched: ledger/account.go)
 R 210:87 calls main::openChart -> WithParent (name-matched: ledger/account.go)
+R 211:31 references main::openChart -> Equity (name-matched: ledger/account.go)
+R 212:36 references main::openChart -> Income (name-matched: ledger/account.go)
+R 212:46 references main::openChart -> AccountOption (name-matched: ledger/account.go)
 R 212:74 calls main::openChart -> WithTags (name-matched: ledger/account.go)
+R 213:36 references main::openChart -> Expense (name-matched: ledger/account.go)
 R 215:18 references main::openChart -> Account (name-matched: ledger/account.go)
 R 217:20 calls main::openChart -> NewAccount (name-matched: ledger/account.go)
 R 221:14 calls main::openChart -> append
@@ -226,6 +269,7 @@ R 228:22 calls main::runDemo -> NewTx (name-matched: ledger/account.go)
 R 229:31 calls main::runDemo -> Of (name-matched: ledger/money.go)
 R 230:27 calls main::runDemo -> Of (name-matched: ledger/money.go)
 R 235:22 calls main::runDemo -> Post (name-matched: ledger/account.go)
+R 238:14 references main::runDemo -> Transaction (name-matched: ledger/account.go)
 R 239:3 calls main::runDemo -> mustTx
 R 239:58 calls main::runDemo -> Of (name-matched: ledger/money.go)
 R 240:3 calls main::runDemo -> mustTx
@@ -254,6 +298,7 @@ R 275:21 calls main::printAll -> BalanceSheet (name-matched: ledger/report.go)
 R 278:6 calls main::printAll -> Fprintln
 R 279:21 calls main::printAll -> IncomeStatement (name-matched: ledger/report.go)
 R 279:52 calls main::printAll -> Add (name-matched: ledger/money.go)
+R 279:44 references main::printAll -> started
 R 279:73 calls main::printAll -> Add (name-matched: ledger/money.go)
 R 282:23 calls main::printAll -> Summarize (name-matched: ledger/report.go)
 R 286:6 calls main::printAll -> Fprintln
@@ -283,6 +328,7 @@ R 320:38 references main::runSheet -> Time
 R 323:17 references main::runRates -> Context
 R 323:37 references main::runRates -> app
 R 324:18 calls main::runRates -> NewRateTable (name-matched: ledger/money.go)
+R 324:38 references main::runRates -> EUR (name-matched: ledger/money.go)
 R 325:26 calls main::runRates -> Currencies (name-matched: ledger/money.go)
 R 326:7 calls main::runRates -> Fprintln
 R 332:16 references main::report -> File
@@ -456,15 +502,23 @@ R 5:2 imports account -> sort
 R 6:2 imports account -> strings
 R 7:2 imports account -> time
 R 28:8 references account -> Kind
+R 36:21 references account -> Kind
+R 46:17 references Kind::String -> kindNames
 R 49:13 calls Kind::String -> Sprintf
 R 49:33 calls Kind::String -> uint8
 R 54:28 references Kind::NormalSide -> Side
+R 55:10 references Kind::NormalSide -> Asset
+R 55:24 references Kind::NormalSide -> Expense
+R 56:10 references Kind::NormalSide -> Debit
+R 58:9 references Kind::NormalSide -> Credit
 R 62:27 references ledger::ParseKind -> Kind
+R 63:26 references ledger::ParseKind -> kindNames
 R 64:14 calls ledger::ParseKind -> EqualFold
 R 68:12 calls ledger::ParseKind -> Invalid (name-matched: ledger/errors.go)
 R 75:9 references account -> Side
 R 76:9 references account -> Side
 R 80:26 references Side::Opposite -> Side
+R 83:10 references Side::String -> Debit
 R 91:11 references ledger::Account -> AccountID
 R 93:11 references ledger::Account -> Kind
 R 94:11 references ledger::Account -> Currency
@@ -487,24 +541,33 @@ R 122:27 calls Account::IsChildOf -> string
 R 122:41 calls Account::IsChildOf -> string
 R 126:28 references Account::Clone -> Account
 R 129:13 calls Account::Clone -> make
+R 129:18 references Account::Clone -> Tags
 R 129:24 calls Account::Clone -> len
 R 139:9 calls Account::Validate -> Check (name-matched: ledger/errors.go)
 R 140:25 calls Account::Validate -> Require (name-matched: ledger/errors.go)
 R 141:25 calls Account::Validate -> Require (name-matched: ledger/errors.go)
 R 142:25 calls Account::Validate -> Require (name-matched: ledger/errors.go)
+R 142:43 references Account::Validate -> Asset
+R 142:62 references Account::Validate -> Expense
 R 143:25 calls Account::Validate -> Require (name-matched: ledger/errors.go)
 R 143:44 calls Account::Validate -> Valid (name-matched: ledger/money.go)
 R 145:15 calls Account::Validate -> Negative (name-matched: ledger/money.go)
 R 146:12 calls Account::Validate -> Invalid (name-matched: ledger/errors.go)
+R 154:26 references ledger::AccountOption -> Account
 R 157:24 references ledger::WithParent -> AccountID
 R 157:35 references ledger::WithParent -> AccountOption
+R 158:17 references ledger::WithParent -> Account
 R 162:22 references ledger::WithLimit -> Money (name-matched: ledger/money.go)
 R 162:29 references ledger::WithLimit -> AccountOption
+R 163:17 references ledger::WithLimit -> Account
 R 167:32 references ledger::WithTags -> AccountOption
+R 168:17 references ledger::WithTags -> Account
 R 170:13 calls ledger::WithTags -> make
+R 170:18 references ledger::WithTags -> Tags
 R 172:21 calls ledger::WithTags -> len
 R 179:17 references ledger::OpenedAt -> Time
 R 179:28 references ledger::OpenedAt -> AccountOption
+R 180:17 references ledger::OpenedAt -> Account
 R 184:20 references ledger::NewAccount -> AccountID
 R 184:49 references ledger::NewAccount -> Kind
 R 184:64 references ledger::NewAccount -> Currency
@@ -519,6 +582,7 @@ R 204:10 references ledger::Entry -> AccountID
 R 205:10 references ledger::Entry -> Side
 R 206:10 references ledger::Entry -> Money (name-matched: ledger/money.go)
 R 212:25 references Entry::Signed -> Money (name-matched: ledger/money.go)
+R 213:15 references Entry::Signed -> Credit
 R 214:19 calls Entry::Signed -> Neg (name-matched: ledger/money.go)
 R 221:10 references ledger::Meta -> Time
 R 224:2 extends ledger::Meta -> Tags
@@ -538,9 +602,11 @@ R 250:12 references ledger::Transaction -> Entry
 R 251:10 references ledger::Transaction -> TxID
 R 255:32 references Transaction::Debits -> Money (name-matched: ledger/money.go)
 R 256:10 references Transaction::Debits -> Money (name-matched: ledger/money.go)
+R 258:16 references Transaction::Debits -> Debit
 R 259:14 calls Transaction::Debits -> Add (name-matched: ledger/money.go)
 R 266:33 references Transaction::Credits -> Money (name-matched: ledger/money.go)
 R 267:10 references Transaction::Credits -> Money (name-matched: ledger/money.go)
+R 269:16 references Transaction::Credits -> Credit
 R 270:14 calls Transaction::Credits -> Add (name-matched: ledger/money.go)
 R 278:20 calls Transaction::Balanced -> Cmp (name-matched: ledger/money.go)
 R 278:11 calls Transaction::Balanced -> Debits
@@ -548,6 +614,7 @@ R 278:26 calls Transaction::Balanced -> Credits
 R 283:36 references Transaction::Accounts -> AccountID
 R 284:12 references Transaction::Accounts -> AccountID
 R 285:10 calls Transaction::Accounts -> make
+R 285:19 references Transaction::Accounts -> AccountID
 R 285:35 calls Transaction::Accounts -> len
 R 289:10 calls Transaction::Accounts -> append
 R 297:12 references Transaction::Validate -> MultiError (name-matched: ledger/errors.go)
@@ -591,11 +658,13 @@ R 360:51 references Builder::Debit -> Money (name-matched: ledger/money.go)
 R 360:72 references Builder::Debit -> Builder
 R 361:11 calls Builder::Debit -> add
 R 361:15 references Builder::Debit -> Entry
+R 361:45 references Builder::Debit -> Debit
 R 365:34 references Builder::Credit -> AccountID
 R 365:52 references Builder::Credit -> Money (name-matched: ledger/money.go)
 R 365:73 references Builder::Credit -> Builder
 R 366:11 calls Builder::Credit -> add
 R 366:15 references Builder::Credit -> Entry
+R 366:45 references Builder::Credit -> Credit
 R 369:25 references Builder::add -> Entry
 R 369:33 references Builder::add -> Builder
 R 373:14 calls Builder::add -> Negative (name-matched: ledger/money.go)
@@ -604,6 +673,23 @@ R 377:17 calls Builder::add -> append
 R 382:29 references Builder::Build -> Transaction
 R 387:15 calls Builder::Build -> Validate
 R 388:15 calls Builder::Build -> Wrap (name-matched: ledger/errors.go)
+R 396:16 references Store::Open -> Account
+R 397:13 references Store::Account -> AccountID
+R 397:26 references Store::Account -> Account
+R 398:24 references Store::Accounts -> Account
+R 398:43 references Store::Accounts -> Account
+R 399:11 references Store::Post -> Transaction
+R 400:17 references Store::Transaction -> TxID
+R 400:25 references Store::Transaction -> Transaction
+R 401:13 references Store::History -> AccountID
+R 401:33 references Store::History -> Time
+R 401:47 references Store::History -> Entry
+R 402:13 references Store::Balance -> AccountID
+R 402:27 references Store::Balance -> Time
+R 402:39 references Store::Balance -> Money (name-matched: ledger/money.go)
+R 407:8 references Clock::Now -> Time
+R 418:9 references IDGenerator::Next -> TxID
+R 422:23 references ledger::ClockFunc -> Time
 R 425:26 references ClockFunc::Now -> Time
 R 425:45 calls ClockFunc::Now -> f
 R 430:26 references systemClock::Now -> Time
@@ -617,7 +703,9 @@ R 442:46 references FixedClock::Advance -> FixedClock
 R 442:66 references FixedClock::Advance -> FixedClock
 R 442:86 calls FixedClock::Advance -> Add (name-matched: ledger/money.go)
 R 446:4 references account -> Validator
+R 446:18 references account -> Account
 R 447:4 references account -> Validator
+R 447:18 references account -> Transaction
 R 448:4 references account -> Clock
 R 448:16 references account -> FixedClock
 R 449:4 references account -> Clock
@@ -793,8 +881,12 @@ R 16:2 imports errors -> time
 R 25:14 references errors -> ErrorCode
 R 49:14 calls ErrorCode::String -> int
 R 49:24 calls ErrorCode::String -> len
+R 49:28 references ErrorCode::String -> codeNames
 R 50:14 calls ErrorCode::String -> Sprintf
 R 50:34 calls ErrorCode::String -> int
+R 52:9 references ErrorCode::String -> codeNames
+R 59:7 references ErrorCode::Retryable -> CodeConflict
+R 59:21 references ErrorCode::Retryable -> CodeTimeout
 R 68:25 calls errors -> New
 R 69:25 calls errors -> New
 R 70:25 calls errors -> New
@@ -802,6 +894,19 @@ R 71:25 calls errors -> New
 R 72:25 calls errors -> New
 R 73:25 calls errors -> New
 R 77:23 references ledger::sentinelFor -> ErrorCode
+R 79:7 references ledger::sentinelFor -> CodeNotFound
+R 80:10 references ledger::sentinelFor -> ErrNotFound
+R 81:7 references ledger::sentinelFor -> CodeInvalid
+R 82:10 references ledger::sentinelFor -> ErrInvalid
+R 83:7 references ledger::sentinelFor -> CodeConflict
+R 84:10 references ledger::sentinelFor -> ErrConflict
+R 85:7 references ledger::sentinelFor -> CodeUnbalanced
+R 86:10 references ledger::sentinelFor -> ErrUnbalanced
+R 87:7 references ledger::sentinelFor -> CodeClosed
+R 88:10 references ledger::sentinelFor -> ErrClosed
+R 89:7 references ledger::sentinelFor -> CodeLimit
+R 90:10 references ledger::sentinelFor -> ErrLimit
+R 91:7 references ledger::sentinelFor -> CodeTimeout
 R 101:10 references ledger::Error -> ErrorCode
 R 103:10 references ledger::Error -> AccountID (name-matched: ledger/account.go)
 R 105:10 references ledger::Error -> Time
@@ -826,21 +931,27 @@ R 147:10 references ledger::newError -> Error
 R 152:17 calls ledger::newError -> Now (name-matched: ledger/account.go)
 R 157:29 references ledger::NotFound -> AccountID (name-matched: ledger/account.go)
 R 158:9 calls ledger::NotFound -> newError
+R 158:18 references ledger::NotFound -> CodeNotFound
 R 163:9 calls ledger::Invalid -> newError
+R 163:18 references ledger::Invalid -> CodeInvalid
 R 163:43 calls ledger::Invalid -> Errorf
 R 167:29 references ledger::Conflict -> AccountID (name-matched: ledger/account.go)
 R 168:9 calls ledger::Conflict -> newError
+R 168:18 references ledger::Conflict -> CodeConflict
 R 172:27 references ledger::Closed -> AccountID (name-matched: ledger/account.go)
 R 173:9 calls ledger::Closed -> newError
+R 173:18 references ledger::Closed -> CodeClosed
 R 178:10 references ledger::LimitError -> AccountID (name-matched: ledger/account.go)
 R 179:10 references ledger::LimitError -> Money (name-matched: ledger/money.go)
 R 180:10 references ledger::LimitError -> Money (name-matched: ledger/money.go)
 R 184:13 calls LimitError::Error -> Sprintf
 R 185:32 calls LimitError::Error -> Sub (name-matched: ledger/money.go)
+R 189:62 references LimitError::Is -> ErrLimit
 R 193:14 references ledger::UnbalancedError -> TxID (name-matched: ledger/account.go)
 R 194:14 references ledger::UnbalancedError -> Money (name-matched: ledger/money.go)
 R 195:14 references ledger::UnbalancedError -> Money (name-matched: ledger/money.go)
 R 199:13 calls UnbalancedError::Error -> Sprintf
+R 204:67 references UnbalancedError::Is -> ErrUnbalanced
 R 207:39 references UnbalancedError::Difference -> Money (name-matched: ledger/money.go)
 R 207:63 calls UnbalancedError::Difference -> Sub (name-matched: ledger/money.go)
 R 220:14 references MultiError::Append -> MultiError
@@ -861,9 +972,11 @@ R 251:36 calls MultiError::Error -> Error
 R 253:17 calls MultiError::Error -> Join
 R 261:32 references MultiError::Codes -> ErrorCode
 R 262:10 calls MultiError::Codes -> make
+R 262:19 references MultiError::Codes -> ErrorCode
 R 264:11 references MultiError::Codes -> Error
 R 265:13 calls MultiError::Codes -> As
 R 269:11 calls MultiError::Codes -> make
+R 269:18 references MultiError::Codes -> ErrorCode
 R 269:32 calls MultiError::Codes -> len
 R 271:11 calls MultiError::Codes -> append
 R 273:7 calls MultiError::Codes -> Slice
@@ -871,9 +984,17 @@ R 278:24 references ledger::CodeOf -> ErrorCode
 R 279:10 references ledger::CodeOf -> Error
 R 280:12 calls ledger::CodeOf -> As
 R 284:14 calls ledger::CodeOf -> Is
+R 284:22 references ledger::CodeOf -> ErrNotFound
+R 285:10 references ledger::CodeOf -> CodeNotFound
 R 286:14 calls ledger::CodeOf -> Is
+R 286:22 references ledger::CodeOf -> ErrUnbalanced
+R 287:10 references ledger::CodeOf -> CodeUnbalanced
 R 288:14 calls ledger::CodeOf -> Is
+R 288:22 references ledger::CodeOf -> ErrLimit
+R 289:10 references ledger::CodeOf -> CodeLimit
 R 290:14 calls ledger::CodeOf -> Is
+R 291:10 references ledger::CodeOf -> CodeTimeout
+R 293:9 references ledger::CodeOf -> CodeUnknown
 R 304:25 references ledger::Ok -> Result
 R 304:44 references ledger::Ok -> Result
 R 307:29 references ledger::Fail -> Result
@@ -885,9 +1006,12 @@ R 332:10 calls ledger::Try -> Fail
 R 334:9 calls ledger::Try -> Ok
 R 341:11 calls ledger::Recover -> recover
 R 344:11 calls ledger::Recover -> newError
+R 344:20 references ledger::Recover -> CodeUnknown
 R 346:11 calls ledger::Recover -> newError
+R 346:20 references ledger::Recover -> CodeUnknown
 R 346:48 calls ledger::Recover -> New
 R 348:11 calls ledger::Recover -> newError
+R 348:20 references ledger::Recover -> CodeUnknown
 R 348:45 calls ledger::Recover -> Errorf
 R 352:9 calls ledger::Recover -> fn
 R 358:11 references ledger::RetryPolicy -> Duration
@@ -902,6 +1026,7 @@ R 384:16 references ledger::Retry -> Context
 R 384:40 references ledger::Retry -> RetryPolicy
 R 387:17 calls ledger::Retry -> Err
 R 388:11 calls ledger::Retry -> newError
+R 388:20 references ledger::Retry -> CodeTimeout
 R 390:10 calls ledger::Retry -> fn
 R 394:11 references ledger::Retry -> Error
 R 395:13 calls ledger::Retry -> As
@@ -911,6 +1036,7 @@ R 398:33 calls ledger::Retry -> delay
 R 400:14 calls ledger::Retry -> Done
 R 401:10 calls ledger::Retry -> Stop
 R 402:11 calls ledger::Retry -> newError
+R 402:20 references ledger::Retry -> CodeTimeout
 R 402:50 calls ledger::Retry -> Err
 R 411:17 references ledger::Describe -> Writer
 R 413:7 calls ledger::Describe -> Fprintf
@@ -924,7 +1050,9 @@ R 431:10 references ledger::Wrap -> Error
 R 432:12 calls ledger::Wrap -> As
 R 433:10 calls ledger::Wrap -> newError
 R 435:9 calls ledger::Wrap -> newError
+R 435:18 references ledger::Wrap -> CodeUnknown
 R 439:49 calls ledger::IsNotFound -> Is
+R 439:57 references ledger::IsNotFound -> ErrNotFound
 R 444:16 calls ledger::IsRetryable -> As
 R 444:39 calls ledger::IsRetryable -> Temporary
 R 450:12 references ledger::Check -> MultiError
@@ -936,6 +1064,7 @@ R 457:24 calls ledger::Check -> ErrorOrNil
 R 465:9 calls ledger::Require -> Invalid
 R 471:11 calls ledger::Guard -> recover
 R 472:11 calls ledger::Guard -> newError
+R 472:20 references ledger::Guard -> CodeUnknown
 R 472:45 calls ledger::Guard -> Errorf
 
 == ledger/money.go (447 lines)
@@ -1095,8 +1224,14 @@ R 20:6 references money -> Currency
 R 21:6 references money -> Currency
 R 22:6 references money -> Currency
 R 23:6 references money -> Currency
+R 27:21 references money -> Currency
+R 37:14 references Currency::Exponent -> exponents
 R 45:5 calls Currency::Valid -> len
 R 49:15 calls Currency::Valid -> IsUpper
+R 59:7 references Currency::Symbol -> EUR
+R 61:7 references Currency::Symbol -> USD
+R 63:7 references Currency::Symbol -> GBP
+R 65:7 references Currency::Symbol -> JPY
 R 68:9 calls Currency::Symbol -> string
 R 75:11 references ledger::Money -> Currency
 R 79:13 references ledger::Zero -> Currency
@@ -1137,6 +1272,7 @@ R 165:15 calls Money::Allocate -> Invalid (name-matched: ledger/errors.go)
 R 170:16 calls Money::Allocate -> Invalid (name-matched: ledger/errors.go)
 R 175:15 calls Money::Allocate -> Invalid (name-matched: ledger/errors.go)
 R 177:12 calls Money::Allocate -> make
+R 177:19 references Money::Allocate -> Money
 R 177:26 calls Money::Allocate -> len
 R 181:15 references Money::Allocate -> Money
 R 184:48 calls Money::Allocate -> len
@@ -1154,7 +1290,9 @@ R 228:20 calls Money::Format -> len
 R 228:52 calls Money::Format -> len
 R 231:28 calls Money::Format -> Symbol
 R 238:14 calls Money::MarshalJSON -> Marshal
+R 240:12 references Money::MarshalJSON -> Currency
 R 241:6 calls Money::MarshalJSON -> Format
+R 248:12 references Money::UnmarshalJSON -> Currency
 R 250:17 calls Money::UnmarshalJSON -> Unmarshal
 R 251:10 calls Money::UnmarshalJSON -> Wrap (name-matched: ledger/errors.go)
 R 253:17 calls Money::UnmarshalJSON -> ParseMoney
@@ -1199,16 +1337,21 @@ R 318:10 references Rate::Convert -> Money
 R 318:19 calls Rate::Convert -> Invalid (name-matched: ledger/errors.go)
 R 320:25 calls Rate::Convert -> Mul
 R 320:12 calls Rate::Convert -> new
+R 320:16 references Rate::Convert -> Int
 R 320:33 calls Rate::Convert -> NewInt
 R 320:54 calls Rate::Convert -> NewInt
 R 321:25 calls Rate::Convert -> QuoRem
 R 321:12 calls Rate::Convert -> new
+R 321:16 references Rate::Convert -> Int
 R 321:44 calls Rate::Convert -> NewInt
 R 321:59 calls Rate::Convert -> new
+R 321:63 references Rate::Convert -> Int
 R 322:24 calls Rate::Convert -> Mul
 R 322:11 calls Rate::Convert -> new
+R 322:15 references Rate::Convert -> Int
 R 322:41 calls Rate::Convert -> Abs
 R 322:28 calls Rate::Convert -> new
+R 322:32 references Rate::Convert -> Int
 R 322:55 calls Rate::Convert -> NewInt
 R 323:11 calls Rate::Convert -> Cmp
 R 323:19 calls Rate::Convert -> NewInt
@@ -1220,6 +1363,7 @@ R 327:17 calls Rate::Convert -> NewInt
 R 330:8 calls Rate::Convert -> IsInt64
 R 331:10 references Rate::Convert -> Money
 R 331:19 calls Rate::Convert -> newError (name-matched: ledger/errors.go)
+R 331:28 references Rate::Convert -> CodeLimit (name-matched: ledger/errors.go)
 R 331:58 calls Rate::Convert -> Errorf
 R 333:9 references Rate::Convert -> Money
 R 333:24 calls Rate::Convert -> Int64
@@ -1232,12 +1376,19 @@ R 349:24 references ledger::NewRateTable -> Currency
 R 349:35 references ledger::NewRateTable -> RateTable
 R 350:10 references ledger::NewRateTable -> RateTable
 R 350:39 calls ledger::NewRateTable -> make
+R 350:51 references ledger::NewRateTable -> Currency
+R 350:60 references ledger::NewRateTable -> Rate
 R 354:27 references RateTable::Set -> Rate
+R 355:13 references RateTable::Set -> Currency
 R 357:12 calls RateTable::Set -> Invert
+R 358:14 references RateTable::Set -> Currency
 R 363:37 references RateTable::Lookup -> Currency
 R 363:48 references RateTable::Lookup -> Rate
 R 365:10 references RateTable::Lookup -> Rate
+R 367:25 references RateTable::Lookup -> Currency
+R 370:26 references RateTable::Lookup -> Currency
 R 372:10 references RateTable::Lookup -> Rate
+R 374:27 references RateTable::Lookup -> Currency
 R 376:10 references RateTable::Lookup -> Rate
 R 378:9 references RateTable::Lookup -> Rate
 R 382:31 references RateTable::Convert -> Money
@@ -1251,7 +1402,9 @@ R 385:49 calls RateTable::Convert -> string
 R 385:72 calls RateTable::Convert -> string
 R 387:14 calls RateTable::Convert -> Convert
 R 391:36 references RateTable::Currencies -> Currency
+R 392:14 references RateTable::Currencies -> Currency
 R 397:9 calls RateTable::Currencies -> make
+R 397:16 references RateTable::Currencies -> Currency
 R 397:29 calls RateTable::Currencies -> len
 R 399:9 calls RateTable::Currencies -> append
 R 401:7 calls RateTable::Currencies -> Slice
@@ -1459,11 +1612,13 @@ R 82:22 references ledger::NewReport -> Store (name-matched: ledger/account.go)
 R 82:35 references ledger::NewReport -> Clock (name-matched: ledger/account.go)
 R 82:49 references ledger::NewReport -> RateTable (name-matched: ledger/money.go)
 R 82:61 references ledger::NewReport -> Report
+R 84:11 references ledger::NewReport -> SystemClock (name-matched: ledger/account.go)
 R 86:10 references ledger::NewReport -> Report
 R 90:26 references Report::rows -> Time
 R 90:40 references Report::rows -> Row
 R 91:27 calls Report::rows -> Accounts
 R 95:10 calls Report::rows -> make
+R 95:17 references Report::rows -> Row
 R 95:25 calls Report::rows -> len
 R 97:23 calls Report::rows -> Balance
 R 99:16 calls Report::rows -> Wrap (name-matched: ledger/errors.go)
@@ -1478,6 +1633,7 @@ R 120:11 calls Report::TrialBalance -> Flush
 R 121:6 calls Report::TrialBalance -> Fprintln
 R 123:20 references Report::TrialBalance -> Money (name-matched: ledger/money.go)
 R 126:15 calls Report::TrialBalance -> NormalSide (name-matched: ledger/account.go)
+R 126:31 references Report::TrialBalance -> Debit (name-matched: ledger/account.go)
 R 127:20 calls Report::TrialBalance -> Format
 R 128:18 calls Report::TrialBalance -> Add (name-matched: ledger/money.go)
 R 130:20 calls Report::TrialBalance -> Format
@@ -1492,8 +1648,12 @@ R 143:33 references Report::BalanceSheet -> Writer
 R 143:47 references Report::BalanceSheet -> Time
 R 144:17 calls Report::BalanceSheet -> rows
 R 148:12 calls Report::BalanceSheet -> GroupBy
+R 148:35 references Report::BalanceSheet -> Row
+R 148:40 references Report::BalanceSheet -> Kind
 R 149:14 calls Report::BalanceSheet -> NewWriter
 R 150:11 calls Report::BalanceSheet -> Flush
+R 152:41 references Report::BalanceSheet -> Kind
+R 152:47 references Report::BalanceSheet -> Money (name-matched: ledger/money.go)
 R 153:13 references Report::BalanceSheet -> Money (name-matched: ledger/money.go)
 R 154:7 calls Report::BalanceSheet -> Fprintf
 R 154:46 calls Report::BalanceSheet -> Repeat
@@ -1507,14 +1667,20 @@ R 162:7 calls Report::BalanceSheet -> Fprintf
 R 162:65 calls Report::BalanceSheet -> ToLower
 R 162:87 calls Report::BalanceSheet -> Format
 R 166:12 calls Report::BalanceSheet -> section
+R 166:30 references Report::BalanceSheet -> Asset (name-matched: ledger/account.go)
 R 167:46 calls Report::BalanceSheet -> Add (name-matched: ledger/money.go)
 R 167:12 calls Report::BalanceSheet -> section
+R 167:35 references Report::BalanceSheet -> Liability (name-matched: ledger/account.go)
 R 167:50 calls Report::BalanceSheet -> section
+R 167:68 references Report::BalanceSheet -> Equity (name-matched: ledger/account.go)
 R 168:12 calls Report::BalanceSheet -> Cmp (name-matched: ledger/money.go)
 R 169:10 references Report::BalanceSheet -> UnbalancedError (name-matched: ledger/errors.go)
 R 175:36 references Report::IncomeStatement -> Writer
 R 175:56 references Report::IncomeStatement -> Time
 R 176:27 calls Report::IncomeStatement -> Accounts
+R 176:44 references Report::IncomeStatement -> Account
+R 177:20 references Report::IncomeStatement -> Income (name-matched: ledger/account.go)
+R 177:40 references Report::IncomeStatement -> Expense (name-matched: ledger/account.go)
 R 182:22 references Report::IncomeStatement -> Money (name-matched: ledger/money.go)
 R 184:27 calls Report::IncomeStatement -> History (name-matched: ledger/account.go)
 R 188:11 references Report::IncomeStatement -> Money (name-matched: ledger/money.go)
@@ -1523,6 +1689,7 @@ R 191:15 calls Report::IncomeStatement -> Add (name-matched: ledger/money.go)
 R 193:15 calls Report::IncomeStatement -> Sub (name-matched: ledger/money.go)
 R 196:7 calls Report::IncomeStatement -> Fprintf
 R 196:46 calls Report::IncomeStatement -> Format
+R 197:16 references Report::IncomeStatement -> Income (name-matched: ledger/account.go)
 R 198:20 calls Report::IncomeStatement -> Add (name-matched: ledger/money.go)
 R 200:22 calls Report::IncomeStatement -> Add (name-matched: ledger/money.go)
 R 203:6 calls Report::IncomeStatement -> Fprintf
@@ -1565,12 +1732,15 @@ R 283:54 references Report::Convert -> Row
 R 285:15 calls Report::Convert -> Invalid (name-matched: ledger/errors.go)
 R 287:12 references Report::Convert -> MultiError (name-matched: ledger/errors.go)
 R 288:9 calls Report::Convert -> Map
+R 288:28 references Report::Convert -> Row
+R 288:33 references Report::Convert -> Row
 R 289:29 calls Report::Convert -> Convert
 R 291:10 calls Report::Convert -> Append (name-matched: ledger/errors.go)
 R 297:20 calls Report::Convert -> ErrorOrNil (name-matched: ledger/errors.go)
 R 301:21 references ledger::Largest -> Row
 R 301:35 references ledger::Largest -> Row
 R 302:12 calls ledger::Largest -> append
+R 302:21 references ledger::Largest -> Row
 R 303:7 calls ledger::Largest -> Slice
 R 304:34 calls ledger::Largest -> Cmp (name-matched: ledger/money.go)
 R 304:28 calls ledger::Largest -> Abs (name-matched: ledger/money.go)
@@ -1587,24 +1757,37 @@ R 325:10 references Report::Summarize -> Summary
 R 327:7 references Report::Summarize -> Summary
 R 327:25 calls Report::Summarize -> len
 R 327:44 calls Report::Summarize -> make
+R 327:53 references Report::Summarize -> Kind
+R 327:58 references Report::Summarize -> Money (name-matched: ledger/money.go)
 R 329:43 calls Report::Summarize -> Add (name-matched: ledger/money.go)
 R 331:25 references Report::Summarize -> MemoryStore (name-matched: ledger/store.go)
 R 332:26 calls Report::Summarize -> Len (name-matched: ledger/errors.go)
 R 338:27 references Summary::Format -> Writer
 R 339:6 calls Summary::Format -> Fprintf
+R 340:25 references Summary::Format -> Kind
+R 340:30 references Summary::Format -> Asset (name-matched: ledger/account.go)
+R 340:37 references Summary::Format -> Liability (name-matched: ledger/account.go)
+R 340:48 references Summary::Format -> Equity (name-matched: ledger/account.go)
+R 340:56 references Summary::Format -> Income (name-matched: ledger/account.go)
+R 340:64 references Summary::Format -> Expense (name-matched: ledger/account.go)
 R 342:8 calls Summary::Format -> Fprintf
 R 348:19 references ledger::Names -> Row
 R 349:9 calls ledger::Names -> Map
+R 349:19 references ledger::Names -> Row
 R 352:47 calls Row::name -> TrimSpace
 R 355:22 references ledger::Positive -> Row
 R 355:29 references ledger::Positive -> Row
 R 356:9 calls ledger::Positive -> Filter
+R 356:31 references ledger::Positive -> Row
 R 356:63 calls ledger::Positive -> Negative (name-matched: ledger/money.go)
 R 356:90 calls ledger::Positive -> IsZero (name-matched: ledger/money.go)
 R 360:17 references ledger::Net -> Row
 R 360:22 references ledger::Net -> Money (name-matched: ledger/money.go)
 R 361:9 calls ledger::Net -> Reduce
 R 361:22 references ledger::Net -> Money (name-matched: ledger/money.go)
+R 361:40 references ledger::Net -> Money (name-matched: ledger/money.go)
+R 361:51 references ledger::Net -> Row
+R 361:56 references ledger::Net -> Money (name-matched: ledger/money.go)
 R 361:75 calls ledger::Net -> Add (name-matched: ledger/money.go)
 
 == ledger/service.go (463 lines)
@@ -1763,6 +1946,10 @@ R 6:2 imports service -> log
 R 7:2 imports service -> sort
 R 8:2 imports service -> sync
 R 9:2 imports service -> time
+R 15:13 references Hook::Before -> Context
+R 15:34 references Hook::Before -> Transaction (name-matched: ledger/account.go)
+R 16:12 references Hook::After -> Context
+R 16:33 references Hook::After -> Transaction (name-matched: ledger/account.go)
 R 21:22 references ledger::HookFuncs -> Context
 R 21:43 references ledger::HookFuncs -> Transaction (name-matched: ledger/account.go)
 R 22:22 references ledger::HookFuncs -> Context
@@ -1783,23 +1970,31 @@ R 65:8 references ledger::Service -> Logger
 R 66:10 references ledger::Service -> Hook
 R 68:10 references ledger::Service -> Mutex
 R 69:14 references ledger::Service -> TxID (name-matched: ledger/account.go)
+R 73:26 references ledger::ServiceOption -> Service
 R 76:19 references ledger::WithLogger -> Logger
 R 76:27 references ledger::WithLogger -> ServiceOption
+R 77:17 references ledger::WithLogger -> Service
 R 81:17 references ledger::WithHook -> Hook
 R 81:23 references ledger::WithHook -> ServiceOption
+R 82:17 references ledger::WithHook -> Service
 R 82:38 calls ledger::WithHook -> append
 R 86:18 references ledger::WithClock -> Clock (name-matched: ledger/account.go)
 R 86:25 references ledger::WithClock -> ServiceOption
+R 87:17 references ledger::WithClock -> Service
 R 91:16 references ledger::WithIDs -> IDGenerator (name-matched: ledger/account.go)
 R 91:29 references ledger::WithIDs -> ServiceOption
+R 92:17 references ledger::WithIDs -> Service
 R 96:23 references ledger::NewService -> Store (name-matched: ledger/account.go)
 R 96:34 references ledger::NewService -> Config
 R 96:50 references ledger::NewService -> ServiceOption
 R 96:66 references ledger::NewService -> Service
 R 97:8 references ledger::NewService -> Service
 R 100:12 calls ledger::NewService -> NewSequentialIDs (name-matched: ledger/store.go)
+R 101:12 references ledger::NewService -> SystemClock (name-matched: ledger/account.go)
 R 102:12 references ledger::NewService -> discard
 R 103:12 calls ledger::NewService -> make
+R 103:21 references ledger::NewService -> TxID (name-matched: ledger/account.go)
+R 112:17 references ledger::NewService -> DefaultRetry (name-matched: ledger/errors.go)
 R 115:3 calls ledger::NewService -> opt
 R 121:22 references ledger::DefaultLogger -> Logger
 R 121:42 calls ledger::DefaultLogger -> Default
@@ -1815,6 +2010,7 @@ R 138:49 references Service::Post -> Transaction (name-matched: ledger/account.g
 R 141:6 calls Service::Post -> After
 R 144:5 calls Service::Post -> len
 R 145:10 calls Service::Post -> newError (name-matched: ledger/errors.go)
+R 145:19 references Service::Post -> CodeLimit (name-matched: ledger/errors.go)
 R 145:46 calls Service::Post -> Errorf
 R 145:79 calls Service::Post -> len
 R 148:17 calls Service::Post -> Next (name-matched: ledger/account.go)
@@ -1870,6 +2066,7 @@ R 254:31 references Service::PostAll -> Context
 R 254:55 references Service::PostAll -> Transaction (name-matched: ledger/account.go)
 R 255:10 calls Service::PostAll -> make
 R 256:13 calls Service::PostAll -> make
+R 256:23 references Service::PostAll -> batchResult
 R 256:36 calls Service::PostAll -> len
 R 258:9 references Service::PostAll -> WaitGroup
 R 260:6 calls Service::PostAll -> Add (name-matched: ledger/money.go)
@@ -1899,6 +2096,7 @@ R 310:64 references Service::Reconcile -> AccountID (name-matched: ledger/accoun
 R 310:74 references Service::Reconcile -> Money (name-matched: ledger/money.go)
 R 310:84 references Service::Reconcile -> Reconciliation
 R 311:9 calls Service::Reconcile -> make
+R 311:16 references Service::Reconcile -> AccountID (name-matched: ledger/account.go)
 R 311:30 calls Service::Reconcile -> len
 R 313:9 calls Service::Reconcile -> append
 R 315:7 calls Service::Reconcile -> Slice
@@ -1908,6 +2106,7 @@ R 319:17 calls Service::Reconcile -> Now (name-matched: ledger/account.go)
 R 323:14 calls Service::Reconcile -> Done
 R 324:10 calls Service::Reconcile -> Append (name-matched: ledger/errors.go)
 R 324:17 calls Service::Reconcile -> newError (name-matched: ledger/errors.go)
+R 324:26 references Service::Reconcile -> CodeTimeout (name-matched: ledger/errors.go)
 R 324:60 calls Service::Reconcile -> Err (name-matched: ledger/errors.go)
 R 328:17 calls Service::Reconcile -> Balance (name-matched: ledger/account.go)
 R 328:29 references Service::Reconcile -> Time
@@ -1939,8 +2138,12 @@ R 380:12 calls Service::Close -> Close
 R 386:18 references ledger::AuditHook -> Logger
 R 386:26 references ledger::AuditHook -> Hook
 R 387:9 references ledger::AuditHook -> HookFuncs
+R 388:22 references ledger::AuditHook -> Context
+R 388:43 references ledger::AuditHook -> Transaction (name-matched: ledger/account.go)
 R 389:11 calls ledger::AuditHook -> Require (name-matched: ledger/errors.go)
 R 389:19 calls ledger::AuditHook -> len
+R 391:21 references ledger::AuditHook -> Context
+R 391:42 references ledger::AuditHook -> Transaction (name-matched: ledger/account.go)
 R 393:7 calls ledger::AuditHook -> Printf
 R 393:41 calls ledger::AuditHook -> Explain (name-matched: ledger/errors.go)
 R 396:6 calls ledger::AuditHook -> Printf
@@ -1948,6 +2151,8 @@ R 396:40 calls ledger::AuditHook -> Label
 R 402:20 references ledger::LimitHook -> Money (name-matched: ledger/money.go)
 R 402:27 references ledger::LimitHook -> Hook
 R 403:9 references ledger::LimitHook -> HookFuncs
+R 403:38 references ledger::LimitHook -> Context
+R 403:59 references ledger::LimitHook -> Transaction (name-matched: ledger/account.go)
 R 404:18 calls ledger::LimitHook -> Debits (name-matched: ledger/account.go)
 R 404:34 calls ledger::LimitHook -> Cmp (name-matched: ledger/money.go)
 R 405:11 references ledger::LimitHook -> LimitError (name-matched: ledger/errors.go)
@@ -1959,7 +2164,10 @@ R 428:33 references Service::Totals -> Currency (name-matched: ledger/account.go
 R 428:48 references Service::Totals -> Kind (name-matched: ledger/account.go)
 R 428:53 references Service::Totals -> Money (name-matched: ledger/money.go)
 R 429:12 calls Service::Totals -> make
+R 429:21 references Service::Totals -> Kind (name-matched: ledger/account.go)
+R 429:26 references Service::Totals -> Money (name-matched: ledger/money.go)
 R 430:11 calls Service::Totals -> Each
+R 430:29 references Service::Totals -> Account
 R 431:17 calls Service::Totals -> Balance (name-matched: ledger/account.go)
 R 431:31 references Service::Totals -> Time
 R 436:20 calls Service::Totals -> convert
@@ -1969,7 +2177,13 @@ R 448:47 references Service::Snapshot -> AccountID (name-matched: ledger/account
 R 448:57 references Service::Snapshot -> Money (name-matched: ledger/money.go)
 R 449:21 calls Service::Snapshot -> Accounts (name-matched: ledger/account.go)
 R 453:9 calls Service::Snapshot -> Map (name-matched: ledger/report.go)
+R 453:14 references Service::Snapshot -> Account
+R 453:23 references Service::Snapshot -> AccountID (name-matched: ledger/account.go)
+R 453:52 references Service::Snapshot -> Account
+R 453:61 references Service::Snapshot -> AccountID (name-matched: ledger/account.go)
 R 454:10 calls Service::Snapshot -> make
+R 454:19 references Service::Snapshot -> AccountID (name-matched: ledger/account.go)
+R 454:29 references Service::Snapshot -> Money (name-matched: ledger/money.go)
 R 454:36 calls Service::Snapshot -> len
 R 456:17 calls Service::Snapshot -> Balance (name-matched: ledger/account.go)
 
@@ -2173,14 +2387,22 @@ R 147:18 references ledger::MemoryStore -> Event
 R 148:11 references ledger::MemoryStore -> Uint64
 R 153:27 references ledger::NewMemoryStore -> Clock (name-matched: ledger/account.go)
 R 153:35 references ledger::NewMemoryStore -> MemoryStore
+R 155:11 references ledger::NewMemoryStore -> SystemClock (name-matched: ledger/account.go)
 R 157:10 references ledger::NewMemoryStore -> MemoryStore
 R 159:13 calls ledger::NewMemoryStore -> NewIndex
+R 159:22 references ledger::NewMemoryStore -> AccountID (name-matched: ledger/account.go)
+R 159:34 references ledger::NewMemoryStore -> Account
 R 160:13 calls ledger::NewMemoryStore -> NewIndex
+R 160:22 references ledger::NewMemoryStore -> TxID (name-matched: ledger/account.go)
+R 160:29 references ledger::NewMemoryStore -> Transaction
 R 161:13 calls ledger::NewMemoryStore -> make
+R 161:22 references ledger::NewMemoryStore -> AccountID (name-matched: ledger/account.go)
+R 161:34 references ledger::NewMemoryStore -> posting
 R 166:52 references MemoryStore::Subscribe -> Event
 R 167:7 calls MemoryStore::Subscribe -> Lock
 R 168:13 calls MemoryStore::Subscribe -> Unlock
 R 169:8 calls MemoryStore::Subscribe -> make
+R 169:18 references MemoryStore::Subscribe -> Event
 R 170:11 calls MemoryStore::Subscribe -> append
 R 176:34 references MemoryStore::publish -> Event
 R 187:7 calls MemoryStore::Close -> Lock
@@ -2192,8 +2414,11 @@ R 203:10 calls MemoryStore::Open -> Wrap (name-matched: ledger/errors.go)
 R 205:7 calls MemoryStore::Open -> Lock
 R 206:13 calls MemoryStore::Open -> Unlock
 R 208:10 calls MemoryStore::Open -> newError (name-matched: ledger/errors.go)
+R 208:19 references MemoryStore::Open -> CodeClosed (name-matched: ledger/errors.go)
+R 208:51 references MemoryStore::Open -> ErrClosed (name-matched: ledger/errors.go)
 R 210:29 calls MemoryStore::Open -> Get
 R 211:10 calls MemoryStore::Open -> Conflict (name-matched: ledger/errors.go)
+R 211:39 references MemoryStore::Open -> ErrConflict (name-matched: ledger/errors.go)
 R 214:26 calls MemoryStore::Open -> Get
 R 215:11 calls MemoryStore::Open -> NotFound (name-matched: ledger/errors.go)
 R 218:20 calls MemoryStore::Open -> Clone (name-matched: ledger/account.go)
@@ -2215,6 +2440,8 @@ R 238:7 calls MemoryStore::Accounts -> RLock
 R 239:13 calls MemoryStore::Accounts -> RUnlock
 R 240:13 references MemoryStore::Accounts -> Account
 R 241:13 calls MemoryStore::Accounts -> Each
+R 241:25 references MemoryStore::Accounts -> AccountID (name-matched: ledger/account.go)
+R 241:39 references MemoryStore::Accounts -> Account
 R 242:23 calls MemoryStore::Accounts -> filter
 R 243:10 calls MemoryStore::Accounts -> append
 R 243:24 calls MemoryStore::Accounts -> Clone (name-matched: ledger/account.go)
@@ -2225,11 +2452,15 @@ R 255:10 calls MemoryStore::Post -> Wrap (name-matched: ledger/errors.go)
 R 257:7 calls MemoryStore::Post -> Lock
 R 258:13 calls MemoryStore::Post -> Unlock
 R 260:10 calls MemoryStore::Post -> newError (name-matched: ledger/errors.go)
+R 260:19 references MemoryStore::Post -> CodeClosed (name-matched: ledger/errors.go)
+R 260:43 references MemoryStore::Post -> ErrClosed (name-matched: ledger/errors.go)
 R 262:21 calls MemoryStore::Post -> Get
 R 263:10 calls MemoryStore::Post -> Conflict (name-matched: ledger/errors.go)
+R 263:31 references MemoryStore::Post -> ErrConflict (name-matched: ledger/errors.go)
 R 266:14 references MemoryStore::Post -> Stack
 R 266:20 references MemoryStore::Post -> posting
 R 268:11 calls MemoryStore::Post -> Drain
+R 268:24 references MemoryStore::Post -> posting
 R 270:40 calls MemoryStore::Post -> len
 R 275:26 calls MemoryStore::Post -> Get
 R 277:4 calls MemoryStore::Post -> rollback
@@ -2251,6 +2482,7 @@ R 294:5 calls MemoryStore::Post -> rollback
 R 295:12 references MemoryStore::Post -> LimitError (name-matched: ledger/errors.go)
 R 295:72 calls MemoryStore::Post -> Abs (name-matched: ledger/money.go)
 R 301:19 calls MemoryStore::Post -> append
+R 301:28 references MemoryStore::Post -> Entry (name-matched: ledger/account.go)
 R 302:8 calls MemoryStore::Post -> Put
 R 303:24 calls MemoryStore::Post -> Accounts
 R 304:29 calls MemoryStore::Post -> Get
@@ -2269,7 +2501,10 @@ R 323:7 calls MemoryStore::Transaction -> RLock
 R 324:13 calls MemoryStore::Transaction -> RUnlock
 R 325:18 calls MemoryStore::Transaction -> Get
 R 327:15 calls MemoryStore::Transaction -> newError (name-matched: ledger/errors.go)
+R 327:24 references MemoryStore::Transaction -> CodeNotFound (name-matched: ledger/errors.go)
+R 327:57 references MemoryStore::Transaction -> ErrNotFound (name-matched: ledger/errors.go)
 R 330:15 calls MemoryStore::Transaction -> append
+R 330:24 references MemoryStore::Transaction -> Entry (name-matched: ledger/account.go)
 R 336:34 references MemoryStore::History -> AccountID (name-matched: ledger/account.go)
 R 336:54 references MemoryStore::History -> Time
 R 336:68 references MemoryStore::History -> Entry (name-matched: ledger/account.go)
@@ -2311,22 +2546,29 @@ R 393:58 references MemoryStore::Walk -> Transaction
 R 394:13 references MemoryStore::Walk -> Transaction
 R 395:7 calls MemoryStore::Walk -> RLock
 R 396:8 calls MemoryStore::Walk -> Each
+R 396:20 references MemoryStore::Walk -> TxID (name-matched: ledger/account.go)
+R 396:30 references MemoryStore::Walk -> Transaction
 R 397:9 calls MemoryStore::Walk -> append
 R 400:7 calls MemoryStore::Walk -> RUnlock
 R 403:14 calls MemoryStore::Walk -> Done
 R 404:11 calls MemoryStore::Walk -> newError (name-matched: ledger/errors.go)
+R 404:20 references MemoryStore::Walk -> CodeTimeout (name-matched: ledger/errors.go)
 R 404:49 calls MemoryStore::Walk -> Err (name-matched: ledger/errors.go)
 R 407:13 calls MemoryStore::Walk -> fn
 R 416:34 references MemoryStore::Stream -> Context
 R 416:58 references MemoryStore::Stream -> Result (name-matched: ledger/errors.go)
 R 416:66 references MemoryStore::Stream -> Transaction
 R 417:9 calls MemoryStore::Stream -> make
+R 417:19 references MemoryStore::Stream -> Result (name-matched: ledger/errors.go)
+R 417:27 references MemoryStore::Stream -> Transaction
 R 419:9 calls MemoryStore::Stream -> close
 R 420:12 calls MemoryStore::Stream -> Walk
+R 420:31 references MemoryStore::Stream -> Transaction
 R 422:16 calls MemoryStore::Stream -> Ok (name-matched: ledger/errors.go)
 R 424:15 calls MemoryStore::Stream -> Done
 R 425:16 calls MemoryStore::Stream -> Err (name-matched: ledger/errors.go)
 R 430:16 calls MemoryStore::Stream -> Fail (name-matched: ledger/errors.go)
+R 430:22 references MemoryStore::Stream -> Transaction
 R 431:15 calls MemoryStore::Stream -> Done
 R 441:9 references ledger::SequentialIDs -> Uint64
 R 445:39 references ledger::NewSequentialIDs -> SequentialIDs
@@ -2338,4 +2580,6 @@ R 454:15 calls SequentialIDs::Next -> byte
 R 457:9 calls SequentialIDs::Next -> TxID (name-matched: ledger/account.go)
 R 457:31 calls SequentialIDs::Next -> string
 R 461:4 references store -> Store (name-matched: ledger/account.go)
+R 461:20 references store -> MemoryStore
 R 462:4 references store -> IDGenerator (name-matched: ledger/account.go)
+R 462:20 references store -> SequentialIDs

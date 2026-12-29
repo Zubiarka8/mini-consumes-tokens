@@ -206,10 +206,15 @@ pub(crate) fn is_standard_root(root: &str) -> bool {
             .any(|package| package.split('/').next() == Some(root))
 }
 
+/// Whether `path` imports a package of the standard library.
+pub(crate) fn is_standard(path: &str) -> bool {
+    PACKAGES.contains(&path)
+}
+
 /// The package name a standard import path binds: its last element, or the
 /// one before a `/vN` suffix (`math/rand/v2` binds `rand`).
 fn package_name(path: &str) -> Option<&str> {
-    if !PACKAGES.contains(&path) {
+    if !is_standard(path) {
         return None;
     }
     let mut segments = path.rsplit('/');

@@ -547,7 +547,8 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          --     function inside a function, a file-scoped symbol), which
          --     matters only when the file declares one of that name;
          --   * to place the file under a manifest or an include directory,
-         --     for a relation with a `module` or an `include_spec`.
+         --     for a relation with a `module` or an `include_spec`. A Go
+         --     `module` is an import path, which means the same in every file.
          -- It reads the line only to place the relation inside a function that
          -- declares a variable of that name. So relations that agree on all of
          -- those have the same candidates, whatever their files: evaluate one
@@ -566,8 +567,8 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          CREATE TEMP TABLE cand_rep AS
              SELECT r.id AS id,
                     MIN(r.id) OVER (PARTITION BY r.to_name, r.kind, r.qualifier,
-                        CASE WHEN v.name IS NOT NULL OR r.module IS NOT NULL
-                                  OR r.include_spec IS NOT NULL
+                        CASE WHEN v.name IS NOT NULL OR r.include_spec IS NOT NULL
+                                  OR (r.module IS NOT NULL AND cf.language <> 'go')
                              THEN c.file_id END,
                         CASE WHEN v.variable THEN r.line END,
                         cf.language, cf.role, cf.project,

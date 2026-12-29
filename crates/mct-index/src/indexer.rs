@@ -206,6 +206,7 @@ fn reindex_inner(
     symbol_changes::begin(&index.conn)?;
     let candidates_run = crate::candidates::begin(&index.conn)?;
     let changes_before = index.conn.total_changes();
+    crate::go_packages::expire_moved(index)?;
 
     let mut seen_paths = Vec::new();
     let mut seen_manifest_paths = Vec::new();
@@ -882,6 +883,9 @@ pub(crate) fn parse_job(root: &Path, registry: &LanguageRegistry, job: ParseJob)
         if let Some(rooted) = parser.and_then(|p| p.rooted_paths()) {
             resolve_rooted_paths(root, relative_path, rooted, &mut parsed);
         }
+        if extension == "go" {
+            crate::go_packages::qualify(root, relative_path, &mut parsed);
+        }
         parsed
     });
     // Parsing can be expensive and the working tree is mutable. Verify the
@@ -1119,6 +1123,11 @@ fn reindex_paths_inner(
         .iter()
         .any(|p| to_relative_slash_path(&root, p).is_some_and(|rel| exclude.is_rules_path(&rel)));
     if rules_file_changed && exclude.reload() {
+        return reindex_inner(index, registry, false);
+    }
+    // A `go.mod` names the import path of every package below it, in files
+    // that were not reported.
+    if unique.iter().any(|p| p.ends_with("go.mod")) {
         return reindex_inner(index, registry, false);
     }
 

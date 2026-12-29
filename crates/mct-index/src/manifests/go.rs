@@ -40,3 +40,16 @@ fn parse_go_require_entry(entry: &str) -> Option<ManifestDependency> {
     let version = parts.next().map(str::to_string);
     Some(ManifestDependency { name, version })
 }
+
+/// The module path a `go.mod` declares (`module example.com/app`).
+pub(crate) fn module_path(contents: &str) -> Option<String> {
+    contents.lines().find_map(|raw_line| {
+        let line = raw_line.split("//").next().unwrap_or("").trim();
+        let rest = line.strip_prefix("module")?;
+        let path = rest
+            .strip_prefix(char::is_whitespace)?
+            .trim()
+            .trim_matches(|c| c == '"' || c == '`');
+        (!path.is_empty()).then(|| path.to_string())
+    })
+}

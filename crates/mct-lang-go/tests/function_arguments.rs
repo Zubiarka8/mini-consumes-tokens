@@ -3,7 +3,8 @@
 //! composite literal (`map[string]func(int) int{"h": helper}`) is a
 //! `references` relation from where it is used, so a callback is not dead
 //! code. A parameter or local of the enclosing function with the same name
-//! shadows it; a variable and an unknown name record nothing.
+//! shadows it. A package variable, and a name another file declares, are
+//! references too (see `value_references.rs`).
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -67,12 +68,13 @@ fn a_function_passed_or_stored_by_name_is_referenced() {
 }
 
 #[test]
-fn a_shadowing_parameter_or_local_a_variable_or_an_unknown_name_is_not_referenced() {
+fn a_shadowing_parameter_or_local_is_not_referenced() {
     let refs = references(&parsed());
     // line 9: `helper` is `apply`'s parameter; line 14: `handler` is a local.
     assert!(!refs.contains(&("helper".to_string(), 9)), "{refs:?}");
     assert!(!refs.contains(&("handler".to_string(), 14)), "{refs:?}");
-    for name in ["count", "unknown", "m"] {
-        assert!(!refs.iter().any(|(to, _)| to == name), "{name}: {refs:?}");
+    assert!(!refs.iter().any(|(to, _)| to == "m"), "{refs:?}");
+    for name in ["count", "unknown"] {
+        assert!(refs.contains(&(name.to_string(), 21)), "{name}: {refs:?}");
     }
 }

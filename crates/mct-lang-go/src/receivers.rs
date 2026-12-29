@@ -352,12 +352,12 @@ pub(crate) fn collect_receiver_type_params(
 }
 
 /// The names a file's aliased repository imports bind, each to the last
-/// directory of its import path: `db` → `database` for `db
+/// directory of its import path and that path: `db` → `database` for `db
 /// "example.com/app/database"`. The path proves where the package lives;
 /// its `package` clause may differ, so only the directory is evidence. A
 /// blank (`_`) or dot (`.`) import binds no name, and a name an unaliased
 /// import also binds is left out.
-pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String, String> {
+pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String, (String, String)> {
     let mut specs = Vec::new();
     for declaration in root.named_children(&mut root.walk()) {
         if declaration.kind() == "import_declaration" {
@@ -376,7 +376,10 @@ pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String,
         };
         match spec.child_by_field_name("name") {
             Some(alias) if alias.kind() == "package_identifier" => {
-                aliased.insert(text(alias, source).to_string(), directory);
+                aliased.insert(
+                    text(alias, source).to_string(),
+                    (directory, path.to_string()),
+                );
             }
             Some(_) => {}
             None => {

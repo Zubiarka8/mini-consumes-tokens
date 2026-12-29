@@ -77,6 +77,7 @@ fn a_composite_literal_references_its_type() {
             "9 cart -> Cart shop",
             "12 build -> Cart shop",
             "12 build -> Item shop",
+            "12 build -> Item shop",
             "13 build -> Basket store",
             "14 build -> Conn dir:database",
             "15 build -> Mutex external",

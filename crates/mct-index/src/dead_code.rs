@@ -137,7 +137,10 @@ pub fn find_dead_code_candidates(
 }
 
 fn is_candidate(entry: &SymbolListEntry, referenced: &ReferencedSymbols) -> bool {
+    // Go runs every `init` itself, and no code can name one.
+    let go_init = entry.language == "go" && entry.kind == "function" && entry.name == "init";
     DEAD_CODE_KIND_ALLOWLIST.contains(&entry.kind.as_str())
+        && !go_init
         && !DEAD_CODE_ENTRY_POINT_NAMES.contains(&entry.name.as_str())
         && !looks_like_test_name(&entry.name, &entry.relative_path)
         && !referenced.contains(&entry.relative_path, entry.line, &entry.name)
