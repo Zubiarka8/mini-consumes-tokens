@@ -725,7 +725,7 @@ they index instead:
 
 | Language | Symbols | Relations | Not indexed |
 |---|---|---|---|
-| HTML | file `module`; `element` for each element with an `id`, nested under the nearest identified ancestor | `imports` for `<link rel="stylesheet">` and `<script src>` (path and stem); `references` to `#id` and each `.class` of an identified element; `calls` to each JavaScript function an inline event handler (`onclick`) calls | elements with only a `class`; inline `<script>`/`<style>` content; template syntax such as `{% %}`, which gives wrong names (see `internal/checklist.md`, open decision 4) |
+| HTML | file `module`; `element` for each element with an `id`, nested under the nearest identified ancestor | `imports` for `<link rel="stylesheet">`, `<script src>` and the module files an inline script imports (path and stem); `references` to `#id` and to each `.class` of any element; `calls` to each JavaScript function an inline `<script>` or event handler (`onclick`) calls and the page does not declare | elements with only a `class`, and what an inline `<script>`/`<style>` declares; an `id` built by a template tag keeps the tag in its name (see `internal/checklist.md`, open decision 4) |
 | CSS | file `module`; `rule` for each full selector and for each atom in it (`#header > .main` → `#header > .main`, `#header`, `.main`); nested rules resolved against their parent (`.parent .child`); rules inside `@media` | `imports` for `@import` (path and stem) | declarations and values; custom properties (`--brand`); `@keyframes`; pseudo-classes as atoms (`div.card:hover` → `div`, `.card`) |
 | XML | file `module`; `element` for each element with `id`, `name` or `Name` (in that order, exact case) | none, [by design](../../../crates/mct-lang-xml/src/lib.rs#L6) | unnamed elements, attributes, text |
 | XAML | file `module`; `element` for `x:Name` or `Name` | `references` from an event attribute (`Click="SaveBtn_Click"`) to the C# code-behind handler; `imports` for a relative `ResourceDictionary Source="Styles/Colors.xaml"`, pinned to the [target file](../../../crates/mct-lang-xaml/src/lib.rs#L330) | `{Binding …}` values; absolute, `pack:` and `;component` dictionary URIs; other attributes |
@@ -794,7 +794,7 @@ table:
 - **XML, `find_references`:** no relations.
 - **XAML, `find_references`:** event handler names.
 - **Markdown, `find_references`:** wiki links and anchors.
-- **HTML, dead code:** elements are not candidates. A script function called only from an inline handler (`onclick="save()"`) is used, when HTML and JS/TS are indexed together (`crates/mct-lang-html/tests/unused/`).
+- **HTML, dead code:** elements are not candidates. A script function called only from an inline handler (`onclick="save()"`) or an inline `<script>` is used, when HTML and JS/TS are indexed together (`crates/mct-lang-html/tests/unused/`).
 - **CSS, dead code:** an unused rule (`.orphan`) is never reported.
 - **Markdown, dead code:** an unlinked note or heading is never reported.
 - **HTML, import graph:** `<link>`/`<script src>` edges; the resolved path is also listed as external.

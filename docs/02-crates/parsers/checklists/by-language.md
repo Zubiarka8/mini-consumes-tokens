@@ -1603,7 +1603,7 @@ Markup features (MK) do not apply to code languages.
 Done 5 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 4
 
 - [x] MK01 Find a definition: by `id`
-- [x] MK02 Find references: `#id` and `.class` of an identified element
+- [x] MK02 Find references: `#id`, and `.class` of any element
 - [ ] MK03 Dead code: markup-only fixture returns no candidates
 - [ ] MK04 Repeated code: markup-only duplicate report returns no candidates
 - [x] MK05 Import graph: `<link>` and `<script src>` edges, no external
@@ -1613,10 +1613,11 @@ Done 5 · Partial 1 · Not done 6 · Not verified 0 · Not applicable 4
 Constructs:
 
 - [x] element with an `id`
-- [ ] element with only a `class`: parser corpus confirms elements without `id` are not indexed
+- [~] element with only a `class`: its classes are references of the nearest element with an `id`, or of the file; it is not a symbol
 - [ ] inline `<style>` content
 - [x] event attributes such as `onclick`: each function the handler calls by name is a `calls` relation to a JavaScript function
-- [ ] template syntax such as `{% %}`
+- [~] template syntax such as `{% %}`: the file is indexed and class names leave the tags out; an `id` or link built by a tag keeps it as text
+- [~] inline `<script>` content: calls of other files' functions and module imports; its declarations are not symbols
 - [~] `<form action method>`: a use of that HTTP endpoint (RE10); `<a href>` and `fetch` in `<script>` are not read
 
 **Not applicable:**
