@@ -154,8 +154,8 @@ struct Walker<'a> {
     /// The standard packages this file imports and never rebinds.
     std_imports: stdlib::StdImports,
     /// The names this file's unaliased repository imports bind, each to its
-    /// import path (see `repo_packages`).
-    packages: HashMap<String, Option<String>>,
+    /// import path, or the paths that may bind it (see `repo_packages`).
+    packages: HashMap<String, Vec<String>>,
     /// The names the enclosing function binds (see `values::bound_names`).
     bound: HashSet<String>,
     /// The imported names the enclosing function binds only from themselves:
@@ -231,7 +231,8 @@ impl<'a> Walker<'a> {
 
     /// The paths of the imports whose package may be `name` because the
     /// element that names it is no identifier and, without its `-` and `.`,
-    /// contains it: `goyaml.v2` may be `package yaml`, `go-store` `gostore`. None when the file gives `name` a meaning.
+    /// contains it: `goyaml.v2` may be `package yaml`, `go-store` `gostore`.
+    /// None when the file gives `name` a meaning.
     fn partly_named<'s>(&'s self, name: &'s str) -> impl Iterator<Item = &'s str> {
         let known = self.package_names.contains_key(name)
             || self.import_names.iter().any(|(import, _)| import == name);
@@ -484,6 +485,12 @@ impl<'a> Walker<'a> {
                         if let Some(name_node) = callee_identifier(ty) {
                             self.seen_types
                                 .extend([ty.start_byte(), name_node.start_byte()]);
+                            if let Some(callee) = ty.child_by_field_name("type") {
+                                if !self.push_std_package(callee) {
+                                    let name = text(name_node, self.source);
+                                    self.push_call_evidence(callee, name, package_name);
+                                }
+                            }
                             self.push_relation(
                                 owner,
                                 RelationKind::Calls,
@@ -961,7 +968,7 @@ impl<'a> Walker<'a> {
     fn push_receiver(&mut self, operand: Node, method: &str) {
         use receivers::Ty;
         let ty = match operand.kind() {
-            "identifier" => {
+            "identifier" | "package_identifier" => {
                 let name = text(operand, self.source);
                 // `T.M(x)`: a method expression of a type of this file.
                 let is_type = !self.bound.contains(name)
@@ -1048,7 +1055,7 @@ impl<'a> Walker<'a> {
     /// Whether the identifier `operand` has the meaning the file's imports
     /// give it: no declaration of the enclosing function hides it there.
     fn names_package(&self, operand: Node) -> bool {
-        if operand.kind() != "identifier" {
+        if !matches!(operand.kind(), "identifier" | "package_identifier") {
             return false;
         }
         let name = text(operand, self.source);
@@ -1059,10 +1066,11 @@ impl<'a> Walker<'a> {
     /// The evidence of a call about to be pushed. Go has no implicit
     /// receiver, so a bare `f()` names a package-level declaration of
     /// `package_name`, unless `f` is a local (a closure). A selector call
-    /// is a receiver's method (`push_receiver`).
+    /// is a receiver's method (`push_receiver`). The callee of `f[T](x)` and
+    /// `pkg.F[T](x)` parses as a type's name.
     fn push_call_evidence(&mut self, function: Node, name: &str, package_name: Option<&str>) {
         match function.kind() {
-            "identifier" if !self.locals.contains_key(name) => {
+            "identifier" | "type_identifier" if !self.locals.contains_key(name) => {
                 if let Some(package) = package_name {
                     self.push_target(RelationTarget {
                         qualifier: Some(package.to_string()),
@@ -1070,8 +1078,8 @@ impl<'a> Walker<'a> {
                     });
                 }
             }
-            "selector_expression" => {
-                let Some(operand) = function.child_by_field_name("operand") else {
+            "selector_expression" | "qualified_type" => {
+                let Some(operand) = callee_operand(function) else {
                     return;
                 };
                 let package = self
@@ -1091,7 +1099,7 @@ impl<'a> Walker<'a> {
     /// a call result or a field is a value, so `M` is a method, never a
     /// package-level name. Any other name proves nothing.
     fn push_value_call(&mut self, operand: Node) {
-        let target = if operand.kind() != "identifier" {
+        let target = if !matches!(operand.kind(), "identifier" | "package_identifier") {
             RelationTarget {
                 kind: Some(SymbolKind::Method),
                 ..Default::default()
@@ -1119,11 +1127,11 @@ impl<'a> Walker<'a> {
     /// the index accepts only a package that has it, so a wrong guess of the
     /// name reaches nothing.
     fn package_target(&self, package: &str, kind: Option<SymbolKind>) -> Option<RelationTarget> {
-        let path = match (
+        let paths = match (
             self.packages.get(package),
             self.aliased_packages.get(package),
         ) {
-            (Some(path), _) => path.clone(),
+            (Some(paths), _) => paths.clone(),
             (None, Some((directory, path))) => {
                 return Some(RelationTarget {
                     module: Some(directory.clone()),
@@ -1133,19 +1141,26 @@ impl<'a> Walker<'a> {
                 })
             }
             (None, None) => {
-                let mut paths = self.partly_named(package);
-                let first = paths.next()?;
-                paths.all(|path| path == first).then(|| first.to_string())
+                let mut paths: Vec<String> = Vec::new();
+                for path in self.partly_named(package) {
+                    if !paths.iter().any(|known| known == path) {
+                        paths.push(path.to_string());
+                    }
+                }
+                if paths.is_empty() {
+                    return None;
+                }
+                paths
             }
         };
         Some(RelationTarget {
             qualifier: Some(package.to_string()),
-            // Two imports may bind the name: any package of that name is a
-            // candidate. Stating it as the module too keeps the index from
-            // reading the name as this file's own package.
-            module: path.is_none().then(|| package.to_string()),
+            // Several imports may bind the name: the index picks among their
+            // paths. Stating the name as the module too keeps it from reading
+            // the name as this file's own package.
+            module: (paths.len() > 1).then(|| package.to_string()),
             kind,
-            package: path,
+            package: Some(paths.join(" ")),
             ..Default::default()
         })
     }
@@ -1161,10 +1176,8 @@ impl<'a> Walker<'a> {
     /// `errors.Is(…)` about to be pushed, through a standard package this
     /// file imports and never rebinds: external. `true` when recorded.
     fn push_std_package(&mut self, function: Node) -> bool {
-        let package = (function.kind() == "selector_expression")
-            .then(|| function.child_by_field_name("operand"))
-            .flatten()
-            .filter(|o| o.kind() == "identifier");
+        let package = callee_operand(function)
+            .filter(|o| matches!(o.kind(), "identifier" | "package_identifier"));
         if !package.is_some_and(|p| {
             let name = text(p, self.source);
             self.std_imports.is_std(name)
@@ -1255,9 +1268,10 @@ impl<'a> Walker<'a> {
 /// directory only if its `package` clause uses that name, so the name is
 /// the package's. A path that ends in no such name (`yaml.v3`, `go-yaml`) is
 /// taken to bind the usual one (see `conventional_name`), unless another path
-/// ends in that very name. A name an aliased import also binds is left out, and
-/// one that two paths have an equal claim to has no path (`None`).
-fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
+/// ends in that very name. So is `v2` for `api/v2`, which a major version of
+/// `api` or a package `v2` may be. A name an aliased import also binds is left
+/// out, and one that several paths have an equal claim to has all of them.
+fn repo_packages(root: Node, source: &str) -> HashMap<String, Vec<String>> {
     let mut specs = Vec::new();
     for declaration in root.named_children(&mut root.walk()) {
         if declaration.kind() == "import_declaration" {
@@ -1265,13 +1279,13 @@ fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
         }
     }
     let mut aliases = HashSet::new();
-    let mut packages: HashMap<String, Option<String>> = HashMap::new();
-    let mut usual: HashMap<String, Option<String>> = HashMap::new();
-    let bind = |names: &mut HashMap<String, Option<String>>, name: String, path: &str| {
-        names
-            .entry(name)
-            .and_modify(|known| *known = known.take().filter(|k| k == path))
-            .or_insert_with(|| Some(path.to_string()));
+    let mut packages: HashMap<String, Vec<String>> = HashMap::new();
+    let mut usual: HashMap<String, Vec<String>> = HashMap::new();
+    let bind = |names: &mut HashMap<String, Vec<String>>, name: String, path: &str| {
+        let paths = names.entry(name).or_default();
+        if !paths.iter().any(|known| known == path) {
+            paths.push(path.to_string());
+        }
     };
     for spec in specs {
         if let Some(alias) = spec.child_by_field_name("name") {
@@ -1282,12 +1296,15 @@ fn repo_packages(root: Node, source: &str) -> HashMap<String, Option<String>> {
                 if let Some(name) = conventional_name(&name) {
                     bind(&mut usual, name, path);
                 }
+                if let Some(version) = path.rsplit('/').next().filter(|e| is_major_version(e)) {
+                    bind(&mut usual, version.to_string(), path);
+                }
                 bind(&mut packages, name, path);
             }
         }
     }
-    for (name, path) in usual {
-        packages.entry(name).or_insert(path);
+    for (name, paths) in usual {
+        packages.entry(name).or_insert(paths);
     }
     packages.retain(|name, _| !aliases.contains(name));
     packages
@@ -1377,6 +1394,16 @@ fn callee_identifier(function: Node) -> Option<Node> {
         }
         "qualified_type" => function.child_by_field_name("name"),
         "type_identifier" => Some(function),
+        _ => None,
+    }
+}
+
+/// What the callee's name is looked up in: `pkg` of `pkg.F(x)`, and of
+/// `pkg.F[T](x)`, whose callee parses as a type.
+fn callee_operand(function: Node) -> Option<Node> {
+    match function.kind() {
+        "selector_expression" => function.child_by_field_name("operand"),
+        "qualified_type" => function.child_by_field_name("package"),
         _ => None,
     }
 }

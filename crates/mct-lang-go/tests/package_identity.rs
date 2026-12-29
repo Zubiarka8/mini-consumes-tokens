@@ -524,3 +524,186 @@ fn a_name_inside_an_import_path_may_be_the_package() {
         ["6 shadowed/app.go"]
     );
 }
+
+#[test]
+fn a_generic_call_with_type_arguments_goes_to_its_package() {
+    let caller = |import: &str| {
+        format!(
+            "package app\n\nimport (\n\t\"slices\"\n\n\t\"{import}\"\n)\n\nfunc Use() {{\n\tlo.Map[int](1)\n\tlo.Map[int, string](1)\n\tlo.Map[int](1, 2)\n\tslices.Map[int](nil)\n}}\n\nfunc Rebind() {{\n\tlo := lo.Map[int](1)\n\t_ = lo\n}}\n"
+        )
+    };
+    let own = caller("m.test/a/lo");
+    let foreign = caller("third.party/lo");
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("lo/lo.go", "package lo\n\nfunc Map[T any](t T) T { return t }\n"),
+        ("local/l.go", "package local\n\nfunc Map[T any](t T) T { return t }\n"),
+        ("own/app.go", &own),
+        ("foreign/app.go", &foreign),
+        // A bare one is this package's, and a value's is no import's.
+        (
+            "bare/app.go",
+            "package bare\n\nimport \"m.test/a/lo\"\n\ntype Tab struct{}\n\nfunc Map[T any](t T) T { return t }\n\nfunc Use() { Map[int](1) }\n\nfunc Tables(lo Tab) { lo.Map[i](1) }\n\nvar i int\n\nvar _ = lo.Map[int]\n",
+        ),
+    ]);
+    let line = |n: u32, target: &str| format!("{n} {target}");
+    let expected = |target: &str| {
+        vec![
+            line(10, target),
+            line(11, target),
+            line(13, ""),
+            line(17, target),
+        ]
+    };
+    assert_eq!(calls(&index, "own/app.go", "Map"), expected("lo/lo.go"));
+    assert_eq!(calls(&index, "foreign/app.go", "Map"), expected(""));
+    assert_eq!(
+        calls(&index, "bare/app.go", "Map"),
+        ["11 ", "9 bare/app.go"]
+    );
+    // `f[int](1, 2)` may index a table of functions: a use, not a call.
+    let used: Vec<_> = index
+        .find_references("Map")
+        .unwrap()
+        .into_iter()
+        .filter(|h| h.kind == "references")
+        .map(|h| {
+            let files: Vec<_> = h
+                .candidates
+                .iter()
+                .map(|c| c.relative_path.clone())
+                .collect();
+            format!("{}:{} {}", h.relative_path, h.line, files.join(","))
+        })
+        .collect();
+    assert_eq!(
+        used,
+        [
+            "bare/app.go:15 lo/lo.go",
+            "foreign/app.go:12 ",
+            "own/app.go:12 lo/lo.go"
+        ]
+    );
+}
+
+#[test]
+fn a_package_may_be_named_by_its_version_directory() {
+    let caller = |import: &str, name: &str| {
+        format!(
+            "package app\n\nimport \"{import}\"\n\nfunc Use(s {name}.S) {{\n\t{name}.New()\n\ts.Run()\n\t_ = {name}.Max\n}}\n"
+        )
+    };
+    let version =
+        "package v2\n\nfunc New() {}\n\ntype S struct{}\n\nfunc (S) Run() {}\n\nconst Max = 1\n";
+    let named = version.replace("package v2", "package lib");
+    let own = caller("m.test/a/api/v2", "v2");
+    let suffix = caller("m.test/a/lib/v2", "lib");
+    let foreign = caller("third.party/api/v2", "v2");
+    // The package is `lib`, so `v2` here is a variable of another file.
+    let other = caller("m.test/a/lib/v2", "v2");
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("api/v2/a.go", version),
+        ("lib/v2/l.go", &named),
+        ("own/app.go", &own),
+        ("suffix/app.go", &suffix),
+        ("foreign/app.go", &foreign),
+        ("other/app.go", &other),
+    ]);
+    let targets = |file: &str, name: &str| -> Vec<String> {
+        index
+            .find_references(name)
+            .unwrap()
+            .into_iter()
+            .filter(|h| h.relative_path == file)
+            .map(|h| {
+                let files: Vec<_> = h
+                    .candidates
+                    .iter()
+                    .map(|c| c.relative_path.clone())
+                    .collect();
+                format!("{} {}", h.line, files.join(","))
+            })
+            .collect()
+    };
+    for (file, target) in [
+        ("own/app.go", "api/v2/a.go"),
+        ("suffix/app.go", "lib/v2/l.go"),
+        ("foreign/app.go", ""),
+        ("other/app.go", ""),
+    ] {
+        assert_eq!(targets(file, "New"), [format!("6 {target}")], "{file}");
+        assert_eq!(targets(file, "Max"), [format!("8 {target}")], "{file}");
+        assert_eq!(targets(file, "S"), [format!("5 {target}")], "{file}");
+    }
+    // Within the module only the type's name is evidence.
+    assert_eq!(
+        calls(&index, "own/app.go", "Run"),
+        ["7 ?api/v2/a.go,lib/v2/l.go"]
+    );
+    assert_eq!(calls(&index, "foreign/app.go", "Run"), ["7 "]);
+}
+
+#[test]
+fn a_name_several_imports_may_bind_never_leaves_them() {
+    let caller = |imports: [&str; 2], name: &str| {
+        format!(
+            "package app\n\nimport (\n\t\"{}\"\n\t\"{}\"\n)\n\nfunc Use() {{\n\t{name}.New()\n}}\n",
+            imports[0], imports[1]
+        )
+    };
+    let foreign = caller(["third.party/a/v2", "third.party/b/v2"], "v2");
+    let mixed = caller(["third.party/a/v2", "m.test/a/api/v2"], "v2");
+    let partly = caller(["third.party/goyaml.v2", "third.party/myyaml.v3"], "yaml");
+    let partly_own = caller(["third.party/goyaml.v2", "m.test/a/myyaml.v3"], "yaml");
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("api/v2/a.go", "package v2\n\nfunc New() {}\n"),
+        ("other/v2/o.go", "package v2\n\nfunc New() {}\n"),
+        ("myyaml.v3/y.go", "package yaml\n\nfunc New() {}\n"),
+        ("foreign/app.go", &foreign),
+        ("mixed/app.go", &mixed),
+        ("partly/app.go", &partly),
+        ("partlyown/app.go", &partly_own),
+    ]);
+    assert_eq!(calls(&index, "foreign/app.go", "New"), ["9 "]);
+    assert_eq!(calls(&index, "mixed/app.go", "New"), ["9 api/v2/a.go"]);
+    assert_eq!(calls(&index, "partly/app.go", "New"), ["9 "]);
+    assert_eq!(
+        calls(&index, "partlyown/app.go", "New"),
+        ["9 myyaml.v3/y.go"]
+    );
+}
+
+#[test]
+fn an_alias_wins_over_the_directory_of_another_import() {
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        ("api/v2/a.go", "package v2\n\nfunc New() {}\n"),
+        ("base/b.go", "package base\n\nfunc New() {}\n"),
+        (
+            "app/app.go",
+            "package app\n\nimport (\n\t\"m.test/a/api/v2\"\n\tapi \"m.test/a/base\"\n)\n\nfunc Use() {\n\tapi.New()\n\tv2.New()\n}\n",
+        ),
+    ]);
+    assert_eq!(
+        calls(&index, "app/app.go", "New"),
+        ["10 api/v2/a.go", "9 base/b.go"]
+    );
+}
+
+#[test]
+fn a_local_hides_a_type_of_the_file() {
+    let (_dir, index) = indexed(&[
+        ("go.mod", "module m.test/a\n"),
+        (
+            "app/app.go",
+            "package app\n\ntype item struct{}\n\nfunc (item) Run() {}\n\nfunc mk() Other { return Other{} }\n\nfunc Use() {\n\titem := mk()\n\titem.Run()\n}\n\nfunc Expr() { item.Run(item{}) }\n",
+        ),
+        ("app/other.go", "package app\n\ntype Other struct{}\n\nfunc (Other) Run() {}\n"),
+    ]);
+    assert_eq!(
+        calls(&index, "app/app.go", "Run"),
+        ["11 ?app/app.go,app/other.go", "14 app/app.go"]
+    );
+}

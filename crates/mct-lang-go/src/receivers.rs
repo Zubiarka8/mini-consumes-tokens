@@ -391,8 +391,8 @@ pub(crate) fn collect_receiver_type_params(
 /// directory of its import path and that path: `db` → `database` for `db
 /// "example.com/app/database"`. The path proves where the package lives;
 /// its `package` clause may differ, so only the directory is evidence. A
-/// blank (`_`) or dot (`.`) import binds no name, and a name an unaliased
-/// import also binds is left out.
+/// blank (`_`) or dot (`.`) import binds no name. The alias is certain, the
+/// name an unaliased import binds is not, so the alias wins.
 pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String, (String, String)> {
     let mut specs = Vec::new();
     for declaration in root.named_children(&mut root.walk()) {
@@ -401,7 +401,6 @@ pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String,
         }
     }
     let mut aliased = HashMap::new();
-    let mut unaliased = HashSet::new();
     for spec in specs {
         let Some(path) = spec.child_by_field_name("path") else {
             continue;
@@ -410,19 +409,15 @@ pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String,
         let Some(directory) = crate::Walker::package_dir_name(path) else {
             continue;
         };
-        match spec.child_by_field_name("name") {
-            Some(alias) if alias.kind() == "package_identifier" => {
-                aliased.insert(
-                    text(alias, source).to_string(),
-                    (directory, path.to_string()),
-                );
-            }
-            Some(_) => {}
-            None => {
-                unaliased.insert(directory);
-            }
+        if let Some(alias) = spec
+            .child_by_field_name("name")
+            .filter(|alias| alias.kind() == "package_identifier")
+        {
+            aliased.insert(
+                text(alias, source).to_string(),
+                (directory, path.to_string()),
+            );
         }
     }
-    aliased.retain(|name, _| !unaliased.contains(name));
     aliased
 }

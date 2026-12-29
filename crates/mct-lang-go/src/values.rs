@@ -102,7 +102,7 @@ fn uses(node: Node, name: &str, source: &str, depth: u32) -> bool {
     if depth >= mct_core::MAX_TRAVERSAL_DEPTH {
         return false;
     }
-    if node.kind() == "identifier" {
+    if matches!(node.kind(), "identifier" | "package_identifier") {
         return text(node, source) == name;
     }
     let mut cursor = node.walk();

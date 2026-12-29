@@ -87,6 +87,19 @@ fn is_within(path: &str, module: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
+/// The import that a name goes to, of the `paths` (separated by spaces) that
+/// may bind it. Go lets one import bind a name and the relation states the
+/// name too, so whichever is picked, a package that matches both is the right
+/// one. `None` when several are in `module`: the picked one may be another.
+fn picked<'p>(paths: &'p str, module: &str) -> Option<&'p str> {
+    let mut within = paths.split(' ').filter(|path| is_within(path, module));
+    match (within.next(), within.next()) {
+        (Some(_), Some(_)) => None,
+        (Some(path), None) => Some(path),
+        _ => paths.split(' ').next(),
+    }
+}
+
 /// States import paths in `parsed`, the Go file at `relative_path`.
 pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile) {
     let place = place_of(root, directory_of(relative_path));
@@ -119,15 +132,22 @@ pub(crate) fn qualify(root: &Path, relative_path: &str, parsed: &mut ParsedFile)
         // The method of an imported type is in that type's package, or, when
         // promoted, in another one of its module. The rule checks one package,
         // so it is stated only for another module's type.
-        target.target_module = type_package.filter(|path| !is_within(path, &place.module));
+        target.target_module = type_package
+            .as_deref()
+            .and_then(|paths| picked(paths, &place.module))
+            .filter(|path| !is_within(path, &place.module))
+            .map(str::to_string);
+        let imported = imported
+            .as_deref()
+            .and_then(|paths| picked(paths, &place.module));
         if let Some(imported) = imported {
             // The qualifier stays: an import without an alias binds the name
             // the package gives itself, so the package must have that name.
             // Only a command's own external test can import it.
             target.module = Some(if name == "main_test" && imported == place.path {
-                command_identity(&imported)
+                command_identity(imported)
             } else {
-                identity(&imported)
+                identity(imported)
             });
         } else if target.module.is_none() && target.qualifier.as_deref() == Some(name) {
             // A name of this package, not of another that shares its name.
