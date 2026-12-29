@@ -136,10 +136,26 @@ impl<'a> Walker<'a> {
 
         let name = self.text(callee);
         if node.kind() == "call" && matches!(name, "preload" | "load") {
-            if let Some((arg, path)) = node
-                .child_by_field_name("arguments")
-                .and_then(first_named)
-                .and_then(|arg| self.resource_path(arg).map(|path| (arg, path)))
+            let argument = node.child_by_field_name("arguments").and_then(first_named);
+            if let Some((arg, uid)) = argument
+                .filter(|arg| arg.kind() == "string")
+                .and_then(|arg| unquote(self.text(arg)).map(|value| (arg, value)))
+                .filter(|(_, value)| crate::is_uid(value))
+            {
+                self.emit(
+                    owner,
+                    RelationKind::Imports,
+                    uid,
+                    location(arg),
+                    RelationTarget {
+                        kind: Some(SymbolKind::Module),
+                        ..Default::default()
+                    },
+                );
+                return;
+            }
+            if let Some((arg, path)) =
+                argument.and_then(|arg| self.resource_path(arg).map(|path| (arg, path)))
             {
                 if path.ends_with(".gd") {
                     // A loaded script is a use of its class.

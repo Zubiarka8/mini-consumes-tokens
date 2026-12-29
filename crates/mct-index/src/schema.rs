@@ -48,6 +48,14 @@ macro_rules! candidates_view_38_head {
             candidates_view_head_rest!($pt_file, $ancestors),
         )
     };
+    ($pt_file:literal, $statement:literal, $same_name:expr, $ancestors:expr, $own_project:expr) => {
+        concat!(
+            candidates_view_head_start!($statement, $same_name),
+            r#"EXISTS (SELECT 1 FROM ts_alias_candidates tac
+                                     WHERE tac.relation_id = r.id AND tac.symbol_id = s.id))"#,
+            candidates_view_head_rest!($pt_file, $ancestors, $own_project),
+        )
+    };
 }
 
 /// The names of a relation's qualifier's ancestors that may hold the
@@ -57,14 +65,20 @@ macro_rules! candidates_view_38_head {
 /// candidate, but SQLite re-evaluates it for every candidate.
 macro_rules! ancestor_names {
     () => {
-        r#"WITH RECURSIVE ancestors(name, depth) AS (
+        ancestor_names!("", "")
+    };
+    ($type_project:expr, $own_project:expr) => {
+        concat!(
+            r#"WITH RECURSIVE ancestors(name, depth) AS (
                                SELECT r.qualifier, 0
                                UNION
                                SELECT ir.to_name, a.depth + 1
                                FROM ancestors a
                                JOIN symbols t ON t.name = a.name
                                JOIN files tf ON tf.id = t.file_id
-                                            AND tf.language = sf.language
+                                            AND tf.language = sf.language"#,
+            $type_project,
+            r#"
                                JOIN relations ir ON ir.from_symbol_id = t.id
                                                 AND ir.kind IN ('extends', 'implements')
                                WHERE a.depth < 8
@@ -75,8 +89,11 @@ macro_rules! ancestor_names {
                                              JOIN symbols own ON own.parent = b.name
                                                              AND own.name = r.to_name
                                              JOIN files ownf ON ownf.id = own.file_id
-                                                            AND ownf.language = sf.language
+                                                            AND ownf.language = sf.language"#,
+            $own_project,
+            r#"
                                              WHERE b.depth < a.depth)"#
+        )
     };
 }
 
@@ -109,7 +126,8 @@ macro_rules! qualified_same_name_symbols {
                     SELECT id FROM temp.cs WHERE name = r.to_name
                       AND parent IN (SELECT qa.name FROM temp.qa qa
                                      WHERE qa.q = r.qualifier AND qa.n = r.to_name
-                                       AND qa.lang = COALESCE(r.target_language, cf.language))"
+                                       AND qa.lang = COALESCE(r.target_language, cf.language)
+                                       AND qa.project IS cf.project)"
     };
 }
 
@@ -118,7 +136,8 @@ macro_rules! qualified_same_name_symbols {
 macro_rules! stored_ancestor_names {
     () => {
         "SELECT qa.name FROM temp.qa qa
-                           WHERE qa.q = r.qualifier AND qa.lang = sf.language AND qa.n = r.to_name"
+                           WHERE qa.q = r.qualifier AND qa.lang = sf.language AND qa.n = r.to_name
+                             AND qa.project IS cf.project"
     };
 }
 
@@ -167,6 +186,9 @@ macro_rules! candidates_view_head_rest {
         candidates_view_head_rest!($pt_file, ancestor_names!())
     };
     ($pt_file:literal, $ancestors:expr) => {
+        candidates_view_head_rest!($pt_file, $ancestors, "")
+    };
+    ($pt_file:literal, $ancestors:expr, $own_project:expr) => {
         concat!(
         r#"
                   OR (r.to_name IN (SELECT s.name
@@ -185,7 +207,9 @@ macro_rules! candidates_view_head_rest {
                                            JOIN files ownf ON ownf.id = own.file_id
                                            WHERE own.name = r.to_name
                                              AND own.parent = r.qualifier
-                                             AND ownf.language = sf.language)
+                                             AND ownf.language = sf.language"#,
+        $own_project,
+        r#")
                            AND s.parent IN (
                            "#,
         $ancestors,
@@ -360,6 +384,32 @@ macro_rules! local_scope_predicate {
                                          AND p.kind IN ('function', 'method')
                                          AND r.line >= p.line
                                          AND r.line <= COALESCE(p.end_line, p.line))))
+"#
+    };
+}
+
+/// ` AND` the file aliased `$file` can share a project with the relation's
+/// file `cf`: a file outside every project is visible from all of them.
+macro_rules! same_project {
+    ($file:literal) => {
+        concat!(
+            " AND (cf.project IS NULL OR ",
+            $file,
+            ".project IS NULL OR ",
+            $file,
+            ".project = cf.project)"
+        )
+    };
+}
+
+/// Migration 45's rule: a name reaches no symbol of another project of the
+/// same language. A relation that pins its target's file is exact already.
+macro_rules! project_scope_predicate {
+    () => {
+        r#"                  AND (r.target_path IS NOT NULL
+                       OR cf.project IS NULL
+                       OR sf.project IS NULL
+                       OR sf.project = cf.project)
 "#
     };
 }
@@ -3144,11 +3194,39 @@ pub fn migrations() -> Migrations<'static> {
         // references and named constructors as members of their type.
         // Forgetting the hash makes a plain reindex parse the files again.
         M::up("UPDATE files SET content_hash = '' WHERE language = 'dart';"),
+        // 45: each file knows the project it belongs to, for a language whose
+        // parser names a project marker (`RootedPaths`: Godot's
+        // `project.godot`); NULL otherwise. Two projects in one repository no
+        // longer offer each other's symbols by name. The next reindex fills
+        // the column. GDScript files are parsed again, failed ones included,
+        // for `uid://` links and syntax the parser now accepts.
+        M::up(concat!(
+            r#"
+            ALTER TABLE files ADD COLUMN project TEXT;
+            UPDATE files SET content_hash = '' WHERE language = 'gdscript';
+            UPDATE index_issues SET content_hash = NULL
+                WHERE issue_kind = 'syntax_error' AND relative_path GLOB '*.gd';
+            DROP VIEW relation_candidates_view;
+            "#,
+            candidates_view_38_head!(
+                "pt.file_id",
+                "CREATE VIEW relation_candidates_view AS",
+                same_name_symbols!(),
+                ancestor_names!(same_project!("tf"), same_project!("ownf")),
+                same_project!("ownf")
+            ),
+            project_scope_predicate!(),
+            fixture_role_predicate!(),
+            local_scope_predicate!(),
+            candidates_view_33_tail!(),
+            shadowed_module_predicate!(),
+            ";",
+        )),
     ])
 }
 
 /// The statement that stores the candidates of the representative relations
-/// in `temp.cand_rep` (one per group of relations the view cannot tell apart): the `relation_candidates_view` of migration 42 with the
+/// in `temp.cand_rep` (one per group of relations the view cannot tell apart): the `relation_candidates_view` of migration 45 with the
 /// two lookups it repeats per candidate read from temporary tables the
 /// refresh fills once ([`crate::candidates`]). `INSERT` is the only change to
 /// the view's rules; the oracle test compares the two.
@@ -3157,8 +3235,10 @@ pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
         "pt.file_id",
         "INSERT OR IGNORE INTO temp.cand_rc (relation_id, symbol_id)",
         qualified_same_name_symbols!(),
-        stored_ancestor_names!()
+        stored_ancestor_names!(),
+        same_project!("ownf")
     ),
+    project_scope_predicate!(),
     fixture_role_predicate!(),
     local_scope_predicate!(),
     candidates_view_33_tail!(),

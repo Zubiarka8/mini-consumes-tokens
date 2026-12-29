@@ -364,28 +364,54 @@ fn code_inside_strings_and_comments_is_not_declared() {
     assert!(!has_symbol(&file, "hidden", SymbolKind::Method));
 }
 
-/// Documented limit of tree-sitter-gdscript 6.1: Godot 4 accepts Unicode
-/// identifiers, but the grammar only accepts ASCII ones, so such a file is
-/// rejected as a whole. Non-ASCII text in strings and comments is fine.
+/// tree-sitter-gdscript 6.1 accepts only ASCII identifiers and no `$%Name`;
+/// Godot 4 accepts both. The names are the ones the source writes.
 #[test]
-fn a_non_ascii_identifier_is_a_syntax_error_in_the_grammar() {
-    for source in [
-        "var café := 1\n",
-        "func año():\n    pass\n",
-        "var 名前 := 1\n",
-    ] {
-        let result = mct_core::LanguageParser::parse(
-            &mct_lang_gdscript::GdscriptParser,
-            &mct_core::SourceFile {
-                relative_path: "unicode.gd".into(),
-                contents: source.into(),
-            },
-        );
-        assert!(
-            matches!(result, Err(mct_core::ParseError::Syntax { line: 1, .. })),
-            "{source:?}: {result:?}"
-        );
-    }
+fn syntax_only_the_grammar_rejects_is_indexed_with_its_own_names() {
+    let file = parse(
+        "unicode.gd",
+        concat!(
+            "extends Node\n",
+            "var café := 1\n",
+            "func año():\n",
+            "\tvar costs = \"ñ $% $%A\"\n",
+            "\tvar box = $%Box\n",
+            "\t$%Box.show()\n",
+            "\t$%\"Big Box\".hide()\n",
+            "\tprint(café, box)\n",
+            "func 名前():\n",
+            "\taño()\n",
+            "var cafe\u{301} := 2\n",
+        ),
+    );
+    symbol(&file, "cafe\u{301}", SymbolKind::Field);
+    let field = symbol(&file, "café", SymbolKind::Field);
+    assert_eq!((field.location.line, field.location.column), (2, 1));
+    symbol(&file, "año", SymbolKind::Method);
+    symbol(&file, "名前", SymbolKind::Method);
+    let (call, _) = relation(&file, "名前", RelationKind::Calls, "año");
+    assert_eq!(call.location.line, 10);
+    relation(&file, "año", RelationKind::References, "café");
+    relation(&file, "año", RelationKind::Calls, "show");
+    relation(&file, "año", RelationKind::Calls, "hide");
+    let texts: Vec<_> = file.literals.iter().map(|l| l.text.as_str()).collect();
+    assert!(texts.contains(&"ñ $% $%A"), "{texts:?}");
+}
+
+/// The second parse must not hide a real error or move its line.
+#[test]
+fn a_real_error_beside_grammar_gaps_keeps_its_line() {
+    let result = mct_core::LanguageParser::parse(
+        &mct_lang_gdscript::GdscriptParser,
+        &mct_core::SourceFile {
+            relative_path: "broken.gd".into(),
+            contents: "func f():\n\tvar a = $%A\n\nfunc g(:\n\tpass\n".into(),
+        },
+    );
+    assert!(
+        matches!(result, Err(mct_core::ParseError::Syntax { line: 4, .. })),
+        "{result:?}"
+    );
 }
 
 #[test]

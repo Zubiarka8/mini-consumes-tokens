@@ -101,3 +101,37 @@ fn a_project_file_without_autoloads_declares_nothing() {
     assert!(parsed.symbols.is_empty());
     assert!(parsed.relations.is_empty());
 }
+
+#[test]
+fn a_main_scene_is_imported_by_path_or_by_uid() {
+    for (value, name, path) in [
+        (
+            "res://ui/main.tscn",
+            "main.tscn",
+            Some("res://ui/main.tscn"),
+        ),
+        ("uid://b4k2main", "uid://b4k2main", None),
+    ] {
+        let parsed = parse(
+            "game/project.godot",
+            &format!("[application]\nrun/main_scene=\"{value}\"\n"),
+        );
+        assert_eq!(parsed.symbols[0].kind, SymbolKind::Module);
+        assert_eq!(
+            rows(&parsed),
+            [("project.godot", 1, RelationKind::Imports, name, path)]
+        );
+        assert_eq!(parsed.relations[0].location.line, 2);
+    }
+    let unsafe_path = "[application]\nrun/main_scene=\"res://../x.tscn\"\n";
+    assert!(parse("project.godot", unsafe_path).symbols.is_empty());
+}
+
+#[test]
+fn an_autoload_written_as_a_uid_is_a_global_name_that_imports_it() {
+    let parsed = parse("project.godot", "[autoload]\nGame=\"*uid://c8abc\"\n");
+    assert_eq!(
+        rows(&parsed),
+        [("Game", 2, RelationKind::Imports, "uid://c8abc", None)]
+    );
+}

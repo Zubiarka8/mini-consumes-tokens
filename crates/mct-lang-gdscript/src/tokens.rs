@@ -1,7 +1,7 @@
 use mct_core::{
     CallableSpan, LineRange, LiteralCategory, ParseError, TokenRole, TokenSource, TokenizedFile,
 };
-use mct_tree_sitter::{module_location, tokenize_source_with_callables, TokenClasses};
+use mct_tree_sitter::{module_location, tokenize_tree_with_callables, TokenClasses};
 
 /// Token stream of a `.gd` file for duplicate detection. Functions, methods,
 /// `_init` and lambdas assigned to a name are its callable spans.
@@ -20,13 +20,17 @@ impl TokenSource for GdscriptTokenSource {
                 ..Default::default()
             });
         }
-        tokenize_source_with_callables(
-            &tree_sitter_gdscript::LANGUAGE.into(),
-            &CLASSES,
-            relative_path,
+        let tree = crate::parse_tree(source).ok_or_else(|| ParseError::Syntax {
+            path: relative_path.into(),
+            line: 1,
+            message: "tree-sitter produced no parse tree".into(),
+        })?;
+        Ok(tokenize_tree_with_callables(
+            &tree,
             source,
+            &CLASSES,
             special_callable,
-        )
+        ))
     }
 }
 

@@ -775,7 +775,7 @@ Done 3 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 21
 - — Go: Go has no singleton / companion object
 - — PHP: PHP has no singleton / companion object
 - — Lua: Lua has no singleton / companion object
-- [x] GDScript: Autoloads from `project.godot` are indexed and extend their script's class, so `GameState.f()` resolves to the script's method. An autoload whose script declares another `class_name` does not reach its members.
+- [x] GDScript: Autoloads from `project.godot` are indexed and extend their script's class, so `GameState.f()` resolves to the script's method. An autoload whose script declares another `class_name` does not reach its members. Names resolve inside the nearest `project.godot`.
 - — Bash: Bash has no singleton / companion object
 - — PowerShell: PowerShell has no singleton / companion object
 - — C: C has no singleton or companion object
@@ -1199,7 +1199,7 @@ Done 10 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 12
 - [x] Go: `import "lib"` → edge
 - [x] PHP: `require_once 'lib.php'` → `imports`
 - [x] Lua: `require("lib")` → edge
-- [x] GDScript: Literal `preload`/`load` paths, `extends "x.gd"`, `.tscn`/`.tres` `ext_resource` lines and `project.godot` autoloads import the file. A computed path is skipped.
+- [x] GDScript: Literal `preload`/`load` paths, `extends "x.gd"`, `.tscn`/`.tres` `ext_resource` lines and `project.godot` autoloads and main scene import the file. A `uid://` finds the scene or resource that declares it; a script's uid stays unresolved. A computed path is skipped.
 - [x] Bash: `source` → edge
 - [x] PowerShell: dot-sourcing → edge
 - [x] C: `#include "a.h"` and `<a.h>` give `imports` with the path as written

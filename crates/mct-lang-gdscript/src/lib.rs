@@ -14,9 +14,11 @@
 //!
 //! Known limits:
 //!
-//! - tree-sitter-gdscript 6.1.0 accepts only ASCII identifiers. Godot 4
-//!   accepts Unicode ones (`var café`), but such a file is a syntax error
-//!   here and is not indexed.
+//! - A script named by `uid://` is an import that stays unresolved: its uid
+//!   is in a `.gd.uid` file beside it, which is not read. Scenes and
+//!   resources carry theirs in their header.
+//! - A connection to or from an instanced scene's node is not a relation: the
+//!   node's script is written in the other scene.
 //! - A call through a PascalCase name the file does not bind
 //!   (`ItemCatalog.find()`) is qualified by that name: a `class_name`
 //!   global, an autoload or an engine class. An autoload extends the class
@@ -41,7 +43,7 @@ use mct_core::{
     TypeText, MAX_TRAVERSAL_DEPTH,
 };
 use mct_tree_sitter::{find_named_child, first_error, location, module_location};
-use tree_sitter::{Node, Parser};
+use tree_sitter::{Node, Parser, Tree};
 
 /// The `LanguageParser` for Godot `.gd` scripts and the `project.godot`
 /// settings file, language id `gdscript`.
@@ -69,7 +71,7 @@ impl LanguageParser for GdscriptParser {
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
         match file.relative_path.rsplit_once('.').map(|(_, ext)| ext) {
-            Some("godot") => return Ok(project::autoloads(&file.contents)),
+            Some("godot") => return Ok(project::parse(file)),
             Some("tscn" | "tres") => return Ok(resource::parse(file)),
             _ => {}
         }
@@ -78,12 +80,7 @@ impl LanguageParser for GdscriptParser {
             line,
             message: message.into(),
         };
-        let mut parser = Parser::new();
-        parser
-            .set_language(&tree_sitter_gdscript::LANGUAGE.into())
-            .map_err(|_| error(1, "could not load GDScript grammar"))?;
-        let tree = parser
-            .parse(&file.contents, None)
+        let tree = parse_tree(&file.contents)
             .ok_or_else(|| error(1, "tree-sitter produced no parse tree"))?;
         let root = tree.root_node();
         if root.has_error() {
@@ -154,6 +151,44 @@ impl LanguageParser for GdscriptParser {
     }
 }
 
+/// The tree of `source`. Source the grammar rejects is parsed once more as
+/// [`mask`] writes it; the offsets are the same, so names are still read from
+/// `source`.
+fn parse_tree(source: &str) -> Option<Tree> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_gdscript::LANGUAGE.into())
+        .ok()?;
+    let tree = parser.parse(source, None)?;
+    if !tree.root_node().has_error() {
+        return Some(tree);
+    }
+    match mask(source) {
+        Some(masked) => parser.parse(masked, None),
+        None => Some(tree),
+    }
+}
+
+/// `source` with what Godot accepts and tree-sitter-gdscript 6.1.0 does not
+/// written as something it does, byte for byte as long: `$%Name` as the
+/// unique node `%_Name`, `$%"Name"` as `+ "Name"`, and the letters of a
+/// non-ASCII identifier, with their combining accents, as `_`. `None` when there is nothing to change.
+fn mask(source: &str) -> Option<String> {
+    let mut masked = String::with_capacity(source.len());
+    let mut chars = source.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '$' && chars.next_if_eq(&'%').is_some() {
+            let quoted = matches!(chars.peek(), Some('"' | '\''));
+            masked.push_str(if quoted { "+ " } else { "%_" });
+        } else if !ch.is_ascii() && (ch.is_alphanumeric() || matches!(ch, '\u{300}'..='\u{36f}')) {
+            masked.extend(std::iter::repeat_n('_', ch.len_utf8()));
+        } else {
+            masked.push(ch);
+        }
+    }
+    (masked != source).then_some(masked)
+}
+
 fn basename(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
@@ -168,6 +203,15 @@ const RESOURCE_EXTENSIONS: &[&str] = &["gd", "tscn", "tres"];
 fn script_class_name(path: &str) -> &str {
     let name = basename(path);
     name.strip_suffix(".gd").unwrap_or(name)
+}
+
+/// Whether `value` is a Godot resource uid (`uid://b4k2…`). A scene or
+/// resource file declares its own in its header; its module has it as an
+/// alias, so an import named by the uid finds the file.
+fn is_uid(value: &str) -> bool {
+    value
+        .strip_prefix("uid://")
+        .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
 fn first_named(node: Node<'_>) -> Option<Node<'_>> {

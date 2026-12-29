@@ -274,6 +274,7 @@ fn reindex_inner(
     report.files_removed = remove_missing_files(index, &seen_paths, &unreadable)?;
     remove_missing_manifests(index, &seen_manifest_paths, &unreadable)?;
     crate::join_resolution::resolve(&index.conn)?;
+    assign_projects(index, registry)?;
     crate::candidates::finish(&index.conn, candidates_run)?;
     // A change of rules publishes even when it moved no row: responses that
     // read the filesystem through the rules (the file tree) are cached by
@@ -1222,6 +1223,7 @@ fn reindex_paths_inner(
         report.files_removed += remove_renamed_away(index, &created)?;
     }
     crate::join_resolution::resolve(&index.conn)?;
+    assign_projects(index, registry)?;
     crate::candidates::finish(&index.conn, candidates_run)?;
     report.published = publish_if_changed(index, changes_before, false, false)?;
     symbol_changes::finish(&index.conn, &mut report)?;
@@ -1530,6 +1532,48 @@ fn under_prefix_sql(table: &str, column: &str) -> String {
         "SELECT DISTINCT {column} FROM {table}
          WHERE {column} = ?1 OR ({column} >= ?2 AND {column} < ?3)"
     )
+}
+
+/// Records which project each file belongs to: the directory of the nearest
+/// project marker above it, for a language that has one (see
+/// [`mct_core::RootedPaths`]). A marker is itself an indexed file, and one
+/// that comes or goes moves files the run did not read.
+fn assign_projects(index: &Index, registry: &LanguageRegistry) -> Result<()> {
+    let mut files = index
+        .conn
+        .prepare_cached("SELECT id, relative_path, project FROM files WHERE language = ?1")?;
+    let mut update = index
+        .conn
+        .prepare_cached("UPDATE files SET project = ?2 WHERE id = ?1")?;
+    let rooted: HashMap<&str, mct_core::RootedPaths> = registry
+        .supported_extensions()
+        .filter_map(|extension| registry.for_extension(extension))
+        .filter_map(|parser| Some((parser.language_id(), parser.rooted_paths()?)))
+        .collect();
+    for (language, rooted) in rooted {
+        let rows: Vec<(i64, String, Option<String>)> = files
+            .query_map([language], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let directory = |path: &str| path.rsplit_once('/').map_or("", |(dir, _)| dir).to_owned();
+        let projects: HashSet<String> = rows
+            .iter()
+            .filter(|(_, path, _)| path.rsplit('/').next() == Some(rooted.marker))
+            .map(|(_, path, _)| directory(path))
+            .collect();
+        for (id, path, stored) in rows {
+            let project = Path::new(&path)
+                .ancestors()
+                .skip(1)
+                .filter_map(Path::to_str)
+                .find(|dir| projects.contains(*dir));
+            if project != stored.as_deref() {
+                update.execute(params![id, project])?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Rewrites `rooted`'s scheme-prefixed relation paths of the file at `path`

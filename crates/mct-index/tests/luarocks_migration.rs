@@ -42,7 +42,7 @@ fn rewind_before_rockspec_items(database: &std::path::Path, latest: i64) {
              DROP TABLE relation_candidates_state; DROP VIEW relation_candidates;
              DROP TABLE relation_candidate_sets; DROP TABLE candidate_set_members;
              DROP TABLE candidate_sets;
-             ALTER TABLE files DROP COLUMN role;
+             ALTER TABLE files DROP COLUMN role; ALTER TABLE files DROP COLUMN project;
              DROP INDEX idx_symbols_name_file; CREATE INDEX idx_symbols_name ON symbols(name);
              DROP VIEW ts_alias_candidates;
              DROP TABLE ts_config_parents; DROP TABLE ts_paths; DROP TABLE ts_configs; DROP TABLE cargo_packages;

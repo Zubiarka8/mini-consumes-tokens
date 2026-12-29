@@ -191,6 +191,10 @@ pub trait LanguageParser: Send + Sync {
 /// nearest directory, from the parsed file's own up to the repository root,
 /// that contains a file named `marker`. The indexer rewrites them to
 /// repository-relative paths; with no marker, the repository root is used.
+///
+/// The marker also bounds names: a relation that does not pin its target's
+/// file gets no candidate of the same language in another marked project. A
+/// file under no marker is visible from every project, and sees them all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RootedPaths {
     /// The prefix that marks a rooted path, e.g. `res://`.
