@@ -12,6 +12,8 @@ use server_fixture::build_server_at as build_server;
 mod all_content;
 use all_content::content_of;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use mct_mcp_server::server::MctServer;
 use serde_json::{json, Value};
 
@@ -38,8 +40,15 @@ pub fn step_one() {\n    finish();\n}\n\
 pub fn finish() {}\n\
 pub fn hands_off() {\n    let f = finish;\n    f();\n}\n";
 
+/// A directory of its own for every caller: the tests of this file run at the
+/// same time in one process, and each starts by deleting its directory.
 fn fixture() -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!("mct-find-path-{}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "mct-find-path-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::create_dir_all(root.join("web")).unwrap();

@@ -33,6 +33,8 @@ pub struct DependencyGraph {
 enum ImportTarget {
     /// Resolved to a definition in this indexed file.
     File(String),
+    /// Resolved to a package of several files, all in this directory.
+    Package(String, Vec<String>),
     /// Named something outside the index (proven external or unresolved).
     External(String),
     /// Several candidates remain: no edge, no external entry.
@@ -109,7 +111,8 @@ impl Index {
     /// path, or a directory prefix treated as one module), up to `depth` hops.
     ///
     /// A module is an indexed file; a directory prefix is the union of its
-    /// files, reported under the prefix itself. Only resolved `imports`
+    /// files, reported under the prefix itself. A Go package of several files
+    /// that its import path identifies is reached as its directory. Only resolved `imports`
     /// relations produce edges; imports into the module itself are dropped,
     /// back-edges to already-visited modules are kept. An unknown module
     /// yields an empty graph that still names the root.
@@ -156,6 +159,8 @@ impl Index {
         graph.nodes.push(root.clone());
         let mut external: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut frontier = vec![root.clone()];
+        // The files of each reached node that is a package's directory.
+        let mut packages: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
         for hop in 1..=depth {
             let mut next = Vec::new();
@@ -163,7 +168,10 @@ impl Index {
                 let files = if *node == root {
                     root_files.clone()
                 } else {
-                    vec![node.clone()]
+                    packages
+                        .get(node)
+                        .cloned()
+                        .unwrap_or_else(|| vec![node.clone()])
                 };
                 let mut targets = BTreeSet::new();
                 for file in &files {
@@ -172,6 +180,17 @@ impl Index {
                             ImportTarget::File(path) => {
                                 let to = node_of(&path);
                                 if to != *node {
+                                    targets.insert(to);
+                                }
+                            }
+                            ImportTarget::Package(directory, files) => {
+                                let to = if files.iter().any(|f| root_set.contains(f.as_str())) {
+                                    root.clone()
+                                } else {
+                                    directory
+                                };
+                                if to != *node {
+                                    packages.entry(to.clone()).or_insert(files);
                                     targets.insert(to);
                                 }
                             }
@@ -263,12 +282,24 @@ impl Index {
                                AND other.line = r.line
                                AND other.column = r.column
                                AND EXISTS (SELECT 1 FROM relation_candidates c
-                                            WHERE c.relation_id = other.id))
+                                            WHERE c.relation_id = other.id)),
+                    r.target_kind IS 'module' AND r.module IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM relation_candidates c
+                                          JOIN symbols s ON s.id = c.symbol_id
+                                         WHERE c.relation_id = r.id
+                                           AND s.parent IS NOT r.module),
+                    r.id
              FROM relations r
              JOIN symbols caller ON caller.id = r.from_symbol_id
              JOIN files f ON f.id = caller.file_id
              WHERE f.relative_path = ?1 AND r.kind = 'imports'
              ORDER BY r.id",
+        )?;
+        let mut package_files = self.conn.prepare_cached(
+            "SELECT DISTINCT f.relative_path FROM relation_candidates c
+             JOIN symbols s ON s.id = c.symbol_id
+             JOIN files f ON f.id = s.file_id
+             WHERE c.relation_id = ?1 ORDER BY f.relative_path",
         )?;
         let rows = stmt
             .query_map(params![file], |row| {
@@ -279,6 +310,16 @@ impl Index {
                 let count: i64 = row.get(4)?;
                 let path: Option<String> = row.get(5)?;
                 let restated: bool = row.get(6)?;
+                // Every candidate is the package the import path names.
+                let exact_package: bool = row.get(7)?;
+                if !external && !member && files > 1 && exact_package {
+                    let files: Vec<String> = package_files
+                        .query_map([row.get::<_, i64>(8)?], |row| row.get(0))?
+                        .collect::<rusqlite::Result<_>>()?;
+                    if let Some(directory) = common_directory(&files) {
+                        return Ok(ImportTarget::Package(directory, files));
+                    }
+                }
                 // Several candidates inside one file (a class and its module
                 // symbol, a Go package of one file) still denote that file.
                 Ok(match (external, count, path) {
@@ -291,6 +332,13 @@ impl Index {
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
+}
+
+/// The directory all of `files` are in (`.` for the project root).
+fn common_directory(files: &[String]) -> Option<String> {
+    let directory = |path: &str| path.rsplit_once('/').map_or(".", |(dir, _)| dir).to_owned();
+    let first = directory(files.first()?);
+    files.iter().all(|f| directory(f) == first).then_some(first)
 }
 
 #[cfg(test)]

@@ -666,12 +666,11 @@ async fn get_project_overview_truncates_a_real_crates_module_and_reports_the_ove
             .await
             .unwrap(),
     );
-    // src/lib.rs has 9 functions + 2 structs + `mod details` + `mod
-    // http_routes` + `mod literals` + `mod locals` + `mod receivers` + `mod
-    // stdlib` + `mod tokens` + 1 synthetic module entry = 19 top-level
-    // candidates; the default cap (8) must truncate and report it.
+    // src/lib.rs has 12 functions + 2 structs + 9 `mod` declarations + 1
+    // synthetic module entry = 24 top-level candidates; the default cap (8)
+    // must truncate and report it.
     assert!(text.contains("src/lib.rs:"), "got: {text}");
-    assert!(text.contains("(+11 more)"), "got: {text}");
+    assert!(text.contains("(+16 more)"), "got: {text}");
     let symbol_line_count = text
         .lines()
         .filter(|l| l.trim_start().starts_with('['))

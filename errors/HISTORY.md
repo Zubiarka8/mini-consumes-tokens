@@ -392,3 +392,9 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-26 ERR-044: review found that repaired files with a stray `fi`, `then` or `}` were accepted although `96e26646` rejected them; repaired trees now pass an extra check.
 
 2026-12-26 ERR-044: replaced the checks on the repaired tree with a syntax check of the script's own text (`syntax.rs`), compared with bash 3.2 and 5.3; all 42 remaining invalid scripts are rejected and the 16 misread valid files are accepted.
+
+2026-12-29 ERR-048, ERR-049: opened and resolved during the Go indexing audit (rejected `new(expr)` files; packages matched by the last element of their path).
+
+2026-12-29 ERR-016 recurrence: in a linked worktree, the connected `mini-consumes-tokens` server was started with the primary checkout as `--root`. Its answers were not used; queries went to a server started with the worktree's root. Next: point the worktree's local `.mcp.json` at it and reconnect.
+
+2026-12-29 ERR-050: opened and resolved (tests of `find_path.rs` deleted each other's directory).

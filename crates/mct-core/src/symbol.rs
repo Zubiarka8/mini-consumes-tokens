@@ -164,7 +164,8 @@ pub struct RelationTarget {
     pub kind: Option<SymbolKind>,
     /// Name of a `Module` symbol the target's file must declare — scopes a
     /// target to "inside the note/module named X" without knowing its path
-    /// (`[[beta#Shared]]`: a `Shared` in a file whose note is `beta`).
+    /// (`[[beta#Shared]]`: a `Shared` in a file whose note is `beta`). For a
+    /// method of an imported Go type: the import path of the type's package.
     pub target_module: Option<String>,
     /// The parser has positive evidence the target lies outside the indexed
     /// repository (e.g. Rust's `std::`). Never set merely because no
@@ -181,6 +182,10 @@ pub struct RelationTarget {
     pub include_spec: Option<String>,
     /// For a JS/TS import binding from a bare specifier: the npm package it
     /// names (`@acme/ui` for `@acme/ui/button`). The index matches it to a
-    /// workspace `package.json` of that name (issue #563).
+    /// workspace `package.json` of that name (issue #563). For a name reached
+    /// through a Go import: the import path, which the index matches to the
+    /// package of that path when a `go.mod` gives the files theirs. When
+    /// several imports may bind the name: `name=path path…`, of which the
+    /// index takes the package that has the name.
     pub package: Option<String>,
 }

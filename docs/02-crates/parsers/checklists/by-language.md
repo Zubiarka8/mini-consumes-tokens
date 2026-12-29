@@ -31,7 +31,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Kotlin | 31 | 9 | 6 | 0 | 7 |
 | C# | 29 | 11 | 7 | 0 | 6 |
 | C++ | 26 | 8 | 5 | 0 | 14 |
-| Go | 18 | 6 | 6 | 0 | 23 |
+| Go | 25 | 4 | 1 | 0 | 23 |
 | PHP | 30 | 5 | 6 | 0 | 12 |
 | Lua | 15 | 7 | 3 | 0 | 28 |
 | GDScript | 33 | 0 | 0 | 0 | 20 |
@@ -593,12 +593,12 @@ Markup features (MK) do not apply to code languages.
 
 ## Go (`go`)
 
-Done 18 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 23
+Done 25 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 23
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: parent is the package
-- [ ] FN03 Lambda or closure assigned to a name: `f := func()` has no symbol
+- [x] FN03 Lambda or closure assigned to a name: package-level `var f = func…` is a `function`; `f := func…` in a function is a `variable`
 - [x] FN04 Method: pointer receiver as `method`
 **Types and object-oriented programming**
 
@@ -612,8 +612,8 @@ Done 18 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 23
 - [x] DA01 Field / instance attribute: each named struct field is a `field` of the struct
 - [x] DA03 Constant (module or global): package-level `const` → `constant`
 - [x] DA04 Global / module-level variable: package-level `var` → `variable`
-- [ ] DA05 Local variable: `find_symbol(local)` returns no symbol (MCT probe)
-- [ ] DA06 Parameter: `find_symbol(input)` returns no symbol (MCT probe)
+- [x] DA05 Local variable: `:=`, `var`, `range`, `select` and type-switch names are a `variable` owned by the function
+- [x] DA06 Parameter: each named parameter is a `variable` owned by the function
 **Relations**
 
 - [x] RE01 Calls: `main.go` calls `lib.P_Helper`
@@ -627,16 +627,16 @@ Done 18 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 23
 
 - [x] SE01 Find a definition: `list_symbols`
 - [x] SE02 Callers and callees: `main.go` calls `P_Helper`
-- [~] SE03 Every use: a composite literal references its type; a type named only in a declaration (`var w Widget`) gets no reference
+- [~] SE03 Every use: constants, variables, functions and types, qualified or not; a method value (`x.M` not called), a receiver type and a dot-imported name get no resolved reference
 - [x] SE04 Blast radius and context: `build_context_pack(P_Helper)` returned the cross-file caller
-- [ ] SE05 Exact text in strings: literal not collected
+- [x] SE05 Exact text in strings: a `"quoted"` query finds string literals with file and line
 **Code quality**
 
-- [~] QU01 Dead code: unused struct and function reported; a struct used only as a declared type is reported
+- [~] QU01 Dead code: `init` and types used only in declarations are not reported; a method set used only through an interface is not checked
 - [x] QU02 Repeated code: `CartTotal` and `OrderTotal` form a candidate group; listed as supported by `duplicates`
 **Structure**
 
-- [~] ST01 Import graph: `get_dependency_graph`: edges correct; the module import path is also listed as external
+- [x] ST01 Import graph: `get_dependency_graph`: with a `go.mod`, every package of the project that is imported; one of several files is a directory node
 - [x] ST02 File outline: braces collapsed
 - [x] ST03 Declared dependencies: `go.mod` counted
 

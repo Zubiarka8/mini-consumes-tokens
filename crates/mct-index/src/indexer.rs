@@ -206,6 +206,7 @@ fn reindex_inner(
     symbol_changes::begin(&index.conn)?;
     let candidates_run = crate::candidates::begin(&index.conn)?;
     let changes_before = index.conn.total_changes();
+    crate::go_packages::expire_moved(index)?;
 
     let mut seen_paths = Vec::new();
     let mut seen_manifest_paths = Vec::new();
@@ -275,6 +276,10 @@ fn reindex_inner(
     remove_missing_manifests(index, &seen_manifest_paths, &unreadable)?;
     crate::join_resolution::resolve(&index.conn)?;
     assign_projects(index, registry)?;
+    crate::go_packages::settle(
+        &index.conn,
+        candidates_run == crate::candidates::Run::Incremental,
+    )?;
     crate::candidates::finish(&index.conn, candidates_run)?;
     // A change of rules publishes even when it moved no row: responses that
     // read the filesystem through the rules (the file tree) are cached by
@@ -882,6 +887,9 @@ pub(crate) fn parse_job(root: &Path, registry: &LanguageRegistry, job: ParseJob)
         if let Some(rooted) = parser.and_then(|p| p.rooted_paths()) {
             resolve_rooted_paths(root, relative_path, rooted, &mut parsed);
         }
+        if extension == "go" {
+            crate::go_packages::qualify(root, relative_path, &mut parsed);
+        }
         parsed
     });
     // Parsing can be expensive and the working tree is mutable. Verify the
@@ -1121,6 +1129,11 @@ fn reindex_paths_inner(
     if rules_file_changed && exclude.reload() {
         return reindex_inner(index, registry, false);
     }
+    // A `go.mod` names the import path of every package below it, in files
+    // that were not reported.
+    if unique.iter().any(|p| p.ends_with("go.mod")) {
+        return reindex_inner(index, registry, false);
+    }
 
     symbol_changes::begin(&index.conn)?;
     let candidates_run = crate::candidates::begin(&index.conn)?;
@@ -1224,6 +1237,10 @@ fn reindex_paths_inner(
     }
     crate::join_resolution::resolve(&index.conn)?;
     assign_projects(index, registry)?;
+    crate::go_packages::settle(
+        &index.conn,
+        candidates_run == crate::candidates::Run::Incremental,
+    )?;
     crate::candidates::finish(&index.conn, candidates_run)?;
     report.published = publish_if_changed(index, changes_before, false, false)?;
     symbol_changes::finish(&index.conn, &mut report)?;

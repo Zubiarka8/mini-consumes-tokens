@@ -19,7 +19,7 @@ mod apple;
 mod composer;
 mod cpp;
 mod csproj;
-mod go;
+pub(crate) mod go;
 mod godot;
 mod gradle;
 mod javascript;

@@ -16,7 +16,8 @@ use crate::text;
 /// What the syntax proves about a name's type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Ty {
-    /// A named type: `Invoice` for `x *Invoice`.
+    /// A named type: `Invoice` for `x *Invoice`, `billing.Invoice` for `x
+    /// billing.Invoice`.
     Named(String),
     /// A declared type without a name: `[]T`, `map[K]V`, `interface{ … }`.
     Unnamed,
@@ -50,7 +51,7 @@ fn inferred(value: Option<&Node>, source: &str) -> Ty {
 }
 
 /// The named type a type node is: `Invoice`, `*Invoice`, `Stack[T]` (its
-/// `Stack`), `pkg.Invoice` (its `Invoice`). Slices, maps, channels, function
+/// `Stack`), `pkg.Invoice` with its package. Slices, maps, channels, function
 /// types and the rest are not proven.
 pub(crate) fn named_type(node: Node, source: &str) -> Option<String> {
     match node.kind() {
@@ -59,9 +60,11 @@ pub(crate) fn named_type(node: Node, source: &str) -> Option<String> {
         "generic_type" => node
             .child_by_field_name("type")
             .and_then(|t| named_type(t, source)),
-        "qualified_type" => node
-            .child_by_field_name("name")
-            .map(|n| text(n, source).to_string()),
+        "qualified_type" => {
+            let package = node.child_by_field_name("package")?;
+            let name = node.child_by_field_name("name")?;
+            Some(format!("{}.{}", text(package, source), text(name, source)))
+        }
         "parenthesized_type" => node.named_child(0).and_then(|t| named_type(t, source)),
         _ => None,
     }
@@ -188,12 +191,44 @@ pub(crate) fn globals(root: Node, source: &str) -> Types {
     let mut cursor = root.walk();
     for declaration in root.named_children(&mut cursor) {
         if declaration.kind() == "var_declaration" {
-            let mut specs = declaration.walk();
-            for spec in declaration.named_children(&mut specs) {
+            // `var ( … )` holds its specs in a list of their own.
+            let holder =
+                mct_tree_sitter::find_child(declaration, "var_spec_list").unwrap_or(declaration);
+            let mut specs = holder.walk();
+            for spec in holder.named_children(&mut specs) {
                 if spec.kind() == "var_spec" {
                     locals(spec, source, &mut out, 1);
                 }
             }
+        }
+    }
+    out
+}
+
+/// The package-level names this file declares, each with the kind of its
+/// declaration (`type_spec`, `type_alias`, `var_spec`, `const_spec`,
+/// `function_declaration`). Go lets no import of the file bind one of them.
+pub(crate) fn package_names<'s>(root: Node, source: &'s str) -> HashMap<&'s str, &'static str> {
+    let mut out = HashMap::new();
+    let mut pending = named_children(root);
+    while let Some(node) = pending.pop() {
+        match node.kind() {
+            "var_declaration" | "const_declaration" | "type_declaration" | "var_spec_list" => {
+                pending.extend(named_children(node));
+            }
+            kind @ ("function_declaration"
+            | "var_spec"
+            | "const_spec"
+            | "type_spec"
+            | "type_alias") => {
+                let mut cursor = node.walk();
+                for name in node.children_by_field_name("name", &mut cursor) {
+                    if name.is_named() {
+                        out.insert(text(name, source), kind);
+                    }
+                }
+            }
+            _ => {}
         }
     }
     out
@@ -239,7 +274,8 @@ pub(crate) fn structs(root: Node, source: &str) -> Structs {
                 // Embedded: `Base` or `*Base` is the field `Base`.
                 out.embedding.insert(text(name, source).to_string());
                 if let Ty::Named(embedded) = &field_type {
-                    record(&mut fields, embedded, field_type.clone());
+                    let field = embedded.rsplit('.').next().unwrap_or(embedded);
+                    record(&mut fields, field, field_type.clone());
                 }
             }
             for n in field_names {
@@ -352,12 +388,12 @@ pub(crate) fn collect_receiver_type_params(
 }
 
 /// The names a file's aliased repository imports bind, each to the last
-/// directory of its import path: `db` → `database` for `db
+/// directory of its import path and that path: `db` → `database` for `db
 /// "example.com/app/database"`. The path proves where the package lives;
 /// its `package` clause may differ, so only the directory is evidence. A
-/// blank (`_`) or dot (`.`) import binds no name, and a name an unaliased
-/// import also binds is left out.
-pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String, String> {
+/// blank (`_`) or dot (`.`) import binds no name. The alias is certain, the
+/// name an unaliased import binds is not, so the alias wins.
+pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String, (String, String)> {
     let mut specs = Vec::new();
     for declaration in root.named_children(&mut root.walk()) {
         if declaration.kind() == "import_declaration" {
@@ -365,7 +401,6 @@ pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String,
         }
     }
     let mut aliased = HashMap::new();
-    let mut unaliased = HashSet::new();
     for spec in specs {
         let Some(path) = spec.child_by_field_name("path") else {
             continue;
@@ -374,16 +409,15 @@ pub(crate) fn aliased_repo_packages(root: Node, source: &str) -> HashMap<String,
         let Some(directory) = crate::Walker::package_dir_name(path) else {
             continue;
         };
-        match spec.child_by_field_name("name") {
-            Some(alias) if alias.kind() == "package_identifier" => {
-                aliased.insert(text(alias, source).to_string(), directory);
-            }
-            Some(_) => {}
-            None => {
-                unaliased.insert(directory);
-            }
+        if let Some(alias) = spec
+            .child_by_field_name("name")
+            .filter(|alias| alias.kind() == "package_identifier")
+        {
+            aliased.insert(
+                text(alias, source).to_string(),
+                (directory, path.to_string()),
+            );
         }
     }
-    aliased.retain(|name, _| !unaliased.contains(name));
     aliased
 }
