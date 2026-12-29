@@ -1,7 +1,7 @@
 # ADR-057: Names resolve inside their project
 
 ## Status
-Proposed (2026-12-28). It changes the SQLite schema and what a `LanguageParser` hook means, so [CONTRIBUTING.md](../../../CONTRIBUTING.md) asks for an issue and the maintainer's sign-off before the PR. Neither is recorded yet.
+Accepted (2026-12-29). Approved by the owner; the decision is recorded in issue [#809](https://github.com/Zubiarka8/mini-consumes-tokens/issues/809): migration 45, `RootedPaths::marker` also bounding names, and files under no marker staying visible to every project.
 
 ## Context
 - A repository can hold many Godot projects. Autoloads and `class_name` globals exist only inside one, but candidates were matched by name across the repository.
