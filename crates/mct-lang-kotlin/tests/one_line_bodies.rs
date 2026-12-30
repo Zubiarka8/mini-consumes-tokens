@@ -66,6 +66,7 @@ fn a_body_closed_on_its_last_line_is_indexed() {
             "Implements Shape 2:34",
             "Overrides area 2:55",
             "Overrides apply 3:36",
+            "References Runnable 5:35",
             "Overrides run 5:59",
             "Calls log 5:67",
         ]

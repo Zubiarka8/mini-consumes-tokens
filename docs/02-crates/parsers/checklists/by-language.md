@@ -410,7 +410,7 @@ Done 31 · Partial 9 · Not done 8 · Not verified 0 · Not applicable 7
 **Relations**
 
 - [x] RE01 Calls: `useIt` calls `mx`
-- [x] RE02 Constructor call: both `P_Sub()` and `P_Sub(1)` are calls
+- [x] RE02 Constructor call: both `P_Sub()` and `P_Sub(1)` are calls; `object : P_Abs()` calls `P_Abs` from the enclosing function
 - [~] RE03 Super / base constructor call: `: Base(4)` in a class or object header, and `constructor(…) : super(…)` when the header names one supertype without `()`, give `calls Base` from the class (a constructor is no symbol), restricted to a class; `super()` with no supertype is external (`Any`). None for `this(…)` (the class calling itself) or for `super(…)` with several supertypes
 - [~] RE04 Imports: alias `as mx` also appears as an external import
 - [x] RE05 Class extends class: `P_Sub` extends `P_Base`

@@ -221,9 +221,9 @@ fn top_level_and_local_functions_are_functions() {
 #[test]
 fn documented_limits_of_the_parser() {
     let c = corpus();
-    // Known limit (module doc): infix and operator calls (`a percentOf b`,
-    // `a + b`) are no calls.
-    assert!(!c.has_relation("vat", Calls, "percentOf"));
+    assert!(c.has_relation("vat", Calls, "percentOf"));
+    // Known limit (module doc): operator calls (`a + b`) are no calls.
+    assert!(!c.has_relation("sum", Calls, "plus"));
 }
 
 #[test]

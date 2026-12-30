@@ -1,4 +1,4 @@
-# language=kotlin files=5 symbols=865 relations=1348 name_matched_across_files=217
+# language=kotlin files=5 symbols=865 relations=1562 name_matched_across_files=254
 
 == app/WarehouseApp.kt (305 lines)
 S 1-305 module WarehouseApp
@@ -252,6 +252,7 @@ R 70:28 calls OrderNumbers -> AtomicLong
 R 72:21 references OrderNumbers::next -> Clock
 R 72:52 calls OrderNumbers::next -> format (name-matched: money/Money.kt)
 R 72:69 calls OrderNumbers::next -> now
+R 72:59 references OrderNumbers::next -> LocalDate
 R 72:95 calls OrderNumbers::next -> incrementAndGet
 R 74:28 calls OrderNumbers::reset -> set (name-matched: money/Money.kt)
 R 78:16 implements Outbox -> EventSink (name-matched: order/Order.kt)
@@ -285,24 +286,34 @@ R 109:32 references OrderService::place -> PlaceOrder
 R 110:21 calls OrderService::place -> priceLines
 R 111:25 calls OrderService::place -> instant
 R 112:27 calls OrderService::place -> place
+R 112:21 references OrderService::place -> Order (name-matched: order/Order.kt)
 R 112:46 calls OrderService::place -> next
+R 112:33 references OrderService::place -> OrderNumbers
 R 113:29 calls OrderService::place -> quote
 R 114:39 calls OrderService::place -> convert (name-matched: money/Money.kt)
+R 114:47 references OrderService::place -> Currency (name-matched: money/Money.kt)
+R 114:56 references OrderService::place -> EUR (name-matched: money/Money.kt)
 R 114:78 calls OrderService::place -> now
+R 114:68 references OrderService::place -> LocalDate
 R 116:13 calls OrderService::place -> save
 R 117:28 calls OrderService::place -> PendingApproval
+R 117:20 references OrderService::place -> Outcome
 R 119:16 calls OrderService::place -> reserveOrReject
 R 119:50 calls OrderService::place -> Accepted
+R 119:42 references OrderService::place -> Outcome
 R 122:78 references OrderService::approve -> Outcome
 R 122:29 references OrderService::approve -> OrderId (name-matched: order/Order.kt)
 R 123:28 calls OrderService::approve -> find
 R 123:55 calls OrderService::approve -> Rejected
+R 123:47 references OrderService::approve -> Outcome
 R 125:19 calls OrderService::approve -> cancel
 R 125:59 calls OrderService::approve -> instant
 R 126:13 calls OrderService::approve -> save
 R 127:28 calls OrderService::approve -> Rejected
+R 127:20 references OrderService::approve -> Outcome
 R 129:16 calls OrderService::approve -> reserveOrReject
 R 129:50 calls OrderService::approve -> Accepted
+R 129:42 references OrderService::approve -> Outcome
 R 132:67 references OrderService::confirmPayment -> Money (name-matched: money/Money.kt)
 R 133:21 calls OrderService::confirmPayment -> requireNotNull
 R 133:43 calls OrderService::confirmPayment -> findByNumber
@@ -325,6 +336,7 @@ R 152:21 references OrderService::reserveOrReject -> OutOfStockException (name-m
 R 153:19 calls OrderService::reserveOrReject -> cancel
 R 154:13 calls OrderService::reserveOrReject -> save
 R 155:21 calls OrderService::reserveOrReject -> Rejected
+R 155:13 references OrderService::reserveOrReject -> Outcome
 R 159:50 references OrderService::priceLines -> List
 R 159:55 references OrderService::priceLines -> Line (name-matched: order/Order.kt)
 R 159:37 references OrderService::priceLines -> PlaceOrder
@@ -367,6 +379,7 @@ R 209:39 calls Router::handle -> all
 R 209:25 calls Router::handle -> zip
 R 209:57 calls Router::handle -> startsWith
 R 210:30 calls Router::handle -> notFound
+R 210:21 references Router::handle -> Response
 R 211:22 calls Router::handle -> third
 R 222:36 references Scope::parse -> Set
 R 222:40 references Scope::parse -> Scope
@@ -393,6 +406,7 @@ R 239:59 calls orderRoutes -> apply
 R 239:50 calls orderRoutes -> Router
 R 240:5 calls orderRoutes -> get
 R 240:41 calls orderRoutes -> ok
+R 240:32 references orderRoutes -> Response
 R 240:52 calls orderRoutes -> dashboard
 R 241:5 calls orderRoutes -> get
 R 242:31 calls orderRoutes -> split (name-matched: money/Money.kt)
@@ -400,18 +414,26 @@ R 243:38 calls orderRoutes -> let
 R 243:17 calls orderRoutes -> packingSlip
 R 243:52 references orderRoutes -> ok
 R 243:68 calls orderRoutes -> notFound
+R 243:59 references orderRoutes -> Response
 R 245:5 calls orderRoutes -> post
 R 246:69 calls orderRoutes -> badRequest
+R 246:60 references orderRoutes -> Response
 R 247:72 calls orderRoutes -> mapValues
 R 247:35 calls orderRoutes -> filterKeys
 R 247:51 calls orderRoutes -> startsWith
 R 247:93 calls orderRoutes -> toInt
 R 248:37 calls orderRoutes -> place
 R 248:43 calls orderRoutes -> PlaceOrder
+R 248:64 references orderRoutes -> Currency (name-matched: money/Money.kt)
+R 248:73 references orderRoutes -> EUR (name-matched: money/Money.kt)
+R 249:16 references orderRoutes -> Outcome
 R 249:24 references orderRoutes -> Accepted
 R 249:45 calls orderRoutes -> created
+R 249:36 references orderRoutes -> Response
+R 250:16 references orderRoutes -> Outcome
 R 250:24 references orderRoutes -> PendingApproval
 R 250:43 calls orderRoutes -> Response
+R 251:16 references orderRoutes -> Outcome
 R 251:24 references orderRoutes -> Rejected
 R 251:36 calls orderRoutes -> Response
 R 263:46 references parseFlags -> Flags
@@ -428,30 +450,50 @@ R 272:57 references demoService -> OrderService
 R 272:71 references demoService -> Outbox
 R 272:24 references demoService -> Clock
 R 272:38 calls demoService -> systemUTC
+R 272:32 references demoService -> Clock
 R 273:18 calls demoService -> Outbox
 R 274:31 calls demoService -> identity (name-matched: money/Money.kt)
+R 274:17 references demoService -> ExchangeRates (name-matched: money/Money.kt)
 R 275:57 calls demoService -> apply
 R 275:21 calls demoService -> Inventory (name-matched: inventory/Inventory.kt)
 R 276:9 calls demoService -> setReorderPoint (name-matched: inventory/Inventory.kt)
 R 278:5 calls demoService -> runBlocking
 R 279:19 calls demoService -> receive (name-matched: inventory/Inventory.kt)
 R 279:48 calls demoService -> parse
+R 279:39 references demoService -> Location (name-matched: inventory/Inventory.kt)
 R 280:19 calls demoService -> receive (name-matched: inventory/Inventory.kt)
 R 280:48 calls demoService -> parse
+R 280:39 references demoService -> Location (name-matched: inventory/Inventory.kt)
 R 282:18 calls demoService -> mapOf
+R 282:35 calls demoService -> to (name-matched: inventory/Inventory.kt)
 R 282:44 calls demoService -> of (name-matched: money/Money.kt)
+R 282:38 references demoService -> Money (name-matched: money/Money.kt)
+R 282:56 references demoService -> Currency (name-matched: money/Money.kt)
+R 282:65 references demoService -> EUR (name-matched: money/Money.kt)
+R 282:82 calls demoService -> to (name-matched: inventory/Inventory.kt)
 R 282:91 calls demoService -> of (name-matched: money/Money.kt)
+R 282:85 references demoService -> Money (name-matched: money/Money.kt)
+R 282:102 references demoService -> Currency (name-matched: money/Money.kt)
+R 282:111 references demoService -> EUR (name-matched: money/Money.kt)
 R 283:19 calls demoService -> OrderService
 R 283:32 calls demoService -> InMemoryOrders
 R 283:61 calls demoService -> defaultEngine (name-matched: pricing/Pricing.kt)
+R 284:20 calls demoService -> to (name-matched: inventory/Inventory.kt)
 R 287:33 calls main -> runBlocking
 R 288:17 calls main -> parseFlags
 R 289:29 calls main -> demoService
 R 290:27 calls main -> place
 R 290:33 calls main -> PlaceOrder
+R 290:56 references main -> Currency (name-matched: money/Money.kt)
+R 290:65 references main -> EUR (name-matched: money/Money.kt)
 R 290:70 calls main -> mapOf
+R 290:87 calls main -> to (name-matched: inventory/Inventory.kt)
+R 290:104 calls main -> to (name-matched: inventory/Inventory.kt)
+R 292:12 references main -> Outcome
 R 292:20 references main -> Accepted
+R 293:12 references main -> Outcome
 R 293:20 references main -> PendingApproval
+R 294:12 references main -> Outcome
 R 294:20 references main -> Rejected
 R 296:5 calls main -> println
 R 298:39 calls main -> forEach
@@ -462,6 +504,7 @@ R 299:22 calls main -> forEach
 R 299:32 calls main -> println
 R 300:9 calls main -> println
 R 300:25 calls main -> dashboard
+R 302:20 references main -> Outcome
 R 302:28 references main -> Accepted
 R 303:46 calls main -> let
 R 303:17 calls main -> packingSlip
@@ -689,6 +732,7 @@ R 87:5 calls OutOfStockException -> RuntimeException
 R 93:36 references InventoryListener::stockReserved -> Reservation
 R 95:36 references InventoryListener::stockReleased -> Reservation
 R 100:19 references InventoryListener -> InventoryListener
+R 100:48 references InventoryListener -> InventoryListener
 R 101:26 overrides InventoryListener::stockReserved -> stockReserved
 R 101:53 references InventoryListener::stockReserved -> Reservation
 R 102:26 overrides InventoryListener::stockReleased -> stockReleased
@@ -719,7 +763,10 @@ R 136:29 calls List::partitionForReview -> abs
 R 139:24 references Inventory -> Clock
 R 140:33 references Inventory -> Duration
 R 140:53 calls Inventory -> ofMinutes
+R 140:44 references Inventory -> Duration
 R 141:27 references Inventory -> InventoryListener
+R 141:47 references Inventory -> InventoryListener
+R 141:65 references Inventory -> NOOP
 R 143:26 calls Inventory -> mutableMapOf
 R 143:47 references Inventory -> MutableList
 R 143:59 references Inventory -> StockLevel
@@ -728,6 +775,7 @@ R 144:53 references Inventory -> Reservation
 R 145:33 calls Inventory -> mutableMapOf
 R 146:25 calls Inventory -> Mutex
 R 149:38 calls Inventory -> observable
+R 149:28 references Inventory -> Delegates
 R 150:25 calls Inventory -> println
 R 153:26 calls Inventory -> lazy
 R 159:48 references Inventory::receive -> Location
@@ -741,6 +789,7 @@ R 169:47 references Inventory::availableByLocation -> Location
 R 170:51 calls Inventory::availableByLocation -> associate
 R 170:23 calls Inventory::availableByLocation -> filter
 R 170:9 calls Inventory::availableByLocation -> levelsOf
+R 170:75 calls Inventory::availableByLocation -> to
 R 172:40 references Inventory::levelsOf -> List
 R 172:45 references Inventory::levelsOf -> StockLevel
 R 172:71 calls Inventory::levelsOf -> orEmpty
@@ -803,6 +852,7 @@ R 232:14 calls Inventory::newReservation -> also
 R 231:9 calls Inventory::newReservation -> Reservation
 R 231:39 calls Inventory::newReservation -> toString
 R 231:26 calls Inventory::newReservation -> randomUUID
+R 231:21 references Inventory::newReservation -> UUID
 R 234:34 references Inventory::release -> OrderId (name-matched: order/Order.kt)
 R 234:67 calls Inventory::release -> withLock
 R 235:33 calls Inventory::release -> forEach
@@ -825,6 +875,7 @@ R 254:22 calls Inventory::expire -> stockReleased
 R 260:31 references Inventory::startExpiryJob -> CoroutineScope
 R 260:55 references Inventory::startExpiryJob -> Duration
 R 260:75 calls Inventory::startExpiryJob -> ofMinutes
+R 260:66 references Inventory::startExpiryJob -> Duration
 R 260:97 calls Inventory::startExpiryJob -> launch
 R 262:28 calls Inventory::startExpiryJob -> expire
 R 263:31 calls Inventory::startExpiryJob -> println
@@ -1061,6 +1112,7 @@ R 27:29 references Currency::format -> BigDecimal
 R 27:61 calls Currency::format -> toPlainString
 R 29:25 references Currency::javaCurrency -> JavaCurrency
 R 29:53 calls Currency::javaCurrency -> getInstance
+R 29:40 references Currency::javaCurrency -> JavaCurrency
 R 32:34 references Currency::parse -> Currency
 R 33:21 calls Currency::parse -> firstOrNull
 R 33:43 calls Currency::parse -> equals
@@ -1077,6 +1129,8 @@ R 49:41 references Money -> BigDecimal
 R 49:67 references Money -> Currency
 R 51:17 references Money -> BigDecimal
 R 51:37 calls Money -> setScale
+R 51:62 references Money -> RoundingMode
+R 51:75 references Money -> HALF_EVEN
 R 54:55 calls Money -> longValueExact
 R 54:24 calls Money -> movePointRight
 R 56:40 calls Money -> signum
@@ -1125,11 +1179,16 @@ R 99:57 references Money::convert -> LocalDate
 R 100:39 calls Money::convert -> Money
 R 100:52 calls Money::convert -> multiply
 R 100:67 calls Money::convert -> rate
+R 100:91 references Money::convert -> MathContext
+R 100:103 references Money::convert -> DECIMAL64
 R 102:24 references Money::format -> Locale
 R 102:40 calls Money::format -> forLanguageTag
+R 102:33 references Money::format -> Locale
 R 103:66 calls Money::format -> apply
 R 103:38 calls Money::format -> getCurrencyInstance
+R 103:25 references Money::format -> NumberFormat
 R 104:44 calls Money::format -> javaCurrency
+R 104:29 references Money::format -> Money
 R 106:26 calls Money::format -> format
 R 109:44 references Money::requireSameCurrency -> Money
 R 110:47 calls Money::requireSameCurrency -> CurrencyMismatchException
@@ -1161,9 +1220,12 @@ R 130:55 references Money::ofMinor -> Money
 R 130:44 references Money::ofMinor -> Currency
 R 130:63 calls Money::ofMinor -> Money
 R 130:80 calls Money::ofMinor -> valueOf
+R 130:69 references Money::ofMinor -> BigDecimal
 R 132:39 references Money::zero -> Money
 R 132:28 references Money::zero -> Currency
 R 132:47 calls Money::zero -> of
+R 132:50 references Money::zero -> BigDecimal
+R 132:61 references Money::zero -> ZERO
 R 135:34 references Money::parse -> Money
 R 136:37 calls Money::parse -> split
 R 136:30 calls Money::parse -> trim
@@ -1173,8 +1235,10 @@ R 140:35 calls Money::parse -> isLetter
 R 140:27 calls Money::parse -> first
 R 140:47 calls Money::parse -> of
 R 140:67 calls Money::parse -> parse
+R 140:58 references Money::parse -> Currency
 R 140:86 calls Money::parse -> of
 R 140:105 calls Money::parse -> parse
+R 140:96 references Money::parse -> Currency
 R 141:25 references Money::parse -> NumberFormatException
 R 142:23 calls Money::parse -> MoneyFormatException
 R 149:32 references MoneyRange -> Money
@@ -1189,11 +1253,18 @@ R 165:48 references ExchangeRates::rate -> LocalDate
 R 168:25 references ExchangeRates::identity -> ExchangeRates
 R 168:41 calls ExchangeRates::identity -> ExchangeRates
 R 169:35 calls ExchangeRates::identity -> IllegalStateException
+R 170:13 references ExchangeRates::identity -> BigDecimal
+R 170:24 references ExchangeRates::identity -> ONE
 R 173:50 references ExchangeRates::perEuro -> ExchangeRates
 R 173:28 references ExchangeRates::perEuro -> Map
 R 173:32 references ExchangeRates::perEuro -> Currency
 R 173:42 references ExchangeRates::perEuro -> Rate
 R 173:66 calls ExchangeRates::perEuro -> FixedRates
+R 173:99 calls ExchangeRates::perEuro -> to
+R 173:86 references ExchangeRates::perEuro -> Currency
+R 173:95 references ExchangeRates::perEuro -> EUR
+R 173:102 references ExchangeRates::perEuro -> BigDecimal
+R 173:113 references ExchangeRates::perEuro -> ONE
 R 178:70 implements FixedRates -> ExchangeRates
 R 178:47 references FixedRates -> Map
 R 178:51 references FixedRates -> Currency
@@ -1206,10 +1277,13 @@ R 179:57 references FixedRates::rate -> LocalDate
 R 180:41 calls FixedRates::rate -> missing
 R 181:37 calls FixedRates::rate -> missing
 R 182:23 calls FixedRates::rate -> divide
+R 182:40 references FixedRates::rate -> MathContext
+R 182:52 references FixedRates::rate -> DECIMAL64
 R 185:28 references FixedRates::missing -> Currency
 R 185:41 references FixedRates::missing -> Currency
 R 185:55 references FixedRates::missing -> LocalDate
 R 186:15 calls FixedRates::missing -> IllegalStateException
+R 190:57 implements CachingRates -> ExchangeRates
 R 190:40 references CachingRates -> ExchangeRates
 R 191:25 calls CachingRates -> mutableMapOf
 R 191:38 references CachingRates -> Triple
@@ -1233,6 +1307,7 @@ R 212:46 references Iterable::sum -> Money
 R 212:35 references Iterable::sum -> Currency
 R 212:54 calls Iterable::sum -> fold
 R 212:65 calls Iterable::sum -> zero
+R 212:59 references Iterable::sum -> Money
 R 214:5 references Iterable::maxOrNull -> Iterable
 R 214:14 references Iterable::maxOrNull -> Money
 R 214:34 references Iterable::maxOrNull -> Money
@@ -1242,19 +1317,29 @@ R 216:5 references Money -> Money
 R 217:20 calls Money -> signum
 R 219:23 references String::toMoney -> Money
 R 219:37 calls String::toMoney -> parse
+R 219:31 references String::toMoney -> Money
 R 221:16 references Int::eur -> Money
 R 221:30 calls Int::eur -> of
+R 221:24 references Int::eur -> Money
 R 221:33 calls Int::eur -> toBigDecimal
+R 221:49 references Int::eur -> Currency
+R 221:58 references Int::eur -> EUR
 R 223:5 references BigDecimal::eur -> BigDecimal
 R 223:23 references BigDecimal::eur -> Money
 R 223:37 calls BigDecimal::eur -> of
+R 223:31 references BigDecimal::eur -> Money
+R 223:46 references BigDecimal::eur -> Currency
+R 223:55 references BigDecimal::eur -> EUR
 R 226:24 references describeRate -> Currency
 R 226:38 references describeRate -> Currency
 R 226:54 references describeRate -> Rate
 R 227:47 calls describeRate -> toPlainString
 R 227:13 calls describeRate -> setScale
+R 227:25 references describeRate -> RoundingMode
+R 227:38 references describeRate -> HALF_UP
 R 230:40 references vat -> Money
 R 230:14 references vat -> Money
+R 230:52 calls vat -> percentOf
 R 230:74 calls vat -> toBigDecimal
 R 233:42 references gross -> Money
 R 233:16 references gross -> Money
@@ -1277,10 +1362,12 @@ R 253:25 calls Budget -> mutableMapOf
 R 253:46 references Budget -> Money
 R 255:39 references Budget::get -> Money
 R 255:71 calls Budget::get -> zero
+R 255:65 references Budget::get -> Money
 R 257:45 references Budget::set -> Money
 R 258:9 calls Budget::set -> require
 R 264:32 references Budget::spent -> Money
 R 264:63 calls Budget::spent -> zero
+R 264:57 references Budget::spent -> Money
 R 266:36 references Budget::remaining -> Money
 R 266:59 calls Budget::remaining -> spent
 R 268:39 references Budget::spend -> Money
@@ -1293,14 +1380,19 @@ R 275:21 calls Budget::overview -> spent
 R 275:58 calls Budget::overview -> remaining
 R 280:40 references MoneyStats -> Currency
 R 282:31 calls MoneyStats -> zero
+R 282:25 references MoneyStats -> Money
 R 283:26 references MoneyStats -> Money
 R 285:21 references MoneyStats::add -> Money
 R 288:28 calls MoneyStats::add -> let
 R 291:18 references MoneyStats -> Money
 R 292:39 calls MoneyStats -> zero
+R 292:33 references MoneyStats -> Money
 R 292:65 calls MoneyStats -> of
+R 292:59 references MoneyStats -> Money
 R 292:81 calls MoneyStats -> divide
 R 292:94 calls MoneyStats -> toBigDecimal
+R 292:110 references MoneyStats -> MathContext
+R 292:122 references MoneyStats -> DECIMAL64
 R 298:5 references Iterable::totalsByCurrency -> Iterable
 R 298:14 references Iterable::totalsByCurrency -> Money
 R 298:41 references Iterable::totalsByCurrency -> Map
@@ -1312,6 +1404,8 @@ R 299:72 calls Iterable::totalsByCurrency -> sum
 R 302:46 references auditLine -> Money
 R 303:13 calls auditLine -> joinToString
 R 303:70 calls auditLine -> format
+R 303:77 references auditLine -> Locale
+R 303:84 references auditLine -> ROOT
 
 == order/Order.kt (306 lines)
 S 1-306 module Order
@@ -1505,19 +1599,39 @@ R 18:18 overrides OrderId::toString -> toString
 R 18:45 calls OrderId::toString -> toString
 R 21:24 calls OrderId::random -> OrderId
 R 21:37 calls OrderId::random -> randomUUID
+R 21:32 references OrderId::random -> UUID
 R 22:35 calls OrderId::parse -> OrderId
 R 22:48 calls OrderId::parse -> fromString
+R 22:43 references OrderId::parse -> UUID
 R 27:85 references Line -> Money (name-matched: money/Money.kt)
 R 29:9 calls Line -> require
 R 32:19 references Line -> Money (name-matched: money/Money.kt)
 R 34:42 calls Line::withQuantity -> copy
+R 41:45 references State -> INVOICED
+R 41:65 references State -> CANCELLED
 R 43:17 references State::next -> Set
 R 43:21 references State::next -> State
+R 44:9 references State::next -> NEW
 R 44:16 calls State::next -> setOf
+R 44:22 references State::next -> RESERVED
+R 44:32 references State::next -> CANCELLED
+R 45:9 references State::next -> RESERVED
 R 45:21 calls State::next -> setOf
+R 45:27 references State::next -> PAID
+R 45:33 references State::next -> CANCELLED
+R 46:9 references State::next -> PAID
 R 46:17 calls State::next -> setOf
+R 46:23 references State::next -> PICKED
+R 46:31 references State::next -> CANCELLED
+R 47:9 references State::next -> PICKED
 R 47:19 calls State::next -> setOf
+R 47:25 references State::next -> SHIPPED
+R 47:34 references State::next -> CANCELLED
+R 48:9 references State::next -> SHIPPED
 R 48:20 calls State::next -> setOf
+R 48:26 references State::next -> INVOICED
+R 49:9 references State::next -> INVOICED
+R 49:19 references State::next -> CANCELLED
 R 49:32 calls State::next -> emptySet
 R 52:27 references State::canMoveTo -> State
 R 52:55 calls State::canMoveTo -> next
@@ -1581,46 +1695,71 @@ R 86:40 references Order -> Line
 R 87:27 calls Order -> mutableListOf
 R 87:41 references Order -> OrderEvent
 R 89:16 references Order -> State
+R 89:24 references Order -> State
+R 89:30 references Order -> NEW
 R 95:16 references Order -> List
 R 95:21 references Order -> Line
 R 95:42 calls Order -> toList
 R 97:16 references Order -> Money (name-matched: money/Money.kt)
 R 97:57 calls Order -> sum (name-matched: money/Money.kt)
 R 97:37 calls Order -> map
+R 103:61 references Order::reserve -> OrderEvent
 R 103:72 references Order::reserve -> Reserved
 R 103:33 references Order::reserve -> List
 R 103:51 references Order::reserve -> Instant
 R 104:9 calls Order::reserve -> moveTo
+R 104:16 references Order::reserve -> State
+R 104:22 references Order::reserve -> RESERVED
 R 105:16 calls Order::reserve -> record
 R 105:34 calls Order::reserve -> Reserved
+R 105:23 references Order::reserve -> OrderEvent
 R 105:66 calls Order::reserve -> toList
+R 108:61 references Order::pay -> OrderEvent
 R 108:72 references Order::pay -> Paid
 R 108:40 references Order::pay -> Money (name-matched: money/Money.kt)
 R 108:51 references Order::pay -> Instant
 R 109:9 calls Order::pay -> require
 R 110:9 calls Order::pay -> moveTo
+R 110:16 references Order::pay -> State
+R 110:22 references Order::pay -> PAID
 R 111:16 calls Order::pay -> record
 R 111:34 calls Order::pay -> Paid
+R 111:23 references Order::pay -> OrderEvent
 R 114:34 references Order::pick -> Instant
 R 114:45 calls Order::pick -> record
 R 114:86 calls Order::pick -> also
 R 114:63 calls Order::pick -> Picked
+R 114:52 references Order::pick -> OrderEvent
 R 114:93 calls Order::pick -> moveTo
+R 114:100 references Order::pick -> State
+R 114:106 references Order::pick -> PICKED
+R 116:69 references Order::ship -> OrderEvent
 R 116:80 references Order::ship -> Shipped
 R 116:59 references Order::ship -> Instant
 R 117:9 calls Order::ship -> moveTo
+R 117:16 references Order::ship -> State
+R 117:22 references Order::ship -> SHIPPED
 R 119:16 calls Order::ship -> record
 R 119:34 calls Order::ship -> Shipped
+R 119:23 references Order::ship -> OrderEvent
+R 122:54 references Order::invoice -> OrderEvent
 R 122:65 references Order::invoice -> Invoiced
 R 122:44 references Order::invoice -> Instant
 R 123:9 calls Order::invoice -> moveTo
+R 123:16 references Order::invoice -> State
+R 123:22 references Order::invoice -> INVOICED
 R 124:16 calls Order::invoice -> record
 R 124:34 calls Order::invoice -> Invoiced
+R 124:23 references Order::invoice -> OrderEvent
+R 127:46 references Order::cancel -> OrderEvent
 R 127:57 references Order::cancel -> Cancelled
 R 127:36 references Order::cancel -> Instant
 R 128:9 calls Order::cancel -> moveTo
+R 128:16 references Order::cancel -> State
+R 128:22 references Order::cancel -> CANCELLED
 R 129:16 calls Order::cancel -> record
 R 129:34 calls Order::cancel -> Cancelled
+R 129:23 references Order::cancel -> OrderEvent
 R 132:32 references Order::moveTo -> State
 R 133:20 calls Order::moveTo -> canMoveTo
 R 133:45 calls Order::moveTo -> IllegalTransitionException
@@ -1643,10 +1782,12 @@ R 172:27 calls Order::place -> isNotEmpty
 R 173:74 calls Order::place -> apply
 R 173:20 calls Order::place -> Order
 R 173:34 calls Order::place -> random
+R 173:26 references Order::place -> OrderId
 R 174:23 calls Order::place -> forEach
 R 174:33 references Order::place -> addLine
 R 175:17 calls Order::place -> record
 R 175:35 calls Order::place -> Placed
+R 175:24 references Order::place -> OrderEvent
 R 175:68 calls Order::place -> toList
 R 180:124 references Order::restore -> Order
 R 180:25 references Order::restore -> OrderId
@@ -1659,12 +1800,19 @@ R 181:13 calls Order::restore -> Order
 R 182:23 calls Order::restore -> forEach
 R 182:39 calls Order::restore -> addLine
 R 189:21 references describe -> OrderEvent
+R 190:8 references describe -> OrderEvent
 R 190:19 references describe -> Placed
+R 191:8 references describe -> OrderEvent
 R 191:19 references describe -> Reserved
+R 192:8 references describe -> OrderEvent
 R 192:19 references describe -> Paid
+R 193:8 references describe -> OrderEvent
 R 193:19 references describe -> Picked
+R 194:8 references describe -> OrderEvent
 R 194:19 references describe -> Shipped
+R 195:8 references describe -> OrderEvent
 R 195:19 references describe -> Invoiced
+R 196:8 references describe -> OrderEvent
 R 196:19 references describe -> Cancelled
 R 200:5 references Collection::countByState -> Collection
 R 200:16 references Collection::countByState -> Order
@@ -1689,6 +1837,8 @@ R 207:24 references stalePayments::isStale -> Order
 R 208:71 calls stalePayments::isStale -> toMinutes
 R 208:41 calls stalePayments::isStale -> between
 R 208:49 calls stalePayments::isStale -> placedAt
+R 209:31 references stalePayments::isStale -> State
+R 209:37 references stalePayments::isStale -> RESERVED
 R 211:12 calls Collection::stalePayments -> filter
 R 211:21 references Collection::stalePayments -> isStale
 R 225:33 references OrderValidator -> Set
@@ -1751,13 +1901,34 @@ R 275:41 calls OrderHistory::lines -> map
 R 275:59 calls OrderHistory::lines -> describe
 R 277:48 references OrderHistory::stateAfter -> State
 R 277:35 references OrderHistory::stateAfter -> OrderEvent
+R 278:12 references OrderHistory::stateAfter -> OrderEvent
 R 278:23 references OrderHistory::stateAfter -> Placed
+R 278:33 references OrderHistory::stateAfter -> State
+R 278:39 references OrderHistory::stateAfter -> NEW
+R 279:12 references OrderHistory::stateAfter -> OrderEvent
 R 279:23 references OrderHistory::stateAfter -> Reserved
+R 279:35 references OrderHistory::stateAfter -> State
+R 279:41 references OrderHistory::stateAfter -> RESERVED
+R 280:12 references OrderHistory::stateAfter -> OrderEvent
 R 280:23 references OrderHistory::stateAfter -> Paid
+R 280:31 references OrderHistory::stateAfter -> State
+R 280:37 references OrderHistory::stateAfter -> PAID
+R 281:12 references OrderHistory::stateAfter -> OrderEvent
 R 281:23 references OrderHistory::stateAfter -> Picked
+R 281:33 references OrderHistory::stateAfter -> State
+R 281:39 references OrderHistory::stateAfter -> PICKED
+R 282:12 references OrderHistory::stateAfter -> OrderEvent
 R 282:23 references OrderHistory::stateAfter -> Shipped
+R 282:34 references OrderHistory::stateAfter -> State
+R 282:40 references OrderHistory::stateAfter -> SHIPPED
+R 283:12 references OrderHistory::stateAfter -> OrderEvent
 R 283:23 references OrderHistory::stateAfter -> Invoiced
+R 283:35 references OrderHistory::stateAfter -> State
+R 283:41 references OrderHistory::stateAfter -> INVOICED
+R 284:12 references OrderHistory::stateAfter -> OrderEvent
 R 284:23 references OrderHistory::stateAfter -> Cancelled
+R 284:36 references OrderHistory::stateAfter -> State
+R 284:42 references OrderHistory::stateAfter -> CANCELLED
 R 289:24 references packingSlip -> Order
 R 292:22 calls packingSlip::rule -> repeat
 R 294:57 calls packingSlip::row -> padEnd
@@ -2004,6 +2175,7 @@ R 48:22 calls DiscountRule::then -> discount
 R 60:69 references VatCategory::forSku -> VatCategory
 R 60:42 references VatCategory::forSku -> Map
 R 60:54 references VatCategory::forSku -> VatCategory
+R 60:99 references VatCategory::forSku -> GENERAL
 R 69:63 implements VolumeDiscount -> DiscountRule
 R 69:46 references VolumeDiscount -> Map
 R 70:18 overrides VolumeDiscount::discount -> discount
@@ -2014,6 +2186,8 @@ R 71:35 calls VolumeDiscount::discount -> sumOf
 R 72:68 calls VolumeDiscount::discount -> maxOrNull (name-matched: money/Money.kt)
 R 72:34 calls VolumeDiscount::discount -> filterKeys
 R 72:96 calls VolumeDiscount::discount -> zero (name-matched: money/Money.kt)
+R 72:90 references VolumeDiscount::discount -> Money (name-matched: money/Money.kt)
+R 73:25 calls VolumeDiscount::discount -> percentOfInt
 R 78:62 implements LoyaltyDiscount -> DiscountRule
 R 78:42 references LoyaltyDiscount -> Map
 R 79:18 overrides LoyaltyDiscount::discount -> discount
@@ -2022,6 +2196,7 @@ R 79:36 references LoyaltyDiscount::discount -> PricingContext
 R 79:62 references LoyaltyDiscount::discount -> Money (name-matched: money/Money.kt)
 R 80:45 calls LoyaltyDiscount::discount -> let
 R 80:56 references LoyaltyDiscount::discount -> get (name-matched: app/WarehouseApp.kt)
+R 81:25 calls LoyaltyDiscount::discount -> percentOfInt
 R 86:102 implements CouponDiscount -> DiscountRule
 R 86:65 references CouponDiscount -> Money (name-matched: money/Money.kt)
 R 86:93 references CouponDiscount -> Money (name-matched: money/Money.kt)
@@ -2031,10 +2206,12 @@ R 87:36 references CouponDiscount::discount -> PricingContext
 R 87:62 references CouponDiscount::discount -> Money (name-matched: money/Money.kt)
 R 88:38 calls CouponDiscount::discount -> min
 R 88:63 calls CouponDiscount::discount -> zero (name-matched: money/Money.kt)
+R 88:57 references CouponDiscount::discount -> Money (name-matched: money/Money.kt)
 R 90:18 overrides CouponDiscount::toString -> toString
 R 90:18 overrides CouponDiscount::toString -> toString
 R 93:19 references Money::percentOfInt -> Money (name-matched: money/Money.kt)
 R 93:53 references Money::percentOfInt -> Money (name-matched: money/Money.kt)
+R 93:66 calls Money::percentOfInt -> percentOf (name-matched: money/Money.kt)
 R 93:84 calls Money::percentOfInt -> toBigDecimal
 R 95:13 references Money::min -> Money (name-matched: money/Money.kt)
 R 95:38 references Money::min -> Money (name-matched: money/Money.kt)
@@ -2054,6 +2231,7 @@ R 114:47 references PricingBuilder::loyalty -> LoyaltyDiscount
 R 115:15 calls PricingBuilder::loyalty -> removeAll
 R 116:18 calls PricingBuilder::loyalty -> LoyaltyDiscount
 R 116:34 calls PricingBuilder::loyalty -> mapOf
+R 116:45 calls PricingBuilder::loyalty -> to
 R 119:35 references PricingBuilder::coupon -> Money (name-matched: money/Money.kt)
 R 119:51 references PricingBuilder::coupon -> Money (name-matched: money/Money.kt)
 R 120:18 calls PricingBuilder::coupon -> CouponDiscount
@@ -2062,13 +2240,17 @@ R 127:38 references PricingBuilder::build -> PricingEngine
 R 127:22 references PricingBuilder::build -> ExchangeRates (name-matched: money/Money.kt)
 R 128:9 calls PricingBuilder::build -> PricingEngine
 R 128:29 calls PricingBuilder::build -> reduceOrNull
+R 128:54 calls PricingBuilder::build -> then
+R 128:66 references PricingBuilder::build -> NO_DISCOUNT
 R 131:2 references VolumeBuilder -> PricingDsl
 R 133:31 calls VolumeBuilder -> mutableMapOf
 R 140:19 calls Pricing -> DiscountRule
 R 140:55 calls Pricing -> zero (name-matched: money/Money.kt)
+R 140:49 references Pricing -> Money (name-matched: money/Money.kt)
 R 142:97 references pricing -> PricingEngine
 R 142:20 references pricing -> ExchangeRates (name-matched: money/Money.kt)
 R 142:50 calls pricing -> identity (name-matched: money/Money.kt)
+R 142:36 references pricing -> ExchangeRates (name-matched: money/Money.kt)
 R 142:69 references pricing -> PricingBuilder
 R 143:35 calls pricing -> build
 R 143:22 calls pricing -> apply
@@ -2083,6 +2265,7 @@ R 155:27 references PricingEngine::quote -> Line (name-matched: order/Order.kt)
 R 155:44 references PricingEngine::quote -> Currency (name-matched: money/Money.kt)
 R 155:90 references PricingEngine::quote -> LocalDate
 R 155:112 calls PricingEngine::quote -> now (name-matched: app/WarehouseApp.kt)
+R 155:102 references PricingEngine::quote -> LocalDate
 R 156:31 calls PricingEngine::quote -> map
 R 156:40 calls PricingEngine::quote -> copy
 R 156:70 calls PricingEngine::quote -> convert (name-matched: money/Money.kt)
@@ -2093,6 +2276,7 @@ R 159:38 calls PricingEngine::quote -> PricingContext
 R 160:23 calls PricingEngine::quote -> distributeDiscount (name-matched: money/Money.kt)
 R 161:32 calls PricingEngine::quote -> zip
 R 163:40 calls PricingEngine::quote -> forSku
+R 163:28 references PricingEngine::quote -> VatCategory
 R 164:13 calls PricingEngine::quote -> QuotedLine
 R 164:49 calls PricingEngine::quote -> vat
 R 166:16 calls PricingEngine::quote -> Quote
@@ -2100,6 +2284,7 @@ R 170:52 references PricingEngine::shelfPrice -> Money (name-matched: money/Mone
 R 170:44 references PricingEngine::shelfPrice -> Money (name-matched: money/Money.kt)
 R 171:9 calls PricingEngine::shelfPrice -> gross
 R 171:38 calls PricingEngine::shelfPrice -> forSku
+R 171:26 references PricingEngine::shelfPrice -> VatCategory
 R 174:32 references PricingEngine::explain -> List
 R 174:24 references PricingEngine::explain -> Quote
 R 174:59 calls PricingEngine::explain -> map
@@ -2118,15 +2303,19 @@ R 191:65 extends Promotion::PercentOff -> Promotion
 R 191:65 calls Promotion::PercentOff -> Promotion
 R 192:22 overrides PercentOff::toRule -> toRule
 R 192:33 calls PercentOff::toRule -> DiscountRule
+R 192:72 calls PercentOff::toRule -> percentOfInt
 R 195:107 extends Promotion::BuyXGetY -> Promotion
 R 195:107 calls Promotion::BuyXGetY -> Promotion
 R 196:22 overrides BuyXGetY::toRule -> toRule
 R 196:33 calls BuyXGetY::toRule -> DiscountRule
 R 197:34 calls BuyXGetY::toRule -> firstOrNull
+R 197:74 references BuyXGetY::toRule -> DiscountRule
 R 197:93 calls BuyXGetY::toRule -> zero (name-matched: money/Money.kt)
+R 197:87 references BuyXGetY::toRule -> Money (name-matched: money/Money.kt)
 R 203:27 extends Promotion::FreeShipping -> Promotion
 R 203:27 calls Promotion::FreeShipping -> Promotion
 R 204:22 overrides FreeShipping::toRule -> toRule
+R 204:33 references FreeShipping::toRule -> NO_DISCOUNT
 R 210:27 calls PriceHistory -> mutableListOf
 R 210:41 references PriceHistory -> Pair
 R 210:46 references PriceHistory -> LocalDate
@@ -2136,6 +2325,7 @@ R 212:40 references PriceHistory::record -> Money (name-matched: money/Money.kt)
 R 213:9 calls PriceHistory::record -> require
 R 213:25 calls PriceHistory::record -> isEmpty
 R 213:46 calls PriceHistory::record -> last
+R 214:25 calls PriceHistory::record -> to
 R 217:35 references PriceHistory::priceOn -> Money (name-matched: money/Money.kt)
 R 217:23 references PriceHistory::priceOn -> LocalDate
 R 217:52 calls PriceHistory::priceOn -> lastOrNull
@@ -2151,7 +2341,9 @@ R 229:85 references priceList -> Money (name-matched: money/Money.kt)
 R 229:25 references priceList -> Currency (name-matched: money/Money.kt)
 R 229:50 references priceList -> Pair
 R 230:12 calls priceList -> associate
+R 230:45 calls priceList -> to
 R 230:54 calls priceList -> of (name-matched: money/Money.kt)
+R 230:48 references priceList -> Money (name-matched: money/Money.kt)
 R 230:57 calls priceList -> BigDecimal
 R 239:35 references importPriceList -> Pair
 R 239:40 references importPriceList -> Map
@@ -2173,10 +2365,13 @@ R 245:31 calls importPriceList -> split (name-matched: money/Money.kt)
 R 245:54 references importPriceList -> trim
 R 247:17 calls importPriceList -> require
 R 249:37 calls importPriceList -> of (name-matched: money/Money.kt)
+R 249:31 references importPriceList -> Money (name-matched: money/Money.kt)
 R 249:40 calls importPriceList -> BigDecimal
 R 249:69 calls importPriceList -> parse (name-matched: app/WarehouseApp.kt)
+R 249:60 references importPriceList -> Currency (name-matched: money/Money.kt)
 R 250:25 references importPriceList -> IllegalArgumentException
 R 251:27 calls importPriceList -> ImportError
+R 254:19 calls importPriceList -> to
 R 258:69 references missingPrices -> List
 R 258:26 references missingPrices -> List
 R 258:48 references missingPrices -> Map
@@ -2195,6 +2390,7 @@ R 263:37 calls Map::convertedTo -> convert (name-matched: money/Money.kt)
 R 266:5 references Quote::cashTotal -> Quote
 R 266:24 references Quote::cashTotal -> Money (name-matched: money/Money.kt)
 R 269:18 calls Quote::cashTotal -> ofMinor (name-matched: money/Money.kt)
+R 269:12 references Quote::cashTotal -> Money (name-matched: money/Money.kt)
 R 273:33 references describeRules -> DiscountRule
 R 273:63 calls describeRules -> joinToString
 R 275:12 references describeRules -> VolumeDiscount
@@ -2205,20 +2401,38 @@ R 283:61 references seasonal -> DiscountRule
 R 283:20 references seasonal -> LocalDate
 R 283:35 references seasonal -> LocalDate
 R 283:76 calls seasonal -> DiscountRule
+R 284:40 calls seasonal -> percentOfInt
 R 284:72 calls seasonal -> zero (name-matched: money/Money.kt)
+R 284:66 references seasonal -> Money (name-matched: money/Money.kt)
 R 288:42 references defaultEngine -> PricingEngine
 R 288:26 references defaultEngine -> ExchangeRates (name-matched: money/Money.kt)
 R 288:58 calls defaultEngine -> pricing
 R 289:5 calls defaultEngine -> volume
+R 290:12 calls defaultEngine -> to
+R 291:12 calls defaultEngine -> to
+R 292:13 calls defaultEngine -> to
 R 294:5 calls defaultEngine -> loyalty
 R 295:5 calls defaultEngine -> rule
 R 295:10 calls defaultEngine -> seasonal
 R 295:29 calls defaultEngine -> of (name-matched: money/Money.kt)
+R 295:19 references defaultEngine -> LocalDate
 R 295:57 calls defaultEngine -> of (name-matched: money/Money.kt)
+R 295:47 references defaultEngine -> LocalDate
 R 296:18 calls defaultEngine -> mapOf
+R 296:35 calls defaultEngine -> to
+R 296:38 references defaultEngine -> VatCategory
+R 296:50 references defaultEngine -> FOOD
+R 296:67 calls defaultEngine -> to
+R 296:70 references defaultEngine -> VatCategory
+R 296:82 references defaultEngine -> FOOD
 R 300:23 references selfCheck -> PricingEngine
 R 301:15 calls selfCheck -> Line (name-matched: order/Order.kt)
 R 301:44 calls selfCheck -> of (name-matched: money/Money.kt)
+R 301:38 references selfCheck -> Money (name-matched: money/Money.kt)
 R 301:47 calls selfCheck -> BigDecimal
+R 301:68 references selfCheck -> Currency (name-matched: money/Money.kt)
+R 301:77 references selfCheck -> EUR (name-matched: money/Money.kt)
 R 302:24 calls selfCheck -> quote
 R 302:30 calls selfCheck -> listOf
+R 302:43 references selfCheck -> Currency (name-matched: money/Money.kt)
+R 302:52 references selfCheck -> EUR (name-matched: money/Money.kt)

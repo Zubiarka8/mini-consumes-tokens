@@ -8,9 +8,10 @@
 use std::collections::{HashMap, HashSet};
 
 use mct_core::MAX_TRAVERSAL_DEPTH;
+use mct_tree_sitter::find_child;
 use tree_sitter::Node;
 
-use crate::text;
+use crate::{misread_generic_callee, text};
 
 /// Name -> declared type, `None` when unproven.
 pub(crate) type Types = HashMap<String, Option<String>>;
@@ -21,6 +22,8 @@ pub(crate) type Types = HashMap<String, Option<String>>;
 pub(crate) struct ClassScope {
     pub(crate) name: String,
     pub(crate) methods: HashSet<String>,
+    /// How many arguments each method takes: name, fewest, most.
+    pub(crate) arities: Vec<(String, usize, usize)>,
     pub(crate) fields: Types,
 }
 
@@ -65,10 +68,11 @@ fn declared(node: Node, source: &str) -> Option<String> {
 /// `Invoice(1)` constructs `Invoice`: a call whose callee is one
 /// capitalized name.
 pub(crate) fn constructed(value: Node, source: &str) -> Option<String> {
-    if value.kind() != "call_expression" {
-        return None;
-    }
-    let callee = value.named_child(0)?;
+    let callee = match value.kind() {
+        "call_expression" => value.named_child(0)?,
+        "binary_expression" => misread_generic_callee(value)?,
+        _ => return None,
+    };
     let name = text(callee, source);
     (callee.kind() == "identifier" && name.starts_with(char::is_uppercase))
         .then(|| name.to_string())
@@ -180,7 +184,10 @@ pub(crate) fn class_scope(name: &str, class: Node, source: &str) -> ClassScope {
                     match member.kind() {
                         "function_declaration" => {
                             if let Some(name) = member.child_by_field_name("name") {
-                                scope.methods.insert(text(name, source).to_string());
+                                let name = text(name, source).to_string();
+                                let (fewest, most) = arity(member, source);
+                                scope.arities.push((name.clone(), fewest, most));
+                                scope.methods.insert(name);
                             }
                         }
                         "property_declaration" => {
@@ -194,6 +201,54 @@ pub(crate) fn class_scope(name: &str, class: Node, source: &str) -> ClassScope {
         }
     }
     scope
+}
+
+/// The fewest and most arguments a call of `function` passes: a parameter
+/// with a default can be left out, a `vararg` one repeats.
+fn arity(function: Node, source: &str) -> (usize, usize) {
+    let (mut fewest, mut most) = (0, 0usize);
+    let Some(parameters) = find_child(function, "function_value_parameters") else {
+        return (0, 0);
+    };
+    let mut cursor = parameters.walk();
+    let mut vararg = false;
+    for part in parameters.children(&mut cursor) {
+        match part.kind() {
+            "parameter" => {
+                fewest += usize::from(!vararg);
+                most = if vararg {
+                    usize::MAX
+                } else {
+                    most.saturating_add(1)
+                };
+                vararg = false;
+            }
+            // The default of the parameter before it.
+            "=" => fewest = fewest.saturating_sub(1),
+            "parameter_modifiers" => {
+                vararg = text(part, source).split_whitespace().any(|w| w == "vararg");
+            }
+            _ => {}
+        }
+    }
+    (fewest, most)
+}
+
+/// The arguments a `call_expression` passes, a trailing lambda included.
+pub(crate) fn argument_count(call: Node) -> usize {
+    let mut cursor = call.walk();
+    let count = call
+        .named_children(&mut cursor)
+        .map(|part| match part.kind() {
+            "value_arguments" => part
+                .named_children(&mut part.walk())
+                .filter(|a| a.kind() == "value_argument")
+                .count(),
+            "annotated_lambda" | "lambda_literal" => 1,
+            _ => 0,
+        })
+        .sum();
+    count
 }
 
 fn collect_kind<'t>(node: Node<'t>, kind: &str, out: &mut Vec<Node<'t>>, depth: u32) {
