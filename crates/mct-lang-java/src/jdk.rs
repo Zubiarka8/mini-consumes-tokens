@@ -11,7 +11,7 @@
 //! `java.lang` names used without an import (`Math`, `String`), which a
 //! class of the same package in another file can shadow.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use mct_core::MAX_TRAVERSAL_DEPTH;
 use tree_sitter::Node;
@@ -20,7 +20,8 @@ use tree_sitter::Node;
 pub(crate) struct JdkImports {
     names: HashSet<String>,
     /// The package a single-type import names each other type from.
-    packages: HashMap<String, String>,
+    /// `None` for one of the unnamed package.
+    packages: HashMap<String, Option<String>>,
     /// Names whose package no plain use proves: bound by an ambiguous or a
     /// static import, or imported and declared here too.
     unproven: HashSet<String>,
@@ -62,7 +63,9 @@ impl JdkImports {
             } else if jdk {
                 imports.names.insert(name);
             } else {
-                imports.packages.insert(name, package);
+                imports
+                    .packages
+                    .insert(name, Some(package).filter(|p| !p.is_empty()));
             }
         }
         imports.declared = found.declared;
@@ -75,7 +78,7 @@ impl JdkImports {
     /// (JLS §6.5.5), unless a type around the use `inherits` member types.
     pub(crate) fn package(&self, name: &str, inherits: bool) -> Option<&str> {
         if let Some(package) = self.packages.get(name) {
-            return Some(package);
+            return package.as_deref();
         }
         if inherits || self.unproven.contains(name) || self.is_jdk(name) {
             return None;
@@ -117,14 +120,15 @@ fn collect(node: Node, source: &str, found: &mut Found, depth: u32) -> bool {
     }
     match node.kind() {
         "package_declaration" => {
-            found.package = node.named_child(0).map(|p| text(p, source).to_string());
+            found.package = node.named_child(0).map(|p| plain_path(text(p, source)));
         }
         "import_declaration" => {
             let mut cursor = node.walk();
             let kinds: Vec<&str> = node.children(&mut cursor).map(|c| c.kind()).collect();
-            let path = node.named_child(0).map_or("", |p| text(p, source));
-            let (package, name) = path.rsplit_once('.').unwrap_or(("", path));
-            let name = name.trim().to_string();
+            let path = node
+                .named_child(0)
+                .map_or_else(String::new, |p| plain_path(text(p, source)));
+            let name = path.rsplit('.').next().unwrap_or_default().to_string();
             if kinds.contains(&"asterisk") {
                 found.on_demand = true;
             } else if kinds.contains(&"static") {
@@ -133,7 +137,7 @@ fn collect(node: Node, source: &str, found: &mut Found, depth: u32) -> bool {
                 let entry = found.imported.entry(name).or_default();
                 entry.0 += 1;
                 entry.1 = path.starts_with("java.") || path.starts_with("javax.");
-                entry.2 = package_part(package);
+                entry.2 = stated_package(&path);
             }
             return true;
         }
@@ -169,13 +173,35 @@ fn collect(node: Node, source: &str, found: &mut Found, depth: u32) -> bool {
     complete
 }
 
-/// `a.b` of `a.b.Outer`: by Java's naming convention a package's segments
-/// start in lower case and a type's do not.
-pub(crate) fn package_part(path: &str) -> String {
-    let segments: Vec<&str> = path
-        .split('.')
-        .map(str::trim)
-        .take_while(|s| !s.starts_with(char::is_uppercase))
-        .collect();
-    segments.join(".")
+/// `a.b.C` without the spaces Java allows around its dots.
+pub(crate) fn plain_path(path: &str) -> String {
+    path.split_whitespace().collect()
+}
+
+/// The package that the canonical name of a type (`a.b.Outer.Inner`) states,
+/// empty for none. Only the declaring file knows where the package ends, so
+/// this reads the usual spelling: packages in lower case, then types. In a
+/// path that goes back to lower case (`com.Acme.util.Foo`) it is all but the
+/// last name. A file for which that is not its package gives its module the
+/// other name too (see [`module_names`]), so the reading never loses a type.
+pub(crate) fn stated_package(path: &str) -> String {
+    let segments: Vec<&str> = path.split('.').collect();
+    let (_, outer) = segments.split_last().unwrap_or((&"", &[]));
+    let is_type = |s: &&str| s.starts_with(char::is_uppercase);
+    let package = outer.iter().take_while(|s| !is_type(s)).count();
+    let usual = outer[package..].iter().all(|s| is_type(&s));
+    outer[..if usual { package } else { outer.len() }].join(".")
+}
+
+/// What imports of `types`, the canonical names of the types a file of
+/// `package` declares, state as their package when it is not `package`:
+/// `lo.outer` for a class `Inner` in a class `outer` of `lo`.
+pub(crate) fn module_names<'t>(
+    package: &str,
+    types: impl Iterator<Item = &'t str>,
+) -> BTreeSet<String> {
+    types
+        .map(stated_package)
+        .filter(|stated| stated != package && !stated.is_empty())
+        .collect()
 }

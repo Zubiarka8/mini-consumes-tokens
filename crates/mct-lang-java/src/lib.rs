@@ -83,16 +83,18 @@ impl LanguageParser for JavaParser {
             walker.push_symbol(module_name, SymbolKind::Module, module_location(root), None);
         // `package a.b;` — one Module symbol per file spanning it, not
         // deduplicated across files, as Kotlin's package header does.
-        if let Some(package) =
-            find_child(root, "package_declaration").and_then(|p| p.named_child(0))
-        {
-            walker.push_symbol(
-                text(package, &file.contents).to_string(),
+        let package = find_child(root, "package_declaration")
+            .and_then(|p| p.named_child(0))
+            .map(|p| jdk::plain_path(text(p, &file.contents)));
+        let package = package.map(|name| {
+            let id = walker.push_symbol(
+                name.clone(),
                 SymbolKind::Module,
                 module_location(root),
                 None,
             );
-        }
+            (id, name)
+        });
         // `module com.example.app { … }` of a `module-info.java`: the Java
         // module is a `module` symbol spanning the file, as a package is.
         if let Some(name) =
@@ -109,6 +111,30 @@ impl LanguageParser for JavaParser {
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
         mct_core::add_qualified_aliases(&mut parsed, "");
+        if let Some((id, package)) = package {
+            let is_type = |kind| {
+                matches!(
+                    kind,
+                    SymbolKind::Class | SymbolKind::Interface | SymbolKind::Enum
+                )
+            };
+            let types: std::collections::HashSet<SymbolId> = parsed
+                .symbols
+                .iter()
+                .filter(|s| is_type(s.kind))
+                .map(|s| s.id)
+                .collect();
+            let aliases = parsed.symbol_aliases.iter();
+            let types = aliases
+                .filter(|a| types.contains(&a.symbol))
+                .map(|a| a.name.as_str());
+            let names = jdk::module_names(&package, types);
+            parsed.symbol_aliases.extend(
+                names
+                    .into_iter()
+                    .map(|name| mct_core::SymbolAlias { symbol: id, name }),
+            );
+        }
         Ok(parsed)
     }
 }
@@ -355,8 +381,10 @@ impl<'a> Walker<'a> {
                 .map(str::to_string);
         }
         // `Outer.Item`: `Outer` may inherit `Item` from another package.
-        let package = jdk::package_part(qualifier);
-        (package.split('.').count() == qualifier.split('.').count() && !package.is_empty())
+        let package = jdk::plain_path(qualifier);
+        package
+            .split('.')
+            .all(|s| !s.starts_with(char::is_uppercase))
             .then_some(package)
     }
 
@@ -929,7 +957,7 @@ impl<'a> Walker<'a> {
                         self.note_static_import(text(path, self.source));
                     }
                     if let Some(last) = last_identifier(path) {
-                        self.pin_import(owner, path, last, location(node));
+                        self.pin_import(owner, node, path, location(node));
                         self.push_relation(
                             owner,
                             RelationKind::Imports,
@@ -1219,26 +1247,37 @@ impl<'a> Walker<'a> {
     /// The package an import states, for the relation to the name it binds
     /// (pushed next). An import of a member (`a.Util.run`, `a.Outer.Inner`)
     /// also uses the type it goes through.
-    fn pin_import(&mut self, owner: SymbolId, path: Node, last: Node, loc: Location) {
-        let written = text(path, self.source);
-        let package = jdk::package_part(written);
-        if package.is_empty() || package == written {
+    fn pin_import(&mut self, owner: SymbolId, node: Node, path: Node, loc: Location) {
+        let path = jdk::plain_path(text(path, self.source));
+        let mut cursor = node.walk();
+        let kinds: Vec<&str> = node.children(&mut cursor).map(|c| c.kind()).collect();
+        let (through, name) = path.rsplit_once('.').unwrap_or(("", &path));
+        // `import a.b.*;` names a package; `import a.b.Outer.*;` and
+        // `import static a.b.Util.*;` a type.
+        let (is_static, on_demand) = (kinds.contains(&"static"), kinds.contains(&"asterisk"));
+        if on_demand && !is_static && !name.starts_with(char::is_uppercase) {
             return;
         }
-        let name = text(last, self.source);
-        let ty = written
-            .split('.')
-            .map(str::trim)
-            .nth(package.split('.').count());
-        let jdk = written.starts_with("java.") || written.starts_with("javax.");
-        if let Some(ty) = ty.filter(|ty| *ty != name && !jdk) {
+        let ty = if is_static && !on_demand {
+            through
+        } else {
+            path.as_str()
+        };
+        let package = jdk::stated_package(ty);
+        if package.is_empty() {
+            return;
+        }
+        // The top-level type the path goes through: `Outer` of `a.Outer.Inner`.
+        let top = ty.split('.').nth(package.split('.').count());
+        let jdk = path.starts_with("java.") || path.starts_with("javax.");
+        if let Some(top) = top.filter(|top| *top != name && !jdk) {
             self.relation_targets.push(RelationTarget {
                 relation: self.relations.len(),
                 top_level: true,
                 target_module: Some(package.clone()),
                 ..Default::default()
             });
-            self.push_relation(owner, RelationKind::References, ty.to_string(), loc);
+            self.push_relation(owner, RelationKind::References, top.to_string(), loc);
         }
         self.relation_targets.push(RelationTarget {
             relation: self.relations.len(),
@@ -1324,7 +1363,10 @@ impl<'a> Walker<'a> {
         self.push_relation(owner, RelationKind::Imports, segments[at].to_string(), loc);
         self.relation_targets.push(RelationTarget {
             relation,
-            target_module: Some(jdk::package_part(path)).filter(|p| !p.is_empty() && !external),
+            target_module: Some(jdk::stated_package(&jdk::plain_path(
+                &segments[..=at].join("."),
+            )))
+            .filter(|p| !p.is_empty() && !external),
             module: at
                 .checked_sub(1)
                 .map(|i| segments[i].to_string())
