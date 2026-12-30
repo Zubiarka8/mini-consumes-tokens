@@ -2,6 +2,12 @@
 
 ERR-013 caller-path observation, 2026-12-06 (`examples/store-indexing-project`, HEAD `b8c59639`): `batch` called `get_file_tree` with `path: "crates/mct-lang-typescript"`, returning `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The initial tree was unavailable because the caller guessed the crate name incorrectly. Retrying with `crates/mct-lang-js-ts` succeeded. Index timestamp: `1796592290`; it also reported 20 expected malformed fixtures and one CSS parse failure. No server defect; ERR-013 remains RESOLVED.
 
+## Observation on 2026-12-30 (`Zubiarka8/kotlin-next`, slow first index, recurrence)
+
+On base `4c67221d`, `get_indexing_status`, `find_symbol` and `find_callers` answered `index_state: indexing` at 660 s and `get_indexing_status` still did at 4,676 s, with no results. A CLI `init` of an export of `crates/` finished normally. Impact: the session MCP was unusable; a CLI built from the worktree was used against isolated indexes. Cause not established. Next check: as for the 2026-12-27 observation below.
+
+In the same session, six parallel `mct-cli call --tool find_callers` processes on one index (ERR-033) failed 3 to 12 times per 1,000 or so calls with `database coordination timeout: another process holds writer access`. Each succeeded when retried. Impact: a script that ignores the exit code loses results.
+
 ## Observation on 2026-12-27 (`Zubiarka8/kaluga`, slow first index)
 
 On HEAD `35931c10`, `get_indexing_status` and `find_symbol` (`name: CppParser`, `path: crates`) answered `index_state: indexing` for over 435 s after session start, with no results. A CLI `init` of a 1,787-file project took 18 s, so the cause is not established. Impact: the session MCP was unusable; a CLI and server built from the worktree were used instead. Next check: run `get_indexing_status` in a fresh session and inspect the server log if it is still indexing.
