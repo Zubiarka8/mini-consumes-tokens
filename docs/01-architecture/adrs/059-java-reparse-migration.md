@@ -1,7 +1,7 @@
 # ADR-059: Migration 47 parses Java files again
 
 ## Status
-Proposed (2026-12-30). Not approved. It needs the owner's sign-off before a PR; see Requirements.
+Accepted (2026-12-30). Approved by the owner; the decision is recorded in issue [#814](https://github.com/Zubiarka8/mini-consumes-tokens/issues/814).
 
 ## Context
 - The Java parser now reads files it used to reject (qualified record patterns, decimals with leading zeros, raw NULs), states the package of the types it names, and records types used only as a qualifier, in a pattern, a bound, a type argument or an annotation.
@@ -19,7 +19,7 @@ Proposed (2026-12-30). Not approved. It needs the owner's sign-off before a PR; 
 - Hold the parser change until another migration ships: one version bump fewer, and valid Java files stay out of the index until then.
 
 ## Requirements
-- `CONTRIBUTING.md`, "Changing the `LanguageParser` trait, the SQLite schema, or an already-published MCP tool signature": an issue that describes the change, and explicit sign-off, before the PR.
+- `CONTRIBUTING.md`, "Changing the `LanguageParser` trait, the SQLite schema, or an already-published MCP tool signature": an issue that describes the change, and explicit sign-off, before the PR. Issue [#814](https://github.com/Zubiarka8/mini-consumes-tokens/issues/814) is that record.
 - `crates/mct-index/tests/assets.rs`: the expected schema version is bumped "only with a new ADR or an approved issue".
 - The trait and the MCP tool signatures do not change.
 
