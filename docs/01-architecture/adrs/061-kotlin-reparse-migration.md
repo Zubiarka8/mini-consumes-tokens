@@ -1,7 +1,7 @@
 # ADR-061: Migration 49 parses Kotlin files again
 
 ## Status
-Proposed (2026-12-30). It follows migration 48 ([ADR-060](060-js-ts-reparse-migration.md)).
+Accepted (2026-12-30). The owner directed to take the recommended approach; the decision is recorded in issue [#818](https://github.com/Zubiarka8/mini-consumes-tokens/issues/818).
 
 ## Context
 - The Kotlin parser now reads files it used to reject, keeps the members of a class that delegates an interface, and records calls and names it used to miss.

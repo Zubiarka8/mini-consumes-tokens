@@ -372,7 +372,8 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // 44 reparses Dart files, 45 records each file's project (ADR-057), and 46
     // reparses HTML files, 47 reparses Java files and retries rejected ones
     // (ADR-059, #814), 48 reparses JS/TS files (ADR-060, #816), and
-    // 49 reparses Kotlin files and retries rejected ones (ADR-061).
+    // 49 reparses Kotlin files and retries rejected ones
+    // (ADR-061, #818).
     assert_eq!(before, 49);
     drop(conn);
 
