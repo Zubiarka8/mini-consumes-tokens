@@ -155,6 +155,207 @@ fn a_module_import_links_the_local_file() {
         .any(|t| t.path.as_deref() == Some("js/a.js")));
 }
 
+/// The names `source` calls, without lines or languages.
+fn names_in(source: &str) -> Vec<String> {
+    calls_in(source)
+        .iter()
+        .map(|call| call.split(' ').nth(1).unwrap().to_string())
+        .collect()
+}
+
+/// A browser decodes the character references of an attribute before it
+/// runs a handler. It never decodes those of a script body.
+#[test]
+fn a_handler_is_read_with_its_character_references_decoded() {
+    for value in [
+        "go(&quot;x&quot;)",
+        "go(&#34;x&#34;)",
+        "go(&#x22;x&#x22;)",
+        "go({&quot;id&quot;: 1})",
+        "if (a &lt; b &amp;&amp; c) go(&#39;x&#39;)",
+        "go({{ data|tojson }}, &quot;x&quot;)",
+    ] {
+        let source = format!("<b onclick=\"{value}\">x</b>\n");
+        assert_eq!(names_in(&source), ["go"], "{value}");
+    }
+    // Decoded once, so this is the text `&quot;stop()&quot;` in a string.
+    let twice = "<b onclick=\"go('&amp;quot;stop()&amp;quot;')\">x</b>\n";
+    assert_eq!(names_in(twice), ["go"]);
+    assert!(names_in("<b onclick=\"x = &quot;stop()&quot;\">x</b>\n").is_empty());
+    assert_eq!(
+        names_in("<script>const t = '&#39;; go(); //';</script>\n"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_name_bound_by_a_loop_a_catch_or_a_pattern_is_not_called() {
+    for code in [
+        "for (const cb of list) cb()",
+        "for (let cb in map) { cb() }",
+        "for (const [k, cb] of map) cb()",
+        "try { x } catch (cb) { cb() }",
+        "const { a: cb } = x; cb()",
+        "const { a: { cb = 1 } } = x; cb()",
+        "window.cb = function () {}; cb()",
+        "document.on(() => { globalThis.cb = () => 1 }); cb()",
+    ] {
+        let source = format!("<script>{code}</script>\n");
+        assert!(names_in(&source).is_empty(), "{code}");
+    }
+    // A key, a default value and the list looped over are uses.
+    assert_eq!(
+        names_in("<script>const { [key()]: a } = x; const { [k]: b } = x; k()</script>\n"),
+        ["key", "k"]
+    );
+    assert_eq!(
+        names_in("<script>const { cb: a = go() } = x; cb()</script>\n"),
+        ["go", "cb"]
+    );
+    assert_eq!(
+        names_in("<script>for (const a of list()) {}</script>\n"),
+        ["list"]
+    );
+}
+
+#[test]
+fn a_handler_sees_the_globals_of_the_page_only() {
+    let page = |script: &str| names_in(&format!("{script}<b onclick=\"save()\">x</b>\n"));
+    assert!(page("<script>function save() {}</script>").is_empty());
+    assert!(page("<script>window.save = () => 1</script>").is_empty());
+    // A module's names and a loop's variable are not globals.
+    assert_eq!(
+        page("<script type=\"module\">function save() {}</script>"),
+        ["save"]
+    );
+    assert_eq!(page("<script>for (const save of x) {}</script>"), ["save"]);
+    // Publishing another file's function declares nothing new.
+    assert_eq!(
+        page("<script type=\"module\">import { save } from './a.js'; window.save = save;</script>"),
+        ["save"]
+    );
+}
+
+#[test]
+fn a_script_with_a_src_does_not_run_its_body() {
+    assert!(names_in("<script src=\"app.js\">ignored()</script>\n").is_empty());
+    assert!(names_in("<script src=\"\">ignored()</script>\n").is_empty());
+}
+
+#[test]
+fn a_callee_glued_to_a_template_value_is_unknown() {
+    let calls = names_in(
+        "<script>init_{{ id }}(); {{ fn }}(); go('{{ x }}'); run({{ x }});</script>\n\
+         <b onclick=\"toggle_{{ id }}(); shut()\">x</b>\n",
+    );
+    assert_eq!(calls, ["go", "run", "shut"]);
+}
+
+/// The files of a call's target: what the index makes of a page and its
+/// scripts.
+fn call_targets(page: &str, name: &str, more: &[(&str, &str)]) -> Vec<(Resolution, Vec<String>)> {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "mct-lang-html-module-calls-{}-{unique}",
+        std::process::id()
+    ));
+    let files = [
+        ("index.html", page),
+        ("a.js", "export function boot() {}\n"),
+        (
+            "z.js",
+            "export function boot() {}\nexport function only() {}\n",
+        ),
+        ("public/w.js", "export function boot() {}\n"),
+    ];
+    for (path, text) in files.iter().chain(more) {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let mut registry = LanguageRegistry::new();
+    registry.register(Arc::new(HtmlParser));
+    registry.register(Arc::new(JsTsParser));
+    let index = mct_corpus::open_indexed_with_registry(
+        &root,
+        &registry,
+        4 + more.len(),
+        "page and scripts",
+    );
+    let found = index
+        .find_references(name)
+        .unwrap()
+        .into_iter()
+        .filter(|hit| hit.relative_path == "index.html" && hit.kind == "calls")
+        .map(|hit| {
+            let ids: Vec<_> = hit.target_id.into_iter().collect();
+            let files = index.symbols_by_ids(&ids).unwrap();
+            let files = files.into_iter().map(|s| s.relative_path).collect();
+            (hit.resolution, files)
+        })
+        .collect();
+    std::fs::remove_dir_all(&root).unwrap();
+    found
+}
+
+#[test]
+fn an_imported_function_is_the_one_of_the_file_it_names() {
+    for (spec, file) in [
+        ("./a.js", "a.js"),
+        ("./z.js", "z.js"),
+        ("./z.js?v=2", "z.js"),
+        ("./z", "z.js"),
+        ("/w.js", "public/w.js"),
+    ] {
+        let page = format!(
+            "<script type=\"module\">import {{ boot as b }} from \"{spec}\"; b()</script>\n"
+        );
+        assert_eq!(
+            call_targets(&page, "boot", &[]),
+            [(Resolution::Resolved, vec![file.to_string()])],
+            "{spec}"
+        );
+    }
+}
+
+/// `/s.js` is served from `static/` in a SvelteKit app, not from `public/`.
+#[test]
+fn an_imported_function_is_found_under_the_framework_web_root() {
+    let page = "<script type=\"module\">import { boot } from \"/s.js\"; boot()</script>\n";
+    let files = [
+        ("svelte.config.js", "export default {};\n"),
+        ("static/s.js", "export function boot() {}\n"),
+        ("public/s.js", "export function boot() {}\n"),
+    ];
+    assert_eq!(
+        call_targets(page, "boot", &files),
+        [(Resolution::Resolved, vec!["static/s.js".to_string()])]
+    );
+}
+
+/// `only` exists in one local file, so a link by name alone would find it.
+#[test]
+fn a_function_imported_from_elsewhere_is_not_a_local_one() {
+    for (base, spec) in [
+        ("", "https://cdn.example/x.js"),
+        ("", "//cdn.example/z.js"),
+        ("", "pkg"),
+        ("", "../../out/z.js"),
+        ("<base href=\"https://cdn.example/\">", "./z.js"),
+    ] {
+        let page = format!(
+            "{base}<script type=\"module\">import {{ only }} from \"{spec}\"; only()</script>\n"
+        );
+        assert!(call_targets(&page, "only", &[]).is_empty(), "{base}{spec}");
+    }
+    let page = "<script type=\"module\">import { only } from './a.js'; only()</script>\n";
+    assert_eq!(
+        call_targets(page, "only", &[]),
+        [(Resolution::Unresolved, vec![])]
+    );
+}
+
 fn indexed() -> (Index, PathBuf) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

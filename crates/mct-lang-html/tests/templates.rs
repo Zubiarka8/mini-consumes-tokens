@@ -48,6 +48,7 @@ fn a_template_tag_does_not_drop_the_file() {
         "<p {% if a > b %}id=\"a\"{% endif %}>x</p>\n",
         "<!-- don't <b --><p id=\"a\" {% if x == 1 %}hidden{% endif %}>é</p>\n",
         "<% if (a > b) { %><p id=\"a\">x</p><% } %>\n",
+        "<script>if (a < b) {}</script><p id=\"a\" {% if x == 1 %}hidden{% endif %}>a > b</p>\n",
     ] {
         let parsed = parse(source);
         assert_eq!(

@@ -236,13 +236,13 @@ impl<'a> Walker<'a> {
             "script_element" | "style_element" => {
                 if let Some(tag) = find_named_child(node, "start_tag") {
                     let (owner, _) = self.handle_tag(node, tag, owner, parent_name);
-                    if let Some(body) = scripts::script_body(node, self.source) {
-                        let uses = self.scripts.uses(body);
+                    if let Some(script) = scripts::script(node, self.source) {
+                        let uses = self.scripts.uses(script.body);
                         for (spec, at) in uses.imports {
                             self.push_asset_import(owner, &spec, at);
                         }
-                        for (callee, at) in uses.calls {
-                            self.push_call(owner, callee, at);
+                        for call in uses.calls {
+                            self.push_call(owner, call);
                         }
                     }
                 }
@@ -317,8 +317,13 @@ impl<'a> Walker<'a> {
                 continue;
             }
             if let Some(code) = attribute_value(*node) {
-                for (callee, _) in self.scripts.uses(code).calls {
-                    self.push_call(new_owner, callee, location(*node));
+                for name in self.scripts.handler_calls(code) {
+                    let call = scripts::Call {
+                        name,
+                        module: None,
+                        location: location(*node),
+                    };
+                    self.push_call(new_owner, call);
                 }
             }
         }
@@ -357,15 +362,30 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// Records a call of the JavaScript function `callee`.
-    fn push_call(&mut self, from: SymbolId, callee: String, at: Location) {
-        self.relation_targets.push(RelationTarget {
+    /// Records a call of a JavaScript function. One imported from a file is
+    /// the function of that file; one imported from outside the repository is
+    /// not recorded.
+    fn push_call(&mut self, from: SymbolId, call: scripts::Call) {
+        let mut target = RelationTarget {
             relation: self.relations.len(),
             language: Some("javascript_typescript".to_string()),
             kind: Some(SymbolKind::Function),
             ..Default::default()
-        });
-        self.push_relation(from, RelationKind::Calls, callee, at);
+        };
+        if let Some(module) = call.module {
+            let Asset::File { path, web_app } = self.asset(&module) else {
+                return;
+            };
+            if asset_module(&path).is_some() {
+                target.path = Some(path);
+                target.web_app = web_app;
+            } else {
+                // `./util` may be any script extension a bundler knows.
+                target.module = path.rsplit('/').next().map(str::to_string);
+            }
+        }
+        self.relation_targets.push(target);
+        self.push_relation(from, RelationKind::Calls, call.name, call.location);
     }
 
     /// Records a linked asset (`<link href>` / `<script src>`): the plain
@@ -387,26 +407,13 @@ impl<'a> Walker<'a> {
     fn push_asset_import(&mut self, owner: SymbolId, spec: &str, loc: Location) {
         self.push_relation(owner, RelationKind::Imports, spec.to_string(), loc);
         let plain = self.relations.len().checked_sub(1);
-        if spec.starts_with("//") || spec.contains("://") {
-            self.push_external(plain);
-            return;
-        }
-        let relative = !(spec.starts_with('/') || spec.starts_with('\\'));
-        let spec = match &self.base {
-            Some(Base::Foreign) if relative => return,
-            Some(Base::Local(dir)) if relative => format!("{dir}{spec}"),
-            _ => spec.to_string(),
-        };
-        let local = if spec.starts_with('/') || spec.starts_with("./") || spec.starts_with("../") {
-            spec
-        } else {
-            format!("./{spec}")
-        };
-        let Some(resolved) = mct_core::resolve_url_reference_path(self.path, &local) else {
-            if mct_core::url_reference_leaves_repository(self.path, &local) {
+        let (resolved, web_app) = match self.asset(spec) {
+            Asset::File { path, web_app } => (path, web_app),
+            Asset::External => {
                 self.push_external(plain);
+                return;
             }
-            return;
+            Asset::Unknown => return,
         };
         let Some((name, language)) = asset_module(&resolved) else {
             return;
@@ -418,10 +425,49 @@ impl<'a> Walker<'a> {
             path: Some(resolved),
             kind: Some(SymbolKind::Module),
             language: Some(language.to_string()),
-            web_app: mct_core::url_web_root_app(self.path, &local),
+            web_app,
             ..Default::default()
         });
     }
+
+    /// Where the link `spec` of this page leads, with its `<base href>`.
+    fn asset(&self, spec: &str) -> Asset {
+        if spec.starts_with("//") || spec.contains("://") {
+            return Asset::External;
+        }
+        let relative = !(spec.starts_with('/') || spec.starts_with('\\'));
+        let spec = match &self.base {
+            Some(Base::Foreign) if relative => return Asset::Unknown,
+            Some(Base::Local(dir)) if relative => format!("{dir}{spec}"),
+            _ => spec.to_string(),
+        };
+        let local = if spec.starts_with('/') || spec.starts_with("./") || spec.starts_with("../") {
+            spec
+        } else {
+            format!("./{spec}")
+        };
+        match mct_core::resolve_url_reference_path(self.path, &local) {
+            Some(path) => Asset::File {
+                path,
+                web_app: mct_core::url_web_root_app(self.path, &local),
+            },
+            None if mct_core::url_reference_leaves_repository(self.path, &local) => Asset::External,
+            None => Asset::Unknown,
+        }
+    }
+}
+
+/// Where a link leads.
+enum Asset {
+    /// A path in the repository, whether or not a file is there.
+    File {
+        path: String,
+        web_app: Option<String>,
+    },
+    /// Another host, or a path above the repository root.
+    External,
+    /// Not known to be in the repository.
+    Unknown,
 }
 
 /// The module name and language id of a linked local asset file, from its

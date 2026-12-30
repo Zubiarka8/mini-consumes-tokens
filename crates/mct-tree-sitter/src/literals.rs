@@ -281,7 +281,7 @@ fn unescape(fragment: &str, style: StringStyle) -> String {
 
 /// `text` with each character reference (`&amp;`, `&#39;`, `&#x27;`)
 /// read as its character. An unknown or malformed one stays as written.
-fn decode_references(text: &str) -> String {
+pub fn decode_references(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(amp) = rest.find('&') {

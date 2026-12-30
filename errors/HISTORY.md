@@ -402,3 +402,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-30 ERR-033 recurrence and ERR-051: the primary index was locked, then slow, and the MCP server did not connect in a linked worktree. Both stay open.
 
 2026-12-30 ERR-052: opened and resolved (HTML files with template tags rejected).
+
+2026-12-30 ERR-053: opened (a JS/TS import from a URL resolves to a local function).

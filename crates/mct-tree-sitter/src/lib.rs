@@ -20,7 +20,7 @@ mod tokens;
 
 pub use attributes::unquote_attribute_value;
 pub use c_macros::recover_c_macros;
-pub use literals::{collect_literals, LiteralGrammar, StringStyle};
+pub use literals::{collect_literals, decode_references, LiteralGrammar, StringStyle};
 pub use locals::{collect_locals, push_locals, push_parameters, LocalGrammar};
 pub use parse::{parse_tree, parse_tree_with, ParseBuilder};
 

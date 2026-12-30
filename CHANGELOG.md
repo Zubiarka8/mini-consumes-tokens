@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - HTML files with template tags the grammar cannot read (`{% if a > b %}`, `{% if a == b %}` inside a tag, `{# a -> b #}`) or loose text (`a > b`, `a & b`) are indexed instead of rejected. Broken markup is still a syntax error.
 - The classes of an HTML element without an `id` are references of the nearest element that has one, or of the file. Template tags inside a `class` value are no longer recorded as class names.
-- Functions called from an inline `<script>`, or as `window.name()`, have the page as a caller, so `find_dead_code` no longer reports them. A name the page declares itself is no longer linked to a function of another file. Module files an inline script imports are in the import graph.
+- Functions called from an inline `<script>`, or as `window.name()`, have the page as a caller, so `find_dead_code` no longer reports them. A name the page declares itself, or imports from a package or a URL, is not linked to a function of another file, and an imported name is linked to the file it is imported from. Module files an inline script imports are in the import graph.
 - `<link rel="preload stylesheet">` is an import.
 - Upgrading HTML projects: the next reindex parses the HTML files again, the rejected ones included (migration 46). Pages record more relations: on the test pages, 1,210 instead of 703.
 - Go files that use `new(expr)` (Go 1.26) are indexed instead of rejected.

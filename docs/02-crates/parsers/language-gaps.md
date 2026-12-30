@@ -352,7 +352,11 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### HTML
 - Only elements with an `id` become symbols. The classes of any other element are references of the nearest element with an `id`, or of the file.
-- Inline `<script>` bodies give `calls` (bare name or `window.name`) and `imports` of module files. Their own declarations are not symbols, and calls through a default or namespace import are not recorded. `<style>` bodies are not read.
+- Inline `<script>` bodies give `calls` (bare name or `window.name`) and `imports` of module files. Their own declarations are not symbols. `<style>` bodies are not read.
+- A function imported from a file is the function of that file. Through a file that only re-exports it, or a `.js` file built from another source, the call is unresolved. Calls of a default or namespace import, or of a name imported from a package or a URL, are not recorded.
+- Calls a script or handler makes are left out when the name is bound anywhere in the same script (`list.map(save => …); save()`), or declared as a global by the page itself. `window.save = save` is not such a declaration.
+- A function passed by name (`addEventListener("click", save)`) is not a use, so it can still be a dead-code candidate. A name built by a template (`init_{{ id }}()`) is not recorded.
+- Handlers are read with `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references decoded. Any other named reference, or one without its `;`, stays as written.
 - Template tags (`{{ }}`, `{% %}`, `{# #}`, `<% %>`, `<? ?>`) do not reject the file. An `id` holding one keeps it in its name, and a link built by one (`{% static 'x.css' %}`) is not resolved to a file.
 - Still a syntax error: a stray end tag, an opening tag in both branches of an `{% if %}`, a `<p>` or `<li>` left open at the end of the file, and nesting of about 2,000 levels.
 - Imports come only from `<link>`, `<script src>` and module `import` statements. `<a href>` and `<img src>` are not imports.

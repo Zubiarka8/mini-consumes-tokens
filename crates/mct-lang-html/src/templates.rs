@@ -49,6 +49,10 @@ impl<'a> Tags<'a> {
     }
 }
 
+/// Starts every masked printed value. A letter, so a name the value is part of
+/// (`toggle_{{ id }}`) stays one name that carries it.
+pub(crate) const PRINTED: char = '\u{1c2}';
+
 #[derive(Clone, Copy)]
 enum Context {
     Text,
@@ -62,8 +66,8 @@ enum Context {
 /// `source` with every template tag and every stray `<`, `>` and `&` of the
 /// text overwritten, the same length and lines. A tag between attributes, or
 /// a statement tag in a script, becomes spaces, so what is around it stays
-/// apart. Elsewhere it becomes digits: a value stays one value, and in a
-/// script a printed value reads as a number.
+/// apart. Elsewhere it becomes digits, after [`PRINTED`] if it prints: a value
+/// stays one value, and in a script a printed value reads as a name.
 pub(crate) fn mask(source: &str) -> String {
     let bytes = source.as_bytes();
     let mut out = bytes.to_vec();
@@ -83,6 +87,10 @@ pub(crate) fn mask(source: &str) -> String {
                 if !matches!(byte, b'\n' | b'\r') {
                     *byte = fill;
                 }
+            }
+            if !statement && fill != b' ' {
+                // Two bytes, as long as the opening delimiter.
+                PRINTED.encode_utf8(&mut out[i..i + 2]);
             }
             // A handler may start right after the tag: `{% if x %}save()`.
             if statement && matches!(context, Context::Quoted(_)) {
