@@ -3266,6 +3266,15 @@ pub fn migrations() -> Migrations<'static> {
         // members and the callbacks of `test()` and `it()`. Forgetting the
         // hashes makes a plain reindex parse the files again (ADR-060).
         M::up("UPDATE files SET content_hash = '' WHERE language = 'javascript_typescript';"),
+        // 49: the Kotlin parser keeps the members of delegating classes,
+        // records hidden calls and names used as values, and reads files
+        // with syntax it used to reject. Forgetting the hashes makes a plain
+        // reindex parse them again (ADR-061).
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language = 'kotlin';
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND (relative_path LIKE '%.kt' OR relative_path LIKE '%.kts');",
+        ),
     ])
 }
 
@@ -4031,6 +4040,34 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.css");
+        Ok(())
+    }
+
+    #[test]
+    fn kotlin_migration_reparses_kotlin_files_and_retries_rejected_ones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 48)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.kt', 'kotlin', 'h', 0), ('a.kts', 'kotlin', 'h', 0),
+                    ('a.java', 'java', 'h', 0), ('a.css', 'css', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.kt', 'syntax_error', 'x', 0, 'h'),
+                    ('b.kts', 'syntax_error', 'x', 0, 'h'),
+                    ('B.KT', 'syntax_error', 'x', 0, 'h'),
+                    ('b.css', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 49)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.java,a.css b.css");
         Ok(())
     }
 }
