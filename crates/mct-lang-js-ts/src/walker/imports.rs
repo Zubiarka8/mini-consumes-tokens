@@ -116,7 +116,7 @@ impl Walker<'_> {
         else {
             return;
         };
-        let module = super::globals::module_name(&spec);
+        let module = super::globals::module_ref(self.path, &spec);
         let package = bare_package(&spec);
         let mut cursor = pattern.walk();
         for property in pattern.named_children(&mut cursor) {
@@ -157,9 +157,8 @@ impl Walker<'_> {
         if let (true, Some(module)) = (self.relations.len() > index, module) {
             self.relation_targets.push(RelationTarget {
                 relation: index,
-                module: Some(module.to_string()),
                 package: package.map(str::to_string),
-                ..Default::default()
+                ..super::globals::module_target(module)
             });
         }
         // An import binding names an export: never a member of a type.
@@ -293,15 +292,15 @@ fn module_import_target(from_file: &str, spec: &str) -> Option<(String, Relation
         return None;
     }
     // The extension is unknown (`./util` may be `util.ts` or `util.js`), so
-    // the file cannot be named; only its parent directory and stem are
-    // proven, which keeps a same-named module elsewhere from matching.
+    // the file cannot be named; only its path without extension is proven,
+    // which keeps a same-named module elsewhere from matching.
     Some((
         stem.to_string(),
         RelationTarget {
-            module: dir
-                .and_then(|d| d.rsplit('/').next())
-                .filter(|d| !d.is_empty())
-                .map(str::to_string),
+            module: Some(match dir {
+                Some(dir) => format!("{dir}/{stem}").replace('-', "_"),
+                None => stem.replace('-', "_"),
+            }),
             kind: Some(SymbolKind::Module),
             ..Default::default()
         },

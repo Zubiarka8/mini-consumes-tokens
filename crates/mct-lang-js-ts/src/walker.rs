@@ -112,7 +112,7 @@ impl<'a> Walker<'a> {
     /// Reads what the whole file binds, before the walk starts, so a call
     /// to a global it never binds can be proven external.
     pub(super) fn scan_globals(&mut self, root: Node) {
-        self.globals = FileGlobals::collect(root, self.source);
+        self.globals = FileGlobals::collect(root, self.source, self.path);
     }
 
     /// Adds globals the file's kind proves (see [`FileGlobals::declare`]).
@@ -145,12 +145,10 @@ impl<'a> Walker<'a> {
             let module = match self.globals.import_of(name) {
                 Some(globals::Import::Named { module: m, .. }) if !member => m,
                 Some(globals::Import::Namespace(m)) if member => m,
+                Some(globals::Import::Required(m)) => m,
                 _ => return,
             };
-            RelationTarget {
-                module: Some(module.clone()),
-                ..Default::default()
-            }
+            globals::module_target(module)
         };
         self.relation_targets.push(RelationTarget {
             relation: self.relations.len(),
@@ -1052,7 +1050,7 @@ impl<'a> Walker<'a> {
                 }
                 let module = node
                     .child_by_field_name("source")
-                    .and_then(|source| globals::module_name(text(source, self.source)));
+                    .and_then(|source| globals::module_ref(self.path, text(source, self.source)));
                 let package = node
                     .child_by_field_name("source")
                     .and_then(|source| string_value(source, self.source))

@@ -90,7 +90,7 @@ R 151:28 calls createApi::request -> randomUUID
 R 153:25 calls createApi::request -> stringify
 R 156:26 calls createApi::request -> Number
 R 156:50 calls createApi::request -> get (name-matched: src/api/client.ts)
-R 157:13 calls createApi::request -> delay
+R 157:13 calls createApi::request -> setTimeout
 R 158:14 calls createApi::request -> request
 R 161:35 calls createApi::request -> text
 R 162:17 calls createApi::request -> Error
