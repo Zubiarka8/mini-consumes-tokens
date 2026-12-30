@@ -192,6 +192,7 @@ fn a_handler_is_read_with_its_character_references_decoded() {
 fn a_name_bound_by_a_loop_a_catch_or_a_pattern_is_not_called() {
     for code in [
         "for (const cb of list) cb()",
+        "import * as cb from './a.js'; cb()",
         "for (let cb in map) { cb() }",
         "for (const [k, cb] of map) cb()",
         "try { x } catch (cb) { cb() }",
@@ -331,6 +332,76 @@ fn an_imported_function_is_found_under_the_framework_web_root() {
     assert_eq!(
         call_targets(page, "boot", &files),
         [(Resolution::Resolved, vec!["static/s.js".to_string()])]
+    );
+}
+
+/// A module function published for the handlers through a wrapper is used by
+/// that wrapper: the import is the nearer binding of the name.
+#[test]
+fn an_imported_function_published_by_a_wrapper_is_called() {
+    for script in [
+        "import { boot } from './a.js'; window.boot = () => boot(1);",
+        "import { boot } from './a.js'; window.boot = function (e) { x(); boot(e) };",
+        "import { boot as b } from './a.js'; window.boot = () => b();",
+        "import { boot } from './a.js'; globalThis.boot = () => { boot() }",
+        // The name of a default import is its function's, when they agree.
+        "import boot from './a.js'; window.boot = () => boot();",
+    ] {
+        let page =
+            format!("<script type=\"module\">{script}</script>\n<b onclick=\"boot()\">x</b>\n");
+        assert_eq!(
+            call_targets(&page, "boot", &[]),
+            [(Resolution::Resolved, vec!["a.js".to_string()])],
+            "{script}"
+        );
+    }
+    // The import also wins over a function another script declares.
+    let page = "<script>function boot() {}</script>\n\
+                <script type=\"module\">import { boot } from './a.js'; boot()</script>\n";
+    assert_eq!(
+        call_targets(page, "boot", &[]),
+        [(Resolution::Resolved, vec!["a.js".to_string()])]
+    );
+}
+
+/// `only` is a function of `z.js`, which none of these pages call.
+#[test]
+fn a_wrapper_of_something_else_links_no_other_file() {
+    for script in [
+        // The wrapped function is the script's own, or comes from elsewhere.
+        "const only = () => 1; window.only = () => only();",
+        "import { only } from 'pkg'; window.only = () => only();",
+        "import { only } from 'https://cdn.example/z.js'; window.only = () => only();",
+        "import * as only from './z.js'; window.only = () => only();",
+        "window.only = function only() { only() };",
+        // `window.only` is the page's function, not the import.
+        "import { only } from './z.js'; window.only = () => 1; window.only();",
+    ] {
+        let page =
+            format!("<script type=\"module\">{script}</script>\n<b onclick=\"only()\">x</b>\n");
+        assert!(call_targets(&page, "only", &[]).is_empty(), "{script}");
+    }
+    // A default import of another name is not looked up in other files.
+    let page = "<script type=\"module\">import only from './a.js'; only()</script>\n";
+    assert_eq!(
+        call_targets(page, "only", &[]),
+        [(Resolution::Unresolved, vec![])]
+    );
+}
+
+/// `var self = this` is an object of the page, not the window.
+#[test]
+fn a_local_self_is_not_the_window() {
+    let page = |script: &str| names_in(&format!("{script}<b onclick=\"save()\">x</b>\n"));
+    assert_eq!(
+        page("<script>function F() { var self = this; self.save = function () {}; self.run() }</script>"),
+        ["save"]
+    );
+    assert_eq!(page("<script>self.run()</script>"), ["run", "save"]);
+    // The module's own `go` does not hide the one of the window.
+    assert_eq!(
+        page("<script type=\"module\">const go = 1; window.go()</script>"),
+        ["go", "save"]
     );
 }
 

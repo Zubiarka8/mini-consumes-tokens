@@ -125,21 +125,22 @@ impl<'a> Scripts<'a> {
                     return;
                 };
                 visit(clause, |part| {
-                    if part.kind() != "import_specifier" {
-                        // A default or namespace import: its name says
-                        // nothing of the name in the other file.
-                        let in_specifier = part
-                            .parent()
-                            .is_some_and(|p| p.kind() == "import_specifier");
-                        if part.kind() == "identifier" && !in_specifier {
-                            bound.insert(node_text(part, text).to_string());
+                    let parent = part.parent().map_or("", |parent| parent.kind());
+                    let (local, name) = match (part.kind(), parent) {
+                        ("import_specifier", _) => {
+                            let Some(name) = part.child_by_field_name("name") else {
+                                return;
+                            };
+                            (part.child_by_field_name("alias").unwrap_or(name), name)
                         }
-                        return;
-                    }
-                    let Some(name) = part.child_by_field_name("name") else {
-                        return;
+                        // A default import: its function often has this name.
+                        ("identifier", "import_clause") => (part, part),
+                        ("identifier", "namespace_import") => {
+                            bound.insert(node_text(part, text).to_string());
+                            return;
+                        }
+                        _ => return,
                     };
-                    let local = part.child_by_field_name("alias").unwrap_or(name);
                     if package {
                         bound.insert(node_text(local, text).to_string());
                     } else {
@@ -149,8 +150,8 @@ impl<'a> Scripts<'a> {
             }
             "call_expression" => {
                 if let Some(callee) = node.child_by_field_name("function") {
-                    if let Some(name) = global_name(callee, text) {
-                        calls.push((name, location(callee)));
+                    if let Some((object, name)) = global_name(callee, text) {
+                        calls.push((object, name, location(callee)));
                     }
                 }
             }
@@ -160,18 +161,22 @@ impl<'a> Scripts<'a> {
         });
         uses.calls = calls
             .into_iter()
-            .filter(|(name, _)| {
-                !bound.contains(*name)
-                    && !self.page_names.contains(*name)
-                    && !name.contains(PRINTED)
-            })
-            .map(|(name, location)| {
-                let import = imported.get(name);
-                Call {
+            .filter_map(|(object, name, location)| {
+                // `save()` is the nearest binding of the name: this code's
+                // own, then its import, then a global. `window.save()` is
+                // the global, unless `self` is a variable here.
+                if bound.contains(object.unwrap_or(name)) || name.contains(PRINTED) {
+                    return None;
+                }
+                let import = imported.get(name).filter(|_| object.is_none());
+                if import.is_none() && self.page_names.contains(name) {
+                    return None;
+                }
+                Some(Call {
                     name: import.map_or(name, |(name, _)| name).to_string(),
                     module: import.map(|(_, module)| (*module).to_string()),
                     location,
-                }
+                })
             })
             .collect();
         uses
@@ -182,16 +187,17 @@ fn node_text<'t>(node: Node, text: &'t str) -> &'t str {
     node.utf8_text(text.as_bytes()).unwrap_or_default()
 }
 
-/// `save` for `save` and `window.save`; `None` for any other member.
-fn global_name<'t>(callee: Node, text: &'t str) -> Option<&'t str> {
+/// `save` for `save` and `window.save`, after the object it is a member of;
+/// `None` for any other member.
+fn global_name<'t>(callee: Node, text: &'t str) -> Option<(Option<&'t str>, &'t str)> {
     match callee.kind() {
-        "identifier" => Some(node_text(callee, text)),
+        "identifier" => Some((None, node_text(callee, text))),
         "member_expression" => {
             let object = node_text(callee.child_by_field_name("object")?, text);
             matches!(object, "window" | "globalThis" | "self")
                 .then(|| callee.child_by_field_name("property"))
                 .flatten()
-                .map(|property| node_text(property, text))
+                .map(|property| (Some(object), node_text(property, text)))
         }
         _ => None,
     }
@@ -212,16 +218,18 @@ fn declared(node: Node, text: &str, names: &mut HashSet<String>) {
             .child_by_field_name("kind")
             .and_then(|_| node.child_by_field_name("left")),
         // `window.save = function () {}`. Another value (`window.save = save`)
-        // may publish a function of another file.
+        // may publish a function of another file, and `self` is often a
+        // variable (`var self = this`).
         "assignment_expression" => {
             let function = node
                 .child_by_field_name("right")
                 .is_some_and(|v| matches!(v.kind(), "function_expression" | "arrow_function"));
             let target = node
                 .child_by_field_name("left")
-                .filter(|target| function && target.kind() == "member_expression")
-                .and_then(|target| global_name(target, text));
-            names.extend(target.map(str::to_string));
+                .filter(|_| function)
+                .and_then(|target| global_name(target, text))
+                .filter(|(object, _)| matches!(object, Some("window" | "globalThis")));
+            names.extend(target.map(|(_, name)| name.to_string()));
             None
         }
         _ => None,
