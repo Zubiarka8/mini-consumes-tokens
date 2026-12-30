@@ -12,6 +12,7 @@ use mct_core::{
 use mct_tree_sitter::{find_child, first_error, location, module_location, Supertype};
 use tree_sitter::{Node, Parser};
 
+mod compat;
 mod details;
 mod http_routes;
 mod jdk;
@@ -53,6 +54,17 @@ impl LanguageParser for JavaParser {
                 line: 1,
                 message: "tree-sitter produced no parse tree".to_string(),
             })?;
+
+        // A file the grammar rejects over valid syntax it lacks gets a second
+        // try with that syntax blanked in place (see `compat`).
+        let retried = tree
+            .root_node()
+            .has_error()
+            .then(|| compat::readable(&file.contents))
+            .flatten()
+            .and_then(|readable| parser.parse(readable, None))
+            .filter(|tree| !tree.root_node().has_error());
+        let tree = retried.unwrap_or(tree);
 
         let root = tree.root_node();
         if root.has_error() {
@@ -195,6 +207,8 @@ struct Walker<'a> {
     locals: Bindings,
     /// Declared types of each enclosing type's fields, innermost last.
     fields: Vec<Bindings>,
+    /// Names of the enclosing types, innermost last.
+    types: Vec<String>,
     /// Type variables in scope, which never qualify a call.
     generics: Vec<String>,
     /// Declaration details of the symbols recorded so far (ADR-034).
@@ -272,6 +286,7 @@ impl<'a> Walker<'a> {
         self.relation_targets.push(RelationTarget {
             relation: self.relations.len(),
             kind: Some(target_kind),
+            target_module: self.package_of(type_id),
             ..Default::default()
         });
         self.push_relation(
@@ -294,23 +309,144 @@ impl<'a> Walker<'a> {
         {
             return;
         }
-        if self.jdk.is_jdk(name)
-            && type_id
-                .parent()
-                .is_some_and(|p| p.kind() != "scoped_type_identifier")
-        {
-            self.relation_targets.push(RelationTarget {
-                relation: self.relations.len(),
-                external: true,
-                ..Default::default()
-            });
-        }
+        self.push_type_reference(type_id, owner);
+    }
+
+    /// A `references` relation from `owner` to the type `name` names. The
+    /// target is never a method: a constructor shares the type's name.
+    fn push_type_reference(&mut self, name: Node, owner: SymbolId) {
+        let external = self.names_jdk_type(name);
+        self.relation_targets.push(RelationTarget {
+            relation: self.relations.len(),
+            top_level: !external,
+            target_module: self.package_of(name).filter(|_| !external),
+            external,
+            ..Default::default()
+        });
         self.push_relation(
             owner,
             RelationKind::References,
-            name.to_string(),
-            location(type_id),
+            text(name, self.source).to_string(),
+            location(name),
         );
+    }
+
+    /// `name` is written alone and a single-type import binds it to the JDK.
+    fn names_jdk_type(&self, name: Node) -> bool {
+        self.jdk.is_jdk(text(name, self.source))
+            && written_qualifier(name, self.source).is_some_and(str::is_empty)
+    }
+
+    /// A type around the current node may inherit member types, which hide
+    /// the ones of its package.
+    fn inherits_types(&self) -> bool {
+        self.supertypes.iter().flatten().any(|s| !s.external)
+    }
+
+    /// The package of the type `name` names, when the source proves it: the
+    /// one written before it, or the one its bare name is bound to.
+    fn package_of(&self, name: Node) -> Option<String> {
+        let qualifier = written_qualifier(name, self.source)?;
+        if qualifier.is_empty() {
+            let name = text(name, self.source);
+            return self
+                .jdk
+                .package(name, self.inherits_types())
+                .map(str::to_string);
+        }
+        // `Outer.Item`: `Outer` may inherit `Item` from another package.
+        let package = jdk::package_part(qualifier);
+        (package.split('.').count() == qualifier.split('.').count() && !package.is_empty())
+            .then_some(package)
+    }
+
+    /// The package of a receiver's type, known by its last name.
+    fn package_of_qualifier(&self, object: Option<Node>, qualifier: &str) -> Option<String> {
+        if let Some(object) = object.filter(|o| self.names_a_type(*o)) {
+            return self.package_of(object.child_by_field_name("field")?);
+        }
+        self.jdk
+            .package_of_last(qualifier, self.inherits_types())
+            .map(str::to_string)
+    }
+
+    /// `object` is the qualifier of a member (`Util` in `Util.run()`,
+    /// `Util.LIMIT` and `Util::run`): a use of the type it names, if it names
+    /// one. A type naming itself is not a use, nor is a JDK type worth a row.
+    fn push_qualifier_use(&mut self, object: Node, owner: SymbolId) {
+        let name = match object.kind() {
+            "identifier" if self.declared_type(text(object, self.source)).is_none() => object,
+            "field_access" if self.names_a_type(object) => {
+                match object.child_by_field_name("field") {
+                    Some(field) => field,
+                    None => return,
+                }
+            }
+            _ => return,
+        };
+        let written = text(name, self.source);
+        let Some(qualifier) = written_qualifier(name, self.source) else {
+            return;
+        };
+        if !written.starts_with(char::is_uppercase)
+            || self.types.iter().any(|t| t == written)
+            || self.names_jdk_type(name)
+            || qualifier.starts_with("java.")
+            || qualifier.starts_with("javax.")
+        {
+            return;
+        }
+        let outer = qualifier
+            .rsplit('.')
+            .next()
+            .map(str::trim)
+            .filter(|o| o.starts_with(char::is_uppercase));
+        if let Some(outer) = outer {
+            // `Outer.Inner.run()` or `Color.RED.name()`: a member of `Outer`.
+            self.relation_targets.push(RelationTarget {
+                relation: self.relations.len(),
+                qualifier: Some(outer.to_string()),
+                ..Default::default()
+            });
+            self.push_relation(
+                owner,
+                RelationKind::References,
+                written.to_string(),
+                location(name),
+            );
+            return;
+        }
+        // `LIMIT.get()`: an inherited or statically imported constant, unless
+        // the file knows a type of that name (`URI`).
+        let constant = !written.contains(char::is_lowercase) && !self.jdk.names_type(written);
+        if qualifier.is_empty() && (constant || self.jdk.is_unproven(written)) {
+            return;
+        }
+        self.push_type_reference(name, owner);
+    }
+
+    /// `Rec` of the pattern `Rec(int v)` or `Out.Rec(int v)`. The tree may
+    /// lack the qualifier (see `compat`), so it is read from the source.
+    fn push_record_pattern(&mut self, name: Node, owner: SymbolId) {
+        let written = text(name, self.source).to_string();
+        let outer = written_qualifier(name, self.source)
+            .and_then(|q| q.rsplit('.').next())
+            .map(str::trim)
+            .filter(|o| o.starts_with(char::is_uppercase))
+            .map(str::to_string);
+        let Some(outer) = outer else {
+            self.push_type_reference(name, owner);
+            return;
+        };
+        for (to, qualifier) in [(outer.clone(), None), (written, Some(outer))] {
+            self.relation_targets.push(RelationTarget {
+                relation: self.relations.len(),
+                qualifier,
+                top_level: true,
+                ..Default::default()
+            });
+            self.push_relation(owner, RelationKind::References, to, location(name));
+        }
     }
 
     /// A `references` relation from `from` to the annotation type each
@@ -322,13 +458,25 @@ impl<'a> Walker<'a> {
             return;
         };
         let mut cursor = modifiers.walk();
-        let names: Vec<Node> = modifiers
+        let annotations: Vec<Node> = modifiers
             .children(&mut cursor)
             .filter(|m| matches!(m.kind(), "marker_annotation" | "annotation"))
-            .filter_map(|m| m.child_by_field_name("name").and_then(last_identifier))
             .collect();
-        for name in names {
+        for annotation in annotations {
+            self.push_annotation(annotation, from, 0);
+        }
+    }
+
+    /// One annotation, and the types its arguments name (`Kind.class`).
+    fn push_annotation(&mut self, annotation: Node, from: SymbolId, depth: u32) {
+        if let Some(name) = annotation
+            .child_by_field_name("name")
+            .and_then(last_identifier)
+        {
             self.push_type_relation(from, RelationKind::References, SymbolKind::Interface, name);
+        }
+        if let Some(arguments) = annotation.child_by_field_name("arguments") {
+            self.visit_children(arguments, from, None, depth);
         }
     }
 
@@ -530,8 +678,23 @@ impl<'a> Walker<'a> {
                         self.push_type_relation(id, relation, target_kind, type_id);
                     }
                 }
+                // The type arguments of a supertype (`extends Base<Row>`).
+                for clause in ["superclass", "interfaces"] {
+                    if let Some(clause) = node.child_by_field_name(clause) {
+                        self.visit_children(clause, id, type_name, depth + 1);
+                    }
+                }
+                if let Some(clause) = find_child(node, "extends_interfaces") {
+                    self.visit_children(clause, id, type_name, depth + 1);
+                }
                 if node.kind() == "record_declaration" {
                     self.push_record_accessors(node, &name);
+                    if let Some(components) = node.child_by_field_name("parameters") {
+                        self.visit_children(components, id, type_name, depth + 1);
+                    }
+                }
+                if let Some(bounds) = node.child_by_field_name("type_parameters") {
+                    self.visit_children(bounds, id, type_name, depth + 1);
                 }
                 self.supertypes.push(self.direct_supertypes(node));
                 let generics_len = self.generics.len();
@@ -539,12 +702,14 @@ impl<'a> Walker<'a> {
                     .extend(receivers::type_parameters(node, self.source));
                 self.fields
                     .push(receivers::fields(node, self.source, &self.generics));
+                self.types.push(name.clone());
                 let outer_locals = std::mem::take(&mut self.locals);
                 if let Some(body) = node.child_by_field_name("body") {
                     self.visit_children(body, owner, Some(&name), depth + 1);
                 }
                 self.locals = outer_locals;
                 self.fields.pop();
+                self.types.pop();
                 self.supertypes.pop();
                 self.generics.truncate(generics_len);
             }
@@ -643,6 +808,9 @@ impl<'a> Walker<'a> {
                     .extend(receivers::type_parameters(node, self.source));
                 let scanned = self.scan_locals(node);
                 let outer_locals = std::mem::replace(&mut self.locals, scanned);
+                if let Some(bounds) = node.child_by_field_name("type_parameters") {
+                    self.visit_children(bounds, id, type_name, depth + 1);
+                }
                 // The return type and the `throws` clause name types too.
                 if let Some(returned) = node.child_by_field_name("type") {
                     self.visit(returned, id, type_name, depth + 1);
@@ -727,6 +895,23 @@ impl<'a> Walker<'a> {
             // A type named in a declaration or an expression: `Config config`,
             // `List<Row>`, `(Out) x`, `x instanceof Marker`.
             "type_identifier" => self.push_type_use(node, owner),
+            // An annotation on a parameter, a local or a type use.
+            "marker_annotation" | "annotation" => self.push_annotation(node, owner, depth + 1),
+            // `case Rec(int v)`: a generic one (`Rec<T>(…)`) holds a
+            // `type_identifier`.
+            "record_pattern" => {
+                if let Some(name) = node.named_child(0).filter(|n| n.kind() == "identifier") {
+                    self.push_record_pattern(name, owner);
+                }
+                self.visit_children(node, owner, type_name, depth + 1);
+            }
+            // `Util.LIMIT` uses `Util`.
+            "field_access" => {
+                if let Some(object) = node.child_by_field_name("object") {
+                    self.push_qualifier_use(object, owner);
+                    self.visit(object, owner, type_name, depth + 1);
+                }
+            }
             // `Kind.class` names the type `Kind`.
             "class_literal" => {
                 if let Some(name) = node.named_child(0).filter(|n| n.kind() == "identifier") {
@@ -744,6 +929,7 @@ impl<'a> Walker<'a> {
                         self.note_static_import(text(path, self.source));
                     }
                     if let Some(last) = last_identifier(path) {
+                        self.pin_import(owner, path, last, location(node));
                         self.push_relation(
                             owner,
                             RelationKind::Imports,
@@ -776,9 +962,13 @@ impl<'a> Walker<'a> {
                         self.static_calls
                             .push((self.relation_targets.len(), name.to_string()));
                     }
+                    let target_module = qualifier.as_deref().filter(|_| !external).and_then(|q| {
+                        self.package_of_qualifier(node.child_by_field_name("object"), q)
+                    });
                     self.relation_targets.push(RelationTarget {
                         relation: self.relations.len(),
                         kind: Some(SymbolKind::Method),
+                        target_module,
                         qualifier: if external { None } else { qualifier },
                         member: member && !external,
                         external,
@@ -796,7 +986,11 @@ impl<'a> Walker<'a> {
                     );
                 }
                 if let Some(object) = node.child_by_field_name("object") {
+                    self.push_qualifier_use(object, owner);
                     self.visit(object, owner, type_name, depth + 1);
+                }
+                if let Some(types) = node.child_by_field_name("type_arguments") {
+                    self.visit_children(types, owner, type_name, depth + 1);
                 }
                 if let Some(arguments) = node.child_by_field_name("arguments") {
                     self.visit_children(arguments, owner, type_name, depth + 1);
@@ -813,8 +1007,12 @@ impl<'a> Walker<'a> {
                     .filter(|n| n.kind() == "identifier" && named.len() > 1);
                 if let (Some(name), Some(object)) = (name, named.first()) {
                     let (qualifier, member) = self.receiver(*object);
+                    let target_module = qualifier
+                        .as_deref()
+                        .and_then(|q| self.package_of_qualifier(Some(*object), q));
                     self.relation_targets.push(RelationTarget {
                         relation: self.relations.len(),
+                        target_module,
                         kind: Some(SymbolKind::Method),
                         qualifier,
                         member,
@@ -828,6 +1026,7 @@ impl<'a> Walker<'a> {
                     );
                 }
                 if let Some(object) = named.first() {
+                    self.push_qualifier_use(*object, owner);
                     self.visit(*object, owner, type_name, depth + 1);
                 }
             }
@@ -841,16 +1040,13 @@ impl<'a> Walker<'a> {
                     // `new HashMap<>()` under `import java.util.HashMap;`
                     // can only build the JDK's type (D9). A qualified name
                     // (`new java.util.ArrayList<>()`) is left to resolution.
-                    let unqualified = type_id
-                        .parent()
-                        .is_some_and(|p| p.kind() != "scoped_type_identifier");
-                    if unqualified && self.jdk.is_jdk(text(type_id, self.source)) {
-                        self.relation_targets.push(RelationTarget {
-                            relation: self.relations.len(),
-                            external: true,
-                            ..Default::default()
-                        });
-                    }
+                    let external = self.names_jdk_type(type_id);
+                    self.relation_targets.push(RelationTarget {
+                        relation: self.relations.len(),
+                        target_module: self.package_of(type_id).filter(|_| !external),
+                        external,
+                        ..Default::default()
+                    });
                     self.push_relation(
                         owner,
                         RelationKind::Calls,
@@ -888,6 +1084,11 @@ impl<'a> Walker<'a> {
                 if let Some((name, external)) = target {
                     self.relation_targets.push(RelationTarget {
                         relation: self.relations.len(),
+                        target_module: self
+                            .jdk
+                            .package_of_last(&name, self.inherits_types())
+                            .filter(|_| !external)
+                            .map(str::to_string),
                         qualifier: (!external).then(|| name.clone()),
                         kind: (!external).then_some(SymbolKind::Method),
                         external,
@@ -988,6 +1189,7 @@ impl<'a> Walker<'a> {
             return;
         };
         let supertypes = self.supertypes.last().cloned().unwrap_or_default();
+        let first = self.relation_targets.len();
         mct_tree_sitter::push_overrides(
             &mut self.relations,
             &mut self.relation_targets,
@@ -997,6 +1199,52 @@ impl<'a> Walker<'a> {
             &supertypes,
             &OBJECT_METHODS,
         );
+        // The supertype is named in the header, outside this type's scope.
+        let inherits = self
+            .supertypes
+            .iter()
+            .rev()
+            .skip(1)
+            .flatten()
+            .any(|s| !s.external);
+        for target in &mut self.relation_targets[first..] {
+            target.target_module = target
+                .qualifier
+                .as_deref()
+                .and_then(|q| self.jdk.package_of_last(q, inherits))
+                .map(str::to_string);
+        }
+    }
+
+    /// The package an import states, for the relation to the name it binds
+    /// (pushed next). An import of a member (`a.Util.run`, `a.Outer.Inner`)
+    /// also uses the type it goes through.
+    fn pin_import(&mut self, owner: SymbolId, path: Node, last: Node, loc: Location) {
+        let written = text(path, self.source);
+        let package = jdk::package_part(written);
+        if package.is_empty() || package == written {
+            return;
+        }
+        let name = text(last, self.source);
+        let ty = written
+            .split('.')
+            .map(str::trim)
+            .nth(package.split('.').count());
+        let jdk = written.starts_with("java.") || written.starts_with("javax.");
+        if let Some(ty) = ty.filter(|ty| *ty != name && !jdk) {
+            self.relation_targets.push(RelationTarget {
+                relation: self.relations.len(),
+                top_level: true,
+                target_module: Some(package.clone()),
+                ..Default::default()
+            });
+            self.push_relation(owner, RelationKind::References, ty.to_string(), loc);
+        }
+        self.relation_targets.push(RelationTarget {
+            relation: self.relations.len(),
+            target_module: Some(package),
+            ..Default::default()
+        });
     }
 
     /// `import static a.Fmt.render;`: a member named after its type and
@@ -1076,6 +1324,7 @@ impl<'a> Walker<'a> {
         self.push_relation(owner, RelationKind::Imports, segments[at].to_string(), loc);
         self.relation_targets.push(RelationTarget {
             relation,
+            target_module: Some(jdk::package_part(path)).filter(|p| !p.is_empty() && !external),
             module: at
                 .checked_sub(1)
                 .map(|i| segments[i].to_string())
@@ -1122,6 +1371,35 @@ fn inherits_members(node: Node) -> bool {
         ancestor = parent.parent();
     }
     false
+}
+
+/// What is written before `name` up to its dot (`a.b.Out` in `a.b.Out.Rec`),
+/// empty for a name alone. `None` when that is no plain chain of names
+/// (`Map.@N Entry`, `Out<T>.In`).
+fn written_qualifier<'s>(name: Node, source: &'s str) -> Option<&'s str> {
+    let parent = name.parent()?;
+    let is_chained = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '.');
+    let chain = match parent.kind() {
+        "scoped_type_identifier" | "scoped_identifier" | "field_access"
+            if parent.start_byte() < name.start_byte() =>
+        {
+            source.get(parent.start_byte()..name.start_byte())?
+        }
+        // The tree lacks a qualifier `compat` blanked.
+        "record_pattern" => {
+            let before = source.get(..name.start_byte())?.trim_end();
+            if !before.ends_with('.') {
+                return Some("");
+            }
+            before
+                .rsplit(|c: char| !is_chained(c))
+                .next()
+                .unwrap_or_default()
+        }
+        _ => return Some(""),
+    };
+    let chain = chain.trim_end().strip_suffix('.')?.trim_end();
+    chain.chars().all(is_chained).then_some(chain)
 }
 
 /// `extends`/`implements` clauses wrap their `type_identifier`(s) in
@@ -1229,6 +1507,8 @@ fn is_covered_in_supertype_or_new(node: Node) -> bool {
     let mut current = node.parent();
     while let Some(ancestor) = current {
         match ancestor.kind() {
+            // `extends Base<Row>`, `new Box<Row>()`: `Row` is a plain use.
+            "type_arguments" => return false,
             "superclass" | "super_interfaces" | "extends_interfaces" | "permits" => return true,
             "object_creation_expression" => {
                 return ancestor.child_by_field_name("type").is_some_and(|t| {

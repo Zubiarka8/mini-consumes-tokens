@@ -14,7 +14,7 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | Rust | Registered; symbols and relations | `Cargo.toml` declarations | Some import forms are not covered; target-specific Cargo dependency tables are skipped. |
 | Python | Registered; symbols and relations | `requirements.txt`, `pyproject.toml`, `Pipfile`; Django and Flask source fixtures | `setup.py` and `setup.cfg` are not read; framework fixtures test the generic parser. |
 | JavaScript / TypeScript | Registered; symbols, imports, exports and JSX references | `package.json` four dependency sections; React source fixtures | Generic JSX references are not framework-specific render resolution; some imports are unresolved. |
-| Java | Registered; symbols and relations | Maven `pom.xml` (`groupId:artifactId`, versions from `<properties>`); Gradle `build.gradle` and `*.versions.toml` catalogs | Some constructor calls and method references are not emitted. |
+| Java | Registered; symbols and relations | Maven `pom.xml` (`groupId:artifactId`, versions from `<properties>`); Gradle `build.gradle` and `*.versions.toml` catalogs | Module imports and statements before `super(...)` drop the file; see the Java notes. |
 | Kotlin | Registered; symbols and relations | Gradle `build.gradle.kts` literal coordinates (recorded under Kotlin) and `*.versions.toml` catalogs (recorded under Java) | Companion objects are no symbol of their own, and some call forms are not emitted. |
 | C# | Registered; symbols and relations | `.csproj` `PackageReference` items (version from the attribute or a `<Version>` element); `Directory.Packages.props`, `packages.config` and other project files such as `.fsproj` are not read | Base-type classification is heuristic. |
 | C++ | Registered; symbols and relations | `vcpkg.json` ports and `conanfile.txt` references; CMake and `conanfile.py` are not read | Include-path resolution is limited; some valid syntax can be rejected. |
@@ -292,7 +292,10 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - A token source exists (`build_token_sources`).
 
 ### Java
-- `this(...)`, `super(...)` and method references such as `Money::plus` produce no `Calls` relation. No issue filed yet.
+- `this(...)` and `super(...)` are `Calls`; a method reference such as `Money::plus` is a `References`.
+- A named type is pinned to its package when the file proves it: a single-type import, a qualified name, or the file's own package (no on-demand import, and no supertype around the use that could supply a member type). Otherwise every same-named type stays a candidate. As for JDK imports, an inherited member type that hides an imported one is not looked for.
+- `x.m()` where `m` is inherited stays unresolved if an unrelated type named like `x`'s declares its own `m`: the index walks supertypes by simple name.
+- Valid syntax the grammar rejects drops the whole file. `crates/mct-lang-java/src/compat.rs` retries qualified record patterns (`case Out.Rec(int v)`), decimals with leading zeros and raw NULs. Module imports (`import module java.base;`) and statements before `super(...)` are still rejected. Duplicate analysis reads the grammar's own tree, so it skips the functions around a retried construct.
 - `static final` fields are `Constant`s. A method's locals (declarations, enhanced `for`, `catch`, try-with-resources) are `Variable`s parented to it; Java has no top-level variable.
 - Package wildcard imports (`import a.b.*`) record nothing.
 - Manifest detection reads Maven `pom.xml` (project and profile dependencies, including managed dependencies, named `groupId:artifactId`; a `${name}` version resolves only from the same POM. Plugin dependencies, the parent and exclusions are skipped), Gradle `build.gradle` and `*.versions.toml` version catalogs (`crates/mct-index/src/manifests/maven.rs`, `gradle.rs`). A build script is read for the coordinates it writes as strings or named arguments inside `dependencies` blocks. Interpolated version text is preserved. Catalog aliases, project references and file dependencies are skipped. No framework module. A token source exists.

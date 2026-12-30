@@ -3231,6 +3231,15 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND (relative_path LIKE '%.html' OR relative_path LIKE '%.htm');",
         ),
+        // 47: the Java parser states the package of the types it names,
+        // records types used only as a qualifier, in a pattern or in a bound,
+        // and reads files with syntax it used to reject. Forgetting the
+        // hashes makes a plain reindex parse them again.
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language = 'java';
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND relative_path LIKE '%.java';",
+        ),
     ])
 }
 
@@ -3938,6 +3947,32 @@ mod tests {
                     ('b.css', 'syntax_error', 'x', 0, 'h');",
         )?;
         migrations().to_version(&mut conn, 46)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.css b.css");
+        Ok(())
+    }
+
+    #[test]
+    fn java_migration_reparses_java_files_and_retries_rejected_ones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 46)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.java', 'java', 'h', 0), ('a.css', 'css', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.java', 'syntax_error', 'x', 0, 'h'),
+                    ('B.JAVA', 'syntax_error', 'x', 0, 'h'),
+                    ('b.css', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 47)?;
         let kept: String = conn.query_row(
             "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
                  || ' ' || (SELECT group_concat(relative_path) FROM index_issues

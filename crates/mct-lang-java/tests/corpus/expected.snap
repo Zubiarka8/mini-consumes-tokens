@@ -1,4 +1,4 @@
-# language=java files=6 symbols=794 relations=1688 name_matched_across_files=257
+# language=java files=6 symbols=794 relations=1812 name_matched_across_files=305
 
 == com/example/warehouse/app/OrderService.java (303 lines)
 S 1-303 module OrderService
@@ -128,22 +128,27 @@ S 293-293 variable main::message
 R 3:1 imports OrderService -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 3:1 imports OrderService -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 4:1 imports OrderService -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 4:1 references OrderService -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 4:1 imports OrderService -> OutOfStockException (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 5:1 imports OrderService -> ExchangeRates (name-matched: com/example/warehouse/money/ExchangeRates.java)
 R 5:1 imports OrderService -> ExchangeRates (name-matched: com/example/warehouse/money/ExchangeRates.java)
 R 6:1 imports OrderService -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 6:1 imports OrderService -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 7:1 imports OrderService -> Money (name-matched: com/example/warehouse/money/Money.java)
+R 7:1 references OrderService -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 7:1 imports OrderService -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 8:1 imports OrderService -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 8:1 imports OrderService -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 9:1 imports OrderService -> Order (name-matched: com/example/warehouse/order/Order.java)
+R 9:1 references OrderService -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 9:1 imports OrderService -> Line (name-matched: com/example/warehouse/order/Order.java)
 R 10:1 imports OrderService -> Order (name-matched: com/example/warehouse/order/Order.java)
+R 10:1 references OrderService -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 10:1 imports OrderService -> OrderEvent (name-matched: com/example/warehouse/order/Order.java)
 R 11:1 imports OrderService -> Repository (name-matched: com/example/warehouse/persistence/Repository.java)
 R 11:1 imports OrderService -> Repository (name-matched: com/example/warehouse/persistence/Repository.java)
 R 12:1 imports OrderService -> Repository (name-matched: com/example/warehouse/persistence/Repository.java)
+R 12:1 references OrderService -> Repository (name-matched: com/example/warehouse/persistence/Repository.java)
 R 12:1 imports OrderService -> Transactional (name-matched: com/example/warehouse/persistence/Repository.java)
 R 14:1 imports OrderService -> Clock
 R 14:1 imports OrderService -> Clock
@@ -183,12 +188,24 @@ R 40:26 references OrderService::LOG -> Logger
 R 40:46 calls OrderService -> getLogger
 R 40:75 calls OrderService -> getName
 R 40:56 references OrderService -> OrderService
+R 43:30 references OrderService::PlaceOrder -> String
+R 43:49 references OrderService::PlaceOrder -> Currency (name-matched: com/example/warehouse/money/Money.java)
+R 43:68 references OrderService::PlaceOrder -> Map
+R 43:72 references OrderService::PlaceOrder -> String
+R 43:80 references OrderService::PlaceOrder -> Integer
 R 45:21 calls PlaceOrder::PlaceOrder -> requireNonNull
 R 46:28 calls PlaceOrder::PlaceOrder -> isEmpty
 R 47:27 calls PlaceOrder::PlaceOrder -> IllegalArgumentException
 R 56:80 implements OrderService::Accepted -> Outcome
+R 56:34 references OrderService::Accepted -> Id (name-matched: com/example/warehouse/order/Order.java)
+R 56:41 references OrderService::Accepted -> String
+R 56:56 references OrderService::Accepted -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 59:87 implements OrderService::PendingApproval -> Outcome
+R 59:41 references OrderService::PendingApproval -> Id (name-matched: com/example/warehouse/order/Order.java)
+R 59:48 references OrderService::PendingApproval -> String
+R 59:63 references OrderService::PendingApproval -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 62:54 implements OrderService::Rejected -> Outcome
+R 62:28 references OrderService::Rejected -> String
 R 66:6 references OrderService::PriceList -> FunctionalInterface
 R 68:9 references PriceList::unitPrice -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 68:25 references PriceList::unitPrice -> String
@@ -233,12 +250,14 @@ R 117:9 references OrderService::place -> Instant
 R 117:29 calls OrderService::place -> instant
 R 118:9 references OrderService::place -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 118:29 calls OrderService::place -> place
+R 118:23 references OrderService::place -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 118:43 calls OrderService::place -> next
 R 118:59 calls OrderService::place -> customerId
 R 118:81 calls OrderService::place -> currency
 R 119:9 references OrderService::place -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 119:35 calls OrderService::place -> convert (name-matched: com/example/warehouse/money/ExchangeRates.java)
 R 119:49 calls OrderService::place -> total
+R 119:58 references OrderService::place -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 119:82 calls OrderService::place -> now
 R 120:25 calls OrderService::place -> compareTo (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 121:13 calls OrderService::place -> save
@@ -343,6 +362,7 @@ R 193:17 calls OrderService::save -> log
 R 193:49 references OrderService::save -> Object
 R 193:65 calls OrderService::save -> number
 R 193:81 calls OrderService::save -> describe (name-matched: com/example/warehouse/order/Order.java)
+R 193:75 references OrderService::save -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 194:25 calls OrderService::save -> forEach
 R 194:40 calls OrderService::save -> accept
 R 202:12 references OrderService::find -> Optional
@@ -359,6 +379,7 @@ R 207:41 calls OrderService::countByState -> stream
 R 207:23 calls OrderService::countByState -> findAll (name-matched: com/example/warehouse/persistence/Repository.java)
 R 207:58 calls OrderService::countByState -> groupingBy
 R 207:76 references OrderService::countByState -> state
+R 207:69 references OrderService::countByState -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 207:83 calls OrderService::countByState -> counting
 R 210:12 references OrderService::largest -> List
 R 210:17 references OrderService::largest -> Order (name-matched: com/example/warehouse/order/Order.java)
@@ -370,12 +391,15 @@ R 211:23 calls OrderService::largest -> findAll (name-matched: com/example/wareh
 R 212:74 calls OrderService::largest -> reversed
 R 212:32 calls OrderService::largest -> comparing
 R 212:49 references OrderService::largest -> total
+R 212:42 references OrderService::largest -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 212:62 calls OrderService::largest -> byAmount (name-matched: com/example/warehouse/money/Money.java)
+R 212:56 references OrderService::largest -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 217:12 references OrderService::revenueSince -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 217:31 references OrderService::revenueSince -> Duration
 R 218:9 references OrderService::revenueSince -> Instant
 R 218:28 calls OrderService::revenueSince -> instant
 R 219:23 calls OrderService::revenueSince -> revenue
+R 219:31 references OrderService::revenueSince -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 219:48 calls OrderService::revenueSince -> minus (name-matched: com/example/warehouse/money/Money.java)
 R 224:23 references DailyReport::byState -> Map
 R 224:33 references DailyReport::byState -> State (name-matched: com/example/warehouse/order/Order.java)
@@ -434,28 +458,42 @@ R 277:9 references OrderService::demo -> Inventory (name-matched: com/example/wa
 R 277:35 calls OrderService::demo -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 277:61 calls OrderService::demo -> ofMinutes
 R 277:95 calls OrderService::demo -> noop (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 277:86 references OrderService::demo -> Listener (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 277:76 references OrderService::demo -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 278:19 calls OrderService::demo -> receive (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 278:58 calls OrderService::demo -> parse (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 278:49 references OrderService::demo -> Location (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 278:39 references OrderService::demo -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 279:19 calls OrderService::demo -> receive (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 279:58 calls OrderService::demo -> parse (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 279:49 references OrderService::demo -> Location (name-matched: com/example/warehouse/inventory/Inventory.java)
+R 279:39 references OrderService::demo -> Inventory (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 280:9 references OrderService::demo -> PriceList
 R 281:38 calls OrderService::demo -> of (name-matched: com/example/warehouse/money/ExchangeRates.java)
+R 281:32 references OrderService::demo -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 282:38 calls OrderService::demo -> of (name-matched: com/example/warehouse/money/ExchangeRates.java)
+R 282:32 references OrderService::demo -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 283:34 calls OrderService::demo -> IllegalArgumentException
 R 285:9 references OrderService::demo -> ExchangeRates (name-matched: com/example/warehouse/money/ExchangeRates.java)
 R 285:45 calls OrderService::demo -> identity (name-matched: com/example/warehouse/money/ExchangeRates.java)
+R 285:31 references OrderService::demo -> ExchangeRates (name-matched: com/example/warehouse/money/ExchangeRates.java)
 R 286:20 calls OrderService::demo -> OrderService
 R 286:80 calls OrderService::demo -> of (name-matched: com/example/warehouse/money/ExchangeRates.java)
+R 286:74 references OrderService::demo -> Money (name-matched: com/example/warehouse/money/Money.java)
+R 286:91 references OrderService::demo -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 289:29 references OrderService::main -> String
 R 290:9 references OrderService::main -> OrderService
 R 290:32 calls OrderService::main -> demo
 R 290:43 calls OrderService::main -> systemUTC
 R 291:17 calls OrderService::main -> subscribe
 R 291:47 calls OrderService::main -> println
+R 291:36 references OrderService::main -> System
 R 291:61 calls OrderService::main -> describe (name-matched: com/example/warehouse/order/Order.java)
+R 291:55 references OrderService::main -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 292:9 references OrderService::main -> Outcome
 R 292:35 calls OrderService::main -> place
 R 292:45 calls OrderService::main -> PlaceOrder
+R 292:68 references OrderService::main -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 292:86 calls OrderService::main -> of (name-matched: com/example/warehouse/money/ExchangeRates.java)
 R 293:9 references OrderService::main -> String
 R 294:18 references OrderService::main -> Accepted
@@ -466,6 +504,7 @@ R 295:68 calls OrderService::main -> number
 R 296:18 references OrderService::main -> Rejected
 R 296:49 calls OrderService::main -> reason
 R 298:20 calls OrderService::main -> println
+R 298:9 references OrderService::main -> System
 R 299:40 calls OrderService::main -> equals (name-matched: com/example/warehouse/money/Money.java)
 R 300:33 calls OrderService::main -> run
 R 300:21 calls OrderService::main -> expiryJob
@@ -626,6 +665,7 @@ S 351-351 variable withLock::action
 R 3:1 imports Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 3:1 imports Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 4:1 imports Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
+R 4:1 references Inventory -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 4:1 imports Inventory -> Line (name-matched: com/example/warehouse/order/Order.java)
 R 6:1 imports Inventory -> Clock
 R 6:1 imports Inventory -> Clock
@@ -660,6 +700,8 @@ R 20:1 imports Inventory -> Collectors
 R 21:1 imports Inventory -> Stream
 R 21:1 imports Inventory -> Stream
 R 31:74 implements Inventory::Location -> Comparable
+R 31:85 references Inventory::Location -> Location
+R 31:28 references Inventory::Location -> String
 R 32:23 references Location::parse -> Location
 R 32:38 references Location::parse -> String
 R 33:13 references Location::parse -> String
@@ -667,7 +709,9 @@ R 33:35 calls Location::parse -> split (name-matched: com/example/warehouse/mone
 R 35:27 calls Location::parse -> IllegalArgumentException
 R 37:24 calls Location::parse -> Location
 R 37:51 calls Location::parse -> parseInt
+R 37:43 references Location::parse -> Integer
 R 37:79 calls Location::parse -> parseInt
+R 37:71 references Location::parse -> Integer
 R 41:25 calls Location::isChilled -> startsWith
 R 44:10 references Location::compareTo -> Override
 R 45:20 overrides Location::compareTo -> compareTo
@@ -692,7 +736,13 @@ R 71:16 references StockLevel::sku -> String
 R 75:16 references StockLevel::location -> Location
 R 92:17 calls StockLevel::tryReserve -> available
 R 100:29 calls StockLevel::release -> max (name-matched: com/example/warehouse/money/Money.java)
+R 100:24 references StockLevel::release -> Math
 R 104:13 calls StockLevel::consume -> release
+R 114:31 references Inventory::Reservation -> String
+R 114:48 references Inventory::Reservation -> Id (name-matched: com/example/warehouse/order/Order.java)
+R 114:60 references Inventory::Reservation -> String
+R 114:72 references Inventory::Reservation -> Location
+R 114:105 references Inventory::Reservation -> Instant
 R 115:34 references Reservation::isExpired -> Instant
 R 116:31 calls Reservation::isExpired -> isAfter
 R 121:53 extends Inventory::OutOfStockException -> RuntimeException
@@ -747,6 +797,7 @@ R 195:39 calls Inventory::available -> mapToInt
 R 195:30 calls Inventory::available -> stream
 R 195:16 calls Inventory::available -> levelsOf
 R 195:60 references Inventory::available -> available
+R 195:48 references Inventory::available -> StockLevel
 R 198:12 references Inventory::availableByLocation -> Map
 R 198:16 references Inventory::availableByLocation -> Location
 R 198:26 references Inventory::availableByLocation -> Integer
@@ -758,7 +809,9 @@ R 199:16 calls Inventory::availableByLocation -> levelsOf
 R 200:36 calls Inventory::availableByLocation -> available
 R 201:33 calls Inventory::availableByLocation -> toMap
 R 201:51 references Inventory::availableByLocation -> location
+R 201:39 references Inventory::availableByLocation -> StockLevel
 R 201:73 references Inventory::availableByLocation -> available
+R 201:61 references Inventory::availableByLocation -> StockLevel
 R 204:13 references Inventory::levelsOf -> List
 R 204:18 references Inventory::levelsOf -> StockLevel
 R 204:39 references Inventory::levelsOf -> String
@@ -801,6 +854,7 @@ R 242:55 calls Inventory::reserve -> toList
 R 242:34 calls Inventory::reserve -> map (name-matched: com/example/warehouse/persistence/Repository.java)
 R 242:25 calls Inventory::reserve -> stream
 R 242:51 references Inventory::reserve -> id
+R 242:38 references Inventory::reserve -> Reservation
 R 244:18 calls Inventory::reserve -> unlock
 R 248:13 references Inventory::reserveLine -> List
 R 248:18 references Inventory::reserveLine -> Reservation
@@ -820,6 +874,7 @@ R 251:36 calls Inventory::reserveLine -> available
 R 251:56 calls Inventory::reserveLine -> quantity
 R 252:29 calls Inventory::reserveLine -> comparingInt
 R 252:54 references Inventory::reserveLine -> available
+R 252:42 references Inventory::reserveLine -> StockLevel
 R 253:20 calls Inventory::reserveLine -> isPresent
 R 253:48 calls Inventory::reserveLine -> tryReserve
 R 253:42 calls Inventory::reserveLine -> get (name-matched: com/example/warehouse/money/ExchangeRates.java)
@@ -850,10 +905,12 @@ R 262:57 calls Inventory::splitLine -> sku
 R 263:68 calls Inventory::splitLine -> reversed
 R 263:32 calls Inventory::splitLine -> comparingInt
 R 263:57 references Inventory::splitLine -> available
+R 263:45 references Inventory::splitLine -> StockLevel
 R 265:44 calls Inventory::splitLine -> hasNext
 R 266:13 references Inventory::splitLine -> StockLevel
 R 266:43 calls Inventory::splitLine -> next (name-matched: com/example/warehouse/app/OrderService.java)
 R 267:29 calls Inventory::splitLine -> min (name-matched: com/example/warehouse/money/Money.java)
+R 267:24 references Inventory::splitLine -> Math
 R 267:50 calls Inventory::splitLine -> available
 R 268:35 calls Inventory::splitLine -> tryReserve
 R 269:23 calls Inventory::splitLine -> add (name-matched: com/example/warehouse/money/Money.java)
@@ -898,6 +955,7 @@ R 298:35 calls Inventory::consume -> id
 R 304:9 references Inventory::expire -> Instant
 R 304:29 calls Inventory::expire -> instant
 R 305:34 implements Inventory::Expired -> Predicate
+R 305:44 references Inventory::Expired -> Reservation
 R 308:14 references Expired::test -> Override
 R 309:28 overrides Expired::test -> test
 R 309:33 references Expired::test -> Reservation
@@ -1064,6 +1122,7 @@ S 299-312 method ExchangeRates::get
 S 301-301 variable get::local
 S 306-306 variable get::ecb
 R 3:1 imports ExchangeRates -> Money (name-matched: com/example/warehouse/money/Money.java)
+R 3:1 references ExchangeRates -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 3:1 imports ExchangeRates -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 5:1 imports ExchangeRates -> Documented
 R 5:1 imports ExchangeRates -> Documented
@@ -1119,6 +1178,7 @@ R 40:9 references ExchangeRates::convert -> BigDecimal
 R 40:27 calls ExchangeRates::convert -> rate
 R 40:39 calls ExchangeRates::convert -> currency
 R 41:22 calls ExchangeRates::convert -> of
+R 41:16 references ExchangeRates::convert -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 41:41 calls ExchangeRates::convert -> multiply
 R 41:32 calls ExchangeRates::convert -> amount
 R 44:13 references ExchangeRates::convertToday -> Money (name-matched: com/example/warehouse/money/Money.java)
@@ -1179,6 +1239,7 @@ R 126:54 calls FixedRates::FixedRates -> EnumMap
 R 126:64 references FixedRates::FixedRates -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 127:18 calls FixedRates::FixedRates -> putAll
 R 128:18 calls FixedRates::FixedRates -> put
+R 128:22 references FixedRates::FixedRates -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 132:10 references FixedRates::rate -> Override
 R 133:27 overrides FixedRates::rate -> rate
 R 133:16 references FixedRates::rate -> BigDecimal
@@ -1213,6 +1274,10 @@ R 159:23 references CachedRates::stats -> Map
 R 159:27 references CachedRates::stats -> String
 R 159:35 references CachedRates::stats -> Long
 R 159:53 calls ExchangeRates -> ConcurrentHashMap
+R 161:30 references CachedRates::Entry -> Map
+R 161:34 references CachedRates::Entry -> Currency (name-matched: com/example/warehouse/money/Money.java)
+R 161:44 references CachedRates::Entry -> BigDecimal
+R 161:63 references CachedRates::Entry -> Instant
 R 162:29 references Entry::isFresh -> Instant
 R 162:42 references Entry::isFresh -> Duration
 R 163:43 calls Entry::isFresh -> isAfter
@@ -1289,6 +1354,7 @@ R 217:31 references CachedRates::load -> BigDecimal
 R 217:55 calls CachedRates::load -> EnumMap
 R 217:72 calls CachedRates::load -> eurRates
 R 218:23 calls CachedRates::load -> put
+R 218:27 references CachedRates::load -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 220:22 references CachedRates::load -> RateSourceException
 R 221:17 calls CachedRates::load -> count
 R 222:27 calls CachedRates::load -> IllegalStateException
@@ -1302,6 +1368,7 @@ R 232:24 calls CachedRates::stats -> copyOf
 R 235:28 references CachedRates::count -> String
 R 236:19 calls CachedRates::count -> merge
 R 236:40 references CachedRates::count -> sum (name-matched: com/example/warehouse/money/Money.java)
+R 236:34 references CachedRates::count -> Long
 R 239:10 references CachedRates::close -> Override
 R 240:21 overrides CachedRates::close -> close
 R 240:21 overrides CachedRates::close -> close
@@ -1352,6 +1419,7 @@ R 301:17 references ExchangeRates::get -> ExchangeRates
 R 306:29 references ExchangeRates::get -> RateSource
 R 306:46 calls ExchangeRates::get -> constant
 R 306:59 calls ExchangeRates::get -> of
+R 306:62 references ExchangeRates::get -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 306:80 calls ExchangeRates::get -> BigDecimal
 R 307:52 calls ExchangeRates::get -> CachedRates
 R 307:85 calls ExchangeRates::get -> ofHours
@@ -1514,6 +1582,7 @@ R 14:1 imports Money -> Collectors
 R 16:1 imports Money -> Objects
 R 16:1 imports Money -> requireNonNull
 R 25:37 implements Money -> Comparable
+R 25:48 references Money -> Money
 R 35:23 references Currency::symbol -> String
 R 37:29 references Currency::Currency -> String
 R 46:16 references Currency::symbol -> String
@@ -1536,6 +1605,7 @@ R 76:26 overrides DOWN::mode -> mode
 R 76:13 references DOWN::mode -> RoundingMode
 R 81:18 references RoundingPolicy::mode -> RoundingMode
 R 84:26 references Money::DEFAULT_ROUNDING -> RoundingPolicy
+R 84:60 references Money -> RoundingPolicy
 R 86:19 references Money::amount -> BigDecimal
 R 87:19 references Money::currency -> Currency
 R 89:19 references Money::Money -> BigDecimal
@@ -1569,11 +1639,14 @@ R 116:38 calls Money::parse -> split
 R 116:31 calls Money::parse -> trim
 R 118:23 calls Money::parse -> MoneyFormatException
 R 121:27 calls Money::parse -> isLetter
+R 121:17 references Money::parse -> Character
 R 121:45 calls Money::parse -> charAt
 R 122:24 calls Money::parse -> of
 R 122:46 calls Money::parse -> parse
+R 122:37 references Money::parse -> Currency
 R 124:20 calls Money::parse -> of
 R 124:42 calls Money::parse -> parse
+R 124:33 references Money::parse -> Currency
 R 125:18 references Money::parse -> NumberFormatException
 R 126:23 calls Money::parse -> MoneyFormatException
 R 126:52 calls Money::parse -> getMessage
@@ -1628,6 +1701,7 @@ R 210:24 calls Money::split -> of
 R 212:28 calls Money::split -> unmodifiableList
 R 216:12 references Money::allocate -> Allocation
 R 217:27 calls Money::allocate -> of
+R 217:16 references Money::allocate -> Allocation
 R 220:38 references Money::requireSameCurrency -> Money
 R 222:23 calls Money::requireSameCurrency -> CurrencyMismatchException
 R 230:6 references Money::compareTo -> Override
@@ -1706,6 +1780,8 @@ R 324:27 calls Allocation::total -> stream
 R 324:44 calls Allocation::total -> summing
 R 324:66 calls Allocation::total -> currency
 R 324:59 calls Allocation::total -> get (name-matched: com/example/warehouse/money/ExchangeRates.java)
+R 329:25 references Money::Range -> Money
+R 329:36 references Money::Range -> Money
 R 331:13 calls Range::Range -> requireNonNull
 R 332:13 calls Range::Range -> requireNonNull
 R 333:21 calls Range::Range -> compareTo
@@ -1876,6 +1952,7 @@ S 332-335 method Order::toString
 R 3:1 imports Order -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 3:1 imports Order -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 4:1 imports Order -> Money (name-matched: com/example/warehouse/money/Money.java)
+R 4:1 references Order -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 4:1 imports Order -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 6:1 imports Order -> Instant
 R 6:1 imports Order -> Instant
@@ -1897,6 +1974,7 @@ R 14:1 imports Order -> UUID
 R 14:1 imports Order -> UUID
 R 15:1 imports Order -> Consumer
 R 15:1 imports Order -> Consumer
+R 25:22 references Order::Id -> UUID
 R 27:21 calls Id::Id -> requireNonNull
 R 30:23 references Id::random -> Id
 R 31:24 calls Id::random -> Id
@@ -1905,6 +1983,8 @@ R 34:23 references Id::parse -> Id
 R 34:32 references Id::parse -> String
 R 35:24 calls Id::parse -> Id
 R 35:32 calls Id::parse -> fromString
+R 40:36 references Order::Line -> String
+R 40:62 references Order::Line -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 43:27 calls Line::Line -> IllegalArgumentException
 R 45:21 calls Line::Line -> requireNonNull
 R 48:16 references Line::subtotal -> Money (name-matched: com/example/warehouse/money/Money.java)
@@ -1963,12 +2043,38 @@ R 132:17 references OrderEvent::type -> String
 R 133:31 calls OrderEvent::type -> getSimpleName
 R 133:20 calls OrderEvent::type -> getClass
 R 137:98 implements Order::Placed -> OrderEvent
+R 137:26 references Order::Placed -> Id
+R 137:38 references Order::Placed -> Instant
+R 137:50 references Order::Placed -> String
+R 137:69 references Order::Placed -> List
+R 137:74 references Order::Placed -> Line
 R 140:92 implements Order::Reserved -> OrderEvent
+R 140:28 references Order::Reserved -> Id
+R 140:40 references Order::Reserved -> Instant
+R 140:52 references Order::Reserved -> List
+R 140:57 references Order::Reserved -> String
 R 143:91 implements Order::Paid -> OrderEvent
+R 143:24 references Order::Paid -> Id
+R 143:36 references Order::Paid -> Instant
+R 143:48 references Order::Paid -> String
+R 143:66 references Order::Paid -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 146:76 implements Order::Picked -> OrderEvent
+R 146:26 references Order::Picked -> Id
+R 146:38 references Order::Picked -> Instant
+R 146:50 references Order::Picked -> String
 R 149:101 implements Order::Shipped -> OrderEvent
+R 149:27 references Order::Shipped -> Id
+R 149:39 references Order::Shipped -> Instant
+R 149:51 references Order::Shipped -> String
+R 149:67 references Order::Shipped -> String
 R 152:85 implements Order::Invoiced -> OrderEvent
+R 152:28 references Order::Invoiced -> Id
+R 152:40 references Order::Invoiced -> Instant
+R 152:52 references Order::Invoiced -> String
 R 155:79 implements Order::Cancelled -> OrderEvent
+R 155:29 references Order::Cancelled -> Id
+R 155:41 references Order::Cancelled -> Instant
+R 155:53 references Order::Cancelled -> String
 R 159:66 extends Order::IllegalTransitionException -> IllegalStateException
 R 160:23 references IllegalTransitionException::from -> State
 R 161:23 references IllegalTransitionException::to -> State
@@ -1988,6 +2094,7 @@ R 187:19 references Order::pending -> List
 R 187:24 references Order::pending -> OrderEvent
 R 187:50 calls Order -> ArrayList
 R 188:13 references Order::state -> State
+R 188:27 references Order -> State
 R 189:13 references Order::trackingNumber -> String
 R 191:19 references Order::Order -> Id
 R 191:26 references Order::Order -> String
@@ -2005,6 +2112,7 @@ R 201:23 calls Order::place -> IllegalArgumentException
 R 203:9 references Order::place -> Order
 R 203:27 calls Order::place -> Order
 R 203:36 calls Order::place -> random
+R 203:33 references Order::place -> Id
 R 204:15 calls Order::place -> forEach
 R 204:30 references Order::place -> addLine
 R 205:15 calls Order::place -> record
@@ -2022,6 +2130,7 @@ R 220:29 references Order::reserve -> List
 R 220:34 references Order::reserve -> String
 R 220:58 references Order::reserve -> Instant
 R 221:9 calls Order::reserve -> moveTo
+R 221:16 references Order::reserve -> State
 R 222:16 calls Order::reserve -> record
 R 222:27 calls Order::reserve -> Reserved
 R 222:49 calls Order::reserve -> copyOf
@@ -2034,12 +2143,14 @@ R 226:28 calls Order::pay -> total
 R 227:23 calls Order::pay -> IllegalArgumentException
 R 227:88 calls Order::pay -> total
 R 229:9 calls Order::pay -> moveTo
+R 229:16 references Order::pay -> State
 R 230:16 calls Order::pay -> record
 R 230:27 calls Order::pay -> Paid
 R 233:12 references Order::pick -> Picked
 R 233:24 references Order::pick -> String
 R 233:39 references Order::pick -> Instant
 R 234:9 calls Order::pick -> moveTo
+R 234:16 references Order::pick -> State
 R 235:16 calls Order::pick -> record
 R 235:27 calls Order::pick -> Picked
 R 238:12 references Order::ship -> Shipped
@@ -2047,23 +2158,27 @@ R 238:25 references Order::ship -> String
 R 238:41 references Order::ship -> String
 R 238:64 references Order::ship -> Instant
 R 239:9 calls Order::ship -> moveTo
+R 239:16 references Order::ship -> State
 R 241:16 calls Order::ship -> record
 R 241:27 calls Order::ship -> Shipped
 R 244:12 references Order::invoice -> Invoiced
 R 244:29 references Order::invoice -> String
 R 244:51 references Order::invoice -> Instant
 R 245:9 calls Order::invoice -> moveTo
+R 245:16 references Order::invoice -> State
 R 246:16 calls Order::invoice -> record
 R 246:27 calls Order::invoice -> Invoiced
 R 249:12 references Order::cancel -> Cancelled
 R 249:29 references Order::cancel -> String
 R 249:44 references Order::cancel -> Instant
 R 250:9 calls Order::cancel -> moveTo
+R 250:16 references Order::cancel -> State
 R 251:16 calls Order::cancel -> record
 R 251:27 calls Order::cancel -> Cancelled
 R 254:25 references Order::moveTo -> State
 R 255:20 calls Order::moveTo -> canMoveTo
 R 256:23 calls Order::moveTo -> IllegalTransitionException
+R 261:24 references Order::record -> OrderEvent
 R 262:17 calls Order::record -> add (name-matched: com/example/warehouse/money/Money.java)
 R 270:12 references Order::id -> Id
 R 274:12 references Order::number -> String
@@ -2080,7 +2195,9 @@ R 295:51 calls Order::total -> collect
 R 295:31 calls Order::total -> map (name-matched: com/example/warehouse/persistence/Repository.java)
 R 295:22 calls Order::total -> stream
 R 295:41 references Order::total -> subtotal
+R 295:35 references Order::total -> Line
 R 295:65 calls Order::total -> summing (name-matched: com/example/warehouse/money/Money.java)
+R 295:59 references Order::total -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 298:28 references Order::isLarge -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 299:24 calls Order::isLarge -> compareTo (name-matched: com/example/warehouse/inventory/Inventory.java)
 R 299:16 calls Order::isLarge -> total
@@ -2247,10 +2364,12 @@ S 299-301 method Outbox::size
 R 3:1 imports Repository -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 3:1 imports Repository -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 4:1 imports Repository -> Money (name-matched: com/example/warehouse/money/Money.java)
+R 4:1 references Repository -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 4:1 imports Repository -> Currency (name-matched: com/example/warehouse/money/Money.java)
 R 5:1 imports Repository -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 5:1 imports Repository -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 6:1 imports Repository -> Order (name-matched: com/example/warehouse/order/Order.java)
+R 6:1 references Repository -> Order (name-matched: com/example/warehouse/order/Order.java)
 R 6:1 imports Repository -> OrderEvent (name-matched: com/example/warehouse/order/Order.java)
 R 8:1 imports Repository -> ElementType
 R 8:1 imports Repository -> ElementType
@@ -2313,6 +2432,7 @@ R 80:49 references PersistenceException::PersistenceException -> SQLException
 R 81:13 calls PersistenceException::PersistenceException -> RuntimeException
 R 81:25 calls PersistenceException::PersistenceException -> getMessage
 R 85:16 references PersistenceException::sql -> String
+R 91:20 references Repository::Page -> List
 R 92:27 references Page::of -> Page
 R 92:38 references Page::of -> List
 R 93:36 calls Page::of -> size
@@ -2416,6 +2536,8 @@ R 215:13 references Jdbc::prepare -> PreparedStatement
 R 215:38 calls Jdbc::prepare -> prepareStatement
 R 217:20 calls Jdbc::prepare -> setObject
 R 224:32 extends Repository::Orders -> Jdbc
+R 224:37 references Repository::Orders -> Order (name-matched: com/example/warehouse/order/Order.java)
+R 224:50 references Repository::Orders -> Id (name-matched: com/example/warehouse/order/Order.java)
 R 225:30 references Orders::INSERT -> String
 R 231:23 references Orders::outbox -> Outbox
 R 233:23 references Orders::Orders -> DataSource
@@ -2474,6 +2596,7 @@ R 277:13 references Orders::revenue -> List
 R 277:18 references Orders::revenue -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 277:34 calls Orders::revenue -> query
 R 279:29 calls Orders::revenue -> of
+R 279:23 references Orders::revenue -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 279:35 calls Orders::revenue -> getBigDecimal
 R 280:26 calls Orders::revenue -> name
 R 280:44 calls Orders::revenue -> from
@@ -2481,6 +2604,7 @@ R 280:66 calls Orders::revenue -> from
 R 281:36 calls Orders::revenue -> collect
 R 281:27 calls Orders::revenue -> stream
 R 281:50 calls Orders::revenue -> summing (name-matched: com/example/warehouse/money/Money.java)
+R 281:44 references Orders::revenue -> Money (name-matched: com/example/warehouse/money/Money.java)
 R 287:23 references Outbox::buffer -> List
 R 287:28 references Outbox::buffer -> OrderEvent (name-matched: com/example/warehouse/order/Order.java)
 R 287:53 calls Repository -> ArrayList
