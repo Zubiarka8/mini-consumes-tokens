@@ -59,6 +59,11 @@ const GLOBALS: &[&str] = &[
 /// Names that reach or replace the global environment itself.
 const ENVIRONMENT: &[&str] = &["_ENV", "_G", "setfenv"];
 
+/// Whether the host defines a global called `name`.
+pub(crate) fn is_host_name(name: &str) -> bool {
+    GLOBALS.contains(&name)
+}
+
 /// The file-wide facts [`StdGlobals::is_std`] needs, gathered before the walk.
 pub(crate) struct StdGlobals {
     bound: HashSet<String>,

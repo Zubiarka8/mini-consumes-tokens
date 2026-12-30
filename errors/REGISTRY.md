@@ -2,6 +2,10 @@
 
 ERR-013 caller-path observation, 2026-12-06 (`examples/store-indexing-project`, HEAD `b8c59639`): `batch` called `get_file_tree` with `path: "crates/mct-lang-typescript"`, returning `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The initial tree was unavailable because the caller guessed the crate name incorrectly. Retrying with `crates/mct-lang-js-ts` succeeded. Index timestamp: `1796592290`; it also reported 20 expected malformed fixtures and one CSS parse failure. No server defect; ERR-013 remains RESOLVED.
 
+## Observation on 2026-12-31 (Lua audit worktree, slow first index, recurrence)
+
+On HEAD `98d1b147`, `get_indexing_status`, `find_symbol`, `list_symbols`, `get_file_skeleton` and `build_context_pack` answered `index_state: indexing` until at least 252 s after session start, with no results. A CLI `init` of a copy of four crates took under 1 s. Impact: the session MCP was not usable for discovery; the CLI was used on isolated indexes. Cause not established. Next check: as for the 2026-12-27 observation below.
+
 ## Observation on 2026-12-30 (`Zubiarka8/kotlin-next`, slow first index, recurrence)
 
 On base `4c67221d`, `get_indexing_status`, `find_symbol` and `find_callers` answered `index_state: indexing` at 660 s and `get_indexing_status` still did at 4,676 s, with no results. A CLI `init` of an export of `crates/` finished normally. Impact: the session MCP was unusable; a CLI built from the worktree was used against isolated indexes. Cause not established. Next check: as for the 2026-12-27 observation below.
