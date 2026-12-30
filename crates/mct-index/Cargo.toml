@@ -32,4 +32,6 @@ toml = "1"
 walkdir = "2.5.0"
 
 [dev-dependencies]
+# `hooks`: a test counts the SQLite operations of a refresh.
+rusqlite = { version = "0.41.0", features = ["hooks"] }
 tempfile = "3.27.0"

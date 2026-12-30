@@ -3,7 +3,7 @@
 //!
 //! A toy parser (`def NAME [in PARENT] [extends SUPER] [calls TARGET [q=Q]
 //! [path=P] [lang=L] [mod=M] [tm=T] [inc=I] [web=W] [member] [ext]]` or
-//! `mod NAME`, one symbol per line) is run
+//! `mod NAME [aka ALIAS]` or `var NAME in PARENT`, one symbol per line) is run
 //! over random projects. Each step changes one thing (add, edit, delete or
 //! rename a file, edit a Cargo manifest), reindexes by full walk or by path,
 //! and compares the table with the view.
@@ -20,8 +20,8 @@ mod scratch_dir;
 use scratch_dir::scratch_dir;
 
 use mct_core::{
-    Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolKind,
-    SymbolRecord, SymbolRelation,
+    Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolAlias,
+    SymbolKind, SymbolRecord, SymbolRelation,
 };
 use mct_index::{ExcludeSet, Index};
 
@@ -56,6 +56,28 @@ impl mct_core::LanguageParser for FakeParser {
                         end_line: Some(line_no as u32 + 1),
                     },
                     parent: None,
+                    level: None,
+                });
+                if let Some(alias) = rest.get(2) {
+                    parsed.symbol_aliases.push(SymbolAlias {
+                        symbol: id,
+                        name: alias.to_string(),
+                    });
+                }
+                continue;
+            }
+            if let Some((&"var", rest)) = words.split_first() {
+                parsed.symbols.push(SymbolRecord {
+                    id: parsed.symbols.len() as u32,
+                    name: rest[0].to_string(),
+                    kind: SymbolKind::Variable,
+                    location: Location {
+                        line: line_no as u32 + 1,
+                        column: 1,
+                        byte_len: line.len() as u32,
+                        end_line: Some(line_no as u32 + 1),
+                    },
+                    parent: Some(rest[2].to_string()),
                     level: None,
                 });
                 continue;
@@ -182,7 +204,14 @@ const MODULE_SYMBOLS: [&str; 2] = ["one", "two"];
 
 fn random_line(rng: &mut Rng) -> String {
     if rng.below(8) == 0 {
-        return format!("mod {}", rng.pick(&MODULE_SYMBOLS));
+        let mut line = format!("mod {}", rng.pick(&MODULE_SYMBOLS));
+        if rng.below(3) == 0 {
+            line += &format!(" aka {}", rng.pick(&MODULE_SYMBOLS));
+        }
+        return line;
+    }
+    if rng.below(12) == 0 {
+        return format!("var {} in {}", rng.pick(&NAMES), rng.pick(&PARENTS));
     }
     let mut line = format!("def {}", rng.pick(&NAMES));
     if rng.below(2) == 0 {
@@ -205,7 +234,7 @@ fn random_line(rng: &mut Rng) -> String {
         if rng.below(5) == 0 {
             line += &format!(" mod={}", rng.pick(&MODULES));
         }
-        if rng.below(6) == 0 {
+        if rng.below(3) == 0 {
             line += &format!(" tm={}", rng.pick(&MODULE_SYMBOLS));
         }
         if rng.below(8) == 0 {
@@ -398,4 +427,49 @@ fn a_change_to_the_qualifiers_inheritance_changes_the_candidates() {
         index.relation_candidates(relation(&index)).unwrap().len(),
         1
     );
+}
+
+/// A module answers to its alias as to its name, for a pinned type, for its
+/// own member and for a member it inherits from a type of another module.
+#[test]
+fn a_pinned_module_is_found_by_its_alias_and_followed_when_it_changes() {
+    let root = scratch_dir("mct-candidates-alias");
+    write(&root, "a/one.a", "mod one\ndef Shape\ndef run in Shape\n");
+    write(
+        &root,
+        "a/two.a",
+        "mod long aka two\ndef Shape extends Base\ndef run in Shape\n",
+    );
+    write(&root, "a/base.a", "mod other\ndef Base\ndef new in Base\n");
+    write(
+        &root,
+        "a/call.a",
+        "def ty calls Shape tm=two\ndef own calls run q=Shape tm=two\ndef inherited calls new q=Shape tm=two\n",
+    );
+    let mut index = Index::open_in_memory(&root, ExcludeSet::default()).unwrap();
+    index.reindex(&registry(), false).unwrap();
+    assert_equal(&index, 0, 0, "alias");
+    let files = |index: &Index, from: &str| -> Vec<String> {
+        index.find_calls(from).unwrap()[0]
+            .candidates
+            .iter()
+            .map(|c| c.relative_path.clone())
+            .collect()
+    };
+    assert_eq!(files(&index, "ty"), ["a/two.a"]);
+    assert_eq!(files(&index, "own"), ["a/two.a"]);
+    assert_eq!(files(&index, "inherited"), ["a/base.a"]);
+
+    // Only the alias goes: no symbol of the file changes its name.
+    write(
+        &root,
+        "a/two.a",
+        "mod long\ndef Shape extends Base\ndef run in Shape\n",
+    );
+    index
+        .reindex_paths(&registry(), &[PathBuf::from("a/two.a")])
+        .unwrap();
+    assert_equal(&index, 0, 1, "alias removed");
+    assert!(files(&index, "ty").is_empty());
+    assert!(files(&index, "own").is_empty());
 }

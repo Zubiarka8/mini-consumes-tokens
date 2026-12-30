@@ -12,6 +12,8 @@ use server_fixture::build_server_at as build_server;
 mod all_content;
 use all_content::content_of;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use mct_mcp_server::server::MctServer;
 use serde_json::{json, Value};
 
@@ -27,7 +29,12 @@ async fn call(server: &MctServer, tool: &str, args: Value) -> String {
 }
 
 fn write_fixture(files: &[(&str, &str)]) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!("mct-file-roles-{}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "mct-file-roles-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     let _ = std::fs::remove_dir_all(&root);
     for (path, contents) in files {
         let path = root.join(path);
@@ -121,4 +128,23 @@ async fn a_production_call_by_name_never_resolves_into_a_fixture() {
         ),
         "{status}"
     );
+}
+
+/// The only use of a candidate may be in a file that failed to parse.
+#[tokio::test]
+async fn find_dead_code_says_when_a_file_was_not_searched() {
+    let unused = ("src/lib.rs", "pub fn unused() {}\n");
+    let broken = ("src/broken.rs", "fn user( { unused(); }\n");
+    for (files, incomplete) in [(&[unused, broken][..], true), (&[unused][..], false)] {
+        let server = build_server(&write_fixture(files)).await;
+        for format in ["text", "toon"] {
+            let dead = call(&server, "find_dead_code", json!({ "format": format })).await;
+            assert!(dead.contains("unused"), "{dead}");
+            assert_eq!(
+                dead.contains("Incomplete: 1 file(s) failed to parse"),
+                incomplete,
+                "{format}: {dead}"
+            );
+        }
+    }
 }
