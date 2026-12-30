@@ -104,6 +104,9 @@ impl Walker<'_> {
                     self.visit_function_like_body(right, id, depth);
                     return;
                 }
+                if self.visit_assigned_function(node, left, right, owner, depth) {
+                    return;
+                }
             }
         }
         if let Some(right) = right {

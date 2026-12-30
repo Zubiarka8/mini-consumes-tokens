@@ -118,7 +118,7 @@ table emits none yet:
 | Language | Symbols with details | Visibility mapping | Modifiers | Not covered |
 |---|---|---|---|---|
 | Rust | `fn` (free, method, trait, `extern` block), `struct`, `union`, `enum`, `trait`, `type`, associated `type`, `const`, `static` | `pub` → public, `pub(crate)` → crate, `pub(super)`/`pub(in …)` → restricted, `pub(self)` or no keyword → private; none recorded in a trait or `impl Trait for T`, where the trait decides | `async`, `const`, `unsafe`, `extern` (functions); `unsafe` (traits) | closures bound by `let`, enum variants, fields, macro-generated items; parameter defaults (Rust has none) |
-| JS/TS | `function` (and generator), methods, functions or arrows assigned to `const`/`let`/`var` or to a class field, classes, interfaces, type aliases, enums, class fields | class members: `private`/`protected`/`public` keyword, `#name` → private, otherwise public (the language default); none outside a class | `async`, generator (`*`), `static`, `readonly`, `abstract`, `override`, `const` (enums) | CommonJS/`export default` function values, abstract method signatures, object-literal properties. Types come from TS annotations (`syntax`) or, without one, from a JSDoc `@param {T} name` / `@returns {T}` right above (`doc`); a destructured parameter has no name for JSDoc to match |
+| JS/TS | `function` (and generator), methods, functions or arrows assigned to `const`/`let`/`var` or to a class field, classes, interfaces, type aliases, enums, class fields | class members: `private`/`protected`/`public` keyword, `#name` → private, otherwise public (the language default); none outside a class | `async`, generator (`*`), `static`, `readonly`, `abstract`, `override`, `const` (enums) | CommonJS/`export default` function values, abstract method signatures. Types come from TS annotations (`syntax`) or, without one, from a JSDoc `@param {T} name` / `@returns {T}` right above (`doc`); a destructured parameter has no name for JSDoc to match |
 | Python | `def` (functions and methods), `class` (an `enum` when it subclasses a standard `enum` base, an `interface` when it subclasses `typing.Protocol`), PEP 695 `type`, module-level and class-body assignments, a lambda bound to one name | none: Python has no visibility syntax (`_name` is a convention) | `async`; `@staticmethod` → static, `@abstractmethod` → abstract, `@override`, `@final` (last name of the decorator) | docstring types, lambdas not bound to one name. A method's first parameter is the receiver (`self`/`cls`, any name) unless `@staticmethod`; after `*` or `*args`, parameters are keyword-only |
 | Java | methods, constructors, classes, records, interfaces, annotation types, enums, each declarator of a field declaration | `public`/`protected`/`private`; none → package, but public in an interface or annotation type (the language default) | `abstract`, `static`, `final`, `sealed`, `@Override` → override | record accessors (synthesized, not written), enum constants, `throws` (kept in the signature only). The explicit `Type this` parameter is the receiver; `T...` is variadic |
 | Kotlin | `fun` (top-level, member, extension), classes, interfaces, objects, enum classes (`enum`), member properties, `val`/`var` constructor parameters | `public`/`protected`/`private`/`internal`; none → public at top level or in a class (the language default), none recorded for a local declaration | `abstract`, `open`, `final`, `sealed`, `override`, `const`, `inline`, `external` | enum entries, inferred return and property types (an expression body without a written type has none). An extension's receiver type is the `this` receiver; `vararg` is variadic |
@@ -182,7 +182,7 @@ round to the nearest whole percent, with halves rounded up.
 |---|--:|--:|--:|--:|--:|
 | Rust | 98% | 26 | 90% | 10 | 0 |
 | Python | 91% | 29 | 95% | 10 | 0 |
-| JS/TS | 89% | 33 | 100% | 10 | 1 |
+| JS/TS | 91% | 35 | 100% | 10 | 1 |
 | Java | 87% | 27 | 85% | 10 | 0 |
 | Kotlin | 83% | 35 | 85% | 10 | 0 |
 | C# | 91% | 34 | 90% | 10 | 0 |
@@ -280,7 +280,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Rust | 100% | 100% | 100% | 90% | 80% | 100% | 100% |
 | Python | 100% | 100% | 50% | 100% | 100% | 100% | 83% |
-| JS/TS | 94% | 90% | 67% | 100% | 100% | 100% | 100% |
+| JS/TS | 85% | 90% | 92% | 100% | 100% | 100% | 100% |
 | Java | 80% | 95% | 50% | 100% | 100% | 75% | 67% |
 | Kotlin | 83% | 92% | 58% | 88% | 100% | 100% | 50% |
 | C# | 100% | 100% | 60% | 88% | 90% | 75% | 100% |
@@ -410,8 +410,11 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | a TS type in an annotation, return type, alias value, generic argument or cast (`props: Props`, `useState<Problem>()`) | `type_identifier` | `references`, never to a field (a type annotation can't name a field or an enum member); the enclosing declarations' type parameters are skipped (their constraints are not walked) |
 | `export default f({ … })` | `export_statement` value | the call and its arguments are walked like any expression |
 | object literal methods | `method_definition` under `object` | `function` |
+| `X.prototype.f = function () {}`, `this.f = () => {}` | `assignment_expression` | `method` of `X`, of the class, or of the capitalized function `this.f` is written in |
+| `obj.f = function () {}`, `{ f: function () {} }` outside any function | `assignment_expression`, `pair` | `method` of `obj`, or of the variable the literal is assigned to. Inside a function they are callbacks: no symbol, and their calls stay with the function |
+| `test("adds", () => {})`, `it("adds", () => {})` | `call_expression` | `function` `test adds` that owns the calls of its body and is a declared test; a template title keeps its `${…}` as written (`test adds ${n}`). Not when the file declares its own `test`, the title is neither a string nor a template (`it(name, …)`, `it("a" + b, …)`) or the callback is passed by name |
 | an ECMAScript global (`Math.max()`, `JSON.parse()`, `parseInt()`, `new Map()`) | `call_expression`, `new_expression` | marked `external` only when nothing in the file binds the name — no declaration, import, parameter, pattern or assignment of it — and the file has no direct `eval` or `with`. Host globals (`window`, `document`, `process`, `console`) are not on the list |
-| a call to an imported name (`import { f } from "./fmt"; f()`, `import f from "m"`, `import * as m from "./m"; m.f()`, `new X()`) | `import_statement`, `call_expression`, `new_expression` | carries the module as evidence: the specifier's last segment without extension, or the directory of an `index` file (`fmt`, `legacy` for `./legacy/index.js`, `left-pad` for a package). Only a definition under a path component of that name can be the target, so a package never resolves to a repo function, and a re-export through a barrel file is unresolved rather than wrong. Not applied when anything else in the file binds the name, or under `eval`/`with` |
+| a call to an imported name (`import { f } from "./fmt"; f()`, `import f from "m"`, `import * as m from "./m"; m.f()`, `new X()`) | `import_statement`, `call_expression`, `new_expression` | carries the module as evidence: for a relative specifier its whole repository path without extension, or the directory of an `index` file (`shop/src/fmt`, `shop/src/legacy` for `./legacy/index.js`); for any other, its last segment (`left-pad`). A URL is `external`. `const { f } = require("./fmt")` and `const m = require("./fmt")` bind the same way. Only a definition under a path component of that name can be the target, so a package never resolves to a repo function, and a re-export through a barrel file is unresolved rather than wrong. Not applied when anything else in the file binds the name, or under `eval`/`with` |
 
 #### Why the gaps exist
 
@@ -941,6 +944,8 @@ percentages and denominators; these checklists provide the scored evidence.
 - [x] Top-level function: `function`, also `module.exports.x = function`
 - [x] Nested function (named, inside a function): `function` owned by the enclosing function or method
 - [x] Lambda / closure assigned to a name: arrow and function expressions become `function`; a class-field arrow becomes `method`
+- [~] Function assigned to a member: `X.prototype.f = function`, `this.f = …`, and outside functions `obj.f = …` and `{ f: function }` become `method`; inside a function the last two stay part of it
+- [~] Test declared by a call: `test("adds", () => {})` and `it("adds", () => {})` become a `function` `test adds`, with their modifiers (`it.only`, `test.each(…)`); not a callback passed by name or built by a wrapper, nor `Deno.test`, `QUnit.test` or `suite.test`
 - [x] Method: `method`
 - [x] Constructor: `constructor` as `method`
 - [x] Property accessors (get/set): one `field` of the class, as in C#, Kotlin and Python: the first accessor declares it, the other adds to its range and calls
@@ -967,8 +972,8 @@ percentages and denominators; these checklists provide the scored evidence.
 - [x] Constructor-promoted field: `constructor(private x)` / `readonly x` → `field`
 - [x] Constant (module or global): module-level `const X = 1` → `constant`
 - [x] Global / module-level variable: module-level `let`/`var` → `variable`
-- [ ] Local variable
-- [ ] Parameter
+- [x] Local variable: `variable` of its function or method; not a `catch` parameter
+- [~] Parameter: `variable` of its function or method; not a destructured one, nor one of a callback without a symbol
 
 **Relations**
 

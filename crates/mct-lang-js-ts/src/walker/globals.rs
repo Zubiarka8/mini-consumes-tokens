@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use mct_core::MAX_TRAVERSAL_DEPTH;
+use mct_core::{resolve_reference_path, RelationTarget, MAX_TRAVERSAL_DEPTH};
 use tree_sitter::Node;
 
 use super::{is_binding, text};
@@ -93,6 +93,8 @@ const DECLARATIONS: &[&str] = &[
 
 #[derive(Debug, Default)]
 pub(super) struct FileGlobals {
+    /// The file's repository-relative path, the base of relative imports.
+    path: String,
     /// Every name the file binds anywhere.
     bound: HashSet<String>,
     /// A direct `eval(…)` or a `with` statement: any name may be bound by
@@ -105,17 +107,12 @@ pub(super) struct FileGlobals {
     rebound: HashSet<String>,
     /// Globals the file's kind adds to ECMAScript's (see [`Self::declare`]).
     declared: &'static [&'static str],
-    /// The package each `const x = require("pkg")` binds `x` to.
-    required: HashMap<String, String>,
-    /// How many non-import bindings each name has.
-    bindings: HashMap<String, usize>,
     /// Names a `_.mixin({…})` in the file adds to a library's object.
     mixins: HashSet<String>,
 }
 
-/// What an `import` binds a local name to, with the module's name: `fmt`
-/// for `"./fmt.ts"`, `legacy` for `"./legacy/index.js"`, `left-pad` for a
-/// package.
+/// What an `import` binds a local name to, with its module as
+/// [`module_ref`] names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Import {
     /// `import { f } from "m"`, `import f from "m"`: the definition `name` of
@@ -124,11 +121,17 @@ pub(super) enum Import {
     Named { module: String, name: String },
     /// `import * as m from "m"`: the module itself.
     Namespace(String),
+    /// `const m = require("m")`: the module, or the one function or class it
+    /// exports (`module.exports = f`).
+    Required(String),
 }
 
 impl FileGlobals {
-    pub(super) fn collect(root: Node, source: &str) -> Self {
-        let mut globals = Self::default();
+    pub(super) fn collect(root: Node, source: &str, path: &str) -> Self {
+        let mut globals = Self {
+            path: path.to_string(),
+            ..Self::default()
+        };
         globals.visit(root, source, 0);
         globals
     }
@@ -154,7 +157,7 @@ impl FileGlobals {
     pub(super) fn imported_name(&self, local: &str) -> Option<&str> {
         match self.import_of(local)? {
             Import::Named { name, .. } => Some(name),
-            Import::Namespace(_) => None,
+            Import::Namespace(_) | Import::Required(_) => None,
         }
     }
 
@@ -167,16 +170,10 @@ impl FileGlobals {
         if self.opaque || self.mixins.contains(property) {
             return false;
         }
-        if let Some(module) = self.required.get(object) {
-            // The `require` must be the name's only binding.
-            return namespaces::is_package(module)
-                && self.bindings.get(object) == Some(&1)
-                && !self.imports.contains_key(object);
-        }
         match self.import_of(object) {
-            Some(Import::Named { module, .. } | Import::Namespace(module)) => {
-                namespaces::is_package(module)
-            }
+            Some(
+                Import::Named { module, .. } | Import::Namespace(module) | Import::Required(module),
+            ) => namespaces::is_package(module),
             None => !self.bound.contains(object) && namespaces::is_global_object(object),
         }
     }
@@ -188,10 +185,15 @@ impl FileGlobals {
         self.imports.get(name)?.as_ref()
     }
 
+    /// Whether a bare `name` can be the test runner's: imported, required or
+    /// a global the runner sets, never one the file declares itself.
+    pub(super) fn is_foreign(&self, name: &str) -> bool {
+        !self.opaque && !self.rebound.contains(name)
+    }
+
     fn bind(&mut self, name: &str) {
         self.bound.insert(name.to_string());
         self.rebound.insert(name.to_string());
-        *self.bindings.entry(name.to_string()).or_default() += 1;
     }
 
     fn bind_import(&mut self, name: &str, import: Option<Import>) {
@@ -210,7 +212,7 @@ impl FileGlobals {
     fn import(&mut self, node: Node, source: &str) {
         let module = node
             .child_by_field_name("source")
-            .and_then(|s| module_name(text(s, source)));
+            .and_then(|s| module_ref(&self.path, text(s, source)));
         let mut cursor = node.walk();
         let clause = node
             .named_children(&mut cursor)
@@ -297,8 +299,14 @@ impl FileGlobals {
                 return;
             }
             "variable_declarator" => {
-                if let Some((name, module)) = required_module(node, source) {
-                    self.required.insert(name, module);
+                // `const m = require("./m")` and `const { f, g: h } =
+                // require("./m")` bind as an `import` does.
+                if let (Some(module), Some(name)) = (
+                    required_module(node, source, &self.path),
+                    node.child_by_field_name("name"),
+                ) {
+                    self.bind_required(name, module, source, depth + 1);
+                    return;
                 }
                 // `const m = await import("./m")`: `m` is the module, and
                 // `const { f } = await import("./m")` binds its `f`.
@@ -306,7 +314,7 @@ impl FileGlobals {
                     .child_by_field_name("value")
                     .filter(|v| v.kind() == "await_expression")
                     .and_then(|v| v.named_child(0))
-                    .and_then(|call| dynamic_import_module(call, source));
+                    .and_then(|call| dynamic_import_module(call, source, &self.path));
                 if let (Some(module), Some(name)) = (module, node.child_by_field_name("name")) {
                     self.bind_module(name, module, source, depth + 1);
                     return;
@@ -315,7 +323,7 @@ impl FileGlobals {
             "call_expression" => {
                 self.mixins
                     .extend(crate::libraries::namespaces::mixin_names(node, source));
-                if let Some((module, callback)) = then_callback(node, source) {
+                if let Some((module, callback)) = then_callback(node, source, &self.path) {
                     // `import("./m").then((m) => m.f())`: the callback's
                     // one parameter is the module, as an `await` binds it.
                     if let Some(parameter) = sole_parameter(callback) {
@@ -348,6 +356,42 @@ impl FileGlobals {
         let mut cursor = node.walk();
         for child in node.named_children(&mut cursor) {
             self.visit(child, source, depth + 1);
+        }
+    }
+
+    /// What a pattern bound to `require("…")` of `module` stands for: an
+    /// identifier is the module, `{ f }` its `f` and `{ f: g }` its `f` under
+    /// the name `g`. Any other pattern is a plain binding.
+    fn bind_required(&mut self, pattern: Node, module: String, source: &str, depth: u32) {
+        match pattern.kind() {
+            "identifier" => {
+                self.bind_import(text(pattern, source), Some(Import::Required(module)));
+            }
+            "object_pattern" => {
+                let mut cursor = pattern.walk();
+                for part in pattern.named_children(&mut cursor) {
+                    let (name, local) = match part.kind() {
+                        "shorthand_property_identifier_pattern" => (Some(part), Some(part)),
+                        "pair_pattern" => (
+                            part.child_by_field_name("key")
+                                .filter(|k| k.kind() == "property_identifier"),
+                            part.child_by_field_name("value")
+                                .filter(|v| v.kind() == "identifier"),
+                        ),
+                        _ => (None, None),
+                    };
+                    if let (Some(name), Some(local)) = (name, local) {
+                        let import = Some(Import::Named {
+                            module: module.clone(),
+                            name: text(name, source).to_string(),
+                        });
+                        self.bind_import(text(local, source), import);
+                    } else {
+                        self.visit(part, source, depth + 1);
+                    }
+                }
+            }
+            _ => self.visit(pattern, source, depth),
         }
     }
 
@@ -398,12 +442,8 @@ impl FileGlobals {
     }
 }
 
-/// The local name and module of `x = require("m")`, for an identifier `x`
-/// and a literal specifier.
-fn required_module(declarator: Node, source: &str) -> Option<(String, String)> {
-    let name = declarator
-        .child_by_field_name("name")
-        .filter(|n| n.kind() == "identifier")?;
+/// The module of `… = require("m")`, for a literal specifier.
+fn required_module(declarator: Node, source: &str, path: &str) -> Option<String> {
     let call = declarator
         .child_by_field_name("value")
         .filter(|v| v.kind() == "call_expression")?;
@@ -415,25 +455,26 @@ fn required_module(declarator: Node, source: &str) -> Option<(String, String)> {
         .child_by_field_name("arguments")?
         .named_child(0)
         .filter(|a| a.kind() == "string")?;
-    Some((
-        text(name, source).to_string(),
-        module_name(text(specifier, source))?,
-    ))
+    module_ref(path, text(specifier, source))
 }
 
 /// The module `import("./m")` loads, for a call with a literal specifier.
-fn dynamic_import_module(call: Node, source: &str) -> Option<String> {
+fn dynamic_import_module(call: Node, source: &str, path: &str) -> Option<String> {
     if call.kind() != "call_expression" || call.child_by_field_name("function")?.kind() != "import"
     {
         return None;
     }
     let arguments = call.child_by_field_name("arguments")?;
     let specifier = arguments.named_child(0).filter(|a| a.kind() == "string")?;
-    module_name(text(specifier, source))
+    module_ref(path, text(specifier, source))
 }
 
 /// The module and the first callback of `import("./m").then(callback)`.
-fn then_callback<'tree>(call: Node<'tree>, source: &str) -> Option<(String, Node<'tree>)> {
+fn then_callback<'tree>(
+    call: Node<'tree>,
+    source: &str,
+    path: &str,
+) -> Option<(String, Node<'tree>)> {
     let function = call
         .child_by_field_name("function")
         .filter(|f| f.kind() == "member_expression")?;
@@ -441,7 +482,7 @@ fn then_callback<'tree>(call: Node<'tree>, source: &str) -> Option<(String, Node
     if text(property, source) != "then" {
         return None;
     }
-    let module = dynamic_import_module(function.child_by_field_name("object")?, source)?;
+    let module = dynamic_import_module(function.child_by_field_name("object")?, source, path)?;
     let callback = call
         .child_by_field_name("arguments")?
         .named_child(0)
@@ -467,12 +508,60 @@ fn sole_parameter(function: Node) -> Option<Node> {
     }
 }
 
+/// Whether a specifier or [`module_ref`] is a URL (`https://x.y/a.js`,
+/// `//x.y/a.js`): no file of the repository.
+pub(super) fn is_url(module: &str) -> bool {
+    module.contains("//")
+}
+
+/// The evidence for a name `module` declares: under that path, or outside
+/// the repository for a URL.
+pub(super) fn module_target(module: &str) -> RelationTarget {
+    if is_url(module) {
+        return RelationTarget {
+            external: true,
+            ..Default::default()
+        };
+    }
+    RelationTarget {
+        module: Some(module.to_string()),
+        ..Default::default()
+    }
+}
+
+/// The module `specifier`, written in `from_file`, names: a relative one is
+/// its whole repository path without extension (`shop/src/fmt` for
+/// `"./fmt.js"`), so a same-named file of another directory is no candidate;
+/// a URL stays as written; any other is its [`module_name`]. An `index`
+/// file is its directory, whose files it may re-export.
+///
+/// shortcut: the index matches a module anywhere in a path, so `src/fmt`
+/// also names `packages/a/src/fmt`; anchor it in the candidates view when
+/// that ambiguity matters.
+pub(super) fn module_ref(from_file: &str, specifier: &str) -> Option<String> {
+    let spec = specifier.trim_matches(|c| c == '"' || c == '\'' || c == '`');
+    if is_url(spec) && !spec.starts_with('.') {
+        return Some(spec.to_string());
+    }
+    let resolved = (spec.starts_with("./") || spec.starts_with("../"))
+        .then(|| resolve_reference_path(from_file, spec))
+        .flatten();
+    match resolved.as_deref().and_then(|path| path.rsplit_once('/')) {
+        Some((directory, file)) => match module_name(file) {
+            Some(stem) => Some(format!("{}/{stem}", directory.replace('-', "_"))),
+            // `index`: `module_name` has no directory to name it by.
+            None => Some(directory.replace('-', "_")),
+        },
+        None => module_name(spec),
+    }
+}
+
 /// The module a specifier names, as a path component a definition can be
 /// declared under: its last segment without extension, or the directory
 /// for an `index` file. `-` is written `_`, as the index compares a
 /// candidate's path with `-` read as `_`. `None` for `.`/`..` and an empty
 /// specifier.
-pub(super) fn module_name(specifier: &str) -> Option<String> {
+fn module_name(specifier: &str) -> Option<String> {
     let path = specifier.trim_matches(|c| c == '"' || c == '\'' || c == '`');
     let mut segments = path.rsplit('/').filter(|s| !s.is_empty());
     let mut last = segments.next()?;
@@ -495,7 +584,27 @@ pub(super) fn module_name(specifier: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{module_name, GLOBALS};
+    use super::{module_name, module_ref, GLOBALS};
+
+    #[test]
+    fn a_relative_specifier_names_its_whole_path() {
+        for (from, spec, module) in [
+            ("p1/src/app.js", "'./lib.js'", Some("p1/src/lib")),
+            ("p1/src/app.js", "'../my-ui/a-b'", Some("p1/my_ui/a_b")),
+            (
+                "p1/src/app.js",
+                "'./legacy/index.js'",
+                Some("p1/src/legacy"),
+            ),
+            ("p1/src/app.js", "'./index.js'", Some("p1/src")),
+            ("app.js", "'./lib.js'", Some("lib")),
+            ("app.js", "'./index.js'", None),
+            ("app.js", "'https://x.y/a.js'", Some("https://x.y/a.js")),
+            ("app.js", "'left-pad'", Some("left_pad")),
+        ] {
+            assert_eq!(module_ref(from, spec).as_deref(), module, "{from} {spec}");
+        }
+    }
 
     #[test]
     fn a_specifier_names_its_file_or_directory() {

@@ -27,11 +27,12 @@
 //!   `variable_declarator` whose name is an identifier and whose value is an
 //!   arrow function or function expression (`const f = () => {}`, spanning
 //!   the declarator); a class field with such a value (`f = () => {}`,
-//!   spanning the field); a CommonJS member export (`exports.f = function
-//!   () {}`, spanning the function only); and an object `pair` with such a
-//!   value (`{ f: () => {} }`, spanning the pair). The last two are spans for
-//!   every such assignment or pair: one the parser records no symbol for is
-//!   never a candidate, so it is never read.
+//!   spanning the field); a function assigned to a member (`exports.f = function
+//!   () {}`, `this.f = () => {}`, spanning the function only); an object
+//!   `pair` with such a value (`{ f: () => {} }`, spanning the pair); and a
+//!   test (`test("adds", () => {})`, spanning the call). The last three are
+//!   spans for every such assignment, pair or call: one the parser records no
+//!   symbol for is never a candidate, so it is never read.
 //! - **Roles** (syntactic only): the names of function, class and method
 //!   declarations are declarations; identifiers in `formal_parameters`
 //!   (a JavaScript `...rest` through its `rest_pattern`), the `pattern` of a
@@ -54,6 +55,8 @@
 //!   `call_expression` whose subtree has no other call, `new`, function,
 //!   `await`, ternary or assignment. Bound callables report no body shape.
 
+use crate::walker::member_name;
+use crate::walker::tests_declared::declared_test;
 use mct_core::{
     CallableSpan, LineRange, LiteralCategory, ParseError, TokenRole, TokenSource, TokenizedFile,
 };
@@ -226,14 +229,16 @@ fn is_function_value(node: Node) -> bool {
 /// A function bound to a name, with the span the parser's symbol has (see
 /// the module documentation).
 fn bound_function(node: Node<'_>, source: &str) -> Option<CallableSpan> {
+    let text = |n: Node| source.get(n.byte_range()).unwrap_or_default().to_string();
     let (name, span) = match node.kind() {
+        "call_expression" => (declared_test(node, source)?.name(), node),
         "variable_declarator" => {
             node.child_by_field_name("value")
                 .filter(|v| is_function_value(*v))?;
             let name = node
                 .child_by_field_name("name")
                 .filter(|n| n.kind() == "identifier")?;
-            (name, node)
+            (text(name), node)
         }
         "field_definition" | "public_field_definition" => {
             node.child_by_field_name("value")
@@ -241,12 +246,14 @@ fn bound_function(node: Node<'_>, source: &str) -> Option<CallableSpan> {
             let name = node
                 .child_by_field_name("property")
                 .or_else(|| node.child_by_field_name("name"))?;
-            (name, node)
+            (text(name), node)
         }
         "pair" => {
             node.child_by_field_name("value")
                 .filter(|v| is_function_value(*v))?;
-            (node.child_by_field_name("key")?, node)
+            let key = node.child_by_field_name("key")?;
+            let name = member_name(key, source).map_or_else(|| text(key), str::to_string);
+            (name, node)
         }
         "arrow_function" | "function_expression" => {
             let assignment = node
@@ -258,12 +265,12 @@ fn bound_function(node: Node<'_>, source: &str) -> Option<CallableSpan> {
             let target = assignment
                 .child_by_field_name("left")
                 .filter(|l| l.kind() == "member_expression")?;
-            (target.child_by_field_name("property")?, node)
+            (text(target.child_by_field_name("property")?), node)
         }
         _ => return None,
     };
     Some(CallableSpan {
-        name: source.get(name.byte_range())?.to_string(),
+        name,
         lines: LineRange {
             start: span.start_position().row as u32 + 1,
             end: span.end_position().row as u32 + 1,

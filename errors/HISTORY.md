@@ -404,3 +404,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-30 ERR-052: opened and resolved (HTML files with template tags rejected).
 
 2026-12-30 ERR-053: opened (a JS/TS import from a URL resolves to a local function).
+
+2026-12-30 ERR-041 and ERR-053: resolved in the JS/TS parser (relative imports state their whole path, URL imports are external). ERR-040 rechecked, unchanged. ERR-054 opened (MCP server stays in `indexing`).

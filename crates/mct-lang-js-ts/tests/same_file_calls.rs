@@ -130,7 +130,7 @@ fn an_import_names_the_module_of_its_specifier() {
             row("Def", "pkg"),
             row("named", "pkg"),
             row("alias", "pkg"),
-            row("ns", "util"),
+            row("ns", "src/util"),
             row("store", "core"),
         ]
     );

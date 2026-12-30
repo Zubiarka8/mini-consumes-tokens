@@ -287,7 +287,10 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### JavaScript / TypeScript
 - Module-level `const` values are `Constant`s and `let`/`var` values `Variable`s; a `const` bound to an arrow function or function expression is a `Function`.
-- Imports: bare specifiers (`lodash`) and path aliases (`@/x`) record nothing. An extensionless `./dir` that resolves to `dir/index.ts` does not resolve. `.json` and asset imports are skipped; a dotted stem with a script extension (`./cart.svelte.js`) is a module, not an asset.
+- Imports: a relative specifier is matched by its repository path without extension. The index looks for that path anywhere in a file's path, so `src/fmt` of the root also matches `packages/a/src/fmt`, and `./fmt` matches both `fmt.js` and `fmt.ts` of one directory: such an import is ambiguous. A bare specifier (`internal/util`) is matched by its last segment. A name that a file only re-exports is unresolved, through `import` and `require` alike, except through an `index` file, whose whole directory is searched. `const f = require("./m").f` binds without its module.
+- Functions assigned to members: a computed name (`api[key] = function`), a method copied with `Object.assign`, and callbacks written inside a function (`el.onclick = …`, `useQuery({ queryFn: … })`) have no symbol; the calls of the last two belong to the function.
+- Tests: `test()` and `it()` with a string or template title and an inline callback are tests; one test in a loop is one symbol, named with its `${…}` as written. A callback passed by name or built by a wrapper, and `Deno.test`, `QUnit.test` or `suite.test`, are not.
+- `.json` and asset imports are skipped; a dotted stem with a script extension (`./cart.svelte.js`) is a module, not an asset.
 - JSX has no dedicated render relation and no framework-specific resolution (issue #51). Vue `.vue` SFCs: only `<script>` blocks, template component tags and the script names template expressions read are indexed; `<style>`, `src=` blocks, props and events are not (issue #51).
 - A token source exists (`build_token_sources`).
 

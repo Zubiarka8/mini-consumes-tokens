@@ -3261,6 +3261,11 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND relative_path LIKE '%.java';",
         ),
+        // 48: the JS/TS parser states the whole path of a relative import,
+        // binds `require` as an import, and records functions assigned to
+        // members and the callbacks of `test()` and `it()`. Forgetting the
+        // hashes makes a plain reindex parse the files again (ADR-060).
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'javascript_typescript';"),
     ])
 }
 
@@ -4007,6 +4012,25 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.css b.css");
+        Ok(())
+    }
+
+    #[test]
+    fn js_ts_migration_reparses_only_js_ts_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 47)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.ts', 'javascript_typescript', 'h', 0), ('a.css', 'css', 'h', 0);",
+        )?;
+        migrations().to_version(&mut conn, 48)?;
+        let kept: String = conn.query_row(
+            "SELECT group_concat(relative_path) FROM files WHERE content_hash <> ''",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.css");
         Ok(())
     }
 }

@@ -246,11 +246,11 @@ fn evidence_is_set_only_where_the_source_proves_it() {
         "import a from \"./a\";\nimport b from \"./b.ts\";\nimport c from \"react\";\nimport d from \"node:fs\";\nimport e from \"./data.json\";\n",
     );
     let evidence = |name: &str| mct_corpus::import_evidence(&parsed, name);
-    // Extensionless: only the stem and the directory are proven.
+    // Extensionless: only the path without extension is proven.
     let a = evidence("a").unwrap();
     assert_eq!(
         (a.module.as_deref(), a.path.as_deref()),
-        (Some("src"), None)
+        (Some("src/a"), None)
     );
     assert_eq!(a.kind, Some(SymbolKind::Module));
     // Literal TypeScript extension: the exact file is named.

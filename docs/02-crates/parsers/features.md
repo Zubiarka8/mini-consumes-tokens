@@ -36,6 +36,8 @@ Callable code: free functions, nested and anonymous ones, and methods with their
 | FN08 | Abstract / pure virtual method | Method without a body (abstract, pure virtual, interface) indexed as `method`. |
 | FN09 | Property accessors (get/set) | A getter and setter give one symbol, or two rows that are documented as the same property. |
 | FN10 | Overloads kept apart | Each overload is its own row with the same name and parent. |
+| FN11 | Function assigned to a member | Function or closure assigned to a member of an object, type or table (`x.f = <function>`) indexed as `method`, with its own calls. |
+| FN12 | Test declared by a call | Call that takes a title and a callback (`test("adds", <function>)`) indexed as a `function` with its own calls, and reported by `find_tests`. |
 
 ### Types and object-oriented programming
 

@@ -13,7 +13,9 @@ mod exports;
 mod globals;
 mod http;
 mod imports;
+mod member_functions;
 mod receivers;
+pub(crate) mod tests_declared;
 
 use globals::FileGlobals;
 use imports::{require_argument, string_value};
@@ -112,7 +114,7 @@ impl<'a> Walker<'a> {
     /// Reads what the whole file binds, before the walk starts, so a call
     /// to a global it never binds can be proven external.
     pub(super) fn scan_globals(&mut self, root: Node) {
-        self.globals = FileGlobals::collect(root, self.source);
+        self.globals = FileGlobals::collect(root, self.source, self.path);
     }
 
     /// Adds globals the file's kind proves (see [`FileGlobals::declare`]).
@@ -145,12 +147,10 @@ impl<'a> Walker<'a> {
             let module = match self.globals.import_of(name) {
                 Some(globals::Import::Named { module: m, .. }) if !member => m,
                 Some(globals::Import::Namespace(m)) if member => m,
+                Some(globals::Import::Required(m)) => m,
                 _ => return,
             };
-            RelationTarget {
-                module: Some(module.clone()),
-                ..Default::default()
-            }
+            globals::module_target(module)
         };
         self.relation_targets.push(RelationTarget {
             relation: self.relations.len(),
@@ -1016,9 +1016,12 @@ impl<'a> Walker<'a> {
                 }
                 self.visit_part(node, "type_arguments", owner, depth);
                 if let Some(arguments) = node.child_by_field_name("arguments") {
-                    self.visit_children(arguments, owner, type_name, depth + 1);
+                    if !self.visit_test_case(node, arguments, owner, type_name, depth) {
+                        self.visit_children(arguments, owner, type_name, depth + 1);
+                    }
                 }
             }
+            "pair" if self.visit_function_property(node, owner, depth) => {}
             "new_expression" => {
                 if let Some(constructor) = node.child_by_field_name("constructor") {
                     if let Some(name_node) = rightmost_name(constructor) {
@@ -1052,7 +1055,7 @@ impl<'a> Walker<'a> {
                 }
                 let module = node
                     .child_by_field_name("source")
-                    .and_then(|source| globals::module_name(text(source, self.source)));
+                    .and_then(|source| globals::module_ref(self.path, text(source, self.source)));
                 let package = node
                     .child_by_field_name("source")
                     .and_then(|source| string_value(source, self.source))
@@ -1640,7 +1643,7 @@ fn declares_function(name: Node) -> bool {
 /// `implements` targets and `export default <expr>`.
 /// A member's name as written: an identifier, or a string's text without
 /// its quotes (`'dark-blue'`). A computed or numeric name is none.
-fn member_name<'a>(node: Node, source: &'a str) -> Option<&'a str> {
+pub(crate) fn member_name<'a>(node: Node, source: &'a str) -> Option<&'a str> {
     match node.kind() {
         "property_identifier" => Some(text(node, source)),
         "string" => node
