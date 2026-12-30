@@ -182,7 +182,7 @@ round to the nearest whole percent, with halves rounded up.
 |---|--:|--:|--:|--:|--:|
 | Rust | 98% | 26 | 90% | 10 | 0 |
 | Python | 91% | 29 | 95% | 10 | 0 |
-| JS/TS | 93% | 35 | 100% | 10 | 1 |
+| JS/TS | 91% | 35 | 100% | 10 | 1 |
 | Java | 87% | 27 | 85% | 10 | 0 |
 | Kotlin | 83% | 35 | 85% | 10 | 0 |
 | C# | 91% | 34 | 90% | 10 | 0 |
@@ -280,7 +280,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Rust | 100% | 100% | 100% | 90% | 80% | 100% | 100% |
 | Python | 100% | 100% | 50% | 100% | 100% | 100% | 83% |
-| JS/TS | 90% | 90% | 92% | 100% | 100% | 100% | 100% |
+| JS/TS | 85% | 90% | 92% | 100% | 100% | 100% | 100% |
 | Java | 80% | 95% | 50% | 100% | 100% | 75% | 67% |
 | Kotlin | 83% | 92% | 58% | 88% | 100% | 100% | 50% |
 | C# | 100% | 100% | 60% | 88% | 90% | 75% | 100% |
@@ -945,7 +945,7 @@ percentages and denominators; these checklists provide the scored evidence.
 - [x] Nested function (named, inside a function): `function` owned by the enclosing function or method
 - [x] Lambda / closure assigned to a name: arrow and function expressions become `function`; a class-field arrow becomes `method`
 - [~] Function assigned to a member: `X.prototype.f = function`, `this.f = …`, and outside functions `obj.f = …` and `{ f: function }` become `method`; inside a function the last two stay part of it
-- [x] Test declared by a call: `test("adds", f)` and `it("adds", f)` become a `function` `test adds`, with their modifiers (`it.only`, `test.each(…)`)
+- [~] Test declared by a call: `test("adds", () => {})` and `it("adds", () => {})` become a `function` `test adds`, with their modifiers (`it.only`, `test.each(…)`); not a callback passed by name or built by a wrapper, nor `Deno.test`, `QUnit.test` or `suite.test`
 - [x] Method: `method`
 - [x] Constructor: `constructor` as `method`
 - [x] Property accessors (get/set): one `field` of the class, as in C#, Kotlin and Python: the first accessor declares it, the other adds to its range and calls

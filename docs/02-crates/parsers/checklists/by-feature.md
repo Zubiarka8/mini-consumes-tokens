@@ -343,6 +343,70 @@ Done 6 · Partial 3 · Not done 1 · Not verified 1 · Not applicable 14
 
 Done 5 · Partial 1 · Not done 0 · Not verified 1 · Not applicable 18
 
+### FN11 Function assigned to a member
+
+- [ ] Rust: `s.f = Box::new(|| …)` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] Python: `C.f = lambda: …` has no symbol and `self.f = lambda: …` is a `field`; the calls belong to the function or file around it
+- [~] JS/TS: `X.prototype.f = function`, `this.f = …`, and outside functions `obj.f = …` and `{ f: function }` are `method`s; inside a function the last two stay part of it
+- [ ] Java: `this.f = () -> …` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] Kotlin: `s.f = { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] C#: `s.F = () => …` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] C++: `s.f = [] { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] Go: `s.f = func() { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] PHP: `$o->f = function () { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [x] Lua: `T.f = function` and `{ f = function }` are `method`s of the table, with their own calls
+- [ ] GDScript: `self.f = func(): …` gives no symbol for the function; its calls belong to the function or file around it
+- — Bash: Bash has no objects
+- [ ] PowerShell: `$o.f = { … }` gives no symbol for the function; its calls belong to the function or file around it
+- — C: C has no closures
+- [ ] Objective-C: `s.f = ^{ … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] Swift: `s.f = { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] Ruby: `o.f = -> { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] Dart: `s.f = () { … }` gives no symbol for the function; its calls belong to the function or file around it
+- — Solidity: Solidity has no closures
+- [ ] R: `o$f <- function() …` gives no symbol for the function; its calls belong to the function or file around it
+- — HTML: HTML is markup; it has no function assigned to a member
+- — CSS: CSS is markup; it has no function assigned to a member
+- — XML: XML is markup; it has no function assigned to a member
+- — XAML: XAML is markup; it has no function assigned to a member
+- — Markdown: Markdown is markup; it has no function assigned to a member
+
+*Done when:* Function or closure assigned to a member of an object, type or table (`x.f = <function>`) indexed as `method`, with its own calls.
+
+Done 1 · Partial 1 · Not done 15 · Not verified 0 · Not applicable 8
+
+### FN12 Test declared by a call
+
+- — Rust: tests are `#[test]` functions
+- — Python: tests are functions and methods
+- [~] JS/TS: `test("adds", () => {})` and `it(…)`, with their modifiers, are a `function` `test adds`; not a callback passed by name or built by a wrapper, nor `Deno.test`, `QUnit.test` or `suite.test`
+- [ ] Java: `dynamicTest("adds", () -> …)` declares no test; its calls belong to the function or file around it
+- [ ] Kotlin: `test("adds") { … }` in a `FunSpec({ … })` declares no test, and the call inside it was not found
+- — C#: tests are methods with an attribute
+- [ ] C++: `TEST_CASE("adds") { … }` is a syntax error, so the file is rejected
+- [ ] Go: `t.Run("adds", func…)` has no symbol; its calls belong to the `Test…` function around it
+- [ ] PHP: `test('adds', function () { … })` declares no test; its calls belong to the function or file around it
+- [ ] Lua: `it("adds", function() … end)` declares no test; its calls belong to the function or file around it
+- — GDScript: tests are functions
+- — Bash: Bash has no callbacks
+- [ ] PowerShell: `It "adds" { … }` declares no test; its calls belong to the function or file around it
+- — C: C has no closures
+- [ ] Objective-C: `it(@"adds", ^{ … })` declares no test; its calls belong to the function or file around it
+- [ ] Swift: `it("adds") { … }` declares no test; its calls belong to the function or file around it
+- [ ] Ruby: `it "adds" do … end` declares no test; its calls belong to the function or file around it
+- [ ] Dart: `test('adds', () { … })` declares no test; its calls belong to the function or file around it
+- — Solidity: tests are functions
+- [ ] R: `test_that("adds", { … })` declares no test; its calls belong to the function or file around it
+- — HTML: HTML is markup; it has no test declared by a call
+- — CSS: CSS is markup; it has no test declared by a call
+- — XML: XML is markup; it has no test declared by a call
+- — XAML: XAML is markup; it has no test declared by a call
+- — Markdown: Markdown is markup; it has no test declared by a call
+
+*Done when:* Call that takes a title and a callback (`test("adds", <function>)`) indexed as a `function` with its own calls, and reported by `find_tests`.
+
+Done 0 · Partial 1 · Not done 12 · Not verified 0 · Not applicable 12
+
 ## Types and object-oriented programming
 
 Named types and what they contain: classes, structs, interfaces, traits, enums, records and namespaces. These rows give methods and fields a parent, which `find_symbol`, `list_symbols` and the file skeleton rely on.
@@ -995,7 +1059,7 @@ Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 
 - [x] Rust: `local_value` is a `variable` owned by its function, like the bindings of `for`, `if let`, `while let` and `match` arms
 - [ ] Python: `find_symbol("local_value")` returns no symbol
-- [ ] JS/TS: `find_symbol("local_value")` returns no symbol
+- [x] JS/TS: `let`, `const` and `var` inside a function are `variable`s of it; not a `catch` parameter
 - [ ] Java: lambda local not indexed
 - [ ] Kotlin: `find_symbol(local)` returns no symbol
 - [ ] C#: `find_symbol(local)` returns no symbol
@@ -1021,13 +1085,13 @@ Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Variable inside a function indexed as a symbol.
 
-Done 7 · Partial 0 · Not done 13 · Not verified 0 · Not applicable 5
+Done 9 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
 
 ### DA06 Parameter
 
 - [x] Rust: `input` is a `variable` owned by its function
 - [ ] Python: `find_symbol("argument")` returns no symbol
-- [ ] JS/TS: `find_symbol("inner")` returns no symbol
+- [~] JS/TS: a parameter is a `variable` of its function or method; not a destructured one, nor one of a callback without a symbol
 - [ ] Java: parameter not indexed
 - [ ] Kotlin: `find_symbol(input)` returns no symbol
 - [ ] C#: `find_symbol(input)` returns no symbol
@@ -1053,7 +1117,7 @@ Done 7 · Partial 0 · Not done 13 · Not verified 0 · Not applicable 5
 
 *Done when:* Function parameter indexed as a symbol.
 
-Done 6 · Partial 0 · Not done 13 · Not verified 0 · Not applicable 6
+Done 7 · Partial 1 · Not done 11 · Not verified 0 · Not applicable 6
 
 ### DA07 Macro / preprocessor define
 
@@ -1191,7 +1255,7 @@ Done 10 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 12
 
 - [x] Rust: `use lib::p_helper` → `imports`
 - [x] Python: `from sibling import imported` → `imports`
-- [x] JS/TS: `import` → `imports`
+- [x] JS/TS: `import` and `require` → `imports`; a relative path keeps its whole repository path, and a URL is external
 - [x] Java: `import java.util.List` → `imports`
 - [~] Kotlin: alias `as mx` also appears as an external import
 - [x] C#: `using System;` appears as an import relation (MCT probe)
@@ -1515,7 +1579,7 @@ Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 
 - [~] Rust: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] Python: `build_context_pack` lists the base class
-- [x] JS/TS: `build_context_pack`
+- [x] JS/TS: `build_context_pack`, `impact_analysis` and `find_tests`, with the tests that `test()` and `it()` declare
 - [x] Java: `build_context_pack`
 - [x] Kotlin: `build_context_pack(outer)` returns the nested callee
 - [~] C#: `impact_analysis`, `build_context_pack`: same gaps as references
@@ -1615,7 +1679,7 @@ Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 
 - [x] Rust: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
 - [x] Python: `duplicate_one` and `duplicate_two` form a candidate group at 2 lines / 5 tokens
-- [ ] JS/TS: duplicate report lists `javascript_typescript` under `unsupported_languages`
+- [x] JS/TS: every function and method, assigned functions and tests included (`tests/duplicates.rs`)
 - [ ] Java: listed under `unsupported_languages`
 - [ ] Kotlin: listed under `unsupported_languages`
 - [ ] C#: listed under `unsupported_languages`
@@ -1641,7 +1705,7 @@ Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
 
 *Done when:* `mct-cli duplicates` covers the language (it has a token source).
 
-Done 8 · Partial 0 · Not done 12 · Not verified 0 · Not applicable 5
+Done 10 · Partial 0 · Not done 10 · Not verified 0 · Not applicable 5
 
 ## Structure
 

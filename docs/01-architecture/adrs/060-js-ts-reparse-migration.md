@@ -4,7 +4,7 @@
 Proposed (2026-12-30). Needs an issue and the owner's sign-off before the PR.
 
 ## Context
-- The JS/TS parser now states the whole path of a relative import, binds `require` as an import, marks URL imports external, and records functions assigned to members and the callbacks of `test()` and `it()`.
+- The JS/TS parser now states the whole path of a relative import, binds `require` as an import, marks URL imports external, and records functions assigned to members and the inline callbacks of `test()` and `it()`.
 - A plain `reindex` skips a file whose content hash is unchanged. Without a migration, an existing index keeps the old relations next to the new ones of edited files, until someone runs `reindex --force`.
 - Migrations 43, 44, 46 and 47 solved the same problem for C, Dart, HTML and Java.
 

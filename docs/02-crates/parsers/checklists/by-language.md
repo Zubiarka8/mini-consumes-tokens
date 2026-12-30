@@ -24,26 +24,26 @@ Every feature the language does not have is named under *Not applicable*, with t
 
 | Language | Done | Partial | Not done | Not verified | Not applicable |
 |---|--:|--:|--:|--:|--:|
-| Rust | 33 | 4 | 0 | 0 | 16 |
-| Python | 28 | 7 | 4 | 0 | 14 |
-| JS/TS | 32 | 6 | 6 | 0 | 9 |
-| Java | 28 | 5 | 5 | 0 | 15 |
-| Kotlin | 31 | 9 | 6 | 0 | 7 |
-| C# | 29 | 11 | 7 | 0 | 6 |
-| C++ | 26 | 8 | 5 | 0 | 14 |
-| Go | 25 | 4 | 1 | 0 | 23 |
-| PHP | 30 | 5 | 6 | 0 | 12 |
-| Lua | 15 | 7 | 3 | 0 | 28 |
-| GDScript | 33 | 0 | 0 | 0 | 20 |
-| Bash | 11 | 4 | 3 | 0 | 35 |
-| PowerShell | 11 | 4 | 13 | 0 | 25 |
-| C | 14 | 1 | 4 | 7 | 27 |
-| Objective-C | 24 | 1 | 6 | 7 | 15 |
-| Swift | 23 | 5 | 6 | 10 | 9 |
-| Ruby | 31 | 3 | 2 | 0 | 17 |
-| Dart | 37 | 2 | 2 | 0 | 12 |
-| Solidity | 35 | 1 | 3 | 0 | 14 |
-| R | 25 | 3 | 4 | 0 | 21 |
+| Rust | 33 | 4 | 1 | 0 | 17 |
+| Python | 28 | 7 | 5 | 0 | 15 |
+| JS/TS | 34 | 9 | 3 | 0 | 9 |
+| Java | 28 | 5 | 7 | 0 | 15 |
+| Kotlin | 31 | 9 | 8 | 0 | 7 |
+| C# | 29 | 11 | 8 | 0 | 7 |
+| C++ | 26 | 8 | 7 | 0 | 14 |
+| Go | 25 | 4 | 3 | 0 | 23 |
+| PHP | 30 | 5 | 8 | 0 | 12 |
+| Lua | 16 | 7 | 4 | 0 | 28 |
+| GDScript | 33 | 0 | 1 | 0 | 21 |
+| Bash | 11 | 4 | 3 | 0 | 37 |
+| PowerShell | 11 | 4 | 15 | 0 | 25 |
+| C | 14 | 1 | 4 | 7 | 29 |
+| Objective-C | 24 | 1 | 8 | 7 | 15 |
+| Swift | 23 | 5 | 8 | 10 | 9 |
+| Ruby | 31 | 3 | 4 | 0 | 17 |
+| Dart | 37 | 2 | 4 | 0 | 12 |
+| Solidity | 35 | 1 | 3 | 0 | 16 |
+| R | 25 | 3 | 6 | 0 | 21 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
 | XML | 3 | 0 | 4 | 0 | 0 |
@@ -54,7 +54,7 @@ Markup languages use the MK features and their own constructs, at the end.
 
 ## Rust (`rust`)
 
-Done 33 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 16
+Done 33 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 17
 
 **Functions and methods**
 
@@ -65,6 +65,7 @@ Done 33 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 16
 - [x] FN06 Destructor / finalizer: `drop` is a `method` owned by `Widget`
 - [x] FN07 Operator overload: `add` is a `method` owned by `Widget`
 - [x] FN08 Abstract / pure virtual method: required trait method is indexed as `method` in `ChildTrait`
+- [ ] FN11 Function assigned to a member: `s.f = Box::new(|| …)` gives no symbol for the function; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY03 Struct: `struct`
@@ -113,6 +114,7 @@ Done 33 · Partial 4 · Not done 0 · Not verified 0 · Not applicable 16
 - — FN05 Constructor: no constructor keyword; `fn new` is a method
 - — FN09 Property accessors (get/set): Rust has no property accessors (get/set)
 - — FN10 Overloads kept apart: Rust has no overloads kept apart
+- — FN12 Test declared by a call: tests are `#[test]` functions
 - — TY01 Class: Rust has no class
 - — TY02 Abstract class: Rust has no abstract class
 - — TY05 Interface / protocol: traits are TY07
@@ -131,7 +133,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Python (`python`)
 
-Done 28 · Partial 7 · Not done 4 · Not verified 0 · Not applicable 14
+Done 28 · Partial 7 · Not done 5 · Not verified 0 · Not applicable 15
 
 **Functions and methods**
 
@@ -144,6 +146,7 @@ Done 28 · Partial 7 · Not done 4 · Not verified 0 · Not applicable 14
 - [x] FN07 Operator overload: `__add__`
 - [x] FN08 Abstract / pure virtual method: `@abstractmethod`
 - [~] FN09 Property accessors (get/set): getter and setter are two `p_val` rows
+- [ ] FN11 Function assigned to a member: `C.f = lambda: …` has no symbol and `self.f = lambda: …` is a `field`; the calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -190,6 +193,7 @@ Done 28 · Partial 7 · Not done 4 · Not verified 0 · Not applicable 14
 **Not applicable:**
 
 - — FN10 Overloads kept apart: Python has no overloads kept apart
+- — FN12 Test declared by a call: tests are functions and methods
 - — TY03 Struct: Python has no struct
 - — TY04 Union: Python has no union
 - — TY05 Interface / protocol: `typing.Protocol` is a class (TY01)
@@ -208,7 +212,7 @@ Markup features (MK) do not apply to code languages.
 
 ## JS/TS (`javascript_typescript`)
 
-Done 32 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 9
+Done 34 · Partial 9 · Not done 3 · Not verified 0 · Not applicable 9
 
 **Functions and methods**
 
@@ -220,6 +224,8 @@ Done 32 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 9
 - [x] FN08 Abstract / pure virtual method: `abstract m(): T;` → `method` of the class, with its signature
 - [~] FN09 Property accessors (get/set): `get` and `set` are two rows
 - [~] FN10 Overloads kept apart: overload signatures dropped; implementation kept
+- [~] FN11 Function assigned to a member: `X.prototype.f = function`, `this.f = …`, and outside functions `obj.f = …` and `{ f: function }` are `method`s; inside a function the last two stay part of it
+- [~] FN12 Test declared by a call: `test("adds", () => {})` and `it(…)`, with their modifiers, are a `function` `test adds`; not a callback passed by name or built by a wrapper, nor `Deno.test`, `QUnit.test` or `suite.test`
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -239,14 +245,14 @@ Done 32 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 9
 - [x] DA02 Constructor-promoted field: `constructor(private x)` / `readonly x` → `field`
 - [x] DA03 Constant (module or global): module-level `const X = 1` → `constant`
 - [x] DA04 Global / module-level variable: module-level `let`/`var` → `variable`
-- [ ] DA05 Local variable: `find_symbol("local_value")` returns no symbol
-- [ ] DA06 Parameter: `find_symbol("inner")` returns no symbol
+- [x] DA05 Local variable: `let`, `const` and `var` inside a function are `variable`s of it; not a `catch` parameter
+- [~] DA06 Parameter: a parameter is a `variable` of its function or method; not a destructured one, nor one of a callback without a symbol
 **Relations**
 
 - [x] RE01 Calls: `p_m2` → `p_m`
 - [x] RE02 Constructor call: `new P_Base(1)` → `calls P_Base`
 - [x] RE03 Super / base constructor call: `super(…)` gives `calls Base` for the base a class declaration names; none for a mixin call or inside a class expression
-- [x] RE04 Imports: `import` → `imports`
+- [x] RE04 Imports: `import` and `require` → `imports`; a relative path keeps its whole repository path, and a URL is external
 - [x] RE05 Class extends class: `P_Sub` extends `P_Base`
 - [x] RE06 Implements interface / trait: `P_Sub` implements `P_Iface`
 - [x] RE07 Interface extends interface / supertrait: `P_Iface` extends `P_Ext`
@@ -257,12 +263,12 @@ Done 32 · Partial 6 · Not done 6 · Not verified 0 · Not applicable 9
 - [x] SE01 Find a definition: `list_symbols`
 - [x] SE02 Callers and callees: `find_callers p_top`
 - [x] SE03 Every use: references through `import`
-- [x] SE04 Blast radius and context: `build_context_pack`
+- [x] SE04 Blast radius and context: `build_context_pack`, `impact_analysis` and `find_tests`, with the tests that `test()` and `it()` declare
 - [ ] SE05 Exact text in strings: exact-phrase query finds no literal string in the indexed TSX fixture
 **Code quality**
 
 - [x] QU01 Dead code: unused function and class reported
-- [ ] QU02 Repeated code: listed under `unsupported_languages`
+- [x] QU02 Repeated code: every function and method, assigned functions and tests included (`tests/duplicates.rs`)
 **Structure**
 
 - [x] ST01 Import graph: edge `main.js → lib.js`, no external
@@ -285,7 +291,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Java (`java`)
 
-Done 28 · Partial 5 · Not done 5 · Not verified 0 · Not applicable 15
+Done 28 · Partial 5 · Not done 7 · Not verified 0 · Not applicable 15
 
 **Functions and methods**
 
@@ -294,6 +300,8 @@ Done 28 · Partial 5 · Not done 5 · Not verified 0 · Not applicable 15
 - [x] FN05 Constructor: constructor as `method`
 - [x] FN08 Abstract / pure virtual method: abstract `p_am`
 - [x] FN10 Overloads kept apart: two `p_m` rows
+- [ ] FN11 Function assigned to a member: `this.f = () -> …` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `dynamicTest("adds", () -> …)` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -362,7 +370,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Kotlin (`kotlin`)
 
-Done 31 · Partial 9 · Not done 6 · Not verified 0 · Not applicable 7
+Done 31 · Partial 9 · Not done 8 · Not verified 0 · Not applicable 7
 
 **Functions and methods**
 
@@ -375,6 +383,8 @@ Done 31 · Partial 9 · Not done 6 · Not verified 0 · Not applicable 7
 - [x] FN08 Abstract / pure virtual method: `abstract fun p_am`
 - [x] FN09 Property accessors (get/set): one `field`
 - [x] FN10 Overloads kept apart: two `p_ov` rows
+- [ ] FN11 Function assigned to a member: `s.f = { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `test("adds") { … }` in a `FunSpec({ … })` declares no test, and the call inside it was not found
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -439,7 +449,7 @@ Markup features (MK) do not apply to code languages.
 
 ## C# (`csharp`)
 
-Done 29 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 6
+Done 29 · Partial 11 · Not done 8 · Not verified 0 · Not applicable 7
 
 **Functions and methods**
 
@@ -452,6 +462,7 @@ Done 29 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 6
 - [x] FN08 Abstract / pure virtual method: `abstract P_Am`
 - [x] FN09 Property accessors (get/set): property `P_Prop` as `field`
 - [x] FN10 Overloads kept apart: two `P_Ov` rows
+- [ ] FN11 Function assigned to a member: `s.F = () => …` gives no symbol for the function; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -506,6 +517,7 @@ Done 29 · Partial 11 · Not done 7 · Not verified 0 · Not applicable 6
 **Not applicable:**
 
 - — FN01 Top-level function: methods only; local functions are FN02
+- — FN12 Test declared by a call: tests are methods with an attribute
 - — TY07 Trait / mixin: C# has no trait / mixin
 - — TY14 Singleton / companion object: C# has no singleton / companion object
 - — DA04 Global / module-level variable: C# has no global / module-level variable
@@ -516,7 +528,7 @@ Markup features (MK) do not apply to code languages.
 
 ## C++ (`cpp`)
 
-Done 26 · Partial 8 · Not done 5 · Not verified 0 · Not applicable 14
+Done 26 · Partial 8 · Not done 7 · Not verified 0 · Not applicable 14
 
 **Functions and methods**
 
@@ -528,6 +540,8 @@ Done 26 · Partial 8 · Not done 5 · Not verified 0 · Not applicable 14
 - [x] FN07 Operator overload: `operator+`
 - [x] FN08 Abstract / pure virtual method: `= 0` method
 - [x] FN10 Overloads kept apart: both `overloaded` definitions are retained (MCT probe)
+- [ ] FN11 Function assigned to a member: `s.f = [] { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `TEST_CASE("adds") { … }` is a syntax error, so the file is rejected
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -593,13 +607,15 @@ Markup features (MK) do not apply to code languages.
 
 ## Go (`go`)
 
-Done 25 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 23
+Done 25 · Partial 4 · Not done 3 · Not verified 0 · Not applicable 23
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: parent is the package
 - [x] FN03 Lambda or closure assigned to a name: package-level `var f = func…` is a `function`; `f := func…` in a function is a `variable`
 - [x] FN04 Method: pointer receiver as `method`
+- [ ] FN11 Function assigned to a member: `s.f = func() { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `t.Run("adds", func…)` has no symbol; its calls belong to the `Test…` function around it
 **Types and object-oriented programming**
 
 - [x] TY03 Struct: `struct`
@@ -670,7 +686,7 @@ Markup features (MK) do not apply to code languages.
 
 ## PHP (`php`)
 
-Done 30 · Partial 5 · Not done 6 · Not verified 0 · Not applicable 12
+Done 30 · Partial 5 · Not done 8 · Not verified 0 · Not applicable 12
 
 **Functions and methods**
 
@@ -681,6 +697,8 @@ Done 30 · Partial 5 · Not done 6 · Not verified 0 · Not applicable 12
 - [x] FN05 Constructor: `__construct`
 - [x] FN06 Destructor / finalizer: `__destruct`
 - [x] FN08 Abstract / pure virtual method: abstract `p_am`
+- [ ] FN11 Function assigned to a member: `$o->f = function () { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `test('adds', function () { … })` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -747,7 +765,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Lua (`lua`)
 
-Done 15 · Partial 7 · Not done 3 · Not verified 0 · Not applicable 28
+Done 16 · Partial 7 · Not done 4 · Not verified 0 · Not applicable 28
 
 **Functions and methods**
 
@@ -756,6 +774,8 @@ Done 15 · Partial 7 · Not done 3 · Not verified 0 · Not applicable 28
 - [x] FN03 Lambda or closure assigned to a name: `local p_lam = function`
 - [x] FN04 Method: `M.p_mod` and `M:p_meth` as `method`
 - [x] FN07 Operator overload: `Vec.__add = function(a, b)` → `method` of `Vec`
+- [x] FN11 Function assigned to a member: `T.f = function` and `{ f = function }` are `method`s of the table, with their own calls
+- [ ] FN12 Test declared by a call: `it("adds", function() … end)` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [~] TY01 Class: a file-level table becomes `class` once `T.__index = T` or `setmetatable({}, { __index = Base })` wires it; a nested table (`W.Widget.__index = W.Widget`) stays `module`
@@ -824,7 +844,7 @@ Markup features (MK) do not apply to code languages.
 
 ## GDScript (gdscript)
 
-Done 33 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
+Done 33 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 21
 
 **Functions and methods**
 
@@ -833,6 +853,7 @@ Done 33 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 - [x] FN05 Constructor: `_init` is a method.
 - [x] FN08 Abstract / pure virtual method: Bodyless methods have declaration details marked abstract.
 - [x] FN09 Property accessors (get/set): Accessor blocks and named getter/setter bindings share the property symbol.
+- [ ] FN11 Function assigned to a member: `self.f = func(): …` gives no symbol for the function; its calls belong to the function or file around it
 
 **Types and object-oriented programming**
 
@@ -887,6 +908,7 @@ Done 33 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 - — FN06 Destructor / finalizer: No destructor declaration. Engine lifecycle callbacks are methods.
 - — FN07 Operator overload: No user-defined operator overload declarations.
 - — FN10 Overloads kept apart: Methods cannot be overloaded by signature.
+- — FN12 Test declared by a call: tests are functions
 - — TY03 Struct: No struct declaration.
 - — TY04 Union: No union declaration.
 - — TY05 Interface / protocol: No interface declaration.
@@ -905,7 +927,7 @@ Done 33 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 20
 
 ## Bash (`bash`)
 
-Done 11 · Partial 4 · Not done 3 · Not verified 0 · Not applicable 35
+Done 11 · Partial 4 · Not done 3 · Not verified 0 · Not applicable 37
 
 **Functions and methods**
 
@@ -951,6 +973,8 @@ Done 11 · Partial 4 · Not done 3 · Not verified 0 · Not applicable 35
 - — FN08 Abstract / pure virtual method: Bash has no abstract / pure virtual method
 - — FN09 Property accessors (get/set): Bash has no property accessors (get/set)
 - — FN10 Overloads kept apart: Bash has no overloads kept apart
+- — FN11 Function assigned to a member: Bash has no objects
+- — FN12 Test declared by a call: Bash has no callbacks
 - — TY01 Class: Bash has no class
 - — TY02 Abstract class: Bash has no abstract class
 - — TY03 Struct: Bash has no struct
@@ -982,7 +1006,7 @@ Markup features (MK) do not apply to code languages.
 
 ## PowerShell (`powershell`)
 
-Done 11 · Partial 4 · Not done 13 · Not verified 0 · Not applicable 25
+Done 11 · Partial 4 · Not done 15 · Not verified 0 · Not applicable 25
 
 **Functions and methods**
 
@@ -992,6 +1016,8 @@ Done 11 · Partial 4 · Not done 13 · Not verified 0 · Not applicable 25
 - [ ] FN04 Method: PowerShell classes are not indexed (corpus test)
 - [ ] FN05 Constructor: PowerShell classes are not indexed (corpus test)
 - [ ] FN09 Property accessors (get/set): PowerShell classes are not indexed (corpus test)
+- [ ] FN11 Function assigned to a member: `$o.f = { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `It "adds" { … }` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [ ] TY01 Class: corpus test confirms PowerShell classes produce no symbol
@@ -1061,7 +1087,7 @@ Markup features (MK) do not apply to code languages.
 
 ### C (`c`)
 
-Done 14 · Partial 1 · Not done 4 · Not verified 7 · Not applicable 27
+Done 14 · Partial 1 · Not done 4 · Not verified 7 · Not applicable 29
 
 **Functions and methods**
 
@@ -1115,6 +1141,8 @@ Done 14 · Partial 1 · Not done 4 · Not verified 7 · Not applicable 27
 - — FN08 Abstract / pure virtual method: C has no abstract methods
 - — FN09 Property accessors (get/set): C has no property accessors (get/set)
 - — FN10 Overloads kept apart: C has no overloads
+- — FN11 Function assigned to a member: C has no closures
+- — FN12 Test declared by a call: C has no closures
 - — TY01 Class: C has no classes
 - — TY02 Abstract class: C has no abstract classes
 - — TY05 Interface / protocol: C has no interfaces
@@ -1138,7 +1166,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Objective-C (`objc`)
 
-Done 24 · Partial 1 · Not done 6 · Not verified 7 · Not applicable 15
+Done 24 · Partial 1 · Not done 8 · Not verified 7 · Not applicable 15
 
 **Functions and methods**
 
@@ -1147,6 +1175,8 @@ Done 24 · Partial 1 · Not done 6 · Not verified 7 · Not applicable 15
 - [x] FN04 Method: method named by selector, parent is the class or protocol
 - [x] FN08 Abstract / pure virtual method: a method declared in an `@protocol` is a `method` of the protocol
 - [x] FN09 Property accessors (get/set): `@property` is one `field`; its accessors are synthesized
+- [ ] FN11 Function assigned to a member: `s.f = ^{ … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `it(@"adds", ^{ … })` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `@interface` and `@implementation` give one `class`; an `@implementation` alone (a class private to a `.m` file) declares it
@@ -1215,7 +1245,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Swift (`swift`)
 
-Done 23 · Partial 5 · Not done 6 · Not verified 10 · Not applicable 9
+Done 23 · Partial 5 · Not done 8 · Not verified 10 · Not applicable 9
 
 **Functions and methods**
 
@@ -1229,6 +1259,8 @@ Done 23 · Partial 5 · Not done 6 · Not verified 10 · Not applicable 9
 - [x] FN08 Abstract / pure virtual method: protocol requirements are methods of the protocol
 - [?] FN09 Property accessors (get/set): not verified
 - [?] FN10 Overloads kept apart: not verified
+- [ ] FN11 Function assigned to a member: `s.f = { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `it("adds") { … }` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class` and `actor` as `class`
@@ -1292,7 +1324,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Ruby (`ruby`)
 
-Done 31 · Partial 3 · Not done 2 · Not verified 0 · Not applicable 17
+Done 31 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 17
 
 **Functions and methods**
 
@@ -1303,6 +1335,8 @@ Done 31 · Partial 3 · Not done 2 · Not verified 0 · Not applicable 17
 - [x] FN05 Constructor: `initialize` is a method named `initialize`
 - [x] FN07 Operator overload: `def ==(o)` and other operator definitions are methods named by the operator
 - [x] FN09 Property accessors (get/set): `attr_accessor :a` gives one `field` row per name, not a getter and a setter
+- [ ] FN11 Function assigned to a member: `o.f = -> { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `it "adds" do … end` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`
@@ -1369,7 +1403,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Dart (`dart`)
 
-Done 37 · Partial 2 · Not done 2 · Not verified 0 · Not applicable 12
+Done 37 · Partial 2 · Not done 4 · Not verified 0 · Not applicable 12
 
 **Functions and methods**
 
@@ -1381,6 +1415,8 @@ Done 37 · Partial 2 · Not done 2 · Not verified 0 · Not applicable 12
 - [x] FN07 Operator overload: `operator ==` and other operators are `method`s named `operator <op>`
 - [x] FN08 Abstract / pure virtual method: an abstract signature (`void f();`, `int get x;`) is a `method`
 - [x] FN09 Property accessors (get/set): a getter and a setter are two `method` rows with the same name and parent
+- [ ] FN11 Function assigned to a member: `s.f = () { … }` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `test('adds', () { … })` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `class`, including `class A = B with C`
@@ -1446,7 +1482,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Solidity (`solidity`)
 
-Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 14
+Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 16
 
 **Functions and methods**
 
@@ -1509,6 +1545,8 @@ Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 14
 - — FN06 Destructor / finalizer: Solidity has no destructors
 - — FN07 Operator overload: Solidity has no operator overloading except `using for` operator bindings
 - — FN09 Property accessors (get/set): Solidity has no accessor pairs; a `public` state variable is a field
+- — FN11 Function assigned to a member: Solidity has no closures
+- — FN12 Test declared by a call: tests are functions
 - — TY04 Union: Solidity has no unions
 - — TY10 Record / data class: Solidity has no record or data class
 - — TY12 Anonymous class: Solidity has no anonymous contract
@@ -1523,7 +1561,7 @@ Markup features (MK) do not apply to code languages.
 
 ## R (`r`)
 
-Done 25 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 21
+Done 25 · Partial 3 · Not done 6 · Not verified 0 · Not applicable 21
 
 **Functions and methods**
 
@@ -1534,6 +1572,8 @@ Done 25 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 21
 - [~] FN05 Constructor: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
 - [x] FN07 Operator overload: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
 - [~] FN09 Property accessors (get/set): R6 `active` bindings are methods; there are no getter and setter pairs
+- [ ] FN11 Function assigned to a member: `o$f <- function() …` gives no symbol for the function; its calls belong to the function or file around it
+- [ ] FN12 Test declared by a call: `test_that("adds", { … })` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
 - [x] TY01 Class: `setClass`, `setRefClass` and `R6Class` are `class`es

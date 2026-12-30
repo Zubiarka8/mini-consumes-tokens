@@ -47,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JavaScript and TypeScript imports of same-named files in different directories (`./lib.js` in two packages) resolve to the imported file instead of being ambiguous, in the dependency graph too. An import from a URL is external and no longer resolves to a local file.
 - Names bound by `require` resolve to the required module, as `import` ones do. A name that the required file only re-exports is now unresolved.
 - Functions assigned to a prototype, to `this`, or, outside functions, to an object or a property of an object literal are methods with their own calls. Before, their calls belonged to the file.
-- `find_tests` and `impact_analysis` find tests written as `test("…", f)` or `it("…", f)`; each is a function named after its title.
+- `find_tests` and `impact_analysis` find tests written as `test("…", () => {})` or `it("…", () => {})`; each is a function named after its title. A callback passed by name (`test("…", check)`) is not read as a test.
 - Upgrading JavaScript and TypeScript projects: the next reindex parses their files again (migration 48).
 - `find_dead_code` says when files failed to parse, since a candidate may be used there.
 - A stale "not yet supported" language issue is cleared once a parser exists for the file.

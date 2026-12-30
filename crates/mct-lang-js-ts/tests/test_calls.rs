@@ -49,6 +49,8 @@ fn other_calls_declare_no_test() {
         "test.beforeEach(() => {});",
         "it('is pending');",
         "it(name, () => {});",
+        "test('by name', check);",
+        "it('wrapped', wrap(() => {}));",
         "pattern.test('x', () => {});",
         "function test(name, f) { f(); }\ntest('mine', () => {});",
     ] {
