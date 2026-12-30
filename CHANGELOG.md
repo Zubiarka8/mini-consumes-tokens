@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
-- The index advances to schema migrations 41 to 45. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 46. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- HTML files with template tags the grammar cannot read (`{% if a > b %}`, `{% if a == b %}` inside a tag, `{# a -> b #}`) or loose text (`a > b`, `a & b`) are indexed instead of rejected. Broken markup is still a syntax error.
+- The classes of an HTML element without an `id` are references of the nearest element that has one, or of the file. Template tags inside a `class` value are no longer recorded as class names.
+- Functions called from an inline `<script>`, or as `window.name()`, have the page as a caller, so `find_dead_code` no longer reports them. A name the page declares itself, or imports from a package or a URL, is not linked to a function of another file, and an imported name is linked to the file it is imported from. The same holds for modules loaded with `import()` and for functions called through a module (`m.save()`). Module files an inline script imports or loads are in the import graph.
+- `<link rel="preload stylesheet">` is an import.
+- Upgrading HTML projects: the next reindex parses the HTML files again, the rejected ones included (migration 46). Pages record more relations: on the test pages, 1,210 instead of 703.
 - Go files that use `new(expr)` (Go 1.26) are indexed instead of rejected.
 - Go imports and `pkg.Name` uses resolve by full import path when the project has a `go.mod`. A call into a third-party or standard package no longer resolves to a local package with the same last path element, a method of an imported type from another module no longer resolves to a local type of the same name, a `package main` generator is not part of the package beside it, and packages that share a name (`v1`, `store` and `store/v2`) are told apart. `get_dependency_graph` lists every imported package of the repository, and shows one of several files as its directory. On two projects of 543 and 2,513 files it went from 36 of 405 and 95 of 1,649 package imports to all of them, and from 35 and 282 false edges to none.
 - Go calls with explicit type arguments (`pkg.Map[int](x)`) resolve through the import or the file's own package, as calls without them do. With one plain type argument and no or several arguments (`pkg.Map[int]()`) they are listed as references, not calls.

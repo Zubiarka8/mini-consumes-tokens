@@ -369,8 +369,9 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // up a candidate's parent type by name and 40 by name and file, and
     // 41 keeps the hash of a syntax-error issue so a reindex skips it, and
     // 42 stores the relation candidates (ADR-056), 43 retries rejected C files,
-    // 44 reparses Dart files, and 45 records each file's project (ADR-057).
-    assert_eq!(before, 45);
+    // 44 reparses Dart files, 45 records each file's project (ADR-057), and 46
+    // reparses HTML files.
+    assert_eq!(before, 46);
     drop(conn);
 
     let mut index = Index::open(&dir, &db, ExcludeSet::default()).unwrap();

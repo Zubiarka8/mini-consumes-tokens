@@ -1971,7 +1971,7 @@ Each markup feature lists all 25 languages. Code languages have no markup featur
 - — Dart: code language; markup feature does not apply
 - — Solidity: code language; markup feature does not apply
 - — R: code language; markup feature does not apply
-- [x] HTML: `#id` and `.class` of an identified element
+- [x] HTML: `#id`, and `.class` of any element
 - [x] CSS: HTML class and ID selectors resolve to their CSS elements (integration tests)
 - [ ] XML: XML parser emits no references or other relations (corpus and parse tests)
 - [x] XAML: event handler names

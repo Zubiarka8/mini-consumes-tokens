@@ -398,3 +398,9 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-29 ERR-016 recurrence: in a linked worktree, the connected `mini-consumes-tokens` server was started with the primary checkout as `--root`. Its answers were not used; queries went to a server started with the worktree's root. Next: point the worktree's local `.mcp.json` at it and reconnect.
 
 2026-12-29 ERR-050: opened and resolved (tests of `find_path.rs` deleted each other's directory).
+
+2026-12-30 ERR-033 recurrence and ERR-051: the primary index was locked, then slow, and the MCP server did not connect in a linked worktree. Both stay open.
+
+2026-12-30 ERR-052: opened and resolved (HTML files with template tags rejected).
+
+2026-12-30 ERR-053: opened (a JS/TS import from a URL resolves to a local function).

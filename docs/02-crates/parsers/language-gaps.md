@@ -24,7 +24,7 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | GDScript | Godot `.gd` scripts, symbols, calls, imports and literals; `.tscn`/`.tres` resource links and editor signal connections; `project.godot` autoloads and main scene; `uid://` names of scenes and resources | `project.godot` enabled editor plugins | Computed resource paths are outside the resolved graph. A member reached through an autoload, or through `extends "x.gd"`, of a script that declares another `class_name` stays unresolved; calls through untyped values stay ambiguous. A connection to or from a node of an instanced scene, and a script named by `uid://`, are not linked. [Feature checklist](checklists/by-language.md#gdscript-gdscript). |
 | Bash | Registered; functions, top-level variables and relations | No package manifest reader | Dynamic commands and some source paths are not resolved. |
 | PowerShell | Registered; functions, classes, enums, top-level variables and relations | No package manifest reader | `[Type]` uses other than `[T]::new()` are no relations; some source paths are unresolved. |
-| HTML | Registered; selected elements and relations | No language-specific package manifest | Elements without IDs and inline script/style contents are not indexed as separate symbols. |
+| HTML | Registered; selected elements and relations | No language-specific package manifest | Elements without IDs and inline script/style declarations are not indexed as separate symbols. |
 | CSS | Registered; rules, selectors and imports | Bootstrap and Tailwind source fixtures; packages may be declared in `package.json` | Framework fixtures test the generic parser; some Tailwind syntax is unsupported. |
 | XML | Registered; selected elements | No dialect-specific dependency manifest reader | No relations are emitted. |
 | XAML | Registered; selected elements and relations | No manifest of its own; NuGet packages a `.csproj` declares are recorded under C# | Events use a fixed list; some resource URIs are skipped. |
@@ -351,9 +351,16 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - A token source exists (`build_token_sources`).
 
 ### HTML
-- Only elements with an `id` become symbols. Elements with only a `class` are omitted.
-- Inline `<script>` and `<style>` bodies are not parsed by this crate.
-- Imports come only from `<link>` and `<script src>`. `<a href>` and `<img src>` are not imports.
+- Only elements with an `id` become symbols. The classes of any other element are references of the nearest element with an `id`, or of the file.
+- Inline `<script>` bodies give `calls` (bare name or `window.name`) and `imports` of module files. Their own declarations are not symbols. `<style>` bodies are not read.
+- A function imported from a file is the function of that file when the specifier has its extension; without one (`./lib/util`) the file is matched by name only, as in JS/TS. Through a file that only re-exports it, or a `.js` file built from another source, the call is unresolved, and so is a default import that is not named like its function. Calls of a name imported from a package or a URL are not recorded.
+- `import(…)` binds like an `import` statement in `const { save } = await import(…)`, `m = await import(…)`, `const [a, { b }] = await Promise.all([import(…), import(…)])`, `(await import(…)).save()` and `import(…).then(m => …)`, and `m.save()` is the function `save` of the module `m`. A specifier that is computed or written by a template (`import(url)`, `"{% static 'a.js' %}"`) names no known file: the function is then looked up by name, in any file. Not followed: a promise kept in a variable (`const p = import(…); (await p).save()`), a function that returns the import (`await load()`), a callback passed by name (`.then(setup)`), a module or function stored in a property (`this.m = await import(…)`) or copied to another variable, and a name the same script also binds elsewhere. When a page wraps such a function under its own name (`window.save = () => app.m.save()`), `find_dead_code` can report the function.
+- Calls a script or handler makes are left out when the name is bound anywhere in the same script (`list.map(save => …); save()`), or declared as a global by the page itself. `window.save = save` is not such a declaration, nor is `self.save = function`. A name the script imports is its import, also inside `window.save = () => save()`.
+- A function passed by name (`addEventListener("click", save)`) is not a use, so it can still be a dead-code candidate. A name built by a template (`init_{{ id }}()`) is not recorded.
+- Handlers are read with `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references decoded. Any other named reference, or one without its `;`, stays as written.
+- Template tags (`{{ }}`, `{% %}`, `{# #}`, `<% %>`, `<? ?>`) do not reject the file. An `id` holding one keeps it in its name, and a link built by one (`{% static 'x.css' %}`) is not resolved to a file.
+- Still a syntax error: a stray end tag, an opening tag in both branches of an `{% if %}`, a `<p>` or `<li>` left open at the end of the file, and nesting of about 2,000 levels.
+- Imports come only from `<link>`, `<script src>` and module `import` statements. `<a href>` and `<img src>` are not imports.
 
 ### CSS
 - Simple, compound and nested selectors can be indexed; the parser does not resolve their matches against a DOM or compute the cascade. See the Bootstrap and Tailwind fixtures above.

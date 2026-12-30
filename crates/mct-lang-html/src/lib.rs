@@ -4,28 +4,33 @@
 //! this crate is the entire integration surface for HTML support.
 //!
 //! Only elements with an `id` attribute become `Element` symbols, named after
-//! that id — an element with only a `class` has no single stable name to
-//! index it under, so it's skipped (its containing id'd ancestor, if any,
-//! still gets indexed). An id'd element also emits a `References` relation to
-//! its own `#id` selector and one per token in its `class` attribute, so
+//! that id: an element with only a `class` has no single stable name to
+//! index it under. An id'd element emits a `References` relation to its own
+//! `#id` selector, and every element one per token of its `class` attribute
+//! (from the nearest element with an `id`, or the file), so
 //! `find_references("#header")`/`find_references(".nav")` (resolved by
 //! `mct-lang-css`, in the same index) show which markup a CSS rule affects.
 //! `<link rel="stylesheet" href="...">` and `<script src="...">` emit an
-//! `Imports` relation to the target path. An inline event handler
-//! (`onclick="save()"`) emits a `Calls` relation to each JavaScript function
-//! its value calls by name. Embedded `<script>`/`<style>`
-//! *content* is not parsed by this crate (it stays raw text in
-//! `tree-sitter-html`'s own grammar) — that's `mct-lang-js-ts`'s and
-//! `mct-lang-css`'s job respectively, for their own file extensions, not this
-//! one reaching into inline blocks.
+//! `Imports` relation to the target path. JavaScript inside the page (inline
+//! `<script>` bodies and `onclick="save()"` handlers) emits a `Calls`
+//! relation to each function it calls by name and does not declare, and an
+//! `Imports` relation per module file it imports (see [`scripts`]); it
+//! declares no symbols. `<style>` content is not read.
+//!
+//! A file the grammar rejects is read again with its template tags and stray
+//! text characters masked (see [`templates`]). Markup that is broken without
+//! them is still a syntax error.
 
 mod literals;
+mod scripts;
+mod templates;
 
 use mct_core::{
     LanguageParser, Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile,
     SymbolId, SymbolKind, SymbolRecord, SymbolRelation, MAX_TRAVERSAL_DEPTH,
 };
 use mct_tree_sitter::{find_named_child, first_error, location, module_location};
+use scripts::Scripts;
 use tree_sitter::{Node, Parser};
 
 pub struct HtmlParser;
@@ -51,13 +56,16 @@ impl LanguageParser for HtmlParser {
             .set_language(&tree_sitter_html::LANGUAGE.into())
             .expect("tree-sitter-html grammar is statically valid");
 
-        let tree = parser
-            .parse(&file.contents, None)
-            .ok_or_else(|| ParseError::Syntax {
-                path: file.relative_path.clone(),
-                line: 1,
-                message: "tree-sitter produced no parse tree".to_string(),
-            })?;
+        let no_tree = || ParseError::Syntax {
+            path: file.relative_path.clone(),
+            line: 1,
+            message: "tree-sitter produced no parse tree".to_string(),
+        };
+        let masked = templates::mask(&file.contents);
+        let mut tree = parser.parse(&file.contents, None).ok_or_else(no_tree)?;
+        if tree.root_node().has_error() && masked != file.contents {
+            tree = parser.parse(&masked, None).ok_or_else(no_tree)?;
+        }
 
         let root = tree.root_node();
         if root.has_error() {
@@ -70,7 +78,11 @@ impl LanguageParser for HtmlParser {
         }
 
         let module_name = module_name_for(&file.relative_path);
-        let mut walker = Walker::new(&file.contents, &file.relative_path);
+        let mut walker = Walker::new(
+            &file.contents,
+            &file.relative_path,
+            Scripts::new(&masked, root),
+        );
         let module_id =
             walker.push_symbol(module_name, SymbolKind::Module, module_location(root), None);
         walker.visit_children(root, module_id, None, 0);
@@ -105,9 +117,9 @@ fn text<'a>(node: Node, source: &'a str) -> &'a str {
     node.utf8_text(source.as_bytes()).unwrap_or_default()
 }
 
-#[derive(Default)]
 struct Walker<'a> {
     source: &'a str,
+    scripts: Scripts<'a>,
     symbols: Vec<SymbolRecord>,
     relations: Vec<SymbolRelation>,
     /// Evidence for the `Imports` relations of linked stylesheets/scripts.
@@ -146,11 +158,17 @@ impl Base {
 }
 
 impl<'a> Walker<'a> {
-    fn new(source: &'a str, path: &'a str) -> Self {
+    fn new(source: &'a str, path: &'a str, scripts: Scripts<'a>) -> Self {
         Self {
             source,
+            scripts,
             path,
-            ..Self::default()
+            symbols: Vec::new(),
+            relations: Vec::new(),
+            relation_targets: Vec::new(),
+            next_id: SymbolId::default(),
+            join_points: Vec::new(),
+            base: None,
         }
     }
 
@@ -217,9 +235,17 @@ impl<'a> Walker<'a> {
             }
             "script_element" | "style_element" => {
                 if let Some(tag) = find_named_child(node, "start_tag") {
-                    self.handle_tag(node, tag, owner, parent_name);
+                    let (owner, _) = self.handle_tag(node, tag, owner, parent_name);
+                    if let Some(script) = scripts::script(node, self.source) {
+                        let uses = self.scripts.uses(script.body);
+                        for (spec, at) in uses.imports {
+                            self.push_asset_import(owner, &spec, at);
+                        }
+                        for call in uses.calls {
+                            self.push_call(owner, call);
+                        }
+                    }
                 }
-                // Raw content (JS/CSS text) is not parsed here — see module doc.
             }
             _ => self.visit_children(node, owner, parent_name, depth + 1),
         }
@@ -270,31 +296,34 @@ impl<'a> Walker<'a> {
                     format!("#{id}"),
                     location(id_node),
                 );
-                if let Some((classes, class_node)) = attr("class") {
-                    for token in classes.split_whitespace() {
-                        self.push_relation(
-                            sym_id,
-                            RelationKind::References,
-                            format!(".{token}"),
-                            location(class_node),
-                        );
-                    }
-                }
                 (sym_id, Some(id.to_string()))
             }
             None => (owner, parent_name.map(str::to_string)),
         };
 
-        for (name, value, node) in &attrs {
-            if is_event_handler(name) {
-                for callee in handler_calls(value) {
-                    self.relation_targets.push(RelationTarget {
-                        relation: self.relations.len(),
-                        language: Some("javascript_typescript".to_string()),
-                        kind: Some(SymbolKind::Function),
-                        ..Default::default()
-                    });
-                    self.push_relation(new_owner, RelationKind::Calls, callee, location(*node));
+        if let Some((classes, class_node)) = attr("class") {
+            for name in templates::class_names(classes) {
+                self.push_relation(
+                    new_owner,
+                    RelationKind::References,
+                    format!(".{name}"),
+                    location(class_node),
+                );
+            }
+        }
+
+        for (name, _, node) in &attrs {
+            if !is_event_handler(name) {
+                continue;
+            }
+            if let Some(code) = attribute_value(*node) {
+                let uses = self.scripts.handler_uses(code);
+                for (spec, _) in uses.imports {
+                    self.push_asset_import(new_owner, &spec, location(*node));
+                }
+                for mut call in uses.calls {
+                    call.location = location(*node);
+                    self.push_call(new_owner, call);
                 }
             }
         }
@@ -309,7 +338,7 @@ impl<'a> Walker<'a> {
         }
 
         if tag_name.eq_ignore_ascii_case("link")
-            && attr("rel").is_some_and(|(r, _)| r.eq_ignore_ascii_case("stylesheet"))
+            && attr("rel").is_some_and(|(rel, _)| links_stylesheet(rel))
         {
             if let Some((href, href_node)) = attr("href").filter(|(h, _)| !h.is_empty()) {
                 self.push_asset_import(new_owner, href, location(href_node));
@@ -333,6 +362,32 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// Records a call of a JavaScript function. One imported from a file is
+    /// the function of that file; one imported from outside the repository is
+    /// not recorded.
+    fn push_call(&mut self, from: SymbolId, call: scripts::Call) {
+        let mut target = RelationTarget {
+            relation: self.relations.len(),
+            language: Some("javascript_typescript".to_string()),
+            kind: Some(SymbolKind::Function),
+            ..Default::default()
+        };
+        if let Some(module) = call.module {
+            let Asset::File { path, web_app } = self.asset(&module) else {
+                return;
+            };
+            if asset_module(&path).is_some() {
+                target.path = Some(path);
+                target.web_app = web_app;
+            } else {
+                // `./util` may be any script extension a bundler knows.
+                target.module = path.rsplit('/').next().map(str::to_string);
+            }
+        }
+        self.relation_targets.push(target);
+        self.push_relation(from, RelationKind::Calls, call.name, call.location);
+    }
+
     /// Records a linked asset (`<link href>` / `<script src>`): the plain
     /// path relation, marked external for an absolute URL, plus — for a local
     /// `.css`/`.js` file — an `Imports` relation to that file's `Module`
@@ -352,26 +407,13 @@ impl<'a> Walker<'a> {
     fn push_asset_import(&mut self, owner: SymbolId, spec: &str, loc: Location) {
         self.push_relation(owner, RelationKind::Imports, spec.to_string(), loc);
         let plain = self.relations.len().checked_sub(1);
-        if spec.starts_with("//") || spec.contains("://") {
-            self.push_external(plain);
-            return;
-        }
-        let relative = !(spec.starts_with('/') || spec.starts_with('\\'));
-        let spec = match &self.base {
-            Some(Base::Foreign) if relative => return,
-            Some(Base::Local(dir)) if relative => format!("{dir}{spec}"),
-            _ => spec.to_string(),
-        };
-        let local = if spec.starts_with('/') || spec.starts_with("./") || spec.starts_with("../") {
-            spec
-        } else {
-            format!("./{spec}")
-        };
-        let Some(resolved) = mct_core::resolve_url_reference_path(self.path, &local) else {
-            if mct_core::url_reference_leaves_repository(self.path, &local) {
+        let (resolved, web_app) = match self.asset(spec) {
+            Asset::File { path, web_app } => (path, web_app),
+            Asset::External => {
                 self.push_external(plain);
+                return;
             }
-            return;
+            Asset::Unknown => return,
         };
         let Some((name, language)) = asset_module(&resolved) else {
             return;
@@ -383,10 +425,49 @@ impl<'a> Walker<'a> {
             path: Some(resolved),
             kind: Some(SymbolKind::Module),
             language: Some(language.to_string()),
-            web_app: mct_core::url_web_root_app(self.path, &local),
+            web_app,
             ..Default::default()
         });
     }
+
+    /// Where the link `spec` of this page leads, with its `<base href>`.
+    fn asset(&self, spec: &str) -> Asset {
+        if spec.starts_with("//") || spec.contains("://") {
+            return Asset::External;
+        }
+        let relative = !(spec.starts_with('/') || spec.starts_with('\\'));
+        let spec = match &self.base {
+            Some(Base::Foreign) if relative => return Asset::Unknown,
+            Some(Base::Local(dir)) if relative => format!("{dir}{spec}"),
+            _ => spec.to_string(),
+        };
+        let local = if spec.starts_with('/') || spec.starts_with("./") || spec.starts_with("../") {
+            spec
+        } else {
+            format!("./{spec}")
+        };
+        match mct_core::resolve_url_reference_path(self.path, &local) {
+            Some(path) => Asset::File {
+                path,
+                web_app: mct_core::url_web_root_app(self.path, &local),
+            },
+            None if mct_core::url_reference_leaves_repository(self.path, &local) => Asset::External,
+            None => Asset::Unknown,
+        }
+    }
+}
+
+/// Where a link leads.
+enum Asset {
+    /// A path in the repository, whether or not a file is there.
+    File {
+        path: String,
+        web_app: Option<String>,
+    },
+    /// Another host, or a path above the repository root.
+    External,
+    /// Not known to be in the repository.
+    Unknown,
 }
 
 /// The module name and language id of a linked local asset file, from its
@@ -425,63 +506,17 @@ fn is_event_handler(name: &str) -> bool {
         .is_some_and(|event| !event.is_empty() && event.bytes().all(|b| b.is_ascii_lowercase()))
 }
 
-/// Words a handler body never calls as a function of the page.
-const NOT_CALLEES: &[&str] = &[
-    "catch", "for", "function", "if", "return", "switch", "typeof", "void", "while", "with",
-];
+/// `rel` is a list of words. An `alternate stylesheet` is not applied until
+/// the reader picks it.
+fn links_stylesheet(rel: &str) -> bool {
+    let has = |word: &str| rel.split_whitespace().any(|w| w.eq_ignore_ascii_case(word));
+    has("stylesheet") && !has("alternate")
+}
 
-/// The functions a handler body calls by bare name, in order: `save` in
-/// `save()`, `validate` and `track` in `return validate(this) &&
-/// track('x')`. A member call (`form.reset()`), a keyword, the name after
-/// `new` or `function`, and text inside a string literal call nothing.
-fn handler_calls(body: &str) -> Vec<String> {
-    let bytes = body.as_bytes();
-    let is_start = |b: u8| b.is_ascii_alphabetic() || b == b'_' || b == b'$';
-    let is_part = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
-    let mut calls = Vec::new();
-    let mut previous_word = "";
-    let mut previous_byte = b' ';
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if matches!(b, b'"' | b'\'' | b'`') {
-            // Skip the string literal, honoring backslash escapes.
-            i += 1;
-            while i < bytes.len() && bytes[i] != b {
-                i += if bytes[i] == b'\\' { 2 } else { 1 };
-            }
-            i += 1;
-            previous_byte = b;
-            continue;
-        }
-        if !is_start(b) {
-            if !b.is_ascii_whitespace() {
-                previous_byte = b;
-                previous_word = "";
-            }
-            i += 1;
-            continue;
-        }
-        let start = i;
-        while i < bytes.len() && is_part(bytes[i]) {
-            i += 1;
-        }
-        let word = body.get(start..i).unwrap_or_default();
-        let mut next = i;
-        while next < bytes.len() && bytes[next].is_ascii_whitespace() {
-            next += 1;
-        }
-        let called = bytes.get(next) == Some(&b'(')
-            && previous_byte != b'.'
-            && !matches!(previous_word, "new" | "function")
-            && !NOT_CALLEES.contains(&word);
-        if called {
-            calls.push(word.to_string());
-        }
-        previous_word = word;
-        previous_byte = b' ';
-    }
-    calls
+/// The node of an attribute's value, without its quotes.
+fn attribute_value(attribute: Node) -> Option<Node> {
+    let value = find_named_child(attribute, "quoted_attribute_value").unwrap_or(attribute);
+    find_named_child(value, "attribute_value")
 }
 
 fn find_tag(node: Node) -> Option<Node> {
@@ -510,21 +545,12 @@ fn collect_attributes<'a>(tag: Node<'a>, source: &str) -> Vec<(String, String, N
         if attribute.kind() != "attribute" {
             continue;
         }
-        let mut name = String::new();
-        let mut value = String::new();
-        let mut acur = attribute.walk();
-        for part in attribute.named_children(&mut acur) {
-            match part.kind() {
-                "attribute_name" => name = text(part, source).to_string(),
-                "attribute_value" => value = text(part, source).to_string(),
-                "quoted_attribute_value" => {
-                    if let Some(inner) = find_named_child(part, "attribute_value") {
-                        value = text(inner, source).to_string();
-                    }
-                }
-                _ => {}
-            }
-        }
+        let name = find_named_child(attribute, "attribute_name")
+            .map(|name| text(name, source).to_string())
+            .unwrap_or_default();
+        let value = attribute_value(attribute)
+            .map(|value| text(value, source).to_string())
+            .unwrap_or_default();
         if !name.is_empty() {
             out.push((name.to_lowercase(), value, attribute));
         }
