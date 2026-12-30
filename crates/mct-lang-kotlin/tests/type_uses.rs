@@ -7,7 +7,7 @@
 // untrusted repo content.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use mct_core::{ParsedFile, RelationKind, RelationTarget};
+use mct_core::{ParsedFile, RelationKind, RelationTarget, SymbolKind};
 use mct_lang_kotlin::KotlinParser;
 
 fn parse(source: &str) -> ParsedFile {
@@ -213,4 +213,161 @@ fn a_bare_call_reaches_the_enclosing_class() {
         target(&file, first.unwrap()).unwrap().path.as_deref(),
         Some("src/uses.kt")
     );
+}
+
+/// Every symbol as `(kind, name, parent)`, and every call as
+/// `(caller, callee, line)`.
+type Declared<'a> = Vec<(SymbolKind, &'a str, Option<&'a str>)>;
+type Called<'a> = Vec<(&'a str, &'a str, u32)>;
+
+fn members_and_calls(file: &ParsedFile) -> (Declared<'_>, Called<'_>) {
+    let symbols = file
+        .symbols
+        .iter()
+        .filter(|s| s.kind != SymbolKind::Module && s.kind != SymbolKind::Variable)
+        .map(|s| (s.kind, s.name.as_str(), s.parent.as_deref()))
+        .collect();
+    let calls = file
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Calls)
+        .map(|r| {
+            let caller = file.symbols.iter().find(|s| s.id == r.from).unwrap();
+            (caller.name.as_str(), r.to_name.as_str(), r.location.line)
+        })
+        .collect();
+    (symbols, calls)
+}
+
+// The grammar misreads the body only when the class ends its file.
+#[test]
+fn white_space_and_comments_around_by_change_nothing() {
+    for by in [
+        " by ",
+        "\nby\n",
+        "\n    by ",
+        " by\n",
+        "\tby\t",
+        "\r\nby ",
+        "/**/by/**/",
+        " // by\nby ",
+    ] {
+        let source = format!(
+            "interface Shape\nclass Drawing(shape: Shape) : Shape{by}shape {{\n\
+             fun other() = work()\nfun work() = 2\n}}\n"
+        );
+        let file = parse(&source);
+        let (symbols, calls) = members_and_calls(&file);
+        assert_eq!(
+            symbols,
+            [
+                (SymbolKind::Interface, "Shape", None),
+                (SymbolKind::Class, "Drawing", None),
+                (SymbolKind::Method, "other", Some("Drawing")),
+                (SymbolKind::Method, "work", Some("Drawing")),
+            ],
+            "{by:?}"
+        );
+        let line = 3 + by.matches('\n').count() as u32;
+        assert_eq!(calls, [("other", "work", line)], "{by:?}");
+    }
+}
+
+#[test]
+fn a_delegate_expression_keeps_its_calls() {
+    for (header, expected) in [
+        (
+            "class C : Shape by makeShape(size())",
+            vec![("C", "makeShape", 1), ("C", "size", 1)],
+        ),
+        (
+            "class C : A by first(), B by\nshapes.second()",
+            vec![("C", "first", 1), ("C", "second", 2)],
+        ),
+        (
+            "object C : Shape by makeShape()",
+            vec![("C", "makeShape", 1)],
+        ),
+        (
+            "fun build() = object : Shape by local(1)",
+            vec![("build", "local", 1)],
+        ),
+    ] {
+        let source = format!("{header} {{\nfun other() = work()\n}}\n");
+        let file = parse(&source);
+        let (_, mut calls) = members_and_calls(&file);
+        let (caller, callee, _) = calls.pop().unwrap();
+        assert_eq!((caller, callee), ("other", "work"), "{header}");
+        assert_eq!(calls, expected, "{header}");
+    }
+}
+
+#[test]
+fn a_delegate_expression_keeps_its_names_and_literals() {
+    let parse = |by: &str| {
+        parse(&format!(
+            "class C : Shape by {by} {{\nfun other() = 1\n}}\n"
+        ))
+    };
+    assert_eq!(
+        relations(&parse("Shapes.Default"), RelationKind::References),
+        [("Shapes", None), ("Default", Some("Shapes"))]
+    );
+    assert_eq!(
+        relations(&parse("Fallback"), RelationKind::References),
+        [("Fallback", None)]
+    );
+    let file = parse("make(\"a plain sentence\")");
+    let literals: Vec<_> = file
+        .literals
+        .iter()
+        .map(|l| (l.text.as_str(), l.line))
+        .collect();
+    assert_eq!(literals, [("a plain sentence", 1)]);
+}
+
+#[test]
+fn nested_delegating_classes_keep_their_own_calls() {
+    let file =
+        parse("class Outer : A by outer() {\nclass Inner : B by inner() {\nfun f() = g()\n}\n}\n");
+    let (symbols, calls) = members_and_calls(&file);
+    assert!(symbols.contains(&(SymbolKind::Method, "f", Some("Inner"))));
+    assert_eq!(
+        calls,
+        [("Outer", "outer", 1), ("Inner", "inner", 2), ("f", "g", 3)]
+    );
+}
+
+#[test]
+fn a_member_wins_over_an_imported_function() {
+    let file = parse(
+        "import other.work\nimport other.run as start\nclass C {\nfun work() = 2\n\
+         fun start() = 3\nfun own() = work()\nfun alias() = start()\nfun imported() = work(1)\n}\n",
+    );
+    let calls: Vec<_> = file
+        .relations
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.kind == RelationKind::Calls)
+        .map(|(i, r)| {
+            let qualifier = target(&file, i).and_then(|t| t.qualifier.as_deref());
+            (r.to_name.as_str(), qualifier)
+        })
+        .collect();
+    assert_eq!(
+        calls,
+        [("work", Some("C")), ("start", Some("C")), ("work", None)]
+    );
+}
+
+#[test]
+fn a_type_parameter_is_in_scope_only_in_its_declaration() {
+    let file = parse(
+        "class Box<Item>(val a: Item) {\nfun <Row> f(r: Row, i: Item) = 1\n\
+         val <Cell> List<Cell>.first: Cell get() = this[0]\nfun g(r: Row, c: Cell) = 1\n}\n\
+         fun h(i: Item) = 1\n",
+    );
+    let used = relations(&file, RelationKind::References);
+    let names: Vec<_> = used.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["List", "Row", "Cell", "Item"]);
 }
