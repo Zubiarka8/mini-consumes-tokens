@@ -13,8 +13,7 @@
 //! `class_parameter`'s children are field-tagged in this grammar, so they're
 //! read positionally/by-kind rather than via `child_by_field_name`.
 //!
-//! Known limits: infix and operator calls (`a percentOf b`, `a + b`) are no
-//! `Calls` relation; inside a function body nothing is a member, so the
+//! Known limits: operator calls (`a + b`) are no `Calls` relation; inside a function body nothing is a member, so the
 //! functions of a local class or an `object : T { … }` expression are
 //! top-level `Function`s.
 
@@ -60,8 +59,12 @@ const MAX_TERMINATOR_PASSES: usize = 16;
 /// A clean tree for `source` read with each one-line body terminated (see
 /// [`terminate_closing_lines`]), or `None` when none is clean. Each pass
 /// keeps the earlier `;` and adds those the new tree's `}` tokens call for,
-/// and stops when it adds none.
-fn reparse_with_terminated_lines(parser: &mut Parser, tree: &Tree, source: &[u8]) -> Option<Tree> {
+/// and stops when it adds none. The text the tree was read from comes with it.
+fn reparse_with_terminated_lines(
+    parser: &mut Parser,
+    tree: &Tree,
+    source: &[u8],
+) -> Option<(Tree, Vec<u8>)> {
     let mut current = tree.clone();
     let mut patched = source.to_vec();
     for _ in 0..MAX_TERMINATOR_PASSES {
@@ -74,10 +77,24 @@ fn reparse_with_terminated_lines(parser: &mut Parser, tree: &Tree, source: &[u8]
         }
         current = parse_within_budget(parser, &patched, Some(&current))?;
         if !current.root_node().has_error() {
-            return Some(current);
+            return Some((current, patched));
         }
     }
     None
+}
+
+/// A clean tree for a `source` the grammar rejects, with the text it was read
+/// from: one-line bodies terminated, or the syntax of [`compat`] rewritten,
+/// or both. Neither moves a byte.
+fn reparse_rejected(parser: &mut Parser, tree: &Tree, source: &str) -> Option<(Tree, Vec<u8>)> {
+    reparse_with_terminated_lines(parser, tree, source.as_bytes()).or_else(|| {
+        let patched = compat::readable(source)?.into_bytes();
+        let tree = parse_within_budget(parser, &patched, None)?;
+        if tree.root_node().has_error() {
+            return reparse_with_terminated_lines(parser, &tree, &patched);
+        }
+        Some((tree, patched))
+    })
 }
 
 /// Soft modifiers the pinned grammar reads as an identifier after a
@@ -251,9 +268,13 @@ impl LanguageParser for KotlinParser {
                     .to_string(),
             })?;
 
+        let mut read = Cow::Borrowed(source);
         if tree.root_node().has_error() {
-            match reparse_with_terminated_lines(&mut parser, &tree, source) {
-                Some(patched) => tree = patched,
+            match reparse_rejected(&mut parser, &tree, &parse_source) {
+                Some((clean, patched)) => {
+                    tree = clean;
+                    read = Cow::Owned(patched);
+                }
                 None => {
                     let root = tree.root_node();
                     let error_node = first_error(root).unwrap_or(root);
@@ -265,13 +286,13 @@ impl LanguageParser for KotlinParser {
                 }
             }
         }
-        if let Some(patched) = reparse_annotated_soft_modifiers(&mut parser, &tree, source) {
+        if let Some(patched) = reparse_annotated_soft_modifiers(&mut parser, &tree, &read) {
             tree = patched;
         }
         let root = tree.root_node();
 
         let module_name = module_name_for(&file.relative_path);
-        let mut walker = Walker::new(&file.contents);
+        let mut walker = Walker::new(&file.contents, &file.relative_path);
         let module_id = walker.push_symbol(
             module_name,
             SymbolKind::Module,
@@ -531,12 +552,59 @@ fn last_identifier_child(node: Node) -> Option<Node> {
 /// callee expression (no field name in this grammar), either a bare
 /// `identifier` (`foo()`) or a `navigation_expression` (`a.b.foo()`, where
 /// the last identifier segment is the call name).
-fn callee_identifier(call_expression: Node) -> Option<Node> {
-    let callee = call_expression.child(0)?;
+fn callee_identifier(callee: Node) -> Option<Node> {
     match callee.kind() {
         "identifier" => Some(callee),
         "navigation_expression" => last_identifier_child(callee),
         _ => None,
+    }
+}
+
+/// `node` without its prefix operators: the grammar reads `!f(x)` as a call
+/// of `!f`, and `!a.f(x)` as one on `!a`. A postfix `a!!` stays.
+fn unprefixed(mut node: Node) -> Node {
+    while node.kind() == "unary_expression" {
+        match node.child_by_field_name("argument") {
+            Some(argument) if argument.start_byte() > node.start_byte() => node = argument,
+            _ => break,
+        }
+    }
+    node
+}
+
+/// The callee of `f<T>(x)` or `f<T> { … }`, which the grammar reads as the
+/// comparisons `(f < T) > (x)` when there is one plain type and one argument.
+/// Kotlin always reads that text as a call.
+fn misread_generic_callee(comparison: Node) -> Option<Node> {
+    let operand = |node: Node<'_>, operator: &str| {
+        node.kind() == "binary_expression"
+            && node
+                .children(&mut node.walk())
+                .any(|c| !c.is_named() && c.kind() == operator)
+    };
+    let left = comparison.child_by_field_name("left")?;
+    if !operand(comparison, ">") || !operand(left, "<") {
+        return None;
+    }
+    // `f<T>(x).g()` and `f<T>(x) ?: y` start with the argument.
+    let mut argument = comparison.child_by_field_name("right")?;
+    while !matches!(
+        argument.kind(),
+        "parenthesized_expression" | "lambda_literal"
+    ) {
+        argument = argument.child(0)?;
+    }
+    // `a + f<T>(x)` ends with the callee.
+    let mut callee = left.child_by_field_name("left")?;
+    loop {
+        callee = unprefixed(callee);
+        match callee.kind() {
+            "identifier" | "navigation_expression" => return Some(callee),
+            "binary_expression" | "infix_expression" => {
+                callee = callee.named_child(callee.named_child_count().checked_sub(1)?)?;
+            }
+            _ => return None,
+        }
     }
 }
 
@@ -586,6 +654,7 @@ fn is_promoted_property(class_parameter: Node) -> bool {
         .any(|c| c.kind() == "val" || c.kind() == "var")
 }
 
+mod compat;
 mod details;
 mod http_routes;
 mod literals;
@@ -598,6 +667,7 @@ pub use tokens::KotlinTokenSource;
 #[derive(Default)]
 struct Walker<'a> {
     source: &'a str,
+    path: &'a str,
     symbols: Vec<SymbolRecord>,
     relations: Vec<SymbolRelation>,
     relation_targets: Vec<RelationTarget>,
@@ -615,6 +685,9 @@ struct Walker<'a> {
     /// The class `this` is, an index into `classes`; `None` inside a
     /// lambda, whose `this` may be its receiver (`apply { … }`).
     this_class: Option<usize>,
+    /// Inside a member extension (`fun File.toPath()` in a class), whose
+    /// `this` is its receiver.
+    in_extension: bool,
     /// Declaration details of the symbols recorded so far (ADR-034).
     details: Vec<mct_core::SymbolDetail>,
     /// Direct supertypes of each enclosing class, object or enum entry
@@ -629,9 +702,10 @@ struct Walker<'a> {
 }
 
 impl<'a> Walker<'a> {
-    fn new(source: &'a str) -> Self {
+    fn new(source: &'a str, path: &'a str) -> Self {
         Self {
             source,
+            path,
             spring: http_routes::mentions_spring(source),
             retrofit: http_routes::mentions_retrofit(source),
             ..Self::default()
@@ -712,22 +786,87 @@ impl<'a> Walker<'a> {
     /// (`a.b.Money` → `Money`). A type parameter, a supertype and an
     /// annotation add nothing here: those are relations of their own.
     fn push_type_use(&mut self, user_type: Node, owner: SymbolId) {
+        let mut cursor = user_type.walk();
+        let segments: Vec<Node> = user_type
+            .named_children(&mut cursor)
+            .filter(|c| c.kind() == "identifier")
+            .collect();
+        // `Outer.Inner` also uses `Outer`, which declares `Inner`.
+        let mut qualifier = None;
+        for segment in segments.iter().rev().skip(1).rev() {
+            qualifier = self.push_name_use(*segment, qualifier.as_deref(), owner);
+        }
         if is_supertype_or_annotation(user_type) {
             return;
         }
         let Some(name_node) = last_identifier_child(user_type) else {
             return;
         };
-        let name = text(name_node, self.source);
-        if CORE_TYPES.contains(&name) || is_type_parameter(user_type, name, self.source) {
-            return;
+        self.push_name_use(name_node, qualifier.as_deref(), owner);
+    }
+
+    /// `name_node` names a type, an `object`, an enum entry or a constant,
+    /// declared in `qualifier` when given: a `references` relation from
+    /// `owner`. By Kotlin's convention only a capitalized name is one.
+    /// Returns the name, when it can qualify the next one.
+    fn push_name_use(
+        &mut self,
+        name_node: Node,
+        qualifier: Option<&str>,
+        owner: SymbolId,
+    ) -> Option<String> {
+        let written = text(name_node, self.source);
+        let in_type = name_node.parent().is_some_and(|p| p.kind() == "user_type");
+        let is_last = in_type
+            && name_node
+                .next_named_sibling()
+                .is_none_or(|n| n.kind() != "identifier");
+        if !(is_last || written.starts_with(char::is_uppercase)) {
+            return None;
+        }
+        if CORE_TYPES.contains(&written)
+            || is_type_parameter(name_node, written, self.source)
+            || (!in_type && qualifier.is_none() && self.locals.contains_key(written))
+        {
+            return None;
+        }
+        let name = written.to_string();
+        if let Some(qualifier) = qualifier {
+            self.relation_targets.push(RelationTarget {
+                relation: self.relations.len(),
+                qualifier: Some(qualifier.to_string()),
+                ..Default::default()
+            });
         }
         self.push_relation(
             owner,
             RelationKind::References,
-            name.to_string(),
+            name.clone(),
             location(name_node),
         );
+        Some(name)
+    }
+
+    /// `Factory.make()`, `Color.RED`: the receiver is a use of the name it
+    /// is, and the member, when it is not what a call calls, of its own.
+    fn push_navigation_uses(&mut self, node: Node, owner: SymbolId) {
+        let Some(receiver) = node.named_child(0).map(unprefixed) else {
+            return;
+        };
+        let qualifier = match receiver.kind() {
+            "identifier" => self.push_name_use(receiver, None, owner),
+            // Its own visit records it.
+            "navigation_expression" => last_identifier_child(receiver)
+                .map(|n| text(n, self.source))
+                .filter(|n| n.starts_with(char::is_uppercase))
+                .map(str::to_string),
+            _ => None,
+        };
+        let is_callee = is_callee(node);
+        let member = last_identifier_child(node).filter(|m| *m != receiver);
+        if let (Some(qualifier), Some(member), false) = (qualifier, member, is_callee) {
+            self.push_name_use(member, Some(&qualifier), owner);
+        }
     }
 
     /// `relation` to the type named by `type_id` (a supertype or an
@@ -917,6 +1056,7 @@ impl<'a> Walker<'a> {
                     .push(receivers::class_scope(&name, node, self.source));
                 let outer_this = self.this_class.replace(self.classes.len() - 1);
                 let outer_locals = std::mem::take(&mut self.locals);
+                let outer_extension = std::mem::take(&mut self.in_extension);
                 // What runs as the class is built (parameter defaults,
                 // property initializers, `init` blocks, secondary
                 // constructors) is the class's: a constructor is no symbol.
@@ -929,6 +1069,7 @@ impl<'a> Walker<'a> {
                     self.visit_children(body, id, Some(&name), depth + 1);
                 }
                 self.locals = outer_locals;
+                self.in_extension = outer_extension;
                 self.this_class = outer_this;
                 self.classes.pop();
                 self.supertypes.pop();
@@ -937,7 +1078,10 @@ impl<'a> Walker<'a> {
             // supertypes are its delegation specifiers.
             "object_literal" => {
                 self.supertypes.push(direct_supertypes(node, self.source));
+                self.push_object_supertypes(node, owner);
+                let outer_this = self.this_class.take();
                 self.visit_children(node, owner, type_name, depth + 1);
+                self.this_class = outer_this;
                 self.supertypes.pop();
             }
             // `NEW { override fun next() = … }`: a field of the enum; its
@@ -990,6 +1134,8 @@ impl<'a> Walker<'a> {
                     .map(|n| text(n, self.source).to_string())
                     .unwrap_or_default();
                 let receiver = extension_receiver(node, self.source);
+                let outer_extension = self.in_extension;
+                self.in_extension |= receiver.is_some();
                 let parent = receiver.or_else(|| type_name.map(str::to_string));
                 // A member or an extension is a method of its type; a
                 // top-level or local `fun` is a function.
@@ -1085,6 +1231,7 @@ impl<'a> Walker<'a> {
                     self.visit_children(body, id, None, depth + 1);
                 }
                 self.locals = outer_locals;
+                self.in_extension = outer_extension;
             }
             // A type named in a declaration or an expression: `val c:
             // Config?`, `List<Row>`, `o is Marker`, `o as Flag`.
@@ -1121,7 +1268,10 @@ impl<'a> Walker<'a> {
                 }
                 // Always recurse: initializer expressions (`val x = Foo()`)
                 // may contain calls even for locals we don't index as Field.
+                let outer_extension = self.in_extension;
+                self.in_extension |= find_child(node, "user_type").is_some();
                 self.visit_children(node, owner, type_name, depth + 1);
+                self.in_extension = outer_extension;
             }
             // `typealias Ids = List<Long>`: the grammar puts the alias's
             // name in the `type` field.
@@ -1169,38 +1319,14 @@ impl<'a> Walker<'a> {
                 }
             }
             "call_expression" => {
-                if let Some(name_node) = callee_identifier(node) {
-                    if let Some(receiver) = node
-                        .child(0)
-                        .filter(|c| c.kind() == "navigation_expression")
-                        .and_then(|c| c.named_child(0))
-                    {
-                        self.push_receiver(receiver, text(name_node, self.source));
-                    }
-                    // A bare call of an imported function names the function,
-                    // not the alias it is imported under.
-                    let written = text(name_node, self.source);
-                    let bare = node.child(0).is_some_and(|c| c.kind() == "identifier");
-                    let imported = bare
-                        .then(|| self.function_imports.get(written))
-                        .flatten()
-                        .map(|(function, _)| function.clone());
-                    // location(name_node), not location(node): a chained call
-                    // (`a.f(x).f(y)`) would otherwise collide two distinct
-                    // calls into one indistinguishable row.
-                    let relation = self.relations.len();
-                    self.push_relation(
-                        owner,
-                        RelationKind::Calls,
-                        imported.unwrap_or_else(|| written.to_string()),
-                        location(name_node),
-                    );
-                    if bare
-                        && self.function_imports.contains_key(written)
-                        && self.relations.len() > relation
-                    {
-                        self.import_calls.push((relation, written.to_string()));
-                    }
+                if let Some(callee) = node.child(0) {
+                    self.push_call(unprefixed(callee), receivers::argument_count(node), owner);
+                }
+                self.visit_children(node, owner, type_name, depth + 1);
+            }
+            "binary_expression" => {
+                if let Some(callee) = misread_generic_callee(node) {
+                    self.push_call(callee, 1, owner);
                 }
                 self.visit_children(node, owner, type_name, depth + 1);
             }
@@ -1218,8 +1344,130 @@ impl<'a> Walker<'a> {
                 self.push_callable_reference(node, owner);
                 self.visit_children(node, owner, type_name, depth + 1);
             }
+            "navigation_expression" => {
+                self.push_navigation_uses(node, owner);
+                self.visit_children(node, owner, type_name, depth + 1);
+            }
+            // `a until b` calls `until`, a member or an extension of `a`.
+            "infix_expression" => {
+                if let Some(function) = node.named_child(1).filter(|f| f.kind() == "identifier") {
+                    self.relation_targets.push(RelationTarget {
+                        relation: self.relations.len(),
+                        member: true,
+                        ..Default::default()
+                    });
+                    self.push_relation(
+                        owner,
+                        RelationKind::Calls,
+                        text(function, self.source).to_string(),
+                        location(function),
+                    );
+                }
+                self.visit_children(node, owner, type_name, depth + 1);
+            }
+            "identifier" if is_value(node) => {
+                self.push_name_use(node, None, owner);
+            }
             _ => self.visit_children(node, owner, type_name, depth + 1),
         }
+    }
+
+    /// `object : Base(1), Shape { … }` has no symbol of its own: `owner`
+    /// uses its supertypes and calls the superclass's constructor.
+    fn push_object_supertypes(&mut self, object: Node, owner: SymbolId) {
+        let Some(delegations) = find_child(object, "delegation_specifiers") else {
+            return;
+        };
+        let mut cursor = delegations.walk();
+        let targets: Vec<Node> = delegations
+            .named_children(&mut cursor)
+            .filter_map(|spec| spec.named_child(0))
+            .collect();
+        for target in targets {
+            let constructed = target.kind() == "constructor_invocation";
+            let user_type = if target.kind() == "user_type" {
+                Some(target)
+            } else {
+                target.named_child(0).filter(|t| t.kind() == "user_type")
+            };
+            let Some(name) = user_type.and_then(last_identifier_child) else {
+                continue;
+            };
+            self.push_name_use(name, None, owner);
+            if constructed {
+                let class = Some(SymbolKind::Class);
+                self.push_type_relation(owner, RelationKind::Calls, class, name);
+            }
+        }
+    }
+
+    /// A `calls` relation from `owner` to what `callee`, a name or
+    /// `receiver.name`, names.
+    fn push_call(&mut self, callee: Node, arguments: usize, owner: SymbolId) {
+        if let Some(name_node) = callee_identifier(callee) {
+            if let Some(receiver) = Some(callee)
+                .filter(|c| c.kind() == "navigation_expression")
+                .and_then(|c| c.named_child(0))
+                .map(unprefixed)
+            {
+                self.push_receiver(receiver, text(name_node, self.source));
+            }
+            // A bare call of an imported function names the function,
+            // not the alias it is imported under.
+            let written = text(name_node, self.source);
+            let bare = callee.kind() == "identifier";
+            let imported = bare
+                .then(|| self.function_imports.get(written))
+                .flatten()
+                .map(|(function, _)| function.clone());
+            // location(name_node), not location(node): a chained call
+            // (`a.f(x).f(y)`) would otherwise collide two distinct
+            // calls into one indistinguishable row.
+            let relation = self.relations.len();
+            self.push_relation(
+                owner,
+                RelationKind::Calls,
+                imported.unwrap_or_else(|| written.to_string()),
+                location(name_node),
+            );
+            if bare
+                && self.function_imports.contains_key(written)
+                && self.relations.len() > relation
+            {
+                self.import_calls.push((relation, written.to_string()));
+            } else if bare && self.is_own_method(written, arguments) {
+                self.relation_targets.push(RelationTarget {
+                    relation,
+                    qualifier: self.this_class_name(),
+                    path: Some(self.path.to_string()),
+                    ..Default::default()
+                });
+            }
+        }
+    }
+
+    fn this_class_name(&self) -> Option<String> {
+        let class = self.this_class.and_then(|i| self.classes.get(i));
+        class.map(|c| c.name.clone())
+    }
+
+    /// Whether a bare `name()` here calls a method the enclosing class
+    /// declares with that many parameters: a member wins over any function
+    /// but a local one.
+    fn is_own_method(&self, name: &str, arguments: usize) -> bool {
+        let class = self.this_class.and_then(|i| self.classes.get(i));
+        !self.in_extension
+            && class.is_some_and(|c| {
+                !c.name.is_empty()
+                    && c.arities.iter().any(|(method, fewest, most)| {
+                        method == name && (*fewest..=*most).contains(&arguments)
+                    })
+            })
+            && !self.locals.contains_key(name)
+            && !self
+                .symbols
+                .iter()
+                .any(|s| s.kind == SymbolKind::Function && s.parent.is_some() && s.name == name)
     }
 
     /// A callable reference is a `References` relation to the function it
@@ -1377,7 +1625,9 @@ impl<'a> Walker<'a> {
         };
         let (qualifier, member) = match receiver.kind() {
             "this_expression" => match this_class {
-                Some(class) if class.methods.contains(method) => (Some(class.name.clone()), false),
+                Some(class) if !self.in_extension && class.methods.contains(method) => {
+                    (Some(class.name.clone()), false)
+                }
                 _ => return,
             },
             "super_expression" => return,
@@ -1524,6 +1774,75 @@ impl<'a> Walker<'a> {
             external,
             ..Default::default()
         });
+    }
+}
+
+/// Whether `node` is the callee of a call, under its prefix operators or
+/// in a misread `f<T>(x)`.
+fn is_callee(node: Node) -> bool {
+    let mut current = node;
+    while let Some(parent) = current.parent() {
+        match parent.kind() {
+            "unary_expression" if unprefixed(parent) == node => {}
+            "call_expression" => return parent.child(0) == Some(current),
+            "binary_expression" | "infix_expression" => {
+                if misread_generic_callee(parent) == Some(node) {
+                    return true;
+                }
+                // Only the last operand can end with the callee, and only
+                // the first is followed by `< T >`.
+                let ends = parent.end_byte() == node.end_byte();
+                let opens = parent.child(0) == Some(current);
+                if !ends && !opens {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+        current = parent;
+    }
+    false
+}
+
+/// Whether an `identifier` is an expression, not the name of what declares,
+/// imports, labels or passes it, nor a part its parent's own visit reads.
+fn is_value(identifier: Node) -> bool {
+    let Some(parent) = identifier.parent() else {
+        return false;
+    };
+    // The receiver of `!Obj.f()`, which the navigation's own visit reads.
+    let mut outer = parent;
+    while outer.kind() == "unary_expression" && unprefixed(outer) == identifier {
+        match outer.parent() {
+            Some(next) if next.kind() == "navigation_expression" => return false,
+            Some(next) => outer = next,
+            None => break,
+        }
+    }
+    match parent.kind() {
+        "value_argument" => identifier.next_sibling().is_none_or(|n| n.kind() != "="),
+        "call_expression" | "binary_expression" | "unary_expression" => !is_callee(identifier),
+        "infix_expression" => parent.named_child(1) != Some(identifier),
+        "user_type"
+        | "qualified_identifier"
+        | "import"
+        | "package_header"
+        | "navigation_expression"
+        | "callable_reference"
+        | "function_declaration"
+        | "class_declaration"
+        | "object_declaration"
+        | "companion_object"
+        | "enum_entry"
+        | "variable_declaration"
+        | "parameter"
+        | "class_parameter"
+        | "type_parameter"
+        | "type_constraint"
+        | "catch_block"
+        | "label"
+        | "setter" => false,
+        _ => true,
     }
 }
 

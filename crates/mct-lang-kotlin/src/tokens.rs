@@ -110,13 +110,19 @@ impl TokenSource for KotlinTokenSource {
     }
 
     fn tokenize(&self, relative_path: &str, source: &str) -> Result<TokenizedFile, ParseError> {
-        tokenize_source_with_callables(
-            &tree_sitter_kotlin_ng::LANGUAGE.into(),
-            &CLASSES,
-            relative_path,
-            source,
-            named_lambda,
-        )
+        let tokenize = |source: &str| {
+            tokenize_source_with_callables(
+                &tree_sitter_kotlin_ng::LANGUAGE.into(),
+                &CLASSES,
+                relative_path,
+                source,
+                named_lambda,
+            )
+        };
+        tokenize(source).or_else(|error| match crate::compat::readable(source) {
+            Some(patched) => tokenize(&patched),
+            None => Err(error),
+        })
     }
 }
 
