@@ -87,6 +87,10 @@ fn reparse_with_terminated_lines(
 /// from: one-line bodies terminated, or the syntax of [`compat`] rewritten,
 /// or both. Neither moves a byte.
 fn reparse_rejected(parser: &mut Parser, tree: &Tree, source: &str) -> Option<(Tree, Vec<u8>)> {
+    let delegated = reparse_delegated_bodies(parser, tree, source.as_bytes());
+    if delegated.is_some() {
+        return delegated;
+    }
     reparse_with_terminated_lines(parser, tree, source.as_bytes()).or_else(|| {
         let patched = compat::readable(source)?.into_bytes();
         let tree = parse_within_budget(parser, &patched, None)?;
@@ -95,6 +99,86 @@ fn reparse_rejected(parser: &mut Parser, tree: &Tree, source: &str) -> Option<(T
         }
         Some((tree, patched))
     })
+}
+
+/// Most reparses [`reparse_delegated_bodies`] makes: one per level of nested
+/// delegating classes, as each pass uncovers the bodies inside the last.
+const MAX_DELEGATION_PASSES: usize = 8;
+
+/// A reparse of `source` in which each class body misread as a lambda is a
+/// body: the grammar reads `class A(s: S) : Row by s { … }` as a call of `s`
+/// with a trailing lambda, which loses every member. The `by s` before it is
+/// blanked, so what the delegate expression calls is not recorded. `None`
+/// when nothing is misread or the reparse is not clean.
+fn reparse_delegated_bodies(
+    parser: &mut Parser,
+    tree: &Tree,
+    source: &[u8],
+) -> Option<(Tree, Vec<u8>)> {
+    if !source.windows(4).any(|w| w == b" by ") {
+        return None;
+    }
+    let mut patched = source.to_vec();
+    let mut clean = None;
+    let mut current = tree.clone();
+    for _ in 0..MAX_DELEGATION_PASSES {
+        let mut found = false;
+        let mut cursor = current.walk();
+        let mut descend = true;
+        loop {
+            let node = cursor.node();
+            if descend && node.kind() == "explicit_delegation" {
+                if let Some(range) = misread_body_delegate(node) {
+                    found = true;
+                    for byte in patched.get_mut(range).into_iter().flatten() {
+                        if !matches!(byte, b'\n' | b'\r') {
+                            *byte = b' ';
+                        }
+                    }
+                }
+            }
+            if descend && cursor.goto_first_child() {
+                continue;
+            }
+            if cursor.goto_next_sibling() {
+                descend = true;
+                continue;
+            }
+            if !cursor.goto_parent() {
+                break;
+            }
+            descend = false;
+        }
+        drop(cursor);
+        if !found {
+            break;
+        }
+        current = parse_within_budget(parser, &patched, None)?;
+        if current.root_node().has_error() {
+            let (tree, text) = reparse_with_terminated_lines(parser, &current, &patched)?;
+            (current, patched) = (tree, text);
+        }
+        clean = Some(current.clone());
+    }
+    clean.map(|tree| (tree, patched))
+}
+
+/// The bytes of `by s ` in an `explicit_delegation` whose expression ends
+/// with a lambda, when the class has no other body.
+fn misread_body_delegate(delegation: Node) -> Option<std::ops::Range<usize>> {
+    let by = find_child(delegation, "by")?;
+    let call = delegation.named_child(1)?;
+    if call.kind() != "call_expression" {
+        return None;
+    }
+    let lambda = find_child(call, "annotated_lambda")?;
+    let specifiers = delegation.parent()?.parent()?;
+    let has_body = specifiers
+        .parent()
+        .is_some_and(|class| find_child(class, "class_body").is_some());
+    let is_last = specifiers.kind() != "delegation_specifiers"
+        || specifiers.end_byte() == delegation.end_byte();
+    (is_last && !has_body).then(|| by.start_byte()..lambda.start_byte())
 }
 
 /// Soft modifiers the pinned grammar reads as an identifier after a
@@ -285,6 +369,10 @@ impl LanguageParser for KotlinParser {
                     });
                 }
             }
+        }
+        if let Some((clean, patched)) = reparse_delegated_bodies(&mut parser, &tree, &read) {
+            tree = clean;
+            read = Cow::Owned(patched);
         }
         if let Some(patched) = reparse_annotated_soft_modifiers(&mut parser, &tree, &read) {
             tree = patched;
@@ -1033,6 +1121,22 @@ impl<'a> Walker<'a> {
                                 // can be its superclass when only secondary
                                 // constructors call `super(…)`, so its kind
                                 // stays open.
+                                // `Shape by impl` implements `Shape`, which can
+                                // only be an interface.
+                                "explicit_delegation" => {
+                                    if let Some(type_id) = target
+                                        .named_child(0)
+                                        .filter(|t| t.kind() == "user_type")
+                                        .and_then(last_identifier_child)
+                                    {
+                                        self.push_type_relation(
+                                            id,
+                                            RelationKind::Implements,
+                                            Some(SymbolKind::Interface),
+                                            type_id,
+                                        );
+                                    }
+                                }
                                 "user_type" => {
                                     if let Some(type_id) = last_identifier_child(target) {
                                         let (relation, target_kind) =
@@ -1062,6 +1166,10 @@ impl<'a> Walker<'a> {
                 // constructors) is the class's: a constructor is no symbol.
                 if let Some(primary_ctor) = find_child(node, "primary_constructor") {
                     self.visit_children(primary_ctor, id, Some(&name), depth + 1);
+                }
+                // So are superclass arguments and delegates.
+                if let Some(delegations) = find_child(node, "delegation_specifiers") {
+                    self.visit_children(delegations, id, None, depth + 1);
                 }
                 if let Some(body) =
                     find_child(node, "class_body").or_else(|| find_child(node, "enum_class_body"))

@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Kotlin files with syntax the grammar cannot read are indexed instead of rejected: soft keywords used as names (`!final`, `open(x)`, `set or bit`), `suspend { }` lambdas, `= []`, `String?::plus`, constructor modifiers on their own line, annotated setters, `$$"…"` strings, `when` guards, context parameters and several `@file:` annotations on a line.
 - Kotlin calls after a prefix operator (`!ready(x)`), generic calls with one argument (`load<User>(id)`, `run<Unit> { }`) and infix calls (`a until b`) are recorded. They had no caller before.
 - Kotlin objects, enum entries, constants and types used only by name (`Factory.make()`, `Color.RED`, `object : Base() { }`) are references, so `find_dead_code` no longer reports them. A bare call of a method the enclosing class declares resolves to it.
+- The members of a Kotlin class that delegates an interface (`class A(b: B) : B by b { … }`) are indexed; they were lost. The class implements that interface, and calls in a class header (`: Base(size())`) are recorded.
 - Upgrading Kotlin projects: run `reindex --force` once to read unchanged files with these fixes.
 - `find_dead_code` says when files failed to parse, since a candidate may be used there.
 - A stale "not yet supported" language issue is cleared once a parser exists for the file.

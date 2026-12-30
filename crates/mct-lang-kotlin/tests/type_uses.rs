@@ -89,6 +89,37 @@ fn an_object_expression_uses_its_supertypes() {
 }
 
 #[test]
+fn a_class_header_implements_and_calls() {
+    let file = parse("class A(s: Shape) : Base(size(Unit1)), Shape by wrap(s), Row by s\n");
+    assert_eq!(
+        relations(&file, RelationKind::Implements),
+        [("Shape", None), ("Row", None)]
+    );
+    assert_eq!(
+        relations(&file, RelationKind::Calls),
+        [("Base", None), ("size", None), ("wrap", None)]
+    );
+    assert!(relations(&file, RelationKind::References).contains(&("Unit1", None)));
+}
+
+#[test]
+fn a_delegating_class_keeps_its_members() {
+    let file = parse(
+        "class A(s: S) : Base(), Row by s {\n  val x = 1\n  override fun f() { g() }\n  class B : Row by Impl.of(1) {\n    fun h() {}\n  }\n}\nval o = object : Row by s { override fun k() {} }\nclass C : Row by s { fun one() {} }\nval z by lazy { 1 }\n",
+    );
+    let parent = |name: &str| {
+        let symbol = file.symbols.iter().find(|s| s.name == name);
+        symbol.unwrap_or_else(|| panic!("{name}")).parent.clone()
+    };
+    for (member, class) in [("x", "A"), ("f", "A"), ("B", "A"), ("h", "B"), ("one", "C")] {
+        assert_eq!(parent(member).as_deref(), Some(class), "{member}");
+    }
+    assert_eq!(parent("k"), None);
+    assert_eq!(relations(&file, RelationKind::Implements).len(), 3);
+    assert!(relations(&file, RelationKind::Calls).contains(&("g", None)));
+}
+
+#[test]
 fn a_call_after_a_prefix_operator() {
     let file = parse(
         "fun f(k: K) {\n  if (!a(1)) return\n  -b { 1 }\n  !!k.c(1)\n  !Obj.d(1).e()\n  k!!.g()\n}\n",

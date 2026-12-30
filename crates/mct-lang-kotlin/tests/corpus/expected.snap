@@ -1,4 +1,4 @@
-# language=kotlin files=5 symbols=865 relations=1561 name_matched_across_files=254
+# language=kotlin files=5 symbols=865 relations=1562 name_matched_across_files=254
 
 == app/WarehouseApp.kt (305 lines)
 S 1-305 module WarehouseApp
@@ -1283,6 +1283,7 @@ R 185:28 references FixedRates::missing -> Currency
 R 185:41 references FixedRates::missing -> Currency
 R 185:55 references FixedRates::missing -> LocalDate
 R 186:15 calls FixedRates::missing -> IllegalStateException
+R 190:57 implements CachingRates -> ExchangeRates
 R 190:40 references CachingRates -> ExchangeRates
 R 191:25 calls CachingRates -> mutableMapOf
 R 191:38 references CachingRates -> Triple
