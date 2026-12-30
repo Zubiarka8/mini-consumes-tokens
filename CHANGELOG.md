@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
-- The index advances to schema migrations 41 to 46. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 47. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - C and C++ files are also no longer dropped for Clang thread-safety annotations (`GUARDED_BY`, `LOCKS_EXCLUDED` and the rest), `LIFETIMEBOUND`, `*_API` and `*_EXPORT` macros, Boost.Test suite markers or `WITH_LOCK(m, return x)`. A type, variable, function or call that only shares a macro's name keeps its symbol and relations. A class behind an export or `LOCKABLE` macro is no longer read as a function without its name. Run `mct-cli init --force` to parse files already recorded as failing.
 - C and C++ files are no longer dropped from the index because of annotation macros (`UNUSED`, `NORETURN`, `__cdecl`) `for_each_x(...)` loop macros or `struct` type arguments (`container_of`, `list_entry`). The next reindex retries the files an earlier version rejected. `find_callers`, `find_calls`, `find_references` and `impact_analysis` now say when files that failed to parse may make their answer incomplete.
 - Swift files with a line starting with a binary `*` or `%` parse again. A leading `===` is still reported as a syntax error.
+- Java files with qualified record patterns, decimals with leading zeros or raw NULs are indexed instead of rejected.
+- Same-named Java types of different packages are told apart by the import, the qualified name or the file's own package. Types used only as a qualifier, in a record pattern, a bound, a type argument or an annotation are no longer reported by `find_dead_code`.
+- Upgrading Java projects: the next reindex parses the Java files again, the rejected ones included (migration 47).
+- `find_dead_code` says when files failed to parse, since a candidate may be used there.
 - A stale "not yet supported" language issue is cleared once a parser exists for the file.
 - `.build/`, `.astro/`, and an untracked `dist/` next to a `package.json` in a git checkout (re-include with `!dist/`) are no longer indexed. Tracked `dist/` files stay indexed.
 - Upgrading: a normal reindex drops the newly excluded files and the stale language issue. Files already recorded as failing are parsed again only after `mct-cli init --force` (MCP: `reindex` with `force=true`), which re-parses every file.
