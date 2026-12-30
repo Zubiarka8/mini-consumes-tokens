@@ -129,7 +129,7 @@ impl<'a> Scripts<'a> {
             "variable_declarator" => {
                 let name = node.child_by_field_name("name");
                 let value = node.child_by_field_name("value");
-                let scope = node.parent().and_then(|declaration| declaration.parent());
+                let scope = declaration_scope(node);
                 let together = value.and_then(|v| modules_together(v, text));
                 if let (Some(name), Some(loaded), Some(scope)) = (name, together, scope) {
                     if name.kind() == "array_pattern" {
@@ -183,7 +183,6 @@ impl<'a> Scripts<'a> {
                     return;
                 }
                 if let Some((module, callback, parameter)) = then_callback(node, text) {
-                    callbacks.insert(callback.id());
                     callbacks.extend(parameter.parent().map(|list| list.id()));
                     modules.bind(parameter, callback, &module, text, &mut bound);
                 }
@@ -500,6 +499,33 @@ fn callee_name<'n, 't>(callee: Node<'n>, text: &'t str) -> Option<(Option<Node<'
 
 fn is_window(object: &str) -> bool {
     matches!(object, "window" | "globalThis" | "self")
+}
+
+/// Where the names of `declarator` are known: the function around a `var`,
+/// the block around a `let` or a `const`.
+fn declaration_scope(declarator: Node) -> Option<Node> {
+    let declaration = declarator.parent()?;
+    let mut scope = declaration.parent()?;
+    let hoisted = declaration.kind() == "variable_declaration";
+    while scope.kind() == "export_statement" || (hoisted && !is_function(scope)) {
+        let Some(parent) = scope.parent() else {
+            break;
+        };
+        scope = parent;
+    }
+    Some(scope)
+}
+
+fn is_function(node: Node) -> bool {
+    matches!(
+        node.kind(),
+        "function_declaration"
+            | "function_expression"
+            | "generator_function_declaration"
+            | "generator_function"
+            | "arrow_function"
+            | "method_definition"
+    )
 }
 
 /// Adds the names `node` itself declares, if it is a declaration.

@@ -650,3 +650,38 @@ fn modules_loaded_together_are_bound_by_position() {
         assert!(!names_in(&source).contains(&"only".to_string()), "{code}");
     }
 }
+
+/// `var` belongs to the function around it, not to its block, and an exported
+/// name to what is around the `export`.
+#[test]
+fn a_loaded_name_reaches_as_far_as_its_declaration() {
+    let files = |code: &str| -> Vec<Vec<String>> {
+        let page = format!("<script type=\"module\">{code}</script>\n");
+        let calls = call_targets(&page, "boot", &[]);
+        calls.into_iter().map(|(_, files)| files).collect()
+    };
+    for code in [
+        "if (x) { var m = await import('./a.js'); } window.boot = () => m.boot();",
+        "try { var { boot } = await import('./a.js'); } catch {} window.boot = () => boot();",
+        "{ { var [m] = await Promise.all([import('./a.js')]); } } window.boot = () => m.boot();",
+        "async function f() { if (x) { var m = await import('./a.js'); } m.boot(); }",
+        "class A { async f() { if (x) { var m = await import('./a.js'); } m.boot(); } }",
+        "export const { boot } = await import('./a.js'); window.boot = () => boot();",
+        "export const m = await import('./a.js'); window.boot = () => m.boot();",
+    ] {
+        assert_eq!(files(code), [["a.js"]], "{code}");
+    }
+    for code in [
+        // Outside the block or the function, `m` is not the module.
+        "if (x) { const m = await import('./a.js'); } m.boot();",
+        "async function f() { var m = await import('./a.js'); } m.boot();",
+        "const f = async () => { if (x) { var m = await import('./a.js'); } }; m.boot();",
+        "class A { async f() { if (x) { var m = await import('./a.js'); } } } m.boot();",
+        "const o = { async f() { { var m = await import('./a.js'); } } }; m.boot();",
+        "async function* f() { { var m = await import('./a.js'); } } m.boot();",
+        "const f = async function () { { var m = await import('./a.js'); } }; m.boot();",
+        "const f = async function* () { { var m = await import('./a.js'); } }; m.boot();",
+    ] {
+        assert!(files(code).is_empty(), "{code}");
+    }
+}
