@@ -25,6 +25,7 @@ Proposed (2026-12-30). Needs an issue and the owner's sign-off before the PR.
 - Every binary that shares an index must be updated together: an older one refuses version 48.
 - The first reindex after the upgrade parses all JS/TS files once.
 - New symbols: methods for functions assigned to members, and one function per test, with their parameters and locals. A caller that was a file is now the method or the test.
+- `duplicates` compares the new methods and tests too, so it can report groups it did not before.
 - A name that a required file only re-exports is unresolved. Before, it resolved when a single definition in the project had that name.
 - Cost of a full `init` of a 447-file JavaScript library, median of 5 alternating runs on one laptop, and calls by resolution. "Before" is the commit before the change:
 
@@ -40,9 +41,19 @@ Proposed (2026-12-30). Needs an issue and the owner's sign-off before the PR.
 
 ## Upgrade and rollback
 - Upgrade: open the index with the new binary and run a plain `reindex`. Review decisions stay.
-- There is no in-place downgrade. The steps are those of [ADR-059](059-java-reparse-migration.md#upgrade-and-rollback).
+- There is no in-place downgrade. The steps are those of [ADR-059](059-java-reparse-migration.md#upgrade-and-rollback): stop every server and dashboard, then `clean --yes --all` and `init` with the old binary.
+
+## Risks
+- **Mixed binaries:** one that is not updated stops working on the index (`migration number that is too high`) until it is updated or the index is rebuilt. It changes nothing in it.
+- **Different answers:** callers, tests, dead code and duplicates of JS/TS change on the first reindex. A review decision on code that did not change still applies.
+- **Interrupted reindex:** the next `reindex` parses the files that are left. Killed three times midway, it ended with the same index as a new one.
+
+## Privacy
+- The index stays on the user's machine, in `.mct-index/`; the migration and the parser send nothing.
+- Test titles are now stored as symbol names, and MCP tools return them to the agent, as they do every name. A title that holds personal data was already in the source file, under the same exclusion rules.
 
 ## Verification
+- Upgrade from 47 to 48, rollback with the previous binary and a second upgrade, on a small project: `review-decisions.toon` was byte-identical after each step, and a duplicate marked as a false positive stayed one.
 - `mct-index/src/schema.rs` `js_ts_migration_reparses_only_js_ts_files`.
-- `mct-lang-js-ts/tests/import_paths.rs`, `tests/member_functions.rs` and `tests/test_calls.rs`.
+- `mct-lang-js-ts/tests/import_paths.rs`, `tests/member_functions.rs`, `tests/test_calls.rs` and `tests/duplicates.rs`.
 - An index written by the previous binary, opened and refreshed by the new one, had the same files, symbols, relations and candidates as a new index (`mct-cli compare-index`).
