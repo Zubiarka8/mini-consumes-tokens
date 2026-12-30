@@ -13,7 +13,9 @@ mod exports;
 mod globals;
 mod http;
 mod imports;
+mod member_functions;
 mod receivers;
+mod tests_declared;
 
 use globals::FileGlobals;
 use imports::{require_argument, string_value};
@@ -1014,9 +1016,12 @@ impl<'a> Walker<'a> {
                 }
                 self.visit_part(node, "type_arguments", owner, depth);
                 if let Some(arguments) = node.child_by_field_name("arguments") {
-                    self.visit_children(arguments, owner, type_name, depth + 1);
+                    if !self.visit_test_case(node, arguments, owner, type_name, depth) {
+                        self.visit_children(arguments, owner, type_name, depth + 1);
+                    }
                 }
             }
+            "pair" if self.visit_function_property(node, owner, depth) => {}
             "new_expression" => {
                 if let Some(constructor) = node.child_by_field_name("constructor") {
                     if let Some(name_node) = rightmost_name(constructor) {

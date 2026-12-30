@@ -185,6 +185,12 @@ impl FileGlobals {
         self.imports.get(name)?.as_ref()
     }
 
+    /// Whether a bare `name` can be the test runner's: imported, required or
+    /// a global the runner sets, never one the file declares itself.
+    pub(super) fn is_foreign(&self, name: &str) -> bool {
+        !self.opaque && !self.rebound.contains(name)
+    }
+
     fn bind(&mut self, name: &str) {
         self.bound.insert(name.to_string());
         self.rebound.insert(name.to_string());

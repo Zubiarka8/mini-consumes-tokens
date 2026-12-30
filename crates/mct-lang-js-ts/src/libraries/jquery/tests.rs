@@ -13,11 +13,10 @@ fn plugins(parsed: &ParsedFile) -> Vec<(String, u32)> {
     parsed
         .symbols
         .iter()
-        .filter(|s| s.kind == SymbolKind::Method)
-        .map(|s| {
-            assert_eq!(s.parent.as_deref(), Some(super::PLUGIN_PARENT));
-            (s.name.clone(), s.location.line)
+        .filter(|s| {
+            s.kind == SymbolKind::Method && s.parent.as_deref() == Some(super::PLUGIN_PARENT)
         })
+        .map(|s| (s.name.clone(), s.location.line))
         .collect()
 }
 
@@ -45,7 +44,7 @@ fn a_plugin_assigned_to_fn_or_prototype_is_a_jquery_method() {
 }
 
 #[test]
-fn other_member_assignments_define_nothing() {
+fn other_member_assignments_define_no_plugin() {
     for src in [
         // Not jQuery.
         "app.fn.highlight = function () {};\n",
