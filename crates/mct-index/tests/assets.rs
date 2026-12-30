@@ -371,10 +371,10 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // 42 stores the relation candidates (ADR-056), 43 retries rejected C files,
     // 44 reparses Dart files, 45 records each file's project (ADR-057), and 46
     // reparses HTML files, 47 reparses Java files and retries rejected ones
-    // (ADR-059, #814), 48 reparses JS/TS files (ADR-060, #816), and
+    // (ADR-059, #814), 48 reparses JS/TS files (ADR-060, #816),
     // 49 reparses Kotlin files and retries rejected ones
-    // (ADR-061, #818).
-    assert_eq!(before, 49);
+    // (ADR-061, #818), and 50 reparses Lua files (ADR-062).
+    assert_eq!(before, 50);
     drop(conn);
 
     let mut index = Index::open(&dir, &db, ExcludeSet::default()).unwrap();
