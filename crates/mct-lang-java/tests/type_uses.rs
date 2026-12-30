@@ -386,7 +386,7 @@ fn an_override_reads_its_supertype_in_the_scope_of_the_header() {
             (files.join(" "), h.resolution)
         })
         .collect();
-    overrides.sort_by(|a, b| a.0.len().cmp(&b.0.len()));
+    overrides.sort_by_key(|(files, _)| files.len());
     assert_eq!(
         overrides,
         [

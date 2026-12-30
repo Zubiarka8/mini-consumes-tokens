@@ -189,7 +189,7 @@ pub(crate) fn stated_package(path: &str) -> String {
     let (_, outer) = segments.split_last().unwrap_or((&"", &[]));
     let is_type = |s: &&str| s.starts_with(char::is_uppercase);
     let package = outer.iter().take_while(|s| !is_type(s)).count();
-    let usual = outer[package..].iter().all(|s| is_type(&s));
+    let usual = outer[package..].iter().all(is_type);
     outer[..if usual { package } else { outer.len() }].join(".")
 }
 
