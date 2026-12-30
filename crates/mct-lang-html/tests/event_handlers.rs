@@ -193,6 +193,9 @@ fn a_name_bound_by_a_loop_a_catch_or_a_pattern_is_not_called() {
     for code in [
         "for (const cb of list) cb()",
         "import * as cb from './a.js'; cb()",
+        "let cb; cb = x; cb()",
+        "const { a: { cb } } = await import('./a.js'); cb()",
+        "const { ...cb } = await import('./a.js'); cb.x(); cb()",
         "for (let cb in map) { cb() }",
         "for (const [k, cb] of map) cb()",
         "try { x } catch (cb) { cb() }",
@@ -201,8 +204,11 @@ fn a_name_bound_by_a_loop_a_catch_or_a_pattern_is_not_called() {
         "window.cb = function () {}; cb()",
         "document.on(() => { globalThis.cb = () => 1 }); cb()",
     ] {
-        let source = format!("<script>{code}</script>\n");
-        assert!(names_in(&source).is_empty(), "{code}");
+        // The top-level names of a module are not globals of the page.
+        for tag in ["<script>", "<script type=\"module\">"] {
+            let source = format!("{tag}{code}</script>\n");
+            assert!(names_in(&source).is_empty(), "{source}");
+        }
     }
     // A key, a default value and the list looped over are uses.
     assert_eq!(
@@ -389,6 +395,135 @@ fn a_wrapper_of_something_else_links_no_other_file() {
     );
 }
 
+/// The page of a module script and a handler that calls `boot`.
+fn published(script: &str) -> String {
+    format!("<script type=\"module\">{script}</script>\n<b onclick=\"boot()\">x</b>\n")
+}
+
+/// A module loaded with `import()` binds names as an `import` statement does,
+/// and a member of a module is that module's function.
+#[test]
+fn a_function_of_a_loaded_module_is_called_through_its_wrapper() {
+    for script in [
+        "const { boot } = await import('./a.js'); window.boot = () => boot(1);",
+        "const { boot: b, x = 1 } = await import('./a.js'); window.boot = () => b();",
+        "const { boot = other } = (await import('./a.js')); window.boot = () => boot();",
+        "window.boot = async () => { const { boot } = await import('./a.js'); boot() };",
+        "window.boot = async () => (await import('./a.js')).boot();",
+        "const m = await import(/* lazy */ './a.js'); window.boot = () => m.boot();",
+        "const m = await import(`./a.js?v=${v}`); window.boot = () => m.boot();",
+        "let m; window.boot = async () => { m ??= await import('./a.js'); m.boot() };",
+        "let m = null; m = await import('./a.js'); window.boot = () => m.boot();",
+        "import('./a.js').then(({ boot }) => { window.boot = () => boot() });",
+        "import('./a.js').then(function (m) { window.boot = () => m.boot() });",
+        "import('./a.js').then(m => { window.boot = () => m.boot() });",
+        "import * as m from './a.js'; window.boot = () => m.boot();",
+        "const { default: boot } = await import('./a.js'); window.boot = () => boot();",
+    ] {
+        assert_eq!(
+            call_targets(&published(script), "boot", &[]),
+            [(Resolution::Resolved, vec!["a.js".to_string()])],
+            "{script}"
+        );
+    }
+    let handler = "<b onclick=\"import('./a.js').then(m => m.boot())\">x</b>\n";
+    assert_eq!(
+        call_targets(handler, "boot", &[]),
+        [(Resolution::Resolved, vec!["a.js".to_string()])]
+    );
+}
+
+/// Two functions may load the same name from different files.
+#[test]
+fn a_loaded_name_is_the_one_of_its_own_scope() {
+    let page = "<script type=\"module\">\n\
+         async function f() { const { boot } = await import('./a.js'); boot() }\n\
+         async function g() { const { boot } = await import('./z.js'); boot() }\n\
+         import('./a.js').then(m => m.boot()); import('./z.js').then(m => m.boot());\n\
+         </script>\n";
+    let files: Vec<_> = call_targets(page, "boot", &[])
+        .into_iter()
+        .flat_map(|(_, files)| files)
+        .collect();
+    assert_eq!(files, ["a.js", "z.js", "a.js", "z.js"]);
+    // The inner binding is the nearer one.
+    let page = "<script type=\"module\">import { boot } from './a.js';\n\
+         async function g() { const { boot } = await import('./z.js'); boot() }\n\
+         boot()</script>\n";
+    let files: Vec<_> = call_targets(page, "boot", &[])
+        .into_iter()
+        .flat_map(|(_, files)| files)
+        .collect();
+    assert_eq!(files, ["z.js", "a.js"]);
+}
+
+/// The file is unknown, so the function is looked up by name, as the one a
+/// handler names.
+#[test]
+fn a_function_of_a_module_with_a_built_specifier_is_found_by_name() {
+    for script in [
+        "import { only } from \"{% static 'z.js' %}\"; window.only = () => only();",
+        "import { only } from \"{{ url_for('static', filename='z.js') }}\"; only();",
+        "import * as m from \"./{{ name }}.js\"; m.only();",
+        "const { only } = await import(url); window.only = () => only();",
+        "const m = await import(`./${name}.js`); window.only = () => m.only();",
+    ] {
+        let page =
+            format!("<script type=\"module\">{script}</script>\n<b onclick=\"stop()\">x</b>\n");
+        assert_eq!(
+            call_targets(&page, "only", &[]),
+            [(Resolution::Resolved, vec!["z.js".to_string()])],
+            "{script}"
+        );
+    }
+}
+
+/// `only` is a function of `z.js`, which none of these scripts use.
+#[test]
+fn a_member_or_a_module_from_elsewhere_links_no_local_function() {
+    for script in [
+        "const { only } = await import('pkg'); window.only = () => only();",
+        "const m = await import('https://cdn.example/z.js'); window.only = () => m.only();",
+        "const m = await import(`https://cdn.example/${v}/z.js`); m.only();",
+        "const { only } = await import(`pkg/${name}`); only();",
+        "import * as m from 'pkg'; window.only = () => m.only();",
+        "import('pkg').then(({ only }) => only());",
+        // An object of the page is no module.
+        "const m = { only() {} }; window.only = () => m.only();",
+        "let m; m = make(); window.only = () => m.only();",
+        "fetch('./z.js').then(m => m.only());",
+        // Neither is a promise, nor a module out of its scope.
+        "const m = import('./z.js'); m.only();",
+        "async function f() { const m = await import('./z.js') } m.only();",
+        "import('./z.js').then(x, m => m.only());",
+        "import('./z.js').catch(m => m.only());",
+        "const m = [import('./z.js')]; m.only();",
+        // A variable of the same name is nearer than the module.
+        "import * as m from './z.js'; list.map(m => m.only());",
+    ] {
+        let page = format!("<script type=\"module\">{script}</script>\n");
+        assert!(call_targets(&page, "only", &[]).is_empty(), "{script}");
+    }
+    let page = "<script type=\"module\">const m = await import('./a.js'); m.only()</script>\n";
+    assert_eq!(
+        call_targets(page, "only", &[]),
+        [(Resolution::Unresolved, vec![])]
+    );
+}
+
+#[test]
+fn a_loaded_module_is_an_import_of_the_page() {
+    let imports = |script: &str| {
+        let source = format!("<script>{script}</script>\n");
+        let parsed = mct_corpus::parse_source(&HtmlParser, "index.html", "HTML", &source);
+        let imports = parsed.relations.into_iter();
+        let imports = imports.filter(|r| r.kind == RelationKind::Imports);
+        imports.map(|r| r.to_name).collect::<Vec<_>>()
+    };
+    assert_eq!(imports("import('./js/a.js')"), ["./js/a.js", "a"]);
+    assert!(imports("import('pkg'); import(url); import('./{{ x }}.js')").is_empty());
+}
+
 /// `var self = this` is an object of the page, not the window.
 #[test]
 fn a_local_self_is_not_the_window() {
@@ -476,4 +611,42 @@ fn a_handler_call_resolves_to_the_javascript_function() {
         assert!(calls.is_empty(), "{name}: {calls:?}");
     }
     std::fs::remove_dir_all(root).ok();
+}
+
+/// `await Promise.all([import(…), …])` gives each module by its position.
+#[test]
+fn modules_loaded_together_are_bound_by_position() {
+    let files = |code: &str, name: &str| -> Vec<String> {
+        let page = format!("<script type=\"module\">{code}</script>\n");
+        call_targets(&page, name, &[])
+            .into_iter()
+            .flat_map(|(_, files)| files)
+            .collect()
+    };
+    let both = "await Promise.all([import('./a.js'), import('./z.js')])";
+    assert_eq!(
+        files(&format!("const [{{ boot }}] = {both}; boot()"), "boot"),
+        ["a.js"]
+    );
+    assert_eq!(
+        files(&format!("const [, m] = {both}; m.boot()"), "boot"),
+        ["z.js"]
+    );
+    assert_eq!(
+        files("const [d, { boot } /* z */] = await Promise.all([get('x,y'), import('./z.js')]); boot()", "boot"),
+        ["z.js"]
+    );
+    for code in [
+        "const [only] = await Promise.all([get(), import('./z.js')]); only()",
+        "const [d, { only }] = await Promise.all([import('./z.js'), get()]); only()",
+        "const [...only] = await Promise.all([import('./z.js')]); only()",
+        "const [, { only }] = await Promise.all([...list, import('./z.js')]); only()",
+        "const [{ only }] = await Promise.race([import('./z.js')]); only()",
+        "const [{ only }] = Promise.all([import('./z.js')]); only()",
+        "const { only } = await Promise.all([import('./z.js')]); only()",
+        "const only = await Promise.all([import('./z.js')]); only()",
+    ] {
+        let source = format!("<script type=\"module\">{code}</script>\n");
+        assert!(!names_in(&source).contains(&"only".to_string()), "{code}");
+    }
 }

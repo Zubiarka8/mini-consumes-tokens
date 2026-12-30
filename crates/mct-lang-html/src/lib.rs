@@ -317,12 +317,12 @@ impl<'a> Walker<'a> {
                 continue;
             }
             if let Some(code) = attribute_value(*node) {
-                for name in self.scripts.handler_calls(code) {
-                    let call = scripts::Call {
-                        name,
-                        module: None,
-                        location: location(*node),
-                    };
+                let uses = self.scripts.handler_uses(code);
+                for (spec, _) in uses.imports {
+                    self.push_asset_import(new_owner, &spec, location(*node));
+                }
+                for mut call in uses.calls {
+                    call.location = location(*node);
                     self.push_call(new_owner, call);
                 }
             }
