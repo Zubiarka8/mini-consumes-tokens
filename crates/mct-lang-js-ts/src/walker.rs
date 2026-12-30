@@ -15,7 +15,7 @@ mod http;
 mod imports;
 mod member_functions;
 mod receivers;
-mod tests_declared;
+pub(crate) mod tests_declared;
 
 use globals::FileGlobals;
 use imports::{require_argument, string_value};
@@ -1643,7 +1643,7 @@ fn declares_function(name: Node) -> bool {
 /// `implements` targets and `export default <expr>`.
 /// A member's name as written: an identifier, or a string's text without
 /// its quotes (`'dark-blue'`). A computed or numeric name is none.
-fn member_name<'a>(node: Node, source: &'a str) -> Option<&'a str> {
+pub(crate) fn member_name<'a>(node: Node, source: &'a str) -> Option<&'a str> {
     match node.kind() {
         "property_identifier" => Some(text(node, source)),
         "string" => node

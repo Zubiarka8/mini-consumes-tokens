@@ -115,6 +115,34 @@ fn function_declarations_group_across_files_despite_names_literals_and_comments(
 }
 
 #[test]
+fn member_functions_and_tests_are_compared() {
+    let project = Project::new(&[
+        (
+            "a.js",
+            &format!(
+                "const api = {{}};\napi.total = function (items) {b};\nShape.prototype.sum = function (items) {b};\nfunction Box() {{\n  this.add = (items) => {b};\n}}\nconst table = {{ 'by-key': function (items) {b} }};\n",
+                b = body("2")
+            ),
+        ),
+        (
+            "a.test.js",
+            &format!(
+                "test('adds', () => {b});\nit.only(`adds ${{n}}`, {{ timeout: 5 }}, function () {b});\ntest.each([1, 2])('each', (items) => {b});\n",
+                b = body("3")
+            ),
+        ),
+    ]);
+    let report = project.report();
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    // Box, its method, the two assigned ones, the quoted key and three tests.
+    assert_eq!(report.candidates_analyzed, 8);
+    assert!(mct_corpus::duplicate_members(&report).contains(&vec![
+        member("a.js", "total", "method"),
+        member("a.js", "sum", "method"),
+    ]));
+}
+
+#[test]
 fn class_methods_group_in_typescript_and_tsx() {
     let class = |name: &str, factor: &str| {
         format!(

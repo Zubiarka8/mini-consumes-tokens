@@ -52,7 +52,15 @@ impl Walker<'_> {
         } else {
             return false;
         };
-        self.push_member_function(name.to_string(), parent, assignment, function, depth);
+        // Located at the function, as a CommonJS export is.
+        self.push_member_function(
+            name.to_string(),
+            parent,
+            function,
+            assignment,
+            function,
+            depth,
+        );
         true
     }
 
@@ -90,7 +98,7 @@ impl Walker<'_> {
                 .and_then(|left| prototype_owner(left, self.source)),
             _ => None,
         });
-        self.push_member_function(name, parent, pair, value, depth);
+        self.push_member_function(name, parent, pair, pair, value, depth);
         true
     }
 
@@ -98,11 +106,12 @@ impl Walker<'_> {
         &mut self,
         name: String,
         parent: Option<String>,
+        at: Node,
         declaration: Node,
         function: Node,
         depth: u32,
     ) {
-        let id = self.push_symbol(name, SymbolKind::Method, location(declaration), parent);
+        let id = self.push_symbol(name, SymbolKind::Method, location(at), parent);
         self.details.push(details::function_detail(
             declaration,
             function,
