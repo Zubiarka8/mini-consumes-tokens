@@ -472,12 +472,15 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE IF EXISTS temp.cand_inh_edges;
          DROP TABLE IF EXISTS temp.cand_anc;
          DROP TABLE IF EXISTS temp.cand_own;
+         DROP TABLE IF EXISTS temp.cs_mod;
+         DROP TABLE IF EXISTS temp.cand_mod;
+         DROP TABLE IF EXISTS temp.cand_mod_types;
          -- `only_file` is the file of a variable local to a function, which the
          -- view's `local_scope_predicate` hides from every other file, so an
          -- unqualified relation never tests the locals of other files. Names
          -- such as `child` or `context` are mostly locals.
          CREATE TEMP TABLE cs AS
-             SELECT id, name, parent,
+             SELECT id, name, parent, file_id,
                     CASE WHEN kind = 'variable' AND parent IS NOT NULL
                           AND EXISTS (SELECT 1 FROM main.symbols p
                                       WHERE p.file_id = s.file_id AND p.name = s.parent
@@ -492,6 +495,33 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
                             WHERE id IN (SELECT id FROM temp.cand_scope));
          CREATE INDEX temp.cs_name_parent ON cs(name, parent);
          CREATE INDEX temp.cs_name_file ON cs(name, only_file);
+         -- The files that declare each module a relation pins its target to.
+         CREATE TEMP TABLE cand_mod AS
+             WITH pinned(name) AS (
+                 SELECT DISTINCT target_module FROM main.relations
+                 WHERE target_module IS NOT NULL
+                   AND id IN (SELECT id FROM temp.cand_scope))
+             SELECT m.file_id AS file_id, p.name AS name
+             FROM pinned p JOIN main.symbols m ON m.name = p.name AND m.kind = 'module'
+             UNION
+             SELECT m.file_id, p.name
+             FROM pinned p JOIN main.symbol_aliases a ON a.alias = p.name
+             JOIN main.symbols m ON m.id = a.symbol_id AND m.kind = 'module';
+         CREATE UNIQUE INDEX temp.cand_mod_key ON cand_mod(file_id, name);
+         CREATE INDEX temp.cand_mod_name ON cand_mod(name);
+         CREATE TEMP TABLE cs_mod AS
+             SELECT s.id AS id, s.name AS name, m.name AS module, s.parent AS parent
+             FROM temp.cs s JOIN temp.cand_mod m ON m.file_id = s.file_id;
+         CREATE INDEX temp.cs_mod_key ON cs_mod(name, module, parent);
+         -- The qualifiers whose type is declared in the module pinned with them.
+         CREATE TEMP TABLE cand_mod_types AS
+             SELECT DISTINCT qt.name AS q, m.name AS module
+             FROM main.symbols qt JOIN temp.cand_mod m ON m.file_id = qt.file_id
+             WHERE qt.parent IS NULL
+               AND qt.name IN (SELECT qualifier FROM main.relations
+                               WHERE target_module IS NOT NULL AND qualifier IS NOT NULL
+                                 AND id IN (SELECT id FROM temp.cand_scope));
+         CREATE INDEX temp.cand_mod_types_key ON cand_mod_types(q, module);
          CREATE TEMP TABLE cand_combos AS
              SELECT DISTINCT r.qualifier AS q, r.to_name AS n,
                              COALESCE(r.target_language, cf.language) AS lang,
@@ -550,7 +580,9 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          --     for a relation with a `module` or an `include_spec`. A Go
          --     `module` is an import path, which means the same in every file.
          -- It reads the line only to place the relation inside a function that
-         -- declares a variable of that name. So relations that agree on all of
+         -- declares a variable of that name. A pinned module says nothing about
+         -- a member its qualifier can only inherit: once the type is known to
+         -- be in the module, the ancestors are found by name alone. So relations that agree on all of
          -- those have the same candidates, whatever their files: evaluate one
          -- per group. A name defined hundreds of times is written in
          -- thousands of places, many of them alike.
@@ -573,12 +605,19 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
                         CASE WHEN v.variable THEN r.line END,
                         cf.language, cf.role, cf.project,
                         r.target_path, r.target_language, r.external, r.targets_parsed,
-                        r.module, r.member, r.target_kind, r.target_module, r.not_field,
+                        r.module, r.member, r.target_kind,
+                        CASE WHEN mt.q IS NULL
+                                  OR EXISTS (SELECT 1 FROM temp.cand_own o
+                                             WHERE o.name = r.to_name AND o.parent = r.qualifier)
+                             THEN r.target_module END,
+                        r.not_field,
                         r.top_level, r.web_app, r.include_spec, r.package) AS rep
              FROM main.relations r
              JOIN main.symbols c ON c.id = r.from_symbol_id
              JOIN main.files cf ON cf.id = c.file_id
              LEFT JOIN temp.cand_vars v ON v.file_id = c.file_id AND v.name = r.to_name
+             LEFT JOIN temp.cand_mod_types mt ON mt.q = r.qualifier
+                                             AND mt.module = r.target_module
              WHERE r.id IN (SELECT id FROM temp.cand_scope);
          CREATE INDEX temp.cand_rep_rep ON cand_rep(rep);
          CREATE TEMP TABLE cand_rc (
@@ -591,6 +630,7 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
         "DROP TABLE temp.cand_rc; DROP TABLE temp.cand_keys; DROP TABLE temp.cand_rep; DROP TABLE temp.cand_vars;
          DROP TABLE temp.cs; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
          DROP TABLE temp.cand_inh_edges; DROP TABLE temp.cand_anc; DROP TABLE temp.cand_own;
+         DROP TABLE temp.cs_mod; DROP TABLE temp.cand_mod; DROP TABLE temp.cand_mod_types;
          DROP TABLE IF EXISTS temp.cand_desc; DROP TABLE temp.cand_scope;",
     )?;
     Ok(())
@@ -666,6 +706,9 @@ fn drop_unused_sets(conn: &Connection) -> Result<()> {
 mod tests {
     // Test code: a panic here means a broken test precondition.
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
 
     use rusqlite::Connection;
 
@@ -1131,5 +1174,56 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM candidate_sets", [], |r| r.get(0))
             .unwrap();
         assert_eq!(sets, 0);
+    }
+
+    /// SQLite operations (in thousands) of a full refresh over `n` modules
+    /// that each declare a class `Item` with a method `hit` and use both,
+    /// pinned to their own module.
+    fn pinned_homonyms_cost(n: usize) -> usize {
+        let mut conn = database();
+        let mut setup = String::from("BEGIN;");
+        for f in 1..=n {
+            setup.push_str(&format!(
+                "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                     VALUES ({f}, 'p{f}/Item.x', 'alpha', '', 0);
+                 INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len)
+                     VALUES ({f}0, {f}, 'p{f}', 'module', NULL, 1, 1, 1, 1),
+                            ({f}1, {f}, 'Item', 'class', NULL, 2, 5, 1, 1),
+                            ({f}2, {f}, 'hit', 'method', 'Item', 3, 3, 1, 1),
+                            ({f}3, {f}, 'use{f}', 'function', NULL, 6, 9, 1, 1);
+                 INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len,
+                                        targets_parsed, qualifier, target_module)
+                     VALUES ({f}3, 'references', 'Item', 7, 1, 1, 1, NULL, 'p{f}'),
+                            ({f}3, 'calls', 'hit', 8, 1, 1, 1, 'Item', 'p{f}');"
+            ));
+        }
+        conn.execute_batch(&(setup + "COMMIT;")).unwrap();
+        let ticks = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&ticks);
+        conn.progress_handler(
+            1000,
+            Some(move || {
+                counter.fetch_add(1, Ordering::Relaxed);
+                false
+            }),
+        )
+        .unwrap();
+        refresh_all(&conn).unwrap();
+        let cost = ticks.load(Ordering::Relaxed);
+        conn.progress_handler(0, None::<fn() -> bool>).unwrap();
+        assert_eq!(candidates(&conn).len(), 2 * n, "one target per relation");
+        cost
+    }
+
+    /// Four times the modules may cost about four times the work, not sixteen:
+    /// a relation pinned to a module must not test the homonyms of the others.
+    #[test]
+    fn pinned_relations_do_not_test_the_homonyms_of_other_modules() {
+        let (small, large) = (pinned_homonyms_cost(100), pinned_homonyms_cost(400));
+        assert!(small > 0, "nothing was counted");
+        assert!(
+            large < small * 7,
+            "100 modules: {small}k operations, 400 modules: {large}k"
+        );
     }
 }

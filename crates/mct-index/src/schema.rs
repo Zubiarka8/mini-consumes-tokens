@@ -110,15 +110,24 @@ macro_rules! same_name_symbols {
 /// symbol it leaves out fails one of them later in the view, so the candidates
 /// stay the same; the view's cost is one test per relation and same-named
 /// symbol, which is tens of millions on a project with a common name.
+///
+/// A relation that pins its target's module reads that module's symbols
+/// (`temp.cs_mod`): otherwise each package that names a common type tests the
+/// homonyms of every other package. Only an inherited member, whose parent is
+/// not the qualifier, may be declared in another module.
 macro_rules! qualified_same_name_symbols {
     () => {
         "SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
-                      AND only_file IS NULL
+                      AND r.target_module IS NULL AND only_file IS NULL
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
-                      AND only_file = caller.file_id
+                      AND r.target_module IS NULL AND only_file = caller.file_id
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name AND parent = r.qualifier
+                      AND r.target_module IS NULL
+                    UNION ALL
+                    SELECT id FROM temp.cs_mod WHERE name = r.to_name AND module = r.target_module
+                      AND (r.qualifier IS NULL OR parent = r.qualifier)
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name
                       AND parent >= r.qualifier || '<' AND parent < r.qualifier || '='
@@ -298,17 +307,14 @@ macro_rules! candidates_view_head_rest {
 /// The rest of migration 33's view, before `shadowed_module_predicate!()`.
 macro_rules! candidates_view_33_tail {
     () => {
-        r#"                  AND (s.file_scoped = 0 OR sf.id = cf.id)
-                  AND (r.target_kind IS NULL OR s.kind = r.target_kind)
-                  AND (r.target_module IS NULL
-                       OR EXISTS (SELECT 1 FROM symbols m
+        candidates_view_33_tail!(
+            r#"EXISTS (SELECT 1 FROM symbols m
                                   WHERE m.file_id = s.file_id AND m.kind = 'module'
                                     AND (m.name = r.target_module
                                          OR EXISTS (SELECT 1 FROM symbol_aliases a
                                                     WHERE a.symbol_id = m.id
-                                                      AND a.alias = r.target_module)))
-                       OR (s.parent IS NOT r.qualifier
-                           AND EXISTS (SELECT 1 FROM symbols qt
+                                                      AND a.alias = r.target_module)))"#,
+            r#"EXISTS (SELECT 1 FROM symbols qt
                                        JOIN symbols m ON m.file_id = qt.file_id
                                                      AND m.kind = 'module'
                                        WHERE qt.name = r.qualifier
@@ -316,7 +322,21 @@ macro_rules! candidates_view_33_tail {
                                          AND (m.name = r.target_module
                                               OR EXISTS (SELECT 1 FROM symbol_aliases a
                                                          WHERE a.symbol_id = m.id
-                                                           AND a.alias = r.target_module)))))
+                                                           AND a.alias = r.target_module)))"#
+        )
+    };
+    ($in_module:expr, $qualifier_in_module:expr) => {
+        concat!(
+        r#"                  AND (s.file_scoped = 0 OR sf.id = cf.id)
+                  AND (r.target_kind IS NULL OR s.kind = r.target_kind)
+                  AND (r.target_module IS NULL
+                       OR "#,
+        $in_module,
+        r#"
+                       OR (s.parent IS NOT r.qualifier
+                           AND "#,
+        $qualifier_in_module,
+        r#"))
                   AND NOT (r.kind = 'calls' AND s.kind = 'module')
                   AND NOT (r.kind IN ('extends', 'implements')
                            AND sf.language IN ('csharp', 'cpp')
@@ -346,6 +366,7 @@ macro_rules! candidates_view_33_tail {
                                       AND s.end_line = s.line
                                       AND p.column + p.byte_len >= s.column + s.byte_len))))))
                   "#
+        )
     };
 }
 
@@ -3244,9 +3265,9 @@ pub fn migrations() -> Migrations<'static> {
 }
 
 /// The statement that stores the candidates of the representative relations
-/// in `temp.cand_rep` (one per group of relations the view cannot tell apart): the `relation_candidates_view` of migration 45 with the
-/// two lookups it repeats per candidate read from temporary tables the
-/// refresh fills once ([`crate::candidates`]). `INSERT` is the only change to
+/// in `temp.cand_rep` (one per group of relations the view cannot tell apart): the
+/// `relation_candidates_view` of migration 45 with the lookups it repeats per
+/// candidate read from temporary tables the refresh fills once ([`crate::candidates`]). `INSERT` is the only change to
 /// the view's rules; the oracle test compares the two.
 pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
     candidates_view_38_head!(
@@ -3259,7 +3280,12 @@ pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
     project_scope_predicate!(),
     fixture_role_predicate!(),
     local_scope_predicate!(),
-    candidates_view_33_tail!(),
+    candidates_view_33_tail!(
+        "EXISTS (SELECT 1 FROM temp.cand_mod cm
+                 WHERE cm.file_id = s.file_id AND cm.name = r.target_module)",
+        "EXISTS (SELECT 1 FROM temp.cand_mod_types mt
+                 WHERE mt.q = r.qualifier AND mt.module = r.target_module)"
+    ),
     shadowed_module_predicate!(),
     "\n AND r.id IN (SELECT rep FROM temp.cand_rep)"
 );
