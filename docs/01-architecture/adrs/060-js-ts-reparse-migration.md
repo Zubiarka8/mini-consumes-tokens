@@ -1,7 +1,7 @@
 # ADR-060: Migration 48 parses JavaScript and TypeScript files again
 
 ## Status
-Proposed (2026-12-30). Needs an issue and the owner's sign-off before the PR.
+Accepted (2026-12-30). Approved by the owner; the decision is recorded in issue [#816](https://github.com/Zubiarka8/mini-consumes-tokens/issues/816).
 
 ## Context
 - The JS/TS parser now states the whole path of a relative import, binds `require` as an import, marks URL imports external, and records functions assigned to members and the inline callbacks of `test()` and `it()`.
