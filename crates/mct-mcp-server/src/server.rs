@@ -3605,7 +3605,9 @@ impl MctServer {
         let output_format = parse_output_format(args.format.as_deref())?;
         let index = self.index.lock().await;
         let _snapshot = index.read_snapshot().map_err(index_error)?;
-        let text = crate::dead_query::run(&index, args, output_format == OutputFormat::Toon)?;
+        let mut text = crate::dead_query::run(&index, args, output_format == OutputFormat::Toon)?;
+        // The only use of a candidate may be in a file that failed to parse.
+        text.push_str(&unparsed_note(&index)?);
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
     }
 
