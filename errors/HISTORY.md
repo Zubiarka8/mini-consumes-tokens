@@ -408,3 +408,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-30 ERR-041 and ERR-053: resolved in the JS/TS parser (relative imports state their whole path, URL imports are external). ERR-040 rechecked, unchanged. ERR-054 opened (MCP server stays in `indexing`).
 
 2026-12-31 ERR-054 recurrence (Markdown audit): the installed server was sampled inside `direct_file_imports`, called by the Obsidian vault hook after indexing. Current builds finish `init` on the same tree. Stays open until a reinstalled server is checked.
+
+2026-12-31 ERR-054 recurrence (Objective-C audit): the installed server stayed in `indexing` for at least 275 s. During the same audit nine sub-queries of one `mct-cli call --tool batch` were rejected for wrong argument names (caller mistake: `symbol`, `function` and `module` are the documented ones) and succeeded when corrected.

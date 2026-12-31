@@ -3,8 +3,8 @@
 //! then collect symbols and relations under file-local ids.
 
 use mct_core::{
-    Location, ParseError, ParsedFile, RelationKind, SourceFile, SymbolDetail, SymbolId, SymbolKind,
-    SymbolRecord, SymbolRelation,
+    Location, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolDetail,
+    SymbolId, SymbolKind, SymbolRecord, SymbolRelation,
 };
 use std::collections::HashSet;
 use tree_sitter::{Language, Node, Parser, Tree};
@@ -54,6 +54,7 @@ pub struct ParseBuilder {
     relations: Vec<SymbolRelation>,
     details: Vec<SymbolDetail>,
     next_id: SymbolId,
+    targets: Vec<RelationTarget>,
 }
 
 impl ParseBuilder {
@@ -136,11 +137,17 @@ impl ParseBuilder {
         self.details.push(detail);
     }
 
+    /// Qualifies a relation already pushed (see [`Self::relation_count`]).
+    pub fn push_target(&mut self, target: RelationTarget) {
+        self.targets.push(target);
+    }
+
     pub fn finish(self) -> ParsedFile {
         ParsedFile {
             symbols: self.symbols,
             relations: self.relations,
             symbol_details: self.details,
+            relation_targets: self.targets,
             ..Default::default()
         }
     }

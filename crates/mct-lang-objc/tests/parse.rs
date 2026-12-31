@@ -166,7 +166,7 @@ fn messages_and_c_calls_are_calls_from_the_method() {
         .filter(|r| r.from == greet.id)
         .map(|r| r.to_name.as_str())
         .collect();
-    assert_eq!(from_greet, ["helper"]);
+    assert_eq!(from_greet, ["NSString", "helper"]);
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn c_constructs_keep_working() {
     assert_eq!(relations(&parsed, "helper", RelationKind::Calls), ["NSLog"]);
     assert_eq!(
         relations(&parsed, "Zoo", RelationKind::Imports),
-        ["Foundation/Foundation.h", "Util.h"]
+        ["Foundation/Foundation.h", "Util", "Util.h"]
     );
     assert_eq!(symbol(&parsed, "Zoo").kind, SymbolKind::Module);
 }
@@ -279,4 +279,192 @@ fn a_method_records_its_parameters_and_return_type() {
     assert_eq!(named.modifiers, [mct_core::Modifier::Static]);
     // No written `(Type)`: the implicit `id` is not inferred.
     assert_eq!(detail("go").return_type, None);
+}
+
+#[test]
+fn instance_variables_of_an_implementation_are_fields() {
+    let parsed = parse("@implementation W {\n    NSArray *_items;\n    int _a, _b;\n}\n@end\n");
+    for name in ["_items", "_a", "_b"] {
+        let field = symbol(&parsed, name);
+        assert_eq!(field.kind, SymbolKind::Field);
+        assert_eq!(field.parent.as_deref(), Some("W"));
+    }
+}
+
+#[test]
+fn an_extension_adds_protocols_without_declaring_the_class_again() {
+    let parsed = parse(
+        "@interface W : NSObject\n@end\n@interface W () <P>\n- (void)f;\n@end\n@interface W (C) <Q>\n@end\n",
+    );
+    let classes = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.name == "W" && s.kind == SymbolKind::Class);
+    assert_eq!(classes.count(), 1);
+    let adopted: Vec<_> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Implements)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(adopted, ["P", "Q"]);
+}
+
+#[test]
+fn a_type_parameter_is_not_an_adopted_protocol() {
+    let parsed = parse("@interface Box<__covariant T> : NSObject <P>\n@end\n");
+    assert_eq!(relations(&parsed, "Box", RelationKind::Implements), ["P"]);
+}
+
+#[test]
+fn selectors_types_properties_and_modules_are_references() {
+    let parsed = parse(
+        "@import Foundation.NSString;\n@implementation W\n- (Out *)go:(In *)x {\n    [t run:@selector(tick: at:)];\n    self.title = Cache.shared;\n    return other.size;\n}\n@end\n",
+    );
+    let used = relations(&parsed, "go:", RelationKind::References);
+    for name in ["tick:at:", "title", "Cache", "Out", "In"] {
+        assert!(used.contains(&name), "{name} missing from {used:?}");
+    }
+    assert!(!used.contains(&"size"), "the type of `other` is unknown");
+    let imports: Vec<_> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Imports)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(imports, ["Foundation.NSString"]);
+}
+
+#[test]
+fn an_annotated_header_is_read_with_its_positions() {
+    let parsed = parse(
+        "#import \"a.h\"\nNS_ASSUME_NONNULL_BEGIN\nNS_SWIFT_NAME(Thing)\n@interface W : NSObject\n- (void)f:(int)a NS_REQUIRES_SUPER;\n@end\nNS_ASSUME_NONNULL_END\n",
+    );
+    assert_eq!(symbol(&parsed, "W").location.line, 4);
+    assert_eq!(symbol(&parsed, "f:").parent.as_deref(), Some("W"));
+}
+
+#[test]
+fn a_test_suite_between_wrapper_macros_is_read() {
+    let parsed = parse("SpecBegin(Foo)\ndescribe(@\"x\", ^{ run(); });\nSpecEnd\n");
+    assert!(parsed.relations.iter().any(|r| r.to_name == "run"));
+}
+
+#[test]
+fn a_conditional_that_splits_a_statement_is_read() {
+    let parsed = parse(
+        "@implementation W\n- (void)f {\n    if (a) { g(); }\n#if X\n    else if (b) { h(); }\n#endif\n    RETURN_AS(NSString *, x);\n}\n@end\n",
+    );
+    assert_eq!(relations(&parsed, "f", RelationKind::Calls), ["g", "h"]);
+    assert!(parsed.symbols.iter().all(|s| s.name != "if"));
+}
+
+#[test]
+fn a_quoted_import_is_pinned_to_the_file_beside_it() {
+    let parsed = parse("#import \"../b/Cell.h\"\n#import <a/B.h>\n");
+    let paths: Vec<_> = parsed
+        .relation_targets
+        .iter()
+        .map(|t| t.path.as_deref())
+        .collect();
+    assert_eq!(paths.len(), 1);
+    assert!(
+        paths[0].is_some_and(|p| p.ends_with("b/Cell.h")),
+        "{paths:?}"
+    );
+}
+
+#[test]
+fn members_inside_a_conditional_belong_to_the_class() {
+    let parsed = parse(
+        "@interface W : NSObject\n#if X\n- (void)a;\n@property int p;\n#else\n- (void)b;\n#endif\n@end\n@implementation W\n#if X\n- (void)a { k(); }\n#endif\n@end\n",
+    );
+    for name in ["a", "b", "p"] {
+        assert_eq!(symbol(&parsed, name).parent.as_deref(), Some("W"));
+    }
+    assert_eq!(parsed.symbols.iter().filter(|s| s.name == "a").count(), 1);
+    assert_eq!(relations(&parsed, "a", RelationKind::Calls), ["k"]);
+}
+
+#[test]
+fn values_and_protocols_used_in_an_expression_are_references() {
+    let parsed = parse(
+        "@implementation W\n- (void)f {\n    id<P> x = nil;\n    r(&cb);\n    r(c ? yes : no);\n    r((void *)raw);\n    [x add:kA to:x];\n    g(@{kB: @[kC]}, @protocol(Q));\n}\n@end\n",
+    );
+    assert_eq!(
+        relations(&parsed, "f", RelationKind::References),
+        ["P", "cb", "yes", "no", "raw", "kA", "kB", "kC", "Q"]
+    );
+    assert!(parsed.relations.iter().all(|r| r.to_name != "protocol"));
+}
+
+#[test]
+fn static_functions_and_variables_of_a_source_file_are_file_scoped() {
+    let source = "static int hidden(void);\nstatic int count;\nint open_one(void) { static int inner; return 0; }\nint hidden(void) { return count; }\n@implementation A\nstatic void between(void) {}\n- (void)count {}\n@end\n";
+    let scoped = |path: &str| {
+        let file = SourceFile {
+            relative_path: path.to_string(),
+            contents: source.to_string(),
+        };
+        let parsed = ObjcParser.parse(&file).unwrap();
+        let ids = parsed.file_scoped.iter();
+        ids.map(|id| {
+            let symbol = parsed.symbols.iter().find(|s| s.id == *id).unwrap();
+            format!("{}:{}", symbol.name, symbol.location.line)
+        })
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        scoped("a.m"),
+        ["hidden:1", "count:2", "hidden:4", "between:6"]
+    );
+    assert!(scoped("a.h").is_empty());
+}
+
+#[test]
+fn annotation_words_are_not_references() {
+    let parsed = parse(
+        "@interface W : NSObject\n@property (nonatomic, nonnull) X *p;\n@end\n@implementation W\n- (nonnull X *)f:(nullable Y *)y g:(null_unspecified Z *)z b:(void (__attribute__((noescape)) ^)(void))b {}\n- (nonnull instancetype)h {}\n- (nonnull)i:(inout nonnull X *)x j:(__attribute__((noescape)) void (^)(void))b {}\n@end\nvoid c(int *p __attribute__((nonnull)), __attribute__((noescape)) void (^b)(void)) {}\n",
+    );
+    let used = |from: &str| relations(&parsed, from, RelationKind::References);
+    assert_eq!(used("f:g:b:"), ["X", "Y", "Z"]);
+    assert!(used("h").is_empty());
+    assert_eq!(used("i:j:"), ["X"]);
+    assert!(used("c").is_empty());
+    for word in ["nonnull", "nullable", "null_unspecified", "noescape"] {
+        assert!(parsed.relations.iter().all(|r| r.to_name != word), "{word}");
+    }
+}
+
+/// clang accepts each of these: the words are not reserved. The grammar keeps
+/// `nullable` for itself where a type or a declared name is expected.
+#[test]
+fn annotation_words_that_name_a_declaration_are_references() {
+    for word in ["noescape", "nonnull", "null_unspecified"] {
+        let parsed = parse(&format!(
+            "int {word};\nint value(void) {{ return {word}; }}\nint *address(void) {{ return &{word}; }}\nvoid argument(void) {{ sink({word}); }}\n"
+        ));
+        for from in ["value", "address", "argument"] {
+            let used = relations(&parsed, from, RelationKind::References);
+            assert_eq!(used, [word], "{from}");
+        }
+
+        let parsed = parse(&format!(
+            "typedef int {word};\n{word} make(void) {{ return ({word})3; }}\n@implementation W\n- (const {word})m:(void (^)({word} x))b {{ {word} v; }}\n@end\n"
+        ));
+        let used = |from: &str| relations(&parsed, from, RelationKind::References);
+        assert!(used("make").contains(&word), "{word}");
+        assert_eq!(used("m:"), [word; 3]);
+
+        let parsed = parse(&format!(
+            "static void {word}(int *p) {{}}\nvoid f(void) {{ __attribute__((cleanup({word}))) int v = 0; {word}(&v); }}\n"
+        ));
+        assert_eq!(relations(&parsed, "f", RelationKind::References), [word]);
+        assert!(relations(&parsed, "f", RelationKind::Calls).contains(&word));
+    }
+    let parsed = parse("int use(void) { return nullable; }\n");
+    assert_eq!(
+        relations(&parsed, "use", RelationKind::References),
+        ["nullable"]
+    );
 }

@@ -38,9 +38,10 @@ pub(crate) fn method_detail(node: Node, symbol: SymbolId, source: &str) -> Symbo
             _ => {}
         }
     }
-    let modifiers = match children.first().map(|c| c.kind()) {
-        Some("+") => vec![Modifier::Static],
-        _ => Vec::new(),
+    let modifiers = if crate::is_class_method(node) {
+        vec![Modifier::Static]
+    } else {
+        Vec::new()
     };
     SymbolDetail {
         symbol,

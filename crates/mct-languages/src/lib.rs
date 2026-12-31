@@ -182,4 +182,49 @@ mod tests {
             assert_eq!(sources.for_language(id).unwrap().language_id(), id);
         }
     }
+
+    #[test]
+    fn a_header_goes_to_the_language_it_is_written_in() {
+        let registry = build_registry();
+        let language = |contents: &str| {
+            let (parser, parsed) = registry.parse_as(&mct_core::SourceFile {
+                relative_path: "a.h".to_string(),
+                contents: contents.to_string(),
+            });
+            (parser.unwrap().language_id(), parsed.is_ok())
+        };
+        assert_eq!(language("class Foo { int a; };\n"), ("cpp", true));
+        assert_eq!(
+            language("#import <a.h>\n@interface Foo : NSObject\n@end\n"),
+            ("objc", true)
+        );
+        // clang takes `#import` in C and C++ too: alone it is no proof, and
+        // neither is a framework only Objective-C reaches.
+        for shared in [
+            "#import \"dep.h\"\nint shared(void);\n",
+            "#import \"dep.h\"\nclass Foo { int a; };\n",
+            "#ifndef A_H\n#define A_H\n#import <CoreFoundation/CoreFoundation.h>\nint shared();\n#endif\n",
+            "#ifdef __OBJC__\n#import <Foundation/Foundation.h>\n#endif\nint shared();\n",
+            "#ifndef __cplusplus\n#import <Foundation/Foundation.h>\n#endif\nint shared();\n",
+            "static const char *s = R\"(\n@end\n)\";\nint shared();\n",
+        ] {
+            assert_eq!(language(shared), ("cpp", true), "{shared}");
+        }
+        // C and C++ cannot compile these frameworks' headers.
+        for objc in [
+            "#import <Foundation/Foundation.h>\nextern NSString *const Name;\n",
+            "#ifndef A_H\n#define A_H\n# import <UIKit/UIKit.h>\nint shared(void);\n#endif\n",
+            // C++ cannot read the block type, so Objective-C gets the header.
+            "#import \"dep.h\"\ntypedef void (^Done)(int);\n",
+            "#ifdef __OBJC__\n@class Foo;\n#endif\nint shared();\n",
+        ] {
+            assert_eq!(language(objc), ("objc", true), "{objc}");
+        }
+        // What Objective-C cannot read stays C++.
+        assert_eq!(
+            language("#import <a.h>\nnamespace n { template <class T> class Foo {}; }\n"),
+            ("cpp", true)
+        );
+        assert_eq!(language("@interface Foo : \n{{{\n"), ("objc", false));
+    }
 }

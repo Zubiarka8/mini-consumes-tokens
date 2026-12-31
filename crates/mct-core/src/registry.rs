@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::{LanguageParser, ParseError, ParsedFile, SourceFile};
+use crate::{Claim, LanguageParser, ParseError, ParsedFile, SourceFile};
 
 /// Central lookup from file extension to the [`LanguageParser`] that handles
 /// it. This is the only place the indexer and MCP server go to resolve a
@@ -10,6 +10,8 @@ use crate::{LanguageParser, ParseError, ParsedFile, SourceFile};
 #[derive(Default, Clone)]
 pub struct LanguageRegistry {
     by_extension: HashMap<&'static str, Arc<dyn LanguageParser>>,
+    /// Parsers that take some files of an extension another one owns.
+    shared: HashMap<&'static str, Vec<Arc<dyn LanguageParser>>>,
 }
 
 impl LanguageRegistry {
@@ -33,6 +35,9 @@ impl LanguageRegistry {
                 parser.language_id(),
             );
         }
+        for ext in parser.shared_extensions() {
+            self.shared.entry(ext).or_default().push(parser.clone());
+        }
     }
 
     pub fn for_extension(&self, extension: &str) -> Option<&Arc<dyn LanguageParser>> {
@@ -54,17 +59,45 @@ impl LanguageRegistry {
         ids
     }
 
-    /// Resolves the parser for `file` by its extension and parses it.
+    /// Resolves the parser for `file` and parses it.
     pub fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let extension = file
-            .relative_path
-            .rsplit('.')
-            .next()
-            .unwrap_or_default()
-            .to_string();
-        match self.by_extension.get(extension.as_str()) {
-            Some(parser) => parser.parse(file),
-            None => Err(ParseError::UnsupportedExtension { extension }),
+        self.parse_as(file).1
+    }
+
+    /// Parses `file` and says which parser did. A parser that shares the
+    /// extension may claim the file by content ([`Claim`]); whichever of the
+    /// two goes first, the other tries a file the first cannot read.
+    pub fn parse_as(
+        &self,
+        file: &SourceFile,
+    ) -> (
+        Option<&Arc<dyn LanguageParser>>,
+        Result<ParsedFile, ParseError>,
+    ) {
+        let extension = file.relative_path.rsplit('.').next().unwrap_or_default();
+        let owner = self.for_extension(extension);
+        let claimant = self.shared.get(extension).and_then(|parsers| {
+            parsers.iter().find_map(|parser| match parser.claims(file) {
+                Claim::No => None,
+                claim => Some((parser, claim)),
+            })
+        });
+        let (first, second) = match claimant {
+            Some((claimant, Claim::First)) => (Some(claimant), owner),
+            Some((claimant, _)) if owner.is_some() => (owner, Some(claimant)),
+            Some((claimant, _)) => (Some(claimant), None),
+            None => (owner, None),
+        };
+        let Some(parser) = first else {
+            let extension = extension.to_string();
+            return (None, Err(ParseError::UnsupportedExtension { extension }));
+        };
+        let parsed = parser.parse(file);
+        if parsed.is_err() {
+            if let Some(Ok(by_second)) = second.map(|second| second.parse(file)) {
+                return (second, Ok(by_second));
+            }
         }
+        (first, parsed)
     }
 }

@@ -321,6 +321,19 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - A header declaration (`.h`) and its definition (`.cpp`) stay two symbols, matched by name and parent. This is by design.
 - Manifest detection reads `vcpkg.json` (top-level `dependencies`; an `overrides` pin takes precedence over a `version>=` minimum) and `conanfile.txt` (`[requires]`, `[tool_requires]`, `[build_requires]`, `[test_requires]`), both recorded under C++ and serving C too (`crates/mct-index/src/manifests/cpp.rs`). CMake (`find_package`, `FetchContent`) and `conanfile.py` are code and are not read. No framework module. A token source exists.
 
+### Objective-C
+- `.mm` (Objective-C++) is not indexed, and a header that mixes C++ and Objective-C is rejected: tree-sitter-objc reads no C++.
+- A class or method declared in a `.h` and defined in a `.m` is two symbols. A call resolves to the definition when they are its only candidates; with another class or protocol that has the selector it is ambiguous, because the receiver type is not inferred.
+- `+ run` and `- run` are two methods: one does not define the other, and with both as candidates the call is ambiguous. Whether a message goes to a class or an instance is not recorded, so when only one of them is indexed, any message with that selector resolves to it.
+- A header is Objective-C by an `@` directive or an unconditional import of Foundation, UIKit, AppKit or Cocoa. With any other `#import`, or with one of those only inside an `#if` that is not the include guard of the whole file, it is C++ if the C++ parser can read it, so Objective-C code does not reach what it declares.
+- A call from Objective-C does not reach a definition in a `.c` or `.cpp` file: it resolves to the declaration in an Objective-C header, or is unresolved when the header has no Objective-C in it. When the header's function is defined in both a `.m` and a C or C++ source file, the call is ambiguous, but only the Objective-C candidates are listed.
+- `static` hides a function or variable of a `.m` from other files. `static` written through a macro (`NS_INLINE`) is not seen, a `.m` included by another one loses those links, and in `.c` files `static` is not taken into account.
+- `#import "x.h"` resolves to an Objective-C header beside the importing file (or at the written relative path). Search paths, Xcode header maps, `<Framework/x.h>` and headers indexed as C++ do not resolve.
+- A global or enum constant used only in a comparison, a `case` or a subscript is not a reference.
+- A property read through anything but `self` is not a reference: the receiver's type is unknown.
+- When a file parses only with one branch of each `#if`, the other branches are not indexed.
+- Macros that open a class (`SpecBegin(X)` followed by methods, `QuickConfigurationBegin(X)`) and keyword macros (`@onExit { … }`) are syntax errors.
+
 ### Go
 - No `Implements` relation. Go interfaces are implicit, and `find_implementations` is deferred (`internal/checklist.md`, open decision #3).
 - Struct fields are `Field`s, package-level `const` values `Constant`s and `var` values `Variable`s.
