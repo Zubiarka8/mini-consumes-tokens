@@ -1,0 +1,46 @@
+# ADR-065: Migration 53 parses PHP files again
+
+## Status
+Proposed. The repository owner has not approved this migration yet; `CONTRIBUTING.md` asks for an issue and a sign-off before a schema change is merged.
+
+## Context
+- The PHP parser now qualifies calls on typed properties and typed closure parameters, and records the uses of constants, class constants, enum cases and static properties.
+- A plain `reindex` skips files whose content is unchanged, so an existing index would mix old and new rows. [ADR-061](061-kotlin-reparse-migration.md) solved the same problem for Kotlin.
+
+## Decision
+- Migration 53 changes data only: it clears `files.content_hash` of PHP files, Blade templates included, since they are indexed as PHP. No table, column, index or view changes, and no row is deleted.
+- Syntax errors keep their hash, unlike in migrations 51 and 52: this parser change accepts no file that was rejected before.
+
+## Alternatives
+- No migration, and a changelog note to run `reindex --force`: indexes stay mixed without any warning, and `--force` parses every language.
+- Hold the parser change until another migration ships: one version bump fewer, and PHP calls stay ambiguous until then.
+
+## Consequences
+- Every binary that shares an index must be updated together: an older one refuses version 53.
+- The first reindex after the upgrade parses all PHP files once: 1 to 6 s on projects of 125 to 627 PHP files, and 20 to 38 s on one of 2,075 PHP files and 854,000 symbols, most of them in bundled JavaScript.
+- Release builds of the previous version and this one, alternating runs on one laptop also running other work, so instructions are the reliable figure. Medians of 3 runs for `init` and of 5 for the rest, except where noted:
+
+  | Set | PHP files | `init` instructions | One-file PHP `reindex` instructions | Index size |
+  |---|---|---|---|---|
+  | 1 | 230 | +4% | +9% | +4% |
+  | 2 | 660 | +3% | +2% | +3% |
+  | 3 | 342 | +5% | +1% | +4% |
+  | 4 | 125 | +2% | 0% | +2% |
+  | 5, with a TypeScript front end | 1,845 | -89% (25.9 → 3.1 s) | -6% | +1% |
+  | 6, with bundled JavaScript | 2,076 | one run: 827 → 150-190 s of CPU | +25% to +33% | +1% |
+
+- The gains on sets 5 and 6 come from the candidate refresh ([ADR-056](056-stored-relation-candidates.md)), which ships with this change and applies to every language, not from the PHP parser. It stores the same candidates.
+- On set 6 a one-file PHP `reindex` costs more: about half for the tables the refresh builds first, half for the new relations. A small JavaScript edit there costs 7% more, and an edit of a large bundle 51% to 92% less (61 → 8 s for the largest measured).
+- `find_dead_code` lists as many candidates as before on the six sets. Its time did not change with this version: on set 6 it takes 24 or 95 G instructions with either one, depending on the sample `ANALYZE` took.
+
+## Upgrade and rollback
+As in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback). Stopping every server and dashboard before restoring the copy matters: a process that keeps the replaced database open gets read errors until it is restarted.
+
+## Verification
+- `mct-index/src/schema.rs` `php_migration_reparses_only_php_files`.
+- `mct-lang-php/tests/value_uses.rs`.
+- `mct-index/src/candidates.rs` `colliding_scopes_keep_the_table_equal_to_the_view`.
+- Release builds on the six sets, from version 51 and from version 52: a plain `reindex` parses only PHP files again, and its symbols, relations and candidates equal those of a new index. The old binary refuses `status`, `reindex` and `init`, and leaves the index as it was.
+- Decisions on 4 to 7 real findings per set, dead code and duplicates, some saved or changed after the backup: `review-decisions.toon` was byte-identical after the upgrade, after both ways back (the restored copy, and a rebuild with the old binary) and after a second upgrade, and every decision applied each time. The rebuild was not repeated on set 6 from version 52, where the old binary needs 17 minutes.
+- Candidates of the previous version and this one, with the same parser rows, are equal for the 811,493 relations of set 6 and for every relation outside PHP files of the other sets and of this repository.
+- Not tested: an upgrade while another process writes, a power loss, an interrupted upgrade, the rollback on Linux or Windows, and a decision about a finding that only one version reports.
