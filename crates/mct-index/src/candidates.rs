@@ -1226,4 +1226,46 @@ mod tests {
             "100 modules: {small}k operations, 400 modules: {large}k"
         );
     }
+
+    /// VM operations of one full refresh over `n` files that each declare
+    /// `README` and link the next file's by its path.
+    fn pinned_refresh_work(n: i64) -> usize {
+        let mut conn = database();
+        conn.execute_batch(&format!(
+            "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < {n})
+             INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 SELECT i, 'p' || i || '/README.md', 'markdown', '', 0 FROM k;
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 SELECT id, id, 'README', 'module', 1, 1, 1 FROM files;
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed, target_kind, target_path)
+                 SELECT id, id, 'references', 'README', 1, 1, 1, 1, 'module',
+                        'p' || (id % {n} + 1) || '/README.md' FROM files;
+             ANALYZE;"
+        ))
+        .unwrap();
+        let ticks = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&ticks);
+        conn.progress_handler(
+            100,
+            Some(move || {
+                counter.fetch_add(1, Ordering::Relaxed);
+                false
+            }),
+        )
+        .unwrap();
+        refresh_all(&conn).unwrap();
+        conn.progress_handler(0, None::<fn() -> bool>).unwrap();
+        let expected: Vec<_> = (1..=n).map(|id| (id, id % n + 1)).collect();
+        assert_eq!(candidates(&conn), expected);
+        ticks.load(Ordering::Relaxed)
+    }
+
+    /// A relation that names its target's file does not test the homonyms of
+    /// every other file: four times the files cost about four times the work.
+    #[test]
+    fn relations_pinned_to_a_file_do_not_test_homonyms_of_other_files() {
+        let (small, large) = (pinned_refresh_work(200), pinned_refresh_work(800));
+        assert!(large < small * 6, "{small} -> {large}");
+    }
 }

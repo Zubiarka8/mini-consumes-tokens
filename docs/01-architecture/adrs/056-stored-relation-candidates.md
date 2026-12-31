@@ -76,6 +76,8 @@ Storing sets:
 
 The two differences of the fill statement from the view: the relation's same-named symbols are read from a temporary table indexed by `(name, parent)` and cut to the ones that can pass the qualifier test (the same symbols the view's first predicate lets through) and, without a qualifier, the local-scope rule (a variable local to a function is offered to its own file only), and the qualifier's inheritance chain is read from a temporary table computed once per `(qualifier, language, name)` instead of per candidate. `relation_candidate_differences()` evaluates the real view and diffs it with the table; the tests below use it.
 
+A relation that names its target's file (`target_path`, without an include directory or a web root) reads the same-named symbols of that file through `symbols(name, file_id)` instead: the view accepts no other. Otherwise the cost grows with the square of the files that share a name, such as linked `README` notes.
+
 ### Verification
 - `crates/mct-index/tests/relation_candidates_table.rs`: seeded random histories over a toy parser (three languages, files with symbols, parents, `extends`, qualified, path-pinned, module, include and web-app calls, `mod` symbols, Cargo manifests). Each step adds, edits, deletes or renames a file or edits a manifest, reindexes by full walk or by paths, and requires the table to equal the view. A targeted test covers an inheritance change that touches none of the relation's names. The default runs 40 histories of 25 steps; `MCT_CANDIDATE_SEEDS=150` runs more.
 - The oracle also fails on a stored set no relation uses, an empty set, and two sets with the same members, after every step.
