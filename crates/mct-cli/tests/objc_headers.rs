@@ -1,13 +1,21 @@
 //! An Objective-C method declared in a header and defined in a `.m` file is
 //! one method: a call resolves to its definition, and a walk goes on from it.
+//! A `static` function or variable of a `.m` is not that definition: other
+//! files cannot name it.
 
 // Test code: a failed unwrap()/expect() here means a broken test
 // precondition, not production code parsing untrusted repo content.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::path::Path;
+
 use mct_index::{ExcludeSet, Index, Resolution};
 
 fn with_index(name: &str, files: &[(&str, &str)], check: impl FnOnce(&Index)) {
+    with_index_mut(name, files, |index, _| check(index));
+}
+
+fn with_index_mut(name: &str, files: &[(&str, &str)], check: impl FnOnce(&mut Index, &Path)) {
     let root = std::env::temp_dir().join(format!("mct-objc-{name}-{}", std::process::id()));
     for (path, source) in files {
         let path = root.join(path);
@@ -19,7 +27,7 @@ fn with_index(name: &str, files: &[(&str, &str)], check: impl FnOnce(&Index)) {
         .reindex(&mct_languages::build_registry(), false)
         .unwrap();
     assert!(report.issues.is_empty(), "{:?}", report.issues);
-    check(&index);
+    check(&mut index, &root);
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -77,5 +85,154 @@ fn two_classes_with_the_method_stay_ambiguous() {
     with_index("unrelated", &files, |index| {
         let calls = index.find_calls("start").unwrap();
         assert_eq!(calls[0].resolution, Resolution::Ambiguous);
+    });
+}
+
+/// The one call of `from`: its resolution and the places it may go to.
+fn target(index: &Index, from: &str) -> (Resolution, Vec<String>) {
+    let calls = index.find_calls(from).unwrap();
+    assert_eq!(calls.len(), 1, "{from}");
+    let places = calls[0].candidates.iter();
+    let places = places.map(|c| format!("{}:{}", c.relative_path, c.line));
+    (calls[0].resolution, places.collect())
+}
+
+fn resolved(place: &str) -> (Resolution, Vec<String>) {
+    (Resolution::Resolved, vec![place.to_string()])
+}
+
+const API: &str = "@interface Example\n@end\nint helper(void);\n";
+const USE: &str = "#import \"api.h\"\nint caller(void) { return helper(); }\n";
+const STATIC: &str =
+    "static int helper(void) { return 7; }\nint local_use(void) { return helper(); }\n";
+const EXTERNAL: &str = "int helper(void) { return 42; }\n";
+
+#[test]
+fn a_static_function_is_no_target_for_another_file() {
+    let files = [
+        ("api.h", API),
+        ("caller.m", USE),
+        ("worker.m", STATIC),
+        ("actual.c", EXTERNAL),
+    ];
+    with_index("static", &files, |index| {
+        assert_eq!(target(index, "caller"), resolved("api.h:3"));
+        assert_eq!(target(index, "local_use"), resolved("worker.m:1"));
+        // Asked from the static function, only its own file calls it.
+        for site in index.find_symbol("helper").unwrap() {
+            let callers = index.find_callers_of_symbols(&[site.id], 1, 50).unwrap();
+            let from: Vec<&str> = callers.iter().map(|h| h.from_symbol.as_str()).collect();
+            if site.relative_path == "worker.m" {
+                assert_eq!(from, ["local_use"]);
+            }
+        }
+    });
+    // A header without Objective-C is C++'s: nothing Objective-C is left.
+    let plain = [
+        ("api.h", "int helper(void);\n"),
+        files[1],
+        files[2],
+        files[3],
+    ];
+    with_index("static-c-header", &plain, |index| {
+        assert_eq!(target(index, "caller"), (Resolution::Unresolved, vec![]));
+        assert_eq!(target(index, "local_use"), resolved("worker.m:1"));
+    });
+}
+
+#[test]
+fn linkage_follows_the_first_declaration_and_covers_variables() {
+    let files = [
+        ("api.h", "@class A;\nint helper(void);\nextern int limit;\n"),
+        (
+            "caller.m",
+            "#import \"api.h\"\nint caller(void) { return helper(); }\nint *reader(void) { return &limit; }\n",
+        ),
+        // The definition leaves `static` out: the prototype already said it.
+        (
+            "worker.m",
+            "static int helper(void);\nstatic int limit = 3;\nint helper(void) { return limit; }\n",
+        ),
+    ];
+    with_index("linkage", &files, |index| {
+        assert_eq!(target(index, "caller"), resolved("api.h:2"));
+        let uses = index.find_references("limit").unwrap();
+        let reader = uses.iter().find(|h| h.from_symbol == "reader").unwrap();
+        assert_eq!(reader.resolution, Resolution::Resolved);
+        assert_eq!(reader.candidates[0].relative_path, "api.h");
+    });
+}
+
+#[test]
+fn a_static_inline_function_of_a_header_is_visible_to_its_importers() {
+    let files = [
+        (
+            "api.h",
+            "@class A;\nstatic inline int helper(void) { return 1; }\n",
+        ),
+        ("caller.m", USE),
+    ];
+    with_index("inline", &files, |index| {
+        assert_eq!(target(index, "caller"), resolved("api.h:2"));
+    });
+}
+
+#[test]
+fn an_external_c_definition_keeps_the_objective_c_pair_ambiguous() {
+    let pair = [("api.h", API), ("caller.m", USE), ("impl.m", EXTERNAL)];
+    with_index("pair", &pair, |index| {
+        assert_eq!(target(index, "caller"), resolved("impl.m:1"));
+    });
+    let both = [pair[0], pair[1], pair[2], ("actual.c", EXTERNAL)];
+    with_index("pair-c", &both, |index| {
+        let (resolution, places) = target(index, "caller");
+        assert_eq!(resolution, Resolution::Ambiguous);
+        assert_eq!(places, ["api.h:3", "impl.m:1"]);
+    });
+    // A static C function is another file's business, and a call written in
+    // C never goes to Objective-C.
+    let private = [
+        pair[0],
+        pair[1],
+        pair[2],
+        (
+            "actual.c",
+            "static int helper(void) { return 1; }\nint c_use(void) { return helper(); }\n",
+        ),
+    ];
+    with_index("pair-static-c", &private, |index| {
+        assert_eq!(target(index, "caller"), resolved("impl.m:1"));
+        assert_eq!(target(index, "c_use"), resolved("actual.c:1"));
+    });
+}
+
+#[test]
+fn an_incremental_reindex_follows_a_change_of_linkage() {
+    let files = [("api.h", API), ("caller.m", USE), ("worker.m", STATIC)];
+    with_index_mut("incremental", &files, |index, root| {
+        let registry = mct_languages::build_registry();
+        let write = |index: &mut Index, path: &str, source: Option<&str>| {
+            match source {
+                Some(source) => std::fs::write(root.join(path), source).unwrap(),
+                None => std::fs::remove_file(root.join(path)).unwrap(),
+            }
+            index.reindex(&registry, false).unwrap();
+            assert_eq!(
+                index.relation_candidate_differences().unwrap(),
+                [],
+                "{path}"
+            );
+        };
+        assert_eq!(target(index, "caller"), resolved("api.h:3"));
+        // Only worker.m changes; the call in caller.m must follow it.
+        write(index, "worker.m", Some(&STATIC.replace("static ", "")));
+        assert_eq!(target(index, "caller"), resolved("worker.m:1"));
+        write(index, "actual.c", Some(EXTERNAL));
+        assert_eq!(target(index, "caller").0, Resolution::Ambiguous);
+        write(index, "worker.m", Some(STATIC));
+        assert_eq!(target(index, "caller"), resolved("api.h:3"));
+        write(index, "actual.c", None);
+        write(index, "worker.m", None);
+        assert_eq!(target(index, "caller"), resolved("api.h:3"));
     });
 }

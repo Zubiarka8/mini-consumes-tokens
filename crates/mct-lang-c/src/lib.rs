@@ -66,6 +66,7 @@ pub fn parse_with(
         out: ParseBuilder::new(),
         extension,
         locals: HashSet::new(),
+        internal: HashSet::new(),
     };
     let module = walker.out.push_symbol(
         module_name(&file.relative_path, suffixes),
@@ -74,7 +75,18 @@ pub fn parse_with(
         None,
     );
     walker.visit_children(root, Ctx::file(module), 0);
+    let internal = std::mem::take(&mut walker.internal);
     let mut parsed = walker.out.finish();
+    // A header's `static inline` is compiled into every file that includes it.
+    if file.relative_path.ends_with(".m") {
+        parsed.file_scoped = parsed
+            .symbols
+            .iter()
+            .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Variable))
+            .filter(|s| s.parent.is_none() && internal.contains(s.name.as_str()))
+            .map(|s| s.id)
+            .collect();
+    }
     parsed.literals = literals::collect(root, &file.contents);
     Ok(parsed)
 }
@@ -114,6 +126,9 @@ pub struct Walker<'a> {
     /// Parameter and local names of the function being walked: a value
     /// read under one of these names is not a use of a global.
     locals: HashSet<&'a str>,
+    /// Functions and variables with internal linkage: one `static`
+    /// declaration gives it to every later one of the name in the file.
+    internal: HashSet<&'a str>,
 }
 
 impl<'a> Walker<'a> {
@@ -205,6 +220,7 @@ impl<'a> Walker<'a> {
             self.visit_children(node, ctx, depth);
             return;
         };
+        self.note_linkage(node, name);
         let id = self.out.push_symbol(
             self.text(name).to_string(),
             SymbolKind::Function,
@@ -223,6 +239,16 @@ impl<'a> Walker<'a> {
         self.signature_types(node, inner, depth);
         if let Some(body) = node.child_by_field_name("body") {
             self.visit_body(node, body, inner, depth);
+        }
+    }
+
+    fn note_linkage(&mut self, declaration: Node, name: Node) {
+        let mut cursor = declaration.walk();
+        let is_static = declaration
+            .children(&mut cursor)
+            .any(|c| c.kind() == "storage_class_specifier" && self.text(c) == "static");
+        if is_static {
+            self.internal.insert(self.text(name));
         }
     }
 
@@ -304,6 +330,7 @@ impl<'a> Walker<'a> {
             let Some(name) = target.and_then(declarator_name) else {
                 continue;
             };
+            self.note_linkage(node, name);
             let kind = if target.is_some_and(is_prototype) {
                 SymbolKind::Function
             } else {

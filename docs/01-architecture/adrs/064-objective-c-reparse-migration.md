@@ -20,6 +20,7 @@ Proposed (2026-12-31).
 - Every binary that shares an index must be updated together: an older one refuses version 52.
 - The first reindex after the upgrade parses every `.c` file and every C and C++ `.h` file once more, also in projects without Objective-C.
 - A class or method declared in a header and defined in a `.m` is two symbols, as in C++. A relation whose only two candidates are such a pair (same name, class and kind) resolves to the definition when it is read, so walks go on through it; both stay stored as candidates. With a third candidate, such as a protocol's declaration or a second class with the selector, it stays ambiguous: the receiver's type is not inferred.
+- A `static` function or variable of a `.m` is file-scoped, so it is a candidate only in its own file and never the pair of a header's declaration. A pair of external functions or variables stays ambiguous when a C or C++ source file has a non-`static` one of the same name, since the header may declare that one.
 - A saved decision stays in its file, but it is shown as `needs-reevaluation` when the finding's code extent changed between versions. This happens to a class whose extension (`@interface X ()`) the old parser listed as a second class.
 - On eight public Objective-C projects, rejected headers went from 1069 to 52 and rejected `.m` files from 114 to 35. On two of them, every method, field and function that clang's AST lists in the checked directories is indexed.
 - Release builds before and after, 7 alternating runs on one laptop also running other work, so instructions are the reliable figure. Medians:
@@ -41,6 +42,6 @@ Proposed (2026-12-31).
 - `mct-languages/src/lib.rs` `a_header_goes_to_the_language_it_is_written_in`.
 - `mct-lang-objc/tests/parse.rs` and the unit tests of `annotations.rs`.
 - Four projects indexed by the previous build and upgraded with a plain `reindex` list the same symbols as a new index.
-- `mct-cli/tests/objc_headers.rs`: resolution and walks through a header declaration.
+- `mct-cli/tests/objc_headers.rs`: resolution and walks through a header declaration, linkage, name collisions with C, and incremental changes of both.
 - Upgrade, refusal by the old binary, both ways back and a second upgrade on two of the projects, with decisions saved on real findings before the upgrade and after the backup: `review-decisions.toon` was byte-identical after each rollback, every decision applied again where its finding exists, and each index listed the same symbols as a new one. Restoring the whole folder loses the later decisions, as ADR-063 warns.
 - Not tested: an upgrade while another process writes, a power loss, and the rollback on Linux or Windows.

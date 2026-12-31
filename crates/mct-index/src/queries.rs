@@ -1443,6 +1443,19 @@ fn query_relation_rows(
          WHERE c.relation_id = ?1
          ORDER BY f.relative_path, s.line",
     )?;
+    // The header may declare a C function or global instead: C candidates are
+    // not offered to Objective-C, so a pair must not hide that there is one.
+    let mut external_in_c = conn.prepare_cached(
+        "SELECT EXISTS (
+             SELECT 1 FROM symbols s
+             JOIN symbols c ON c.name = s.name AND c.kind = s.kind AND c.parent IS NULL
+             JOIN files f ON f.id = c.file_id
+             LEFT JOIN symbol_details d ON d.symbol_id = c.id
+             WHERE s.id = ?1 AND s.file_scoped = 0 AND s.parent IS NULL
+               AND s.kind IN ('function', 'variable')
+               AND f.language IN ('c', 'cpp') AND f.relative_path NOT LIKE '%.h'
+               AND instr(COALESCE(d.modifiers, ''), 'static') = 0)",
+    )?;
     let mut out = Vec::with_capacity(rows.len());
     for (mut hit, (external, member, declared, shared_use)) in rows {
         let mut count = 0i64;
@@ -1471,7 +1484,12 @@ fn query_relation_rows(
             }
         }
         if count == 2 && hit.language == "objc" {
-            if let Some(at) = objc_definition(&hit.candidates, &pair) {
+            let at = objc_definition(&hit.candidates, &pair);
+            let defined_in_c = match at {
+                Some(at) => external_in_c.query_row([pair[at].0], |row| row.get(0))?,
+                None => false,
+            };
+            if let Some(at) = at.filter(|_| !defined_in_c) {
                 only = Some(pair[at].0);
                 hit.candidates.swap(0, at);
                 hit.candidates.truncate(1);
@@ -1490,8 +1508,9 @@ fn query_relation_rows(
 
 /// Which of two Objective-C candidates is the definition when the other is
 /// its declaration in a header: same class (or both at file scope) and same
-/// kind, one in a `.h` and one in a `.m`. A class name is unique in a
-/// program, so they are one entity. Both stay stored as candidates.
+/// kind, one in a `.h` and one in a `.m`. A class name or an external C name
+/// is unique in a program, so they are one entity; a `static` one of another
+/// file is no candidate. Both stay stored as candidates.
 fn objc_definition(shown: &[CandidateRef], pair: &[(i64, String)]) -> Option<usize> {
     let ([a, b], [(_, a_kind), (_, b_kind)]) = (shown, pair) else {
         return None;

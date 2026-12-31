@@ -397,3 +397,26 @@ fn values_and_protocols_used_in_an_expression_are_references() {
     );
     assert!(parsed.relations.iter().all(|r| r.to_name != "protocol"));
 }
+
+#[test]
+fn static_functions_and_variables_of_a_source_file_are_file_scoped() {
+    let source = "static int hidden(void);\nstatic int count;\nint open_one(void) { static int inner; return 0; }\nint hidden(void) { return count; }\n@implementation A\nstatic void between(void) {}\n- (void)count {}\n@end\n";
+    let scoped = |path: &str| {
+        let file = SourceFile {
+            relative_path: path.to_string(),
+            contents: source.to_string(),
+        };
+        let parsed = ObjcParser.parse(&file).unwrap();
+        let ids = parsed.file_scoped.iter();
+        ids.map(|id| {
+            let symbol = parsed.symbols.iter().find(|s| s.id == *id).unwrap();
+            format!("{}:{}", symbol.name, symbol.location.line)
+        })
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        scoped("a.m"),
+        ["hidden:1", "count:2", "hidden:4", "between:6"]
+    );
+    assert!(scoped("a.h").is_empty());
+}
