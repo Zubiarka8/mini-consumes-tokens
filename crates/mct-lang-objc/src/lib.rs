@@ -93,9 +93,32 @@ pub(crate) fn readable<T>(
     })
 }
 
-/// Words the grammar reads as types in `(nonnull NSString *)`. As plain
-/// identifiers they can be variables.
-const ANNOTATION_WORDS: [&str; 3] = ["nonnull", "nullable", "null_unspecified"];
+/// Whether `node` is an annotation the grammar reads as a name: the `nonnull`
+/// of `(nonnull X *)` in a method, or the `noescape` of
+/// `__attribute__((noescape))`. None of these words is reserved, so anywhere
+/// else, `cleanup(noescape)` included, it names a declaration.
+fn is_annotation(word: &str, node: Node) -> bool {
+    let nullability = matches!(word, "nonnull" | "nullable" | "null_unspecified");
+    if !nullability && word != "noescape" {
+        return false;
+    }
+    let Some(parent) = node.parent() else {
+        return false;
+    };
+    let owner = parent.parent().map(|n| n.kind());
+    match parent.kind() {
+        "argument_list" => owner == Some("attribute_specifier"),
+        // Only what leads the type, alone or after `inout` and the like.
+        "type_name" => {
+            nullability
+                && owner == Some("method_type")
+                && node
+                    .prev_named_sibling()
+                    .is_none_or(|n| n.kind() == "protocol_qualifier")
+        }
+        _ => false,
+    }
+}
 
 fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) -> bool {
     match node.kind() {
@@ -104,9 +127,7 @@ fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) 
         "protocol_declaration" => protocol(walker, node, depth),
         // The class itself, written as a return type: no name to look up.
         "type_identifier" if walker.text(node) == "instancetype" => {}
-        // Annotations of a type or of a block parameter, which name nothing.
-        "type_identifier" if ANNOTATION_WORDS.contains(&walker.text(node)) => {}
-        "identifier" if walker.text(node) == "noescape" => {}
+        "type_identifier" | "identifier" if is_annotation(walker.text(node), node) => {}
         "preproc_include" => {
             header_import(walker, node, ctx);
             // The import as written is recorded as C's `#include` is.

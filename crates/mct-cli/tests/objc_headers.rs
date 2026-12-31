@@ -435,3 +435,57 @@ fn an_incremental_reindex_follows_a_feature_guard() {
         assert_eq!(target(index, "use"), resolved("api.h:7"));
     });
 }
+
+/// The files that refer to `name`, with what each reference resolves to.
+fn references(index: &Index, name: &str) -> Vec<(String, Resolution)> {
+    let hits = index.find_references(name).unwrap();
+    let mut files: Vec<_> = hits
+        .into_iter()
+        .map(|hit| (hit.relative_path, hit.resolution))
+        .collect();
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    files
+}
+
+/// An annotation word is an ordinary name in C, C++ and Objective-C: only its
+/// use as an annotation is no reference, also after an incremental reindex.
+#[test]
+fn a_variable_named_like_an_annotation_keeps_its_references() {
+    for word in ["noescape", "nonnull", "null_unspecified"] {
+        let named = format!("int {word};\nint *use(void) {{ return &{word}; }}\n");
+        let cpp = format!("struct {word} {{}};\n{word} *make() {{ return new {word}(); }}\n");
+        let annotation = match word {
+            "noescape" => {
+                "- (void)run:(__attribute__((noescape)) void (^)(void))b {}\n".to_string()
+            }
+            _ => format!("- ({word} NSString *)run {{ return @\"\"; }}\n"),
+        };
+        let annotated = format!("@implementation W\n{annotation}@end\n");
+        let used = format!("extern int {word};\nint *far(void) {{ return &{word}; }}\n{annotated}");
+        let files = [
+            ("a.m", named.as_str()),
+            ("b.m", annotated.as_str()),
+            ("c.c", named.as_str()),
+            ("d.cpp", cpp.as_str()),
+        ];
+        with_index_mut(&format!("word-{word}"), &files, |index, root| {
+            let registry = mct_languages::build_registry();
+            let before = references(index, word);
+            let mut paths: Vec<&str> = before.iter().map(|(path, _)| path.as_str()).collect();
+            paths.dedup();
+            assert_eq!(paths, ["a.m", "c.c", "d.cpp"], "{word}");
+            assert!(before.iter().all(|(_, r)| *r == Resolution::Resolved));
+
+            std::fs::write(root.join("b.m"), used).unwrap();
+            assert_eq!(index.reindex(&registry, false).unwrap().files_parsed, 1);
+            assert_eq!(index.relation_candidate_differences().unwrap(), []);
+            let in_b = references(index, word);
+            assert_eq!(in_b.iter().filter(|(path, _)| path == "b.m").count(), 1);
+
+            std::fs::write(root.join("b.m"), &annotated).unwrap();
+            assert_eq!(index.reindex(&registry, false).unwrap().files_parsed, 1);
+            assert_eq!(index.relation_candidate_differences().unwrap(), []);
+            assert_eq!(references(index, word), before);
+        });
+    }
+}

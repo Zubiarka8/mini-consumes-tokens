@@ -424,9 +424,47 @@ fn static_functions_and_variables_of_a_source_file_are_file_scoped() {
 #[test]
 fn annotation_words_are_not_references() {
     let parsed = parse(
-        "@implementation W\n- (nonnull X *)f:(nullable Y *)y g:(null_unspecified Z *)z b:(void (__attribute__((noescape)) ^)(void))b {}\n- (nonnull instancetype)h {}\n@end\n",
+        "@interface W : NSObject\n@property (nonatomic, nonnull) X *p;\n@end\n@implementation W\n- (nonnull X *)f:(nullable Y *)y g:(null_unspecified Z *)z b:(void (__attribute__((noescape)) ^)(void))b {}\n- (nonnull instancetype)h {}\n- (nonnull)i:(inout nonnull X *)x j:(__attribute__((noescape)) void (^)(void))b {}\n@end\nvoid c(int *p __attribute__((nonnull)), __attribute__((noescape)) void (^b)(void)) {}\n",
     );
-    let used = relations(&parsed, "f:g:b:", RelationKind::References);
-    assert_eq!(used, ["X", "Y", "Z"]);
-    assert!(relations(&parsed, "h", RelationKind::References).is_empty());
+    let used = |from: &str| relations(&parsed, from, RelationKind::References);
+    assert_eq!(used("f:g:b:"), ["X", "Y", "Z"]);
+    assert!(used("h").is_empty());
+    assert_eq!(used("i:j:"), ["X"]);
+    assert!(used("c").is_empty());
+    for word in ["nonnull", "nullable", "null_unspecified", "noescape"] {
+        assert!(parsed.relations.iter().all(|r| r.to_name != word), "{word}");
+    }
+}
+
+/// clang accepts each of these: the words are not reserved. The grammar keeps
+/// `nullable` for itself where a type or a declared name is expected.
+#[test]
+fn annotation_words_that_name_a_declaration_are_references() {
+    for word in ["noescape", "nonnull", "null_unspecified"] {
+        let parsed = parse(&format!(
+            "int {word};\nint value(void) {{ return {word}; }}\nint *address(void) {{ return &{word}; }}\nvoid argument(void) {{ sink({word}); }}\n"
+        ));
+        for from in ["value", "address", "argument"] {
+            let used = relations(&parsed, from, RelationKind::References);
+            assert_eq!(used, [word], "{from}");
+        }
+
+        let parsed = parse(&format!(
+            "typedef int {word};\n{word} make(void) {{ return ({word})3; }}\n@implementation W\n- (const {word})m:(void (^)({word} x))b {{ {word} v; }}\n@end\n"
+        ));
+        let used = |from: &str| relations(&parsed, from, RelationKind::References);
+        assert!(used("make").contains(&word), "{word}");
+        assert_eq!(used("m:"), [word; 3]);
+
+        let parsed = parse(&format!(
+            "static void {word}(int *p) {{}}\nvoid f(void) {{ __attribute__((cleanup({word}))) int v = 0; {word}(&v); }}\n"
+        ));
+        assert_eq!(relations(&parsed, "f", RelationKind::References), [word]);
+        assert!(relations(&parsed, "f", RelationKind::Calls).contains(&word));
+    }
+    let parsed = parse("int use(void) { return nullable; }\n");
+    assert_eq!(
+        relations(&parsed, "use", RelationKind::References),
+        ["nullable"]
+    );
 }
