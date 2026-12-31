@@ -549,11 +549,13 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
                  WHERE a.depth < 8)
              SELECT q, lang, project, name, depth FROM anc;
          CREATE INDEX temp.cand_anc_q ON cand_anc(q, lang, depth);
+         -- Read only for the names of the relations in scope, which `cs` holds.
          CREATE TEMP TABLE cand_own AS
              SELECT DISTINCT own.name AS name, own.parent AS parent, ownf.language AS lang,
                              ownf.project AS project
              FROM main.symbols own JOIN main.files ownf ON ownf.id = own.file_id
-             WHERE own.parent IS NOT NULL;
+             WHERE own.parent IS NOT NULL
+               AND own.name IN (SELECT name FROM temp.cs);
          CREATE INDEX temp.cand_own_key ON cand_own(name, parent, lang);
          CREATE TEMP TABLE qa AS
              SELECT DISTINCT c.q, c.n, c.lang, c.project, a.name
@@ -571,6 +573,7 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE IF EXISTS temp.cand_keys;
          DROP TABLE IF EXISTS temp.cand_rep;
          DROP TABLE IF EXISTS temp.cand_vars;
+         DROP TABLE IF EXISTS temp.cand_spans;
          -- The view reads a relation's own columns, the language, role and
          -- project of its caller's file, and which file that is only
          --   * to offer the symbols other files cannot see (a variable or a
@@ -589,20 +592,34 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          CREATE TEMP TABLE cand_vars AS
              SELECT file_id, name, MAX(kind = 'variable') AS variable
              FROM (SELECT file_id, name, kind FROM main.symbols
-                   WHERE kind IN ('variable', 'function') OR file_scoped <> 0
+                   WHERE (kind IN ('variable', 'function') OR file_scoped <> 0)
+                     AND name IN (SELECT name FROM temp.cs)
                    UNION ALL
                    SELECT s.file_id, a.alias, s.kind FROM main.symbol_aliases a
                    JOIN main.symbols s ON s.id = a.symbol_id
                    WHERE s.kind IN ('variable', 'function') OR s.file_scoped <> 0)
              GROUP BY file_id, name;
          CREATE UNIQUE INDEX temp.cand_vars_key ON cand_vars(file_id, name);
+         -- Two lines with the same last function start before them and the same
+         -- first function end after them are inside the same functions.
+         CREATE TEMP TABLE cand_spans AS
+             SELECT file_id, line, COALESCE(end_line, line) AS end_line FROM main.symbols
+             WHERE kind IN ('function', 'method')
+               AND file_id IN (SELECT file_id FROM temp.cand_vars WHERE variable);
+         CREATE INDEX temp.cand_spans_start ON cand_spans(file_id, line);
+         CREATE INDEX temp.cand_spans_end ON cand_spans(file_id, end_line);
          CREATE TEMP TABLE cand_rep AS
              SELECT r.id AS id,
                     MIN(r.id) OVER (PARTITION BY r.to_name, r.kind, r.qualifier,
                         CASE WHEN v.name IS NOT NULL OR r.include_spec IS NOT NULL
                                   OR (r.module IS NOT NULL AND cf.language <> 'go')
                              THEN c.file_id END,
-                        CASE WHEN v.variable THEN r.line END,
+                        CASE WHEN v.variable
+                             THEN (SELECT MAX(line) FROM temp.cand_spans
+                                   WHERE file_id = c.file_id AND line <= r.line) END,
+                        CASE WHEN v.variable
+                             THEN (SELECT MIN(end_line) FROM temp.cand_spans
+                                   WHERE file_id = c.file_id AND end_line >= r.line) END,
                         cf.language, cf.role, cf.project,
                         r.target_path, r.target_language, r.external, r.targets_parsed,
                         r.module, r.member, r.target_kind,
@@ -628,6 +645,7 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
     store_sets(conn, all)?;
     conn.execute_batch(
         "DROP TABLE temp.cand_rc; DROP TABLE temp.cand_keys; DROP TABLE temp.cand_rep; DROP TABLE temp.cand_vars;
+         DROP TABLE temp.cand_spans;
          DROP TABLE temp.cs; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
          DROP TABLE temp.cand_inh_edges; DROP TABLE temp.cand_anc; DROP TABLE temp.cand_own;
          DROP TABLE temp.cs_mod; DROP TABLE temp.cand_mod; DROP TABLE temp.cand_mod_types;
@@ -1000,6 +1018,42 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM candidate_sets", [], |r| r.get(0))
             .unwrap();
         assert_eq!(sets, 2);
+    }
+
+    /// Relations grouped by the functions around their line, at every edge: the
+    /// first and last line of a function, two on one line, a nested one, one
+    /// without an end, and the lines between them.
+    #[test]
+    fn a_line_groups_with_the_lines_inside_the_same_functions() {
+        let conn = database();
+        conn.execute_batch(
+            "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 VALUES (1, 'a.x', 'alpha', '', 0);
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len, end_line) VALUES
+                 (1, 1, 'f', 'function', 2, 1, 1, 9), (2, 1, 'inner', 'method', 4, 1, 1, 6),
+                 (3, 1, 'g', 'function', 9, 5, 1, 12), (4, 1, 'open', 'function', 14, 1, 1, NULL),
+                 (5, 1, 'm', 'module', 1, 1, 1, 16);
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len) VALUES
+                 (11, 1, 'v', 'variable', 'f', 3, 1, 1), (12, 1, 'v', 'variable', 'inner', 5, 1, 1),
+                 (13, 1, 'v', 'variable', 'g', 10, 1, 1), (14, 1, 'v', 'variable', 'open', 14, 1, 1);
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 16)
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed)
+                 SELECT i, 5, 'references', 'v', i, 1, 1, 1 FROM n;",
+        )
+        .unwrap();
+        refresh_all(&conn).unwrap();
+        assert_eq!(differences_from_view(&conn).unwrap(), vec![]);
+        let of = |line: i64| -> Vec<i64> {
+            candidates(&conn)
+                .into_iter()
+                .filter_map(|(r, s)| (r == line).then_some(s))
+                .collect()
+        };
+        let none: Vec<i64> = vec![];
+        assert_eq!([of(1), of(13), of(15)], [none.clone(), none.clone(), none]);
+        assert_eq!([of(3), of(5), of(7)], [vec![11], vec![11, 12], vec![11]]);
+        assert_eq!([of(9), of(12), of(14)], [vec![11, 13], vec![13], vec![14]]);
     }
 
     /// Relations of different files share one evaluation, except where the
