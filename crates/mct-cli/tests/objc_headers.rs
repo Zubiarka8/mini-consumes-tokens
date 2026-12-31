@@ -236,3 +236,87 @@ fn an_incremental_reindex_follows_a_change_of_linkage() {
         assert_eq!(target(index, "caller"), resolved("api.h:3"));
     });
 }
+
+const RUN: &str = "#import \"Thing.h\"\nvoid caller(Thing *t) { [t run]; }\n";
+const INSTANCE_H: &str = "@interface Thing\n- (void)run;\n@end\n";
+const INSTANCE_M: &str = "@implementation Thing\n- (void)run {}\n@end\n";
+const CLASS_M: &str = "@implementation Thing\n+ (void)run {}\n@end\n";
+
+#[test]
+fn a_class_method_does_not_define_an_instance_method() {
+    let class_h = INSTANCE_H.replace("- ", "+ ");
+    let class_call = RUN.replace("[t run]", "[Thing run]");
+    let both = ["Thing.h:2".to_string(), "Thing.m:2".to_string()];
+    for (name, header, source, call, one) in [
+        ("instance", INSTANCE_H, INSTANCE_M, RUN, true),
+        ("class", &class_h, CLASS_M, &class_call, true),
+        ("instance-class", INSTANCE_H, CLASS_M, RUN, false),
+        ("class-instance", &class_h, INSTANCE_M, &class_call, false),
+    ] {
+        let files = [("Thing.h", header), ("Thing.m", source), ("main.m", call)];
+        with_index(name, &files, |index| {
+            let expected = if one {
+                resolved("Thing.m:2")
+            } else {
+                (Resolution::Ambiguous, both.to_vec())
+            };
+            assert_eq!(target(index, "caller"), expected, "{name}");
+        });
+    }
+}
+
+#[test]
+fn a_file_keeps_an_instance_declaration_beside_a_class_method() {
+    let one = [INSTANCE_H, CLASS_M, "void caller(Thing *t) { [t run]; }\n"].concat();
+    with_index("one-file", &[("One.m", &one)], |index| {
+        let (resolution, places) = target(index, "caller");
+        assert_eq!(resolution, Resolution::Ambiguous);
+        assert_eq!(places, ["One.m:2", "One.m:5"]);
+    });
+    let matching = one.replace("+ ", "- ");
+    with_index("one-file-match", &[("One.m", &matching)], |index| {
+        assert_eq!(target(index, "caller"), resolved("One.m:5"));
+    });
+}
+
+#[test]
+fn other_languages_with_the_name_leave_the_method_pair_alone() {
+    let files = [
+        ("Thing.h", INSTANCE_H),
+        ("Thing.m", INSTANCE_M),
+        ("main.m", RUN),
+        ("run.c", "void run(void) {}\n"),
+        ("thing.cpp", "class Thing { static void run() {} };\n"),
+    ];
+    with_index("languages", &files, |index| {
+        assert_eq!(target(index, "caller"), resolved("Thing.m:2"));
+    });
+}
+
+#[test]
+fn an_incremental_reindex_follows_a_change_of_dispatch() {
+    let files = [
+        ("Thing.h", INSTANCE_H),
+        ("Thing.m", CLASS_M),
+        ("main.m", RUN),
+    ];
+    with_index_mut("dispatch", &files, |index, root| {
+        let registry = mct_languages::build_registry();
+        let write = |index: &mut Index, path: &str, source: &str| {
+            std::fs::write(root.join(path), source).unwrap();
+            assert_eq!(index.reindex(&registry, false).unwrap().files_parsed, 1);
+            assert_eq!(
+                index.relation_candidate_differences().unwrap(),
+                [],
+                "{path}"
+            );
+        };
+        assert_eq!(target(index, "caller").0, Resolution::Ambiguous);
+        write(index, "Thing.m", INSTANCE_M);
+        assert_eq!(target(index, "caller"), resolved("Thing.m:2"));
+        write(index, "Thing.h", &INSTANCE_H.replace("- ", "+ "));
+        assert_eq!(target(index, "caller").0, Resolution::Ambiguous);
+        write(index, "Thing.h", INSTANCE_H);
+        assert_eq!(target(index, "caller"), resolved("Thing.m:2"));
+    });
+}

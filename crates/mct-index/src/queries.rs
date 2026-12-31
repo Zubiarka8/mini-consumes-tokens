@@ -1443,10 +1443,19 @@ fn query_relation_rows(
          WHERE c.relation_id = ?1
          ORDER BY f.relative_path, s.line",
     )?;
-    // The header may declare a C function or global instead: C candidates are
-    // not offered to Objective-C, so a pair must not hide that there is one.
-    let mut external_in_c = conn.prepare_cached(
+    // Two reasons why the pair (definition ?1, declaration ?2) is not one
+    // entity. A class method does not define an instance method. And the header
+    // may declare a C function or global: C candidates are not offered to
+    // Objective-C, so a pair must not hide that there is one.
+    let mut unrelated = conn.prepare_cached(
         "SELECT EXISTS (
+             SELECT 1 FROM symbols s
+             LEFT JOIN symbol_details a ON a.symbol_id = ?1
+             LEFT JOIN symbol_details b ON b.symbol_id = ?2
+             WHERE s.id = ?1 AND s.kind = 'method'
+               AND instr(COALESCE(a.modifiers, ''), 'static')
+                   <> instr(COALESCE(b.modifiers, ''), 'static'))
+         OR EXISTS (
              SELECT 1 FROM symbols s
              JOIN symbols c ON c.name = s.name AND c.kind = s.kind AND c.parent IS NULL
              JOIN files f ON f.id = c.file_id
@@ -1485,11 +1494,11 @@ fn query_relation_rows(
         }
         if count == 2 && hit.language == "objc" {
             let at = objc_definition(&hit.candidates, &pair);
-            let defined_in_c = match at {
-                Some(at) => external_in_c.query_row([pair[at].0], |row| row.get(0))?,
+            let split = match at {
+                Some(at) => unrelated.query_row([pair[at].0, pair[1 - at].0], |row| row.get(0))?,
                 None => false,
             };
-            if let Some(at) = at.filter(|_| !defined_in_c) {
+            if let Some(at) = at.filter(|_| !split) {
                 only = Some(pair[at].0);
                 hit.candidates.swap(0, at);
                 hit.candidates.truncate(1);

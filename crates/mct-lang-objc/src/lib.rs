@@ -178,7 +178,7 @@ fn class_interface<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, de
     }
     // A method this file also defines is one symbol, the definition, which
     // owns the calls in its body; a declaration alone is still indexed.
-    let defined = |walker: &Walker<'a>, selector: &str| defines(walker, node, name, selector);
+    let defined = |walker: &Walker<'a>, method: Node| defines(walker, node, name, method);
     let inside = Ctx { owner, ..ctx };
     members(walker, node, name, &defined, inside, depth);
 }
@@ -259,8 +259,9 @@ fn has_interface(walker: &Walker, implementation: Node, name: &str) -> bool {
     found
 }
 
-/// Whether an `@implementation` of `class` in this file defines `selector`.
-fn defines(walker: &Walker, interface: Node, class: &str, selector_name: &str) -> bool {
+/// Whether an `@implementation` of `class` in this file defines the method
+/// `declaration` declares: the same selector, both `+` or both `-`.
+fn defines(walker: &Walker, interface: Node, class: &str, declaration: Node) -> bool {
     let Some(file) = interface.parent() else {
         return false;
     };
@@ -269,20 +270,32 @@ fn defines(walker: &Walker, interface: Node, class: &str, selector_name: &str) -
         .named_children(&mut cursor)
         .filter(|n| n.kind() == "class_implementation" && type_name(walker, *n) == Some(class))
         .collect();
+    let method = (
+        selector(walker.source, declaration),
+        is_class_method(declaration),
+    );
     implementations
         .into_iter()
-        .any(|implementation| holds_method(walker, implementation, selector_name, 0))
+        .any(|implementation| holds_method(walker, implementation, &method, 0))
 }
 
-fn holds_method(walker: &Walker, container: Node, selector_name: &str, level: u32) -> bool {
+/// `+ (void)run`, which a message to the class calls; `- (void)run` is
+/// another method, called on an instance.
+pub(crate) fn is_class_method(method: Node) -> bool {
+    method.child(0).is_some_and(|sign| sign.kind() == "+")
+}
+
+fn holds_method(walker: &Walker, container: Node, method: &(String, bool), level: u32) -> bool {
     let mut cursor = container.walk();
     let found = level < MAX_TRAVERSAL_DEPTH
         && container
             .named_children(&mut cursor)
             .any(|item| match item.kind() {
-                "method_definition" => selector(walker.source, item) == selector_name,
+                "method_definition" => {
+                    is_class_method(item) == method.1 && selector(walker.source, item) == method.0
+                }
                 kind if kind == "implementation_definition" || is_conditional(kind) => {
-                    holds_method(walker, item, selector_name, level + 1)
+                    holds_method(walker, item, method, level + 1)
                 }
                 _ => false,
             });
@@ -371,7 +384,7 @@ fn members<'a>(
     walker: &mut Walker<'a>,
     container: Node<'a>,
     class: &str,
-    skip: &dyn Fn(&Walker<'a>, &str) -> bool,
+    skip: &dyn Fn(&Walker<'a>, Node) -> bool,
     ctx: Ctx<'a>,
     level: u32,
 ) {
@@ -383,12 +396,11 @@ fn members<'a>(
     for child in children {
         match child.kind() {
             "method_declaration" => {
-                let name = selector(walker.source, child);
-                if skip(walker, &name) {
+                if skip(walker, child) {
                     continue;
                 }
                 let id = walker.out.push_symbol(
-                    name,
+                    selector(walker.source, child),
                     SymbolKind::Method,
                     location(child),
                     Some(class.to_string()),
