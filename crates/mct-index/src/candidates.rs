@@ -489,11 +489,13 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
              SELECT DISTINCT to_name FROM main.relations
              WHERE id IN (SELECT id FROM temp.cand_scope);
          CREATE TEMP TABLE cand_scoped AS
-             SELECT s.file_id, s.kind, CASE WHEN s.kind = 'variable' THEN s.parent END AS parent
+             SELECT s.file_id, s.kind, CASE WHEN s.kind = 'variable' THEN s.parent END AS parent,
+                    CASE WHEN s.kind = 'function' THEN s.id END AS id
              FROM temp.cand_targets t CROSS JOIN main.symbols s ON s.name = t.name
              WHERE s.kind IN ('variable', 'function')
              UNION
-             SELECT s.file_id, s.kind, CASE WHEN s.kind = 'variable' THEN s.parent END
+             SELECT s.file_id, s.kind, CASE WHEN s.kind = 'variable' THEN s.parent END,
+                    CASE WHEN s.kind = 'function' THEN s.id END
              FROM temp.cand_targets t CROSS JOIN main.symbol_aliases a ON a.alias = t.name
              CROSS JOIN main.symbols s ON s.id = a.symbol_id
              WHERE s.kind IN ('variable', 'function');
@@ -516,8 +518,23 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          CREATE INDEX temp.cand_ranges_key ON cand_ranges(file_id, name, line, end_line);
          -- The functions written inside another function or method, which the
          -- view hides from other files: an earlier one ends on a later line,
-         -- or both are on one line and the earlier one ends no sooner.
+         -- or both are on one line and the earlier one ends no sooner. Sorting
+         -- all functions of a file pays off when many of them are in scope; for
+         -- a few, as after a small edit, each one is looked up as the view does.
          CREATE TEMP TABLE cand_nested (id INTEGER PRIMARY KEY);
+         INSERT INTO cand_nested
+             SELECT s.id
+             FROM (SELECT file_id AS scoped FROM temp.cand_scoped
+                   WHERE kind = 'function' GROUP BY file_id HAVING COUNT(*) <= 4)
+             CROSS JOIN temp.cand_scoped f ON f.file_id = scoped AND f.kind = 'function'
+             CROSS JOIN main.symbols s ON s.id = f.id
+             WHERE EXISTS (SELECT 1 FROM main.symbols p
+                           WHERE p.file_id = s.file_id AND p.kind IN ('function', 'method')
+                             AND (p.line < s.line OR (p.line = s.line AND p.column < s.column))
+                             AND (p.end_line > s.end_line
+                                  OR (p.line = s.line AND p.end_line = s.line
+                                      AND s.end_line = s.line
+                                      AND p.column + p.byte_len >= s.column + s.byte_len)));
          INSERT INTO cand_nested
              SELECT id FROM (
                  SELECT id, kind, line, end_line, column + byte_len AS stop,
@@ -526,8 +543,8 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
                         MAX(CASE WHEN end_line = line THEN column + byte_len END)
                             OVER (PARTITION BY file_id, line ORDER BY column
                             GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS outer_stop
-                 FROM (SELECT DISTINCT file_id AS scoped FROM temp.cand_scoped
-                       WHERE kind = 'function')
+                 FROM (SELECT file_id AS scoped FROM temp.cand_scoped
+                       WHERE kind = 'function' GROUP BY file_id HAVING COUNT(*) > 4)
                  CROSS JOIN main.symbols ON file_id = scoped
                  WHERE kind IN ('function', 'method'))
              WHERE kind = 'function'
