@@ -3379,6 +3379,10 @@ pub fn migrations() -> Migrations<'static> {
              CREATE INDEX idx_relations_kind ON relations(kind)
              WHERE kind = 'imports' OR kind IN ('extends', 'implements');",
         ),
+        // 53: the PHP parser qualifies calls on typed properties and records
+        // the uses of constants, enum cases and static properties. Forgetting
+        // the hashes makes a plain reindex parse the files again (ADR-065).
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'php';"),
     ])
 }
 
@@ -4223,6 +4227,29 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.kt");
+        Ok(())
+    }
+
+    #[test]
+    fn php_migration_reparses_only_php_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 52)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.php', 'php', 'h', 0), ('a.lua', 'lua', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.php', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 53)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.lua b.php");
         Ok(())
     }
 
