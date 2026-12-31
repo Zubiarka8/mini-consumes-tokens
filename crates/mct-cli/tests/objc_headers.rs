@@ -369,3 +369,69 @@ fn an_incremental_reindex_follows_a_header_to_another_language() {
         assert_eq!(target(index, "use"), resolved("api.h:2"));
     });
 }
+
+#[test]
+fn a_cpp_header_that_can_leave_objective_c_out_stays_visible_to_cpp() {
+    const FOUNDATION: &str = "#import <Foundation/Foundation.h>";
+    let guard = "#ifndef NO_F\n#define NO_F";
+    for (name, header, line) in [
+        (
+            "nested",
+            format!(
+                "#ifndef A_H\n#define A_H\n{guard}\n{FOUNDATION}\n#endif\nint shared();\n#endif\n"
+            ),
+            7,
+        ),
+        (
+            "top",
+            format!("{guard}\n{FOUNDATION}\n#endif\nint shared();\n"),
+            5,
+        ),
+        (
+            "else",
+            format!("{guard}\n{FOUNDATION}\n#else\nint shared();\n#endif\n"),
+            5,
+        ),
+        (
+            "macro",
+            "#define D \\\n@class Foo;\nint shared();\n".to_string(),
+            3,
+        ),
+    ] {
+        let files = [
+            ("api.h", header.as_str()),
+            ("a.cpp", &format!("#define NO_F\n{CPP_USE}")),
+        ];
+        with_index(&format!("guard-{name}"), &files, |index| {
+            let place = format!("api.h:{line}");
+            assert_eq!(target(index, "use"), resolved(&place), "{name}");
+        });
+    }
+    // A real include guard leaves an Objective-C header Objective-C.
+    let header = format!("#ifndef A_H\n#define A_H\n{FOUNDATION}\nint shared(void);\n#endif\n");
+    let objc_use = "#import \"api.h\"\nint use(void) { return shared(); }\n";
+    with_index(
+        "guard-real",
+        &[("api.h", &header), ("c.m", objc_use)],
+        |index| {
+            assert_eq!(target(index, "use"), resolved("api.h:4"));
+        },
+    );
+}
+
+#[test]
+fn an_incremental_reindex_follows_a_feature_guard() {
+    let open =
+        "#ifndef A_H\n#define A_H\n#import <Foundation/Foundation.h>\nint shared();\n#endif\n";
+    let guarded = open.replace("#import", "#ifndef NO_F\n#define NO_F\n#import");
+    let guarded = guarded.replace("int shared", "#endif\nint shared");
+    let files = [("api.h", open), ("a.cpp", CPP_USE)];
+    with_index_mut("guard-incremental", &files, |index, root| {
+        let registry = mct_languages::build_registry();
+        assert_eq!(target(index, "use").0, Resolution::Unresolved);
+        std::fs::write(root.join("api.h"), guarded).unwrap();
+        assert_eq!(index.reindex(&registry, false).unwrap().files_parsed, 1);
+        assert_eq!(index.relation_candidate_differences().unwrap(), []);
+        assert_eq!(target(index, "use"), resolved("api.h:7"));
+    });
+}

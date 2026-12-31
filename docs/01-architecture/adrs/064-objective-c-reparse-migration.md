@@ -9,7 +9,7 @@ Proposed (2026-12-31).
 - A plain `reindex` skips unchanged files and rejected files, so an existing index would keep the old rows.
 
 ## Decision
-- A parser can declare extensions it shares with another one (`LanguageParser::shared_extensions`) and claim a file by content (`claims`). A header is Objective-C when it has an Objective-C `@` directive outside comments, or imports `Foundation`, `UIKit`, `AppKit` or `Cocoa` outside any `#if` but its include guard: C and C++ cannot compile those. Any other `#import` is valid in C and C++ too, so the C++ parser reads that header and the Objective-C one only if C++ fails. Whichever goes first, the other tries a file the first cannot read.
+- A parser can declare extensions it shares with another one (`LanguageParser::shared_extensions`) and claim a file by content (`claims`). A header is Objective-C when every build of it compiles an Objective-C `@` directive or an import of `Foundation`, `UIKit`, `AppKit` or `Cocoa`: C and C++ cannot compile those. That is, outside comments, macro bodies and any `#if` except an include guard, which is an `#ifndef X`, `#define X` … `#endif` around the whole file; around a part of it, it is a feature guard. A header with either only inside an `#if`, or with any other `#import`, can be valid C and C++ too, so the C++ parser reads it and the Objective-C one only if C++ fails. Whichever goes first, the other tries a file the first cannot read.
 - Migration 52 changes data only: it clears the content hash of Objective-C and C files (the C walker both share records more uses), of `.h` files indexed as C++, and of `.m` and `.h` syntax errors. No row is deleted.
 
 ## Alternatives

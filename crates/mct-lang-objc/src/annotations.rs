@@ -30,58 +30,87 @@ const OBJC_ONLY: [&str; 4] = [
 ];
 
 /// Whether the header `source` is Objective-C, by what it has outside
-/// comments and strings: an `@` directive, or the import of a framework only
-/// Objective-C can compile. Any other `#import` is valid in C and C++ too.
+/// comments, strings and macro bodies: an `@` directive, or the import of a
+/// framework only Objective-C can compile. Either is proof only where every
+/// build compiles it: C++ may leave out what is in an `#if`. Any other
+/// `#import` is valid in C and C++ too.
 pub(crate) fn claim(source: &str) -> Claim {
     // Most headers of a C or C++ project stop here.
     if !source.contains("import") && !source.contains('@') {
         return Claim::No;
     }
     let code = code_only(source, false);
+    let always = usize::from(has_include_guard(&code));
     let mut claim = Claim::No;
-    // Open `#if`s other than the header's own include guard: an import in
-    // one (`#ifdef __OBJC__`) can be left out of a C++ build.
-    let mut conditions: Vec<bool> = Vec::new();
-    let mut guard = "";
-    for line in code.lines().map(str::trim_start) {
-        if let Some(directive) = line.strip_prefix('#').map(str::trim_start) {
-            let word = leading_word(directive);
-            let rest = directive[word.len()..].trim();
+    let mut depth = 0usize;
+    for line in logical_lines(&code) {
+        let proof = if let Some((word, rest)) = directive(line) {
             match word {
-                "if" | "ifdef" | "ifndef" => {
-                    guard = if word == "ifndef" { rest } else { "" };
-                    conditions.push(true);
-                    continue;
-                }
-                "define" if !guard.is_empty() && leading_word(rest) == guard => {
-                    conditions.pop();
-                    conditions.push(false);
-                }
-                "endif" => {
-                    conditions.pop();
-                }
-                "import" => {
-                    let framework = OBJC_ONLY.iter().any(|f| rest.starts_with(f));
-                    if framework && !conditions.contains(&true) {
-                        return Claim::First;
-                    }
-                    claim = Claim::IfOwnerFails;
-                }
+                "if" | "ifdef" | "ifndef" => depth += 1,
+                "endif" => depth = depth.saturating_sub(1),
+                "import" => claim = Claim::IfOwnerFails,
                 _ => {}
             }
-        } else if line.strip_prefix('@').is_some_and(|rest| {
-            matches!(
-                leading_word(rest),
-                "interface" | "protocol" | "class" | "import" | "implementation" | "end"
-            )
-        }) {
-            return Claim::First;
-        }
-        if !line.is_empty() {
-            guard = "";
+            word == "import" && OBJC_ONLY.iter().any(|f| rest.starts_with(f))
+        } else {
+            line.strip_prefix('@').is_some_and(|rest| {
+                matches!(
+                    leading_word(rest),
+                    "interface" | "protocol" | "class" | "import" | "implementation" | "end"
+                )
+            })
+        };
+        if proof {
+            if depth == always {
+                return Claim::First;
+            }
+            claim = Claim::IfOwnerFails;
         }
     }
     claim
+}
+
+/// Whether one `#ifndef X`, `#define X` … `#endif` without an `#else` wraps
+/// all of `code`. The same lines around a part of it are a feature guard,
+/// which a build can close by defining `X`.
+fn has_include_guard(code: &str) -> bool {
+    let mut lines =
+        logical_lines(code).filter(|line| directive(line).is_none_or(|(word, _)| word != "pragma"));
+    let Some(("ifndef", name)) = lines.next().and_then(directive) else {
+        return false;
+    };
+    let defines = |(word, rest)| word == "define" && leading_word(rest) == name;
+    if name.is_empty() || !lines.next().and_then(directive).is_some_and(defines) {
+        return false;
+    }
+    let mut depth = 1usize;
+    while let Some(line) = lines.next() {
+        match directive(line).map(|(word, _)| word) {
+            Some("if" | "ifdef" | "ifndef") => depth += 1,
+            Some("endif") if depth == 1 => return lines.next().is_none(),
+            Some("endif") => depth -= 1,
+            Some(word) if depth == 1 && word.starts_with("el") => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// The lines of `code` that are not blank, without the ones that continue
+/// the line before them (`\`), which are mostly macro bodies.
+fn logical_lines(code: &str) -> impl Iterator<Item = &str> {
+    let mut continued = false;
+    code.lines()
+        .filter(move |line| !std::mem::replace(&mut continued, line.trim_end().ends_with('\\')))
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+}
+
+/// A preprocessor line as its name and the rest.
+fn directive(line: &str) -> Option<(&str, &str)> {
+    let line = line.strip_prefix('#')?.trim_start();
+    let word = leading_word(line);
+    Some((word, line[word.len()..].trim()))
 }
 
 /// `source` with its annotation macros blanked, every position unchanged.
@@ -383,15 +412,44 @@ mod tests {
     }
 
     #[test]
-    fn a_framework_import_counts_only_when_always_compiled() {
-        let framework = "#import <Foundation/Foundation.h>\n";
-        let inside = |open: &str| claim(&format!("{open}\n{framework}#endif\n"));
-        assert_eq!(inside("#ifndef A_H\n\n#define A_H"), Claim::First);
-        assert_eq!(inside("#ifdef __OBJC__"), Claim::IfOwnerFails);
-        assert_eq!(inside("#ifndef __cplusplus"), Claim::IfOwnerFails);
-        assert_eq!(inside("#ifndef A_H\n#define B_H"), Claim::IfOwnerFails);
-        let after = format!("#ifdef X\n#endif\n{framework}");
-        assert_eq!(claim(&after), Claim::First);
+    fn a_sign_counts_only_when_always_compiled() {
+        for sign in ["#import <Foundation/Foundation.h>", "@class Foo;"] {
+            let claim = |before: &str, after: &str| claim(&format!("{before}\n{sign}\n{after}"));
+            // An include guard wraps the whole file and is no condition.
+            for (before, after) in [
+                ("", ""),
+                ("#ifndef A_H\n\n#define A_H", "#endif // A_H\n"),
+                (
+                    "/* x */\n#pragma once\n# ifndef A_H\n# define A_H 1",
+                    "int a;\n#endif\n\n",
+                ),
+                ("#ifndef A_H\n#define A_H\n#if X\n#else\n#endif", "#endif\n"),
+                ("#ifdef X\n#endif", ""),
+                ("#define X \\\n  int", ""),
+            ] {
+                assert_eq!(claim(before, after), Claim::First, "{before} {sign}");
+            }
+            for (before, after) in [
+                ("#ifdef __OBJC__", "#endif\n"),
+                ("#ifndef __cplusplus", "#endif\n"),
+                ("#ifndef A_H\n#define B_H", "#endif\n"),
+                (
+                    "#ifndef A_H\n#define A_H\n#ifndef NO_F\n#define NO_F",
+                    "#endif\n#endif\n",
+                ),
+                ("#ifndef NO_F\n#define NO_F", "#endif\nint a;\n"),
+                (
+                    "#pragma once\n#ifndef NO_F\n#define NO_F",
+                    "#endif\nint a;\n",
+                ),
+                ("#ifndef NO_F\n#define NO_F", "#else\nint a;\n#endif\n"),
+                ("int a;\n#ifndef NO_F\n#define NO_F", "#endif\n"),
+            ] {
+                assert_eq!(claim(before, after), Claim::IfOwnerFails, "{before} {sign}");
+            }
+        }
+        // The body of a macro is no code of the header.
+        assert_eq!(claim("#define D(x) \\\n@class x;\nint a;\n"), Claim::No);
     }
 
     #[test]
