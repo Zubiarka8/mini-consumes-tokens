@@ -376,7 +376,7 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // (ADR-061, #818), 50 reparses Lua files
     // (ADR-062, #820), 51 reparses Markdown files, 52 Objective-C files and headers (ADR-064),
     // and both retry rejected
-    // ones (ADR-063, #822), and 53 reparses PHP files (ADR-065).
+    // ones (ADR-063, #822), and 53 reparses PHP files (ADR-065, #826).
     assert_eq!(before, 53);
     drop(conn);
 

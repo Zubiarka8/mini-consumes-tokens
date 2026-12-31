@@ -1,7 +1,7 @@
 # ADR-065: Migration 53 parses PHP files again
 
 ## Status
-Proposed. The repository owner has not approved this migration yet; `CONTRIBUTING.md` asks for an issue and a sign-off before a schema change is merged.
+Accepted (2026-12-31). The owner directed to take the recommended option in MCT decisions and to continue with PHP, without a separate approval of this migration or its cost; the direction is recorded in issue [#826](https://github.com/Zubiarka8/mini-consumes-tokens/issues/826).
 
 ## Context
 - The PHP parser now qualifies calls on typed properties and typed closure parameters, and records the uses of constants, class constants, enum cases and static properties.
@@ -41,6 +41,7 @@ As in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback). Stoppin
 - `mct-lang-php/tests/value_uses.rs`.
 - `mct-index/src/candidates.rs` `colliding_scopes_keep_the_table_equal_to_the_view`.
 - Release builds on the six sets, from version 51 and from version 52: a plain `reindex` parses only PHP files again, and its symbols, relations and candidates equal those of a new index. The old binary refuses `status`, `reindex` and `init`, and leaves the index as it was.
-- Decisions on 4 to 7 real findings per set, dead code and duplicates, some saved or changed after the backup: `review-decisions.toon` was byte-identical after the upgrade, after both ways back (the restored copy, and a rebuild with the old binary) and after a second upgrade, and every decision applied each time. The rebuild was not repeated on set 6 from version 52, where the old binary needs 17 minutes.
+- Decisions on 4 to 7 real findings per set, dead code and duplicates, some saved or changed after the backup: `review-decisions.toon` was byte-identical after the upgrade, after both ways back (the restored copy, and a rebuild with the old binary) and after a second upgrade, and every decision applied each time. On set 6 the rebuild ran only from version 51, since the old binary needs 17 minutes from 52. That rebuild and the whole run from 52 used the build before the last change to the refresh, which stores the same rows.
 - Candidates of the previous version and this one, with the same parser rows, are equal for the 811,493 relations of set 6 and for every relation outside PHP files of the other sets and of this repository.
+- An independent review repeated the upgrade and the restored copy with its own debug build of this version, from versions 51 and 52, on small projects with one decision each. It found no regression, compared dead-code reports but not the stored candidates, and did not measure a large project.
 - Not tested: an upgrade while another process writes, a power loss, an interrupted upgrade, the rollback on Linux or Windows, and a decision about a finding that only one version reports.
