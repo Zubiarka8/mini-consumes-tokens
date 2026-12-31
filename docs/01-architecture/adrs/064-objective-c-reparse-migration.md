@@ -1,7 +1,7 @@
 # ADR-064: Migration 52 parses Objective-C files and headers again
 
 ## Status
-Proposed (2026-12-31).
+Accepted (2026-12-31). The owner directed to proceed and take the recommended choices, without a separate approval of this migration or its cost; the direction is recorded in issue [#824](https://github.com/Zubiarka8/mini-consumes-tokens/issues/824).
 
 ## Context
 - `.h` files went to the C++ parser only, which rejects `@interface`, so an Objective-C project had no header in its index.
@@ -30,7 +30,7 @@ Proposed (2026-12-31).
   | Set | Indexed files | `init` instructions | One-file `reindex` instructions | The same without the vault | One-file `reindex` wall | Peak memory of `init` | Index size |
   |---|---|---|---|---|---|---|---|
   | 1 | 21 → 33 | +4% | +35% | +34% | 90 → 120 ms | 32 → 32 MB | +35% |
-  | 2 | 148 → 254 | -4% | +18% | +10% | 140 → 170 ms | 49 → 53 MB | +35% |
+  | 2 | 148 → 244 | -4% | +18% | +10% | 140 → 170 ms | 49 → 53 MB | +35% |
   | 3 | 1,135 → 1,493 | -8% | +20% | +7% | 210 → 270 ms | 62 → 70 MB | +28% |
   | 4 | 279 → 363 | +11% | +9% | +7% | 210 → 250 ms | 125 → 136 MB | +12% |
 
@@ -47,4 +47,5 @@ Proposed (2026-12-31).
 - Four projects indexed by the previous build and upgraded with a plain `reindex` list the same symbols as a new index.
 - `mct-cli/tests/objc_headers.rs`: resolution and walks through a header declaration, linkage, name collisions with C, and incremental changes of both and of a header's language.
 - Upgrade, refusal by the old binary, both ways back and a second upgrade on two of the projects, with decisions saved on real findings before the upgrade and after the backup: `review-decisions.toon` was byte-identical after each rollback, every decision applied again where its finding exists, and each index listed the same symbols as a new one. Restoring the whole folder loses the later decisions, as ADR-063 warns.
+- Not verified: the dashboard was not opened. The decisions were saved and read through the store it uses.
 - Not tested: an upgrade while another process writes, a power loss, and the rollback on Linux or Windows.
