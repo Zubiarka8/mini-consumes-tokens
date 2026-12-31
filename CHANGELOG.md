@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Relation candidates are stored, as one set per distinct list of candidate symbols, and kept in step with each reindex, instead of being derived by a view on every read. On a 130-crate project (355,000 relations) `find_calls`, `find_path`, `build_context_pack`, `find_tests` and `impact_analysis` on common names such as `new` and `map` go from over a minute (or never finishing) to 0.01-2 s; the 1-file reindex is 0.5 s. Costs: `init` takes about 2.8x as long (24.5 s against 8.9 s), the index file is 13% larger, and a reindex of a file defining a very common name recomputes every relation to that name (6 s). The old view stays as `relation_candidates_view`, the oracle the stored data is tested against ([ADR-056](docs/01-architecture/adrs/056-stored-relation-candidates.md)).
 - Relation queries, the dead-code check, import lookups and the duplicate-code tokenizer do less work on large indexes: candidates are read once per relation, the start filter is skipped when it cannot drop a relation, the planner statistics are refreshed once per index, connections keep a 64 MB page cache, and duplicate-code files are tokenized on every core.
+- A reindex after a small change does less work on every language: the candidate refresh reads only the names the change reaches, and the Obsidian vault looks up each distinct import target once. The index on relation kinds holds only imports and inheritance, which makes a new index smaller (6% on this repository).
 
 ### Fixed
 
