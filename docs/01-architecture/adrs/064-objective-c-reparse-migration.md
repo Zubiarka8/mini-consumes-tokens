@@ -36,7 +36,7 @@ Proposed (2026-12-31).
 
   The growth comes from the files that were rejected before. On the larger sets most of the extra reindex time is the Obsidian vault, which checks every indexed file; the rest is candidates for names that now also have a header symbol. Query time did not change.
 - Calls resolved to one definition, before the change and after it: 866 → 1,622, 1,704 → 1,893, 337 → 749 and 1,043 → 17,064 on the same sets. Without the pairing of declaration and definition the first two fell to 357 and 916.
-- A header whose only sign of Objective-C is a quoted `#import` or a macro body stays C++, as before, so an Objective-C call to a function or macro it declares is unresolved. On eight projects this is 26 headers; one project has 151 calls to such macros. On all eight, C and C++ calls resolve as they did before the change.
+- A header whose only sign of Objective-C is a quoted `#import` or a macro body stays C++, as before, so an Objective-C call to a function or macro it declares is unresolved. On eight projects this is 25 headers; in one of them 159 calls, mostly to logging macros, stay unresolved for it. On all eight, C and C++ calls resolve as they did before the change.
 - `find_dead_code` lists more candidates on projects that use their headers from `.mm` or Swift files, whose uses are not linked.
 - Upgrade and rollback are as in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback).
 
