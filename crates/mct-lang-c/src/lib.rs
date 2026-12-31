@@ -62,6 +62,7 @@ pub fn parse_with(
     let root = tree.root_node();
     let mut walker = Walker {
         source: &file.contents,
+        path: &file.relative_path,
         out: ParseBuilder::new(),
         extension,
         locals: HashSet::new(),
@@ -106,6 +107,8 @@ impl Ctx<'_> {
 
 pub struct Walker<'a> {
     pub source: &'a str,
+    /// The file's repository-relative path.
+    pub path: &'a str,
     pub out: ParseBuilder,
     extension: Option<Extension>,
     /// Parameter and local names of the function being walked: a value

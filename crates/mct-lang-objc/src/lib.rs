@@ -27,12 +27,15 @@ pub mod tokens;
 pub use tokens::ObjcTokenSource;
 
 use mct_core::{
-    LanguageParser, ParseError, ParsedFile, RelationKind, SourceFile, SymbolId, SymbolKind,
-    MAX_TRAVERSAL_DEPTH,
+    resolve_reference_path, LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget,
+    SourceFile, SymbolId, SymbolKind, MAX_TRAVERSAL_DEPTH,
 };
 use mct_lang_c::{declarator_name, parse_with, Ctx, Walker};
-use mct_tree_sitter::location;
+use mct_tree_sitter::{location, module_name};
 use tree_sitter::Node;
+
+/// Stripped from a file name to name its module.
+const SUFFIXES: &[&str] = &[".m", ".h"];
 
 pub struct ObjcParser;
 
@@ -53,7 +56,7 @@ impl LanguageParser for ObjcParser {
                     contents: contents.to_string(),
                 },
                 &tree_sitter_objc::LANGUAGE.into(),
-                &[".m", ".h"],
+                SUFFIXES,
                 Some(visit),
             )
         })
@@ -69,15 +72,24 @@ impl LanguageParser for ObjcParser {
 }
 
 /// Runs `read` on `source` as the grammar can take it: enum macros rewritten
-/// and, only if that fails, annotation macros blanked. Both keep every
-/// position. The error reported is the last one: what no macro explains.
+/// and, only if that fails, annotation macros blanked, then one branch of
+/// each `#if` kept. All keep every position. The error reported is the
+/// second one: what no macro explains, in the code as written.
 pub(crate) fn readable<T>(
     source: &str,
     read: impl Fn(&str) -> Result<T, ParseError>,
 ) -> Result<T, ParseError> {
     let rewritten = ns_enum::rewrite(source);
     let source = rewritten.as_deref().unwrap_or(source);
-    read(source).or_else(|_| read(&annotations::blank(source)))
+    if let Ok(parsed) = read(source) {
+        return Ok(parsed);
+    }
+    let blanked = annotations::blank(source);
+    read(&blanked).or_else(|error| {
+        annotations::one_branch(&blanked)
+            .and_then(|branch| read(&branch).ok())
+            .ok_or(error)
+    })
 }
 
 fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) -> bool {
@@ -87,6 +99,18 @@ fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) 
         "protocol_declaration" => protocol(walker, node, depth),
         // The class itself, written as a return type: no name to look up.
         "type_identifier" if walker.text(node) == "instancetype" => {}
+        "preproc_include" => {
+            header_import(walker, node, ctx);
+            // The import as written is recorded as C's `#include` is.
+            return false;
+        }
+        // `#if X`, then `else if (a) { … }`: read as a function named `if`.
+        // C has no nested functions, so this is only its body.
+        "function_definition" if ctx.local => {
+            if let Some(body) = node.child_by_field_name("body") {
+                walker.visit_children(body, ctx, depth + 1);
+            }
+        }
         "module_import" => module_import(walker, node, ctx),
         "selector_expression" => selector_use(walker, node, ctx),
         "field_expression" => {
@@ -173,25 +197,46 @@ fn class_implementation<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a
             .out
             .push_symbol(name.to_string(), SymbolKind::Class, location(node), None);
     }
-    let mut cursor = node.walk();
-    let definitions: Vec<Node<'a>> = node.named_children(&mut cursor).collect();
-    for definition in definitions {
-        if definition.kind() == "instance_variables" {
-            members(walker, definition, name, &|_, _| false, ctx, depth);
-        }
-        if definition.kind() != "implementation_definition" {
-            continue;
-        }
-        let mut inner = definition.walk();
-        let items: Vec<Node<'a>> = definition.named_children(&mut inner).collect();
-        for item in items {
-            if item.kind() == "method_definition" {
-                method_definition(walker, item, name, depth);
-            } else {
-                walker.visit(item, ctx, depth + 1);
+    implementation_items(walker, node, name, ctx, depth);
+}
+
+/// What an `@implementation` holds, also inside its `#if` blocks.
+fn implementation_items<'a>(
+    walker: &mut Walker<'a>,
+    container: Node<'a>,
+    class: &str,
+    ctx: Ctx<'a>,
+    depth: u32,
+) {
+    if depth >= MAX_TRAVERSAL_DEPTH {
+        return;
+    }
+    let mut cursor = container.walk();
+    let items: Vec<Node<'a>> = container.named_children(&mut cursor).collect();
+    for item in items {
+        match item.kind() {
+            "instance_variables" => {
+                members(walker, item, class, &|_, _| false, ctx, depth + 1);
             }
+            "method_definition" => method_definition(walker, item, class, depth),
+            "implementation_definition" => {
+                implementation_items(walker, item, class, ctx, depth + 1);
+            }
+            kind if is_conditional(kind) => {
+                implementation_items(walker, item, class, ctx, depth + 1);
+            }
+            // The class's own name and superclass are no use of them.
+            _ if container.kind() == "class_implementation" => {}
+            _ => walker.visit(item, ctx, depth + 1),
         }
     }
+}
+
+fn is_conditional(kind: &str) -> bool {
+    matches!(
+        kind,
+        "preproc_if" | "preproc_ifdef" | "preproc_elif" | "preproc_elifdef" | "preproc_else"
+    )
 }
 
 fn has_interface(walker: &Walker, implementation: Node, name: &str) -> bool {
@@ -217,20 +262,24 @@ fn defines(walker: &Walker, interface: Node, class: &str, selector_name: &str) -
         .named_children(&mut cursor)
         .filter(|n| n.kind() == "class_implementation" && type_name(walker, *n) == Some(class))
         .collect();
-    for implementation in implementations {
-        let mut inner = implementation.walk();
-        let definitions: Vec<Node> = implementation.named_children(&mut inner).collect();
-        for definition in definitions {
-            let mut items = definition.walk();
-            let found = definition.named_children(&mut items).any(|item| {
-                item.kind() == "method_definition" && selector(walker.source, item) == selector_name
+    implementations
+        .into_iter()
+        .any(|implementation| holds_method(walker, implementation, selector_name, 0))
+}
+
+fn holds_method(walker: &Walker, container: Node, selector_name: &str, level: u32) -> bool {
+    let mut cursor = container.walk();
+    let found = level < MAX_TRAVERSAL_DEPTH
+        && container
+            .named_children(&mut cursor)
+            .any(|item| match item.kind() {
+                "method_definition" => selector(walker.source, item) == selector_name,
+                kind if kind == "implementation_definition" || is_conditional(kind) => {
+                    holds_method(walker, item, selector_name, level + 1)
+                }
+                _ => false,
             });
-            if found {
-                return true;
-            }
-        }
-    }
-    false
+    found
 }
 
 fn method_definition<'a>(walker: &mut Walker<'a>, node: Node<'a>, class: &str, depth: u32) {
@@ -351,6 +400,9 @@ fn members<'a>(
             | "qualified_protocol_interface_declaration" => {
                 members(walker, child, class, skip, ctx, level + 1);
             }
+            kind if is_conditional(kind) => {
+                members(walker, child, class, skip, ctx, level + 1);
+            }
             _ => {}
         }
     }
@@ -434,6 +486,36 @@ fn message(walker: &mut Walker, node: Node, ctx: Ctx) {
     walker
         .out
         .push_relation(ctx.owner, RelationKind::Calls, selector, location(node));
+}
+
+/// `#import "Views/Cell.h"` depends on that file next to the importing one,
+/// where the compiler looks first: an `Imports` relation to its module,
+/// pinned to the path so `Cell.h` is never confused with `Cell.m`. A header
+/// found only through a search path or an Xcode header map stays unresolved.
+fn header_import(walker: &mut Walker, node: Node, ctx: Ctx) {
+    let Some(spec) = node
+        .child_by_field_name("path")
+        .and_then(|path| walker.text(path).strip_prefix('"')?.strip_suffix('"'))
+    else {
+        return;
+    };
+    let Some(path) = resolve_reference_path(walker.path, &format!("./{spec}")) else {
+        return;
+    };
+    let name = module_name(&path, SUFFIXES);
+    if name.is_empty() {
+        return;
+    }
+    let relation = walker.out.relation_count();
+    walker
+        .out
+        .push_relation(ctx.owner, RelationKind::Imports, name, location(node));
+    walker.out.push_target(RelationTarget {
+        relation,
+        path: Some(path),
+        kind: Some(SymbolKind::Module),
+        ..Default::default()
+    });
 }
 
 /// `@import Foundation.NSString;` imports the module path as written.

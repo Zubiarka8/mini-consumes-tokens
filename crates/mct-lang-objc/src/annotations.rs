@@ -112,12 +112,20 @@ pub(crate) fn blank(source: &str) -> String {
             && word.starts_with(|c: char| c.is_ascii_uppercase())
             && !code[name_end..end].contains('{')
             && next.starts_with(';');
+        // `RETURN_AS(NSString *, name);` in a body: a type is no argument.
+        let type_argument = !file_scope
+            && line_start
+            && upper
+            && macro_call
+            && code[name_end..end]
+                .split([',', ')'])
+                .any(|argument| argument.trim_end().ends_with('*'));
         // `SpecBegin(Name)` and `SpecEnd`, which wrap a test suite's code.
         let wrapper = file_scope
             && line_start
             && (word.ends_with("Begin") || word.ends_with("End"))
             && matches!(same_line, "" | "{");
-        if annotation || statement || wrapper {
+        if annotation || statement || type_argument || wrapper {
             for byte in &mut out[at..end] {
                 if !matches!(byte, b'\n' | b'\r') {
                     *byte = b' ';
@@ -133,6 +141,55 @@ pub(crate) fn blank(source: &str) -> String {
     }
     // Blanking whole tokens keeps the text valid UTF-8.
     String::from_utf8(out).unwrap_or_else(|_| source.to_string())
+}
+
+/// `source` with one branch of each `#if` kept and the conditional lines
+/// blanked, or `None` when it has none: a branch that splits a statement
+/// (`#if X`, `else if (a) {`) reads as code only without them. The first
+/// branch stays, unless it is `#if 0` or for C++ alone.
+pub(crate) fn one_branch(source: &str) -> Option<String> {
+    let code = code_only(source, false);
+    let mut out = source.as_bytes().to_vec();
+    // For each open `#if`: whether the branch being read is kept, and
+    // whether one was already.
+    let mut open: Vec<(bool, bool)> = Vec::new();
+    let mut found = false;
+    let mut at = 0;
+    while at < code.len() {
+        let length = line_length(&code.as_bytes()[at..]);
+        let end = (at + length + 1).min(code.len());
+        let directive = code[at..end].trim_start().strip_prefix('#').map(str::trim);
+        let word = directive.map_or("", leading_word);
+        let conditional = matches!(word, "if" | "ifdef" | "ifndef" | "elif" | "else" | "endif");
+        match word {
+            "if" | "ifdef" | "ifndef" => {
+                found = true;
+                let test = directive.map_or("", |d| d[word.len()..].trim());
+                let keep =
+                    !(word == "if" && test == "0" || word == "ifdef" && test == "__cplusplus");
+                open.push((keep, keep));
+            }
+            "elif" | "else" => {
+                if let Some((keep, kept)) = open.last_mut() {
+                    *keep = !*kept;
+                    *kept = true;
+                }
+            }
+            "endif" => {
+                open.pop();
+            }
+            _ => {}
+        }
+        if conditional || open.iter().any(|(keep, _)| !keep) {
+            for byte in &mut out[at..end] {
+                if !matches!(byte, b'\n' | b'\r') {
+                    *byte = b' ';
+                }
+            }
+        }
+        at = end;
+    }
+    found.then(|| String::from_utf8(out).unwrap_or_else(|_| source.to_string()))
 }
 
 /// `NS_REQUIRES_SUPER`, not `NSString`, `ID` or a word of lowercase letters.
@@ -253,7 +310,7 @@ fn string_end(bytes: &[u8], start: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{blank, has_directive};
+    use super::{blank, has_directive, one_branch};
 
     /// `blank(source)` with runs of blanks collapsed, to compare by eye.
     fn left(source: &str) -> String {
@@ -292,6 +349,22 @@ mod tests {
             left("FOO_EXTERN int f(void) FOO_DEPRECATED_MSG(\"é (\");\n"),
             "int f(void) ;"
         );
+    }
+
+    #[test]
+    fn keeps_one_branch_of_each_conditional() {
+        let kept = |source| {
+            let out = one_branch(source).unwrap_or_default();
+            assert_eq!(out.len(), source.len());
+            out.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(kept("#if A\na\n#elif B\nb\n#else\nc\n#endif\nd\n"), "a d");
+        assert_eq!(kept("#if 0\na\n#else\nb\n#endif\n"), "b");
+        assert_eq!(
+            kept("#ifdef __cplusplus\nextern\n#endif\n#if A\n#if B\nx\n#endif\n#else\ny\n#endif"),
+            "x"
+        );
+        assert_eq!(one_branch("#define A 1\n"), None);
     }
 
     #[test]

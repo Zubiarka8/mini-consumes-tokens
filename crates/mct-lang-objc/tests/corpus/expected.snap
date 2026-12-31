@@ -1,4 +1,4 @@
-# language=objc files=5 symbols=497 relations=1021 name_matched_across_files=134
+# language=objc files=5 symbols=497 relations=1026 name_matched_across_files=134
 
 == Sources/Book.m (313 lines)
 S 1-313 module Book
@@ -89,6 +89,7 @@ S 301-311 method Book::sortKey
 S 303-303 variable sortKey::title
 S 304-304 variable sortKey::article
 R 9:1 imports Book -> Foundation/Foundation.h
+R 10:1 imports Book -> Library
 R 10:1 imports Book -> Library.h
 R 24:8 references Book -> NSString
 R 26:24 references LBRIsDigit -> unichar
@@ -366,6 +367,7 @@ S 299-305 method Catalog::mostLentCopies:
 S 299-299 variable mostLentCopies:::limit
 S 301-301 variable mostLentCopies:::sorted
 R 9:1 imports Catalog -> Foundation/Foundation.h
+R 10:1 imports Catalog -> Library
 R 10:1 imports Catalog -> Library.h
 R 23:8 references LBRWordSeparators -> NSCharacterSet
 R 25:12 references LBRWordSeparators -> NSCharacterSet
@@ -698,6 +700,7 @@ S 305-305 variable loansPerTier::counts
 S 306-306 variable loansPerTier::loan
 S 307-307 variable loansPerTier::tier
 R 10:1 imports LoanDesk -> Foundation/Foundation.h
+R 11:1 imports LoanDesk -> Library
 R 11:1 imports LoanDesk -> Library.h
 R 27:1 references LBRLoanResultMessage -> NSString
 R 27:32 references LBRLoanResultMessage -> LoanResult
@@ -999,6 +1002,7 @@ S 297-306 method MemberDirectory::csvRepresentation
 S 299-299 variable csvRepresentation::csv
 S 300-300 variable csvRepresentation::member
 R 9:1 imports Member -> Foundation/Foundation.h
+R 10:1 imports Member -> Library
 R 10:1 imports Member -> Library.h
 R 24:5 references Member -> NSUInteger
 R 25:5 references Member -> NSUInteger
@@ -1307,6 +1311,7 @@ S 290-290 variable main::i
 S 297-297 variable main::now
 S 298-298 variable main::app
 R 11:1 imports main -> Foundation/Foundation.h
+R 12:1 imports main -> Library
 R 12:1 imports main -> Library.h
 R 25:5 references main -> LBRCommandHandler
 R 28:22 references LBRPrint -> NSString

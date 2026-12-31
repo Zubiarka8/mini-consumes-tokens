@@ -176,7 +176,7 @@ fn c_constructs_keep_working() {
     assert_eq!(relations(&parsed, "helper", RelationKind::Calls), ["NSLog"]);
     assert_eq!(
         relations(&parsed, "Zoo", RelationKind::Imports),
-        ["Foundation/Foundation.h", "Util.h"]
+        ["Foundation/Foundation.h", "Util", "Util.h"]
     );
     assert_eq!(symbol(&parsed, "Zoo").kind, SymbolKind::Module);
 }
@@ -348,4 +348,40 @@ fn an_annotated_header_is_read_with_its_positions() {
 fn a_test_suite_between_wrapper_macros_is_read() {
     let parsed = parse("SpecBegin(Foo)\ndescribe(@\"x\", ^{ run(); });\nSpecEnd\n");
     assert!(parsed.relations.iter().any(|r| r.to_name == "run"));
+}
+
+#[test]
+fn a_conditional_that_splits_a_statement_is_read() {
+    let parsed = parse(
+        "@implementation W\n- (void)f {\n    if (a) { g(); }\n#if X\n    else if (b) { h(); }\n#endif\n    RETURN_AS(NSString *, x);\n}\n@end\n",
+    );
+    assert_eq!(relations(&parsed, "f", RelationKind::Calls), ["g", "h"]);
+    assert!(parsed.symbols.iter().all(|s| s.name != "if"));
+}
+
+#[test]
+fn a_quoted_import_is_pinned_to_the_file_beside_it() {
+    let parsed = parse("#import \"../b/Cell.h\"\n#import <a/B.h>\n");
+    let paths: Vec<_> = parsed
+        .relation_targets
+        .iter()
+        .map(|t| t.path.as_deref())
+        .collect();
+    assert_eq!(paths.len(), 1);
+    assert!(
+        paths[0].is_some_and(|p| p.ends_with("b/Cell.h")),
+        "{paths:?}"
+    );
+}
+
+#[test]
+fn members_inside_a_conditional_belong_to_the_class() {
+    let parsed = parse(
+        "@interface W : NSObject\n#if X\n- (void)a;\n@property int p;\n#else\n- (void)b;\n#endif\n@end\n@implementation W\n#if X\n- (void)a { k(); }\n#endif\n@end\n",
+    );
+    for name in ["a", "b", "p"] {
+        assert_eq!(symbol(&parsed, name).parent.as_deref(), Some("W"));
+    }
+    assert_eq!(parsed.symbols.iter().filter(|s| s.name == "a").count(), 1);
+    assert_eq!(relations(&parsed, "a", RelationKind::Calls), ["k"]);
 }
