@@ -30,10 +30,10 @@ const OBJC_ONLY: [&str; 4] = [
 ];
 
 /// Whether the header `source` is Objective-C, by what it has outside
-/// comments, strings and macro bodies: an `@` directive, or the import of a
-/// framework only Objective-C can compile. Either is proof only where every
-/// build compiles it: C++ may leave out what is in an `#if`. Any other
-/// `#import` is valid in C and C++ too.
+/// comments, strings and macro bodies. An `@` directive is proof anywhere:
+/// the C++ grammar rejects it in an `#if` too. The import of a framework only
+/// Objective-C can compile parses as C++, so it is proof only where every
+/// build compiles it. Any other `#import` is valid in C and C++ too.
 pub(crate) fn claim(source: &str) -> Claim {
     // Most headers of a C or C++ project stop here.
     if !source.contains("import") && !source.contains('@') {
@@ -44,27 +44,25 @@ pub(crate) fn claim(source: &str) -> Claim {
     let mut claim = Claim::No;
     let mut depth = 0usize;
     for line in logical_lines(&code) {
-        let proof = if let Some((word, rest)) = directive(line) {
+        if let Some((word, rest)) = directive(line) {
             match word {
                 "if" | "ifdef" | "ifndef" => depth += 1,
                 "endif" => depth = depth.saturating_sub(1),
-                "import" => claim = Claim::IfOwnerFails,
+                "import" => {
+                    if depth == always && OBJC_ONLY.iter().any(|f| rest.starts_with(f)) {
+                        return Claim::First;
+                    }
+                    claim = Claim::IfOwnerFails;
+                }
                 _ => {}
             }
-            word == "import" && OBJC_ONLY.iter().any(|f| rest.starts_with(f))
-        } else {
-            line.strip_prefix('@').is_some_and(|rest| {
-                matches!(
-                    leading_word(rest),
-                    "interface" | "protocol" | "class" | "import" | "implementation" | "end"
-                )
-            })
-        };
-        if proof {
-            if depth == always {
-                return Claim::First;
-            }
-            claim = Claim::IfOwnerFails;
+        } else if line.strip_prefix('@').is_some_and(|rest| {
+            matches!(
+                leading_word(rest),
+                "interface" | "protocol" | "class" | "import" | "implementation" | "end"
+            )
+        }) {
+            return Claim::First;
         }
     }
     claim
@@ -412,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sign_counts_only_when_always_compiled() {
+    fn a_framework_import_counts_only_when_always_compiled() {
         for sign in ["#import <Foundation/Foundation.h>", "@class Foo;"] {
             let claim = |before: &str, after: &str| claim(&format!("{before}\n{sign}\n{after}"));
             // An include guard wraps the whole file and is no condition.
@@ -445,7 +443,13 @@ mod tests {
                 ("#ifndef NO_F\n#define NO_F", "#else\nint a;\n#endif\n"),
                 ("int a;\n#ifndef NO_F\n#define NO_F", "#endif\n"),
             ] {
-                assert_eq!(claim(before, after), Claim::IfOwnerFails, "{before} {sign}");
+                // C++ cannot read a directive, so there is no point in trying.
+                let expected = if sign.starts_with('@') {
+                    Claim::First
+                } else {
+                    Claim::IfOwnerFails
+                };
+                assert_eq!(claim(before, after), expected, "{before} {sign}");
             }
         }
         // The body of a macro is no code of the header.
