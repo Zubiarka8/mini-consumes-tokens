@@ -104,6 +104,14 @@ macro_rules! same_name_symbols {
     };
 }
 
+/// Whether the view accepts only symbols of the file at `r.target_path`: an
+/// include directory or a web root can place the target in another file.
+macro_rules! names_one_file {
+    () => {
+        "(r.target_path IS NOT NULL AND r.include_spec IS NULL AND r.web_app IS NULL)"
+    };
+}
+
 /// [`same_name_symbols`] cut to the ones that can pass the qualifier test and,
 /// without a qualifier, the local scope test, read from `temp.cs` (the scope's
 /// names, indexed by name and parent, and by name and only file). Every
@@ -115,28 +123,51 @@ macro_rules! same_name_symbols {
 /// (`temp.cs_mod`): otherwise each package that names a common type tests the
 /// homonyms of every other package. Only an inherited member, whose parent is
 /// not the qualifier, may be declared in another module.
+///
+/// A relation that pins its target's file reads the symbols of that file only
+/// ([`names_one_file`]), so links to one of many `README` notes do not test
+/// all the others.
 macro_rules! qualified_same_name_symbols {
     () => {
-        "SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
-                      AND r.target_module IS NULL AND only_file IS NULL
+        concat!(
+            "SELECT id FROM symbols WHERE name = r.to_name AND ",
+            names_one_file!(),
+            "
+                      AND file_id = (SELECT id FROM files WHERE relative_path = r.target_path)
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
-                      AND r.target_module IS NULL AND only_file = caller.file_id
+                      AND r.target_module IS NULL AND only_file IS NULL AND NOT ",
+            names_one_file!(),
+            "
+                    UNION ALL
+                    SELECT id FROM temp.cs WHERE name = r.to_name AND r.qualifier IS NULL
+                      AND r.target_module IS NULL AND only_file = caller.file_id AND NOT ",
+            names_one_file!(),
+            "
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name AND parent = r.qualifier
-                      AND r.target_module IS NULL
+                      AND r.target_module IS NULL AND NOT ",
+            names_one_file!(),
+            "
                     UNION ALL
                     SELECT id FROM temp.cs_mod WHERE name = r.to_name AND module = r.target_module
-                      AND (r.qualifier IS NULL OR parent = r.qualifier)
+                      AND (r.qualifier IS NULL OR parent = r.qualifier) AND NOT ",
+            names_one_file!(),
+            "
                     UNION ALL
                     SELECT id FROM temp.cs WHERE name = r.to_name
-                      AND parent >= r.qualifier || '<' AND parent < r.qualifier || '='
+                      AND parent >= r.qualifier || '<' AND parent < r.qualifier || '=' AND NOT ",
+            names_one_file!(),
+            "
                     UNION ALL
-                    SELECT id FROM temp.cs WHERE name = r.to_name
+                    SELECT id FROM temp.cs WHERE name = r.to_name AND NOT ",
+            names_one_file!(),
+            "
                       AND parent IN (SELECT qa.name FROM temp.qa qa
                                      WHERE qa.q = r.qualifier AND qa.n = r.to_name
                                        AND qa.lang = COALESCE(r.target_language, cf.language)
                                        AND qa.project IS cf.project)"
+        )
     };
 }
 
