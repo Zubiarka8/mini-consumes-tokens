@@ -1,5 +1,13 @@
 # Error registry
 
+## Observation on 2026-12-31 (PHP audit worktree, ERR-054 recurrence)
+
+On HEAD `91533783`, `get_indexing_status` and a read-only `batch` of `find_symbol` and `search_symbols_like` answered `index_state: indexing` at 10 s, 108 s, 236 s and 2,210 s after the installed 0.4.0 server started. Impact: no MCP query was possible; CLIs built from this checkout and isolated indexes were used. The worktree had no index before the session, and `mct-cli status` reported 0 files. ERR-054 stays OPEN. Next check: the one in the Markdown observation below.
+
+## Observation on 2026-12-31 (slow first index of projects that bundle JavaScript)
+
+With CLIs built from HEAD `91533783`, `init` took 648 s on a project of 4,151 files whose bundled JavaScript gives most of its 854,394 symbols, and 45 s on one of 3,093 files with a TypeScript front end. Their PHP files alone take 6.3 s and 2.3 s. Both spend the time in `candidates::store`, in the statement that stores the relation candidates: in the first, 159,162 representative relations meet 82 million same-named symbols; in the second it took 33 s of the total, for 33,022 representatives. The 648 s run shared the machine with other work. Status: OPEN, not caused by the PHP parser. Next: bound the same-named locals of a minified file, and measure the `@/` alias lookup, which the second project's query plan evaluates per relation.
+
 ## Observation on 2026-12-31 (Markdown audit worktree, ERR-054 recurrence, where the time goes)
 
 On HEAD `ff624987`, every tool, `get_indexing_status` included, answered `index_state: indexing` until at least 2,004 s after session start. A process sample of the installed 0.4.0 server at 31 minutes had all 1,427 samples of its indexing thread in `run_post_reindex_hook` > `write_vault` > `navigation_snapshot` > `direct_file_imports`, inside one SQLite query. CLIs built from this checkout finished `init` on an export of the same tree. Impact: the session MCP was unusable; built CLIs and isolated indexes were used. Commit `5bf5776d` (2026-12-12) reworked `direct_file_imports`; the installed binary is dated 2026-12-10, so it lacks that change. ERR-054 stays OPEN. Next check: reinstall from current `main`, reconnect, and run `get_indexing_status`.

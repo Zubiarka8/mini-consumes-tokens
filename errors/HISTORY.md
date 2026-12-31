@@ -1,5 +1,7 @@
 # Error history
 
+2026-12-31, ERR-054 (OPEN, PHP audit worktree, HEAD `91533783`): seen again; the installed 0.4.0 server still answered `index_state: indexing` 2,210 s after it started. The slow first index of projects that bundle JavaScript was measured and added to the registry.
+
 2026-12-06 ERR-013 (RESOLVED caller error, `examples/store-indexing-project`, HEAD `b8c59639`): `get_file_tree` in `batch` with `path: "crates/mct-lang-typescript"` returned `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The corrected path `crates/mct-lang-js-ts` returned the tree. The first lookup yielded no tree; no server change. Index timestamp: `1796592290`.
 
 2026-12-02 (`feat/symbol-kinds-gaps`, base `7f5720be`): the `mini-consumes-tokens` MCP server disconnected mid-session and failed to reconnect; no project MCP tool was available. Cause not established.
