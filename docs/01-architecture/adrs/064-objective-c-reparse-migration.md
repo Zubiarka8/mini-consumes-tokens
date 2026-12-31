@@ -19,17 +19,20 @@ Proposed (2026-12-31).
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 52.
 - The first reindex after the upgrade parses every `.c` file and every C and C++ `.h` file once more, also in projects without Objective-C.
-- A class or method declared in a header and defined in a `.m` is two symbols, as in C++, so a call to it lists both as candidates.
+- A class or method declared in a header and defined in a `.m` is two symbols, as in C++. A relation whose only two candidates are such a pair (same name, class and kind) resolves to the definition when it is read, so walks go on through it; both stay stored as candidates. With a third candidate, such as a protocol's declaration or a second class with the selector, it stays ambiguous: the receiver's type is not inferred.
+- A saved decision stays in its file, but it is shown as `needs-reevaluation` when the finding's code extent changed between versions. This happens to a class whose extension (`@interface X ()`) the old parser listed as a second class.
 - On eight public Objective-C projects, rejected headers went from 1069 to 52 and rejected `.m` files from 114 to 35. On two of them, every method, field and function that clang's AST lists in the checked directories is indexed.
-- Release builds before and after, alternating runs on one laptop (medians; 5 runs for the first two sets, 3 for the others). More files are indexed after, so size, memory and one-file reindex grow:
+- Release builds before and after, 7 alternating runs on one laptop also running other work, so instructions are the reliable figure. Medians:
 
-  | Set | `init` | One-file `reindex` | Query | Peak memory | Index size |
-  |---|---|---|---|---|---|
-  | 1 | 0.16 → 0.15 s | 0.06 → 0.08 s | 0.01 → 0.01 s | 31 → 32 MB | 1.3 → 1.8 MB |
-  | 2 | 0.92 → 0.64 s | 0.10 → 0.12 s | 0.03 → 0.03 s | 50 → 52 MB | 4.4 → 5.8 MB |
-  | 3 | 2.98 → 1.49 s | 0.16 → 0.21 s | 0.09 → 0.09 s | 58 → 70 MB | 8.1 → 10.3 MB |
-  | 4 | 2.78 → 2.74 s | 0.16 → 0.19 s | 0.05 → 0.05 s | 121 → 135 MB | 19.1 → 21.4 MB |
+  | Set | Indexed files | `init` instructions | One-file `reindex` instructions | The same without the vault | One-file `reindex` wall | Peak memory of `init` | Index size |
+  |---|---|---|---|---|---|---|---|
+  | 1 | 21 → 33 | +4% | +35% | +34% | 90 → 120 ms | 32 → 32 MB | +35% |
+  | 2 | 148 → 254 | -4% | +18% | +10% | 140 → 170 ms | 49 → 53 MB | +35% |
+  | 3 | 1,135 → 1,493 | -8% | +20% | +7% | 210 → 270 ms | 62 → 70 MB | +28% |
+  | 4 | 279 → 363 | +11% | +9% | +7% | 210 → 250 ms | 125 → 136 MB | +12% |
 
+  The growth comes from the files that were rejected before. On the larger sets most of the extra reindex time is the Obsidian vault, which checks every indexed file; the rest is candidates for names that now also have a header symbol. Query time did not change.
+- Calls resolved to one definition, before the change and after it: 866 → 1,622, 1,704 → 1,893, 337 → 749 and 1,043 → 13,734 on the same sets. Without the pairing of declaration and definition the first two fell to 357 and 916.
 - `find_dead_code` lists more candidates on projects that use their headers from `.mm` or Swift files, whose uses are not linked.
 - Upgrade and rollback are as in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback).
 
@@ -38,4 +41,6 @@ Proposed (2026-12-31).
 - `mct-languages/src/lib.rs` `a_header_goes_to_the_language_it_is_written_in`.
 - `mct-lang-objc/tests/parse.rs` and the unit tests of `annotations.rs`.
 - Four projects indexed by the previous build and upgraded with a plain `reindex` list the same symbols as a new index.
-- Not tested: a rollback, and an upgrade while another process writes.
+- `mct-cli/tests/objc_headers.rs`: resolution and walks through a header declaration.
+- Upgrade, refusal by the old binary, both ways back and a second upgrade on two of the projects, with decisions saved on real findings before the upgrade and after the backup: `review-decisions.toon` was byte-identical after each rollback, every decision applied again where its finding exists, and each index listed the same symbols as a new one. Restoring the whole folder loses the later decisions, as ADR-063 warns.
+- Not tested: an upgrade while another process writes, a power loss, and the rollback on Linux or Windows.
