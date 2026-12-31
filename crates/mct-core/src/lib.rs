@@ -172,6 +172,19 @@ pub trait LanguageParser: Send + Sync {
     /// method runs over arbitrary, untrusted third-party source code.
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError>;
 
+    /// Extensions another parser owns whose files may also hold this
+    /// language (a `.h` can be C, C++ or Objective-C). For those files
+    /// [`Self::claims`] decides by content. None for most languages.
+    fn shared_extensions(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Whether `file`, which has one of [`Self::shared_extensions`], is
+    /// written in this language.
+    fn claims(&self, _file: &SourceFile) -> bool {
+        false
+    }
+
     /// A path scheme this language roots at a project directory, which only
     /// the indexer can see. `None` (the default) for most languages.
     fn rooted_paths(&self) -> Option<RootedPaths> {

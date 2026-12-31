@@ -13,9 +13,13 @@
 //!   to the same selector, so a caller and its callee meet by name.
 //! - tree-sitter-objc cannot read `typedef NS_ENUM(T, Name) { … }`: such a
 //!   header is rewritten to `enum Name : T` before parsing (see `ns_enum`).
-//! - `.h` files are claimed by the C++ parser, and `.mm` is Objective-C++,
-//!   which this grammar cannot read: this parser owns only `.m`.
+//! - Annotation macros (`NS_ASSUME_NONNULL_BEGIN`, `NS_SWIFT_NAME(x)`) are
+//!   blanked when the file does not parse with them (see `annotations`).
+//! - The C++ parser owns `.h`; this one claims a header that has an
+//!   Objective-C directive (`@interface`, `#import`). `.mm` is
+//!   Objective-C++, which this grammar cannot read.
 
+mod annotations;
 mod details;
 mod ns_enum;
 pub mod tokens;
@@ -42,24 +46,53 @@ impl LanguageParser for ObjcParser {
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let rewritten = ns_enum::rewrite(&file.contents).map(|contents| SourceFile {
-            relative_path: file.relative_path.clone(),
-            contents,
-        });
-        parse_with(
-            rewritten.as_ref().unwrap_or(file),
-            &tree_sitter_objc::LANGUAGE.into(),
-            &[".m"],
-            Some(visit),
-        )
+        readable(&file.contents, |contents| {
+            parse_with(
+                &SourceFile {
+                    relative_path: file.relative_path.clone(),
+                    contents: contents.to_string(),
+                },
+                &tree_sitter_objc::LANGUAGE.into(),
+                &[".m", ".h"],
+                Some(visit),
+            )
+        })
     }
+
+    fn shared_extensions(&self) -> &'static [&'static str] {
+        &["h"]
+    }
+
+    fn claims(&self, file: &SourceFile) -> bool {
+        annotations::has_directive(&file.contents)
+    }
+}
+
+/// Runs `read` on `source` as the grammar can take it: enum macros rewritten
+/// and, only if that fails, annotation macros blanked. Both keep every
+/// position. The error reported is the last one: what no macro explains.
+pub(crate) fn readable<T>(
+    source: &str,
+    read: impl Fn(&str) -> Result<T, ParseError>,
+) -> Result<T, ParseError> {
+    let rewritten = ns_enum::rewrite(source);
+    let source = rewritten.as_deref().unwrap_or(source);
+    read(source).or_else(|_| read(&annotations::blank(source)))
 }
 
 fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) -> bool {
     match node.kind() {
-        "class_interface" => class_interface(walker, node),
+        "class_interface" => class_interface(walker, node, ctx, depth),
         "class_implementation" => class_implementation(walker, node, ctx, depth),
-        "protocol_declaration" => protocol(walker, node),
+        "protocol_declaration" => protocol(walker, node, depth),
+        // The class itself, written as a return type: no name to look up.
+        "type_identifier" if walker.text(node) == "instancetype" => {}
+        "module_import" => module_import(walker, node, ctx),
+        "selector_expression" => selector_use(walker, node, ctx),
+        "field_expression" => {
+            property_use(walker, node, ctx);
+            walker.visit_children(node, ctx, depth);
+        }
         "message_expression" => {
             message(walker, node, ctx);
             walker.visit_children(node, ctx, depth);
@@ -78,35 +111,55 @@ fn type_name<'a>(walker: &Walker<'a>, node: Node<'a>) -> Option<&'a str> {
     found.map(|name| walker.text(name))
 }
 
-fn class_interface<'a>(walker: &mut Walker<'a>, node: Node<'a>) {
+fn class_interface<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
     let Some(name) = type_name(walker, node) else {
         return;
     };
-    // `@interface Foo (Extras)` extends a class declared elsewhere.
-    if node.child_by_field_name("category").is_none() {
+    // `@interface Foo (Extras)` and `@interface Foo ()` add to a class
+    // declared elsewhere, in this file or in its header.
+    let superclass = node.child_by_field_name("superclass");
+    let owner = if is_addition(node) {
+        ctx.owner
+    } else {
         let id = walker
             .out
             .push_symbol(name.to_string(), SymbolKind::Class, location(node), None);
-        if let Some(superclass) = node.child_by_field_name("superclass") {
+        if let Some(superclass) = superclass {
             relate(walker, id, RelationKind::Extends, superclass);
         }
-        let mut cursor = node.walk();
-        let adopted: Vec<Node> = node
-            .named_children(&mut cursor)
-            .filter(|child| child.kind() == "parameterized_arguments")
-            .collect();
-        for list in adopted {
-            let mut inner = list.walk();
-            let protocols: Vec<Node> = list.named_children(&mut inner).collect();
-            for protocol in protocols {
-                relate(walker, id, RelationKind::Implements, protocol);
-            }
+        id
+    };
+    let mut cursor = node.walk();
+    let adopted: Vec<Node> = node
+        .named_children(&mut cursor)
+        .filter(|child| {
+            // Before the superclass, `<T>` lists the class's type parameters.
+            child.kind() == "parameterized_arguments"
+                && superclass.is_none_or(|s| child.start_byte() > s.start_byte())
+        })
+        .collect();
+    for list in adopted {
+        let mut inner = list.walk();
+        let protocols: Vec<Node> = list.named_children(&mut inner).collect();
+        for protocol in protocols {
+            relate(walker, owner, RelationKind::Implements, protocol);
         }
     }
     // A method this file also defines is one symbol, the definition, which
     // owns the calls in its body; a declaration alone is still indexed.
     let defined = |walker: &Walker<'a>, selector: &str| defines(walker, node, name, selector);
-    members(walker, node, name, &defined, 0);
+    let inside = Ctx { owner, ..ctx };
+    members(walker, node, name, &defined, inside, depth);
+}
+
+/// Whether an `@interface` is a category or a class extension: the `(`
+/// after the class name, which an extension leaves empty.
+fn is_addition(interface: Node) -> bool {
+    let mut cursor = interface.walk();
+    let found = interface
+        .children(&mut cursor)
+        .any(|child| child.kind() == "(");
+    found
 }
 
 fn class_implementation<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
@@ -123,6 +176,9 @@ fn class_implementation<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a
     let mut cursor = node.walk();
     let definitions: Vec<Node<'a>> = node.named_children(&mut cursor).collect();
     for definition in definitions {
+        if definition.kind() == "instance_variables" {
+            members(walker, definition, name, &|_, _| false, ctx, depth);
+        }
         if definition.kind() != "implementation_definition" {
             continue;
         }
@@ -145,7 +201,7 @@ fn has_interface(walker: &Walker, implementation: Node, name: &str) -> bool {
     let mut cursor = file.walk();
     let found = file.named_children(&mut cursor).any(|sibling| {
         sibling.kind() == "class_interface"
-            && sibling.child_by_field_name("category").is_none()
+            && !is_addition(sibling)
             && type_name(walker, sibling) == Some(name)
     });
     found
@@ -197,11 +253,28 @@ fn method_definition<'a>(walker: &mut Walker<'a>, node: Node<'a>, class: &str, d
             local: true,
             parent: None,
         };
+        signature_types(walker, node, inside, depth);
         walker.visit_body(node, body, inside, depth);
     }
 }
 
-fn protocol<'a>(walker: &mut Walker<'a>, node: Node<'a>) {
+/// The types a method writes in its return type and parameters, as
+/// references from the method.
+fn signature_types<'a>(walker: &mut Walker<'a>, method: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+    let mut cursor = method.walk();
+    let children: Vec<Node<'a>> = method.named_children(&mut cursor).collect();
+    for child in children {
+        match child.kind() {
+            "method_type" => walker.visit(child, ctx, depth + 1),
+            "method_parameter" if depth < MAX_TRAVERSAL_DEPTH => {
+                signature_types(walker, child, ctx, depth + 1);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn protocol<'a>(walker: &mut Walker<'a>, node: Node<'a>, depth: u32) {
     let Some(name) = type_name(walker, node) else {
         return;
     };
@@ -223,7 +296,12 @@ fn protocol<'a>(walker: &mut Walker<'a>, node: Node<'a>) {
             relate(walker, id, RelationKind::Extends, parent);
         }
     }
-    members(walker, node, name, &|_, _| false, 0);
+    let inside = Ctx {
+        owner: id,
+        local: false,
+        parent: None,
+    };
+    members(walker, node, name, &|_, _| false, inside, depth);
 }
 
 fn relate(walker: &mut Walker, from: SymbolId, kind: RelationKind, target: Node) {
@@ -238,6 +316,7 @@ fn members<'a>(
     container: Node<'a>,
     class: &str,
     skip: &dyn Fn(&Walker<'a>, &str) -> bool,
+    ctx: Ctx<'a>,
     level: u32,
 ) {
     if level >= MAX_TRAVERSAL_DEPTH {
@@ -261,12 +340,16 @@ fn members<'a>(
                 walker
                     .out
                     .push_detail(details::method_detail(child, id, walker.source));
+                signature_types(walker, child, Ctx { owner: id, ..ctx }, level + 1);
             }
-            "property_declaration" | "struct_declaration" => fields(walker, child, class),
+            "property_declaration" | "struct_declaration" => {
+                fields(walker, child, class);
+                walker.visit_children(child, ctx, level + 1);
+            }
             "instance_variable"
             | "instance_variables"
             | "qualified_protocol_interface_declaration" => {
-                members(walker, child, class, skip, level + 1);
+                members(walker, child, class, skip, ctx, level + 1);
             }
             _ => {}
         }
@@ -351,4 +434,60 @@ fn message(walker: &mut Walker, node: Node, ctx: Ctx) {
     walker
         .out
         .push_relation(ctx.owner, RelationKind::Calls, selector, location(node));
+}
+
+/// `@import Foundation.NSString;` imports the module path as written.
+fn module_import(walker: &mut Walker, node: Node, ctx: Ctx) {
+    let mut cursor = node.walk();
+    let path: Vec<&str> = node
+        .children_by_field_name("path", &mut cursor)
+        .filter(Node::is_named)
+        .map(|part| walker.text(part))
+        .collect();
+    walker.out.push_relation(
+        ctx.owner,
+        RelationKind::Imports,
+        path.join("."),
+        location(node),
+    );
+}
+
+/// `@selector(tick:)` names a method that runs later: a reference to it.
+fn selector_use(walker: &mut Walker, node: Node, ctx: Ctx) {
+    let text = walker.text(node);
+    let name: String = text
+        .split_once('(')
+        .map_or("", |(_, rest)| rest)
+        .trim_end_matches(')')
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    walker
+        .out
+        .push_relation(ctx.owner, RelationKind::References, name, location(node));
+}
+
+/// `self.title` uses the class's own property. Any other receiver's type is
+/// unknown, except a capitalized name (`Cache.shared`), a class by
+/// convention as in [`message`].
+fn property_use(walker: &mut Walker, node: Node, ctx: Ctx) {
+    let Some(receiver) = node
+        .child_by_field_name("argument")
+        .filter(|r| r.kind() == "identifier")
+    else {
+        return;
+    };
+    let name = walker.text(receiver);
+    let used = if name == "self" {
+        node.child_by_field_name("field")
+    } else {
+        name.starts_with(|c: char| c.is_ascii_uppercase())
+            .then_some(receiver)
+    };
+    if let Some(used) = used {
+        let name = walker.text(used).to_string();
+        walker
+            .out
+            .push_relation(ctx.owner, RelationKind::References, name, location(used));
+    }
 }

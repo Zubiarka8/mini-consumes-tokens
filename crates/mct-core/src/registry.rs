@@ -10,6 +10,8 @@ use crate::{LanguageParser, ParseError, ParsedFile, SourceFile};
 #[derive(Default, Clone)]
 pub struct LanguageRegistry {
     by_extension: HashMap<&'static str, Arc<dyn LanguageParser>>,
+    /// Parsers that take some files of an extension another one owns.
+    shared: HashMap<&'static str, Vec<Arc<dyn LanguageParser>>>,
 }
 
 impl LanguageRegistry {
@@ -33,6 +35,9 @@ impl LanguageRegistry {
                 parser.language_id(),
             );
         }
+        for ext in parser.shared_extensions() {
+            self.shared.entry(ext).or_default().push(parser.clone());
+        }
     }
 
     pub fn for_extension(&self, extension: &str) -> Option<&Arc<dyn LanguageParser>> {
@@ -54,17 +59,42 @@ impl LanguageRegistry {
         ids
     }
 
-    /// Resolves the parser for `file` by its extension and parses it.
+    /// Resolves the parser for `file` and parses it.
     pub fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
-        let extension = file
-            .relative_path
-            .rsplit('.')
-            .next()
-            .unwrap_or_default()
-            .to_string();
-        match self.by_extension.get(extension.as_str()) {
-            Some(parser) => parser.parse(file),
-            None => Err(ParseError::UnsupportedExtension { extension }),
+        self.parse_as(file).1
+    }
+
+    /// Parses `file` with the parser that claims its content, else with the
+    /// owner of its extension, and says which one it was. A claimed file its
+    /// claimant cannot read still goes to the owner: a header can mix both.
+    pub fn parse_as(
+        &self,
+        file: &SourceFile,
+    ) -> (
+        Option<&Arc<dyn LanguageParser>>,
+        Result<ParsedFile, ParseError>,
+    ) {
+        let extension = file.relative_path.rsplit('.').next().unwrap_or_default();
+        let owner = self.for_extension(extension);
+        let claimant = self
+            .shared
+            .get(extension)
+            .and_then(|parsers| parsers.iter().find(|parser| parser.claims(file)));
+        if let Some(claimant) = claimant {
+            let parsed = claimant.parse(file);
+            if parsed.is_err() {
+                if let Some(Ok(by_owner)) = owner.map(|owner| owner.parse(file)) {
+                    return (owner, Ok(by_owner));
+                }
+            }
+            return (Some(claimant), parsed);
         }
+        let parsed = match owner {
+            Some(parser) => parser.parse(file),
+            None => Err(ParseError::UnsupportedExtension {
+                extension: extension.to_string(),
+            }),
+        };
+        (owner, parsed)
     }
 }

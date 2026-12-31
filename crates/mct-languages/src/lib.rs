@@ -182,4 +182,27 @@ mod tests {
             assert_eq!(sources.for_language(id).unwrap().language_id(), id);
         }
     }
+
+    #[test]
+    fn a_header_goes_to_the_language_it_is_written_in() {
+        let registry = build_registry();
+        let language = |contents: &str| {
+            let (parser, parsed) = registry.parse_as(&mct_core::SourceFile {
+                relative_path: "a.h".to_string(),
+                contents: contents.to_string(),
+            });
+            (parser.unwrap().language_id(), parsed.is_ok())
+        };
+        assert_eq!(language("class Foo { int a; };\n"), ("cpp", true));
+        assert_eq!(
+            language("#import <a.h>\n@interface Foo : NSObject\n@end\n"),
+            ("objc", true)
+        );
+        // `#import` also exists in C++; what Objective-C cannot read stays C++.
+        assert_eq!(
+            language("#import <a.h>\nnamespace n { template <class T> class Foo {}; }\n"),
+            ("cpp", true)
+        );
+        assert_eq!(language("@interface Foo : \n{{{\n"), ("objc", false));
+    }
 }

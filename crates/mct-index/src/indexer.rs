@@ -882,8 +882,8 @@ pub(crate) struct ParsedJob {
 pub(crate) fn parse_job(root: &Path, registry: &LanguageRegistry, job: ParseJob) -> ParsedJob {
     let relative_path = &job.source.relative_path;
     let extension = relative_path.rsplit('.').next().unwrap_or_default();
-    let parser = registry.for_extension(extension);
-    let parsed = registry.parse(&job.source).map(|mut parsed| {
+    let (parser, parsed) = registry.parse_as(&job.source);
+    let parsed = parsed.map(|mut parsed| {
         if let Some(rooted) = parser.and_then(|p| p.rooted_paths()) {
             resolve_rooted_paths(root, relative_path, rooted, &mut parsed);
         }

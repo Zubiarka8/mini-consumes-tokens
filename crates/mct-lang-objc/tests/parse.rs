@@ -166,7 +166,7 @@ fn messages_and_c_calls_are_calls_from_the_method() {
         .filter(|r| r.from == greet.id)
         .map(|r| r.to_name.as_str())
         .collect();
-    assert_eq!(from_greet, ["helper"]);
+    assert_eq!(from_greet, ["NSString", "helper"]);
 }
 
 #[test]
@@ -279,4 +279,73 @@ fn a_method_records_its_parameters_and_return_type() {
     assert_eq!(named.modifiers, [mct_core::Modifier::Static]);
     // No written `(Type)`: the implicit `id` is not inferred.
     assert_eq!(detail("go").return_type, None);
+}
+
+#[test]
+fn instance_variables_of_an_implementation_are_fields() {
+    let parsed = parse("@implementation W {\n    NSArray *_items;\n    int _a, _b;\n}\n@end\n");
+    for name in ["_items", "_a", "_b"] {
+        let field = symbol(&parsed, name);
+        assert_eq!(field.kind, SymbolKind::Field);
+        assert_eq!(field.parent.as_deref(), Some("W"));
+    }
+}
+
+#[test]
+fn an_extension_adds_protocols_without_declaring_the_class_again() {
+    let parsed = parse(
+        "@interface W : NSObject\n@end\n@interface W () <P>\n- (void)f;\n@end\n@interface W (C) <Q>\n@end\n",
+    );
+    let classes = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.name == "W" && s.kind == SymbolKind::Class);
+    assert_eq!(classes.count(), 1);
+    let adopted: Vec<_> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Implements)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(adopted, ["P", "Q"]);
+}
+
+#[test]
+fn a_type_parameter_is_not_an_adopted_protocol() {
+    let parsed = parse("@interface Box<__covariant T> : NSObject <P>\n@end\n");
+    assert_eq!(relations(&parsed, "Box", RelationKind::Implements), ["P"]);
+}
+
+#[test]
+fn selectors_types_properties_and_modules_are_references() {
+    let parsed = parse(
+        "@import Foundation.NSString;\n@implementation W\n- (Out *)go:(In *)x {\n    [t run:@selector(tick: at:)];\n    self.title = Cache.shared;\n    return other.size;\n}\n@end\n",
+    );
+    let used = relations(&parsed, "go:", RelationKind::References);
+    for name in ["tick:at:", "title", "Cache", "Out", "In"] {
+        assert!(used.contains(&name), "{name} missing from {used:?}");
+    }
+    assert!(!used.contains(&"size"), "the type of `other` is unknown");
+    let imports: Vec<_> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Imports)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(imports, ["Foundation.NSString"]);
+}
+
+#[test]
+fn an_annotated_header_is_read_with_its_positions() {
+    let parsed = parse(
+        "#import \"a.h\"\nNS_ASSUME_NONNULL_BEGIN\nNS_SWIFT_NAME(Thing)\n@interface W : NSObject\n- (void)f:(int)a NS_REQUIRES_SUPER;\n@end\nNS_ASSUME_NONNULL_END\n",
+    );
+    assert_eq!(symbol(&parsed, "W").location.line, 4);
+    assert_eq!(symbol(&parsed, "f:").parent.as_deref(), Some("W"));
+}
+
+#[test]
+fn a_test_suite_between_wrapper_macros_is_read() {
+    let parsed = parse("SpecBegin(Foo)\ndescribe(@\"x\", ^{ run(); });\nSpecEnd\n");
+    assert!(parsed.relations.iter().any(|r| r.to_name == "run"));
 }
