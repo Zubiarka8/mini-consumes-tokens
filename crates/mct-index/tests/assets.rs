@@ -375,7 +375,7 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // 49 reparses Kotlin files and retries rejected ones
     // (ADR-061, #818), 50 reparses Lua files
     // (ADR-062, #820), and 51 reparses Markdown files and retries rejected
-    // ones (ADR-063).
+    // ones (ADR-063, #822).
     assert_eq!(before, 51);
     drop(conn);
 
