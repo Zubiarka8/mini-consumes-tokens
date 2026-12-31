@@ -115,11 +115,9 @@ fn full_abcdef_hierarchy_matches_the_spec_example() {
 #[test]
 fn a_standard_markdown_link_is_not_mistaken_for_a_wikilink() {
     let parsed = parse("# A\n\nSome text with a [link](other.md) in it.\n\n## B\n");
-    assert!(
-        parsed.relations.is_empty(),
-        "single-bracket links are not [[WikiLinks]]: {:?}",
-        parsed.relations
-    );
+    // A wikilink would name `other` in any folder; this link is a path.
+    assert_eq!(parsed.relation_targets.len(), 1);
+    assert_eq!(parsed.relation_targets[0].path.as_deref(), Some("other.md"));
 }
 
 fn assert_paragraph_relation(source: &str, target: &str) {
@@ -701,4 +699,130 @@ fn block_quotes_nested_past_the_scanner_state_limit_do_not_overflow() {
             contents: std::str::from_utf8(fuzz_input).unwrap().to_string(),
         })
         .is_ok());
+}
+
+fn references(src: &str) -> Vec<String> {
+    parse(src)
+        .relations
+        .into_iter()
+        .filter(|r| r.kind == RelationKind::References)
+        .map(|r| r.to_name)
+        .collect()
+}
+
+#[test]
+fn a_heading_on_a_last_line_without_a_newline_is_indexed() {
+    let parsed = parse("intro\n\n# Last");
+    let last = parsed.symbols.iter().find(|s| s.name == "Last").unwrap();
+    assert_eq!((last.location.line, last.location.end_line), (3, Some(3)));
+}
+
+#[test]
+fn a_place_the_grammar_cannot_read_does_not_reject_the_note() {
+    // A delimiter-like row right after a table's rows, and an escaped `<`
+    // opening a list item: both are valid Markdown the grammar errors on.
+    for broken in [
+        "| a | b |\n|---|---|\n| c | d |\n|---|---|\n| e | f |\n",
+        "* one\n* [\\<x\\> two](https://example.com)\n",
+    ] {
+        let parsed = parse(&format!("# Before\n\n{broken}\n## After\n\n[[Note]]\n"));
+        let after = parsed.symbols.iter().find(|s| s.name == "After").unwrap();
+        assert_eq!(after.parent.as_deref(), Some("Before"), "{broken}");
+        assert!(parsed.relations.iter().any(|r| r.to_name == "Note"));
+    }
+}
+
+#[test]
+fn an_atx_closing_sequence_is_not_heading_text() {
+    let parsed = parse("# A #\n\n## `b` ####  \n\n### C#\n\n### d \\#\n\n## ##\n");
+    let names: Vec<_> = parsed.symbols[1..]
+        .iter()
+        .map(|s| s.name.as_str())
+        .collect();
+    assert_eq!(names, ["A", "`b`", "C#", "d \\#", ""]);
+}
+
+#[test]
+fn a_byte_order_mark_does_not_hide_the_frontmatter() {
+    let parsed = parse("\u{feff}---\ntitle: T\naliases: [X]\n---\n# H\n");
+    assert_eq!(parsed.symbol_aliases[0].name, "X");
+    assert!(parsed.relations.iter().any(|r| r.to_name == "title:T"));
+    assert_eq!(parsed.symbols[1].location.line, 5);
+}
+
+#[test]
+fn frontmatter_comments_blank_lines_and_quoted_commas_are_read_as_yaml() {
+    let src = "---\ntitle: \"C # D\" # note\naliases: # none\n  - Don't # x\n\n  # y\n  - \"E, F\"\ntags: [a, 'b'] # z\n---\n";
+    assert_eq!(
+        references(src),
+        ["title:C # D", "alias:Don't", "alias:E, F", "tag:a", "tag:b"]
+    );
+    assert_eq!(
+        references("---\naliases: [\"G, H\", I]\ntags: #j\n---\n"),
+        ["alias:G, H", "alias:I", "tag:j"]
+    );
+}
+
+#[test]
+fn standard_links_to_notes_are_references_by_path() {
+    let parsed = mct_corpus::parse_source(
+        &MarkdownParser,
+        "docs/guide/doc.md",
+        "Markdown",
+        "[a](b.md) [c](../c%20d.md#part \"t\") [e](</e (1).md>) [![i](i.png)](f_(2).md)\n\n\
+         | t |\n|---|\n| [g](./g.MD) |\n\n[ref]: h.md 'title'\n",
+    );
+    let targets: Vec<_> = parsed
+        .relation_targets
+        .iter()
+        .map(|t| {
+            assert_eq!(t.kind, Some(SymbolKind::Module));
+            let name = parsed.relations[t.relation].to_name.as_str();
+            (name, t.path.as_deref().unwrap())
+        })
+        .collect();
+    assert_eq!(
+        targets,
+        [
+            ("b", "docs/guide/b.md"),
+            ("c d", "docs/c d.md"),
+            ("e (1)", "e (1).md"),
+            ("f_(2)", "docs/guide/f_(2).md"),
+            ("g", "docs/guide/g.MD"),
+            ("h", "docs/guide/h.md"),
+        ]
+    );
+}
+
+#[test]
+fn urls_other_files_and_code_are_not_note_links() {
+    let src = "[a](https://x.y/b.md) [c](//x.y/d.md) [e](mailto:f.md) [g](h.rs) `[i](j.md)` \
+               \\[k](l.md) [m](n.md o) [p] (q.md) [r](\n\n```\n[s](t.md)\n```\n";
+    assert!(references(src).is_empty(), "{:?}", references(src));
+}
+
+#[test]
+fn an_anchor_link_references_the_heading_with_that_slug() {
+    let parsed = parse(
+        "[1](#whats-new-in-v2) [2](#sub-1) [3](#missing) [4](#a%C3%B1o) [5](#see-api-now)\n\n\
+         # What's `new` in v2?\n\n## Sub\n\n# Año\n\n## Sub\n\n## See [API](x.rs#L1 \"t\") now\n",
+    );
+    let names: Vec<_> = parsed
+        .relations
+        .iter()
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "What's `new` in v2?",
+            "Sub",
+            "Año",
+            "See [API](x.rs#L1 \"t\") now"
+        ]
+    );
+    assert!(parsed
+        .relation_targets
+        .iter()
+        .all(|t| { t.path.as_deref() == Some("doc.md") && t.kind == Some(SymbolKind::Element) }));
 }

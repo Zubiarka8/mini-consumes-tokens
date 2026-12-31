@@ -643,3 +643,34 @@ fn a_heading_less_or_empty_file_is_a_searchable_note() {
         .unwrap();
     assert!(found.iter().any(|h| h.name == "bare"), "{found:?}");
 }
+
+#[test]
+fn standard_links_resolve_by_path_and_follow_the_target_file() {
+    let mut vault = Vault::new(&[
+        ("docs/a.md", "# A\n\n[b](sub/b.md#part) [other](/b.md)\n"),
+        ("docs/sub/b.md", "# Part\n"),
+        ("b.md", "# Root\n"),
+    ]);
+    let targets = |vault: &Vault| {
+        let mut paths: Vec<_> = vault
+            .link("docs/a.md", "b")
+            .iter()
+            .map(|h| format!("{:?}", h.resolution))
+            .collect();
+        paths.sort();
+        paths
+    };
+    let both = targets(&vault);
+    assert_eq!(both.len(), 2);
+    assert!(both.iter().all(|r| r.contains("Resolved")), "{both:?}");
+
+    fs::remove_file(vault.dir.join("docs/sub/b.md")).unwrap();
+    vault.reindex();
+    let one = targets(&vault);
+    assert_eq!(one.len(), 2);
+    assert_eq!(
+        one.iter().filter(|r| r.contains("Resolved")).count(),
+        1,
+        "the root note must not stand in for the deleted one: {one:?}"
+    );
+}

@@ -385,7 +385,9 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - The `Foo.xaml` ↔ `Foo.xaml.cs` pairing is a `References` link, not an import.
 
 ### Markdown
-- Table header and body cells are scanned for wikilinks, embeds and tags. Code spans and fenced code are ignored. Existing indexes need a forced reindex to extract relations from unchanged files.
+- Table header and body cells are scanned for wikilinks, embeds and tags. Code spans and fenced code are ignored.
+- Standard links resolve to local `.md` files by path, and `#anchor` links to headings of the same note. Not resolved: the anchor of a link to another note, HTML `id` or `name` anchors, links to other file types, and links inside HTML blocks or footnote references.
+- Headings inside block quotes and list items are not symbols. TOML (`+++`) frontmatter, multi-line YAML lists in brackets and the `.markdown` extension are not read.
 - No `tests/depgraph.rs`; `tests/note_graph.rs` covers the note graph.
 
 ## 6. Cross-cutting gaps
