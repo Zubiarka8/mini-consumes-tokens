@@ -17,15 +17,16 @@ Proposed (2026-12-31). It needs an issue and the owner's sign-off before the PR 
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 51.
 - The first reindex after the upgrade parses all Markdown files once.
-- Measured on two sets of public documentation, before and after, 8 alternating runs on one laptop also running other work (medians, wall time):
+- Measured before the Markdown change and after it with the candidate lookup of [ADR-056](056-stored-relation-candidates.md) by file, alternating runs on one laptop also running other work. Instructions are the reliable figure; wall time varies by 10% to 40% between equal runs:
 
-  | Set | `init` | `init` instructions | One-file `reindex` | Index size |
-  |---|---|---|---|---|
-  | 388 files, this repository | 794 → 770 ms | 16.9 → 17.1 G | 107 → 119 ms | +4% |
-  | 571 files, package READMEs and changelogs | 947 → 1,204 ms | 19.7 → 22.4 G | 127 → 149 ms | +0.4% |
+  | Set | Runs | `init` instructions | `init` median | One-file `reindex` median | Index size |
+  |---|---|---|---|---|---|
+  | 389 notes, this repository | 8 | 16.9 → 17.1 G | 753 → 758 ms | 100 → 112 ms | +4% |
+  | 603 notes, package READMEs and changelogs | 8 | 21.2 → 21.4 G | 966 → 1,008 ms | 127 → 139 ms | +0.6% |
+  | 2,000 generated `README.md`, each linking the next | 3 | 13.5 → 13.7 G | 1,127 → 1,087 ms | 321 → 337 ms | +30% |
 
-  Query times do not change, and peak memory grows by at most 2 MB. Parsing costs the same; the difference is storing the candidates of the new relations.
-- That cost grows with the square of the number of linked notes that share one name (`README`): 2,000 READMEs that each link to another take 4.2 s instead of 1.2 s to index. Wikilinks with a path already behaved this way. The candidate query is shared by every language, so it is not changed here.
+  Query times did not change, and peak memory grew by at most 2 MB on these sets. The size growth is the new relations.
+- Without the lookup by file, the last set took 3,893 ms to `init` and 3,017 ms for a one-file `reindex`: every link to a `README` tested every `README`.
 
 ## Upgrade and rollback
 As for [ADR-059](059-java-reparse-migration.md#upgrade-and-rollback).
