@@ -17,17 +17,17 @@ Proposed. The repository owner has not approved this migration yet; `CONTRIBUTIN
 
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 53.
-- The first reindex after the upgrade parses all PHP files once: 1 to 6 s on projects of 125 to 627 PHP files, and 20 to 38 s on one of 2,075 PHP files and 854,000 symbols, most of them in bundled JavaScript.
+- The first reindex after the upgrade parses all PHP files once: 1 to 9 s on projects of 125 to 627 PHP files, 16 to 31 s on one of 1,845, and 20 to 40 s on one of 2,075 PHP files and 854,000 symbols, most of them in bundled JavaScript. These are single runs with other tests running.
 - Release builds of the previous version and this one, alternating runs on one laptop also running other work, so instructions are the reliable figure. Medians of 3 runs for `init` and of 5 for the rest, except where noted:
 
   | Set | PHP files | `init` instructions | One-file PHP `reindex` instructions | Index size |
   |---|---|---|---|---|
   | 1 | 230 | +4% | +9% | +4% |
-  | 2 | 660 | +3% | +2% | +3% |
+  | 2 | 627 | +3% | +2% | +3% |
   | 3 | 342 | +5% | +1% | +4% |
   | 4 | 125 | +2% | 0% | +2% |
   | 5, with a TypeScript front end | 1,845 | -89% (25.9 → 3.1 s) | -6% | +1% |
-  | 6, with bundled JavaScript | 2,076 | one run: 827 → 150-190 s of CPU | +25% to +33% | +1% |
+  | 6, with bundled JavaScript | 2,075 | one run: 827 → 150-190 s of CPU | +25% to +33% | +1% |
 
 - The gains on sets 5 and 6 come from the candidate refresh ([ADR-056](056-stored-relation-candidates.md)), which ships with this change and applies to every language, not from the PHP parser. It stores the same candidates.
 - On set 6 a one-file PHP `reindex` costs more: about half for the tables the refresh builds first, half for the new relations. A small JavaScript edit there costs 7% more, and an edit of a large bundle 51% to 92% less (61 → 8 s for the largest measured).
