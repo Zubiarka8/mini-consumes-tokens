@@ -33,7 +33,7 @@ Proposed (2026-12-31).
   | 4 | 279 → 363 | +11% | +9% | +7% | 210 → 250 ms | 125 → 136 MB | +12% |
 
   The growth comes from the files that were rejected before. On the larger sets most of the extra reindex time is the Obsidian vault, which checks every indexed file; the rest is candidates for names that now also have a header symbol. Query time did not change.
-- Calls resolved to one definition, before the change and after it: 866 → 1,622, 1,704 → 1,893, 337 → 749 and 1,043 → 13,734 on the same sets. Without the pairing of declaration and definition the first two fell to 357 and 916.
+- Calls resolved to one definition, before the change and after it: 866 → 1,622, 1,704 → 1,893, 337 → 749 and 1,043 → 17,064 on the same sets. Without the pairing of declaration and definition the first two fell to 357 and 916.
 - `find_dead_code` lists more candidates on projects that use their headers from `.mm` or Swift files, whose uses are not linked.
 - Upgrade and rollback are as in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback).
 
