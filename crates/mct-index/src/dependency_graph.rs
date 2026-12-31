@@ -1,6 +1,7 @@
 //! Module-level dependency graph built from resolved `Imports` relations.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use mct_core::MAX_QUERY_DEPTH;
 use rusqlite::params;
@@ -60,12 +61,13 @@ impl Index {
         // `LIMIT 2` stops at the second distinct file, so a name declared in
         // many files (`mod tests;`, `__init__`) costs a few candidates instead
         // of all of them; grouping every candidate made this quadratic.
-        // The candidates of a relation are looked up once, here, for both the
-        // "one file?" test and the target: as two subqueries of one statement
-        // they ran the candidates view twice per import.
+        // Relations with the same candidates share a set, so each set is looked
+        // up once however many files import it (a header, mostly), for both the
+        // "one file?" test and the target. An import without one has no target.
         let mut imports = self.conn.prepare_cached(
-            "SELECT r.id, source.relative_path
+            "SELECT c.set_id, source.relative_path
                FROM relations r
+               JOIN relation_candidate_sets c ON c.relation_id = r.id
                JOIN symbols caller ON caller.id = r.from_symbol_id
                JOIN files source ON source.id = caller.file_id
               WHERE r.kind = 'imports'
@@ -74,10 +76,10 @@ impl Index {
         )?;
         let mut targets = self.conn.prepare_cached(
             "SELECT DISTINCT target.relative_path
-               FROM relation_candidates c
+               FROM candidate_set_members c
                JOIN symbols target_symbol ON target_symbol.id = c.symbol_id
                JOIN files target ON target.id = target_symbol.file_id
-              WHERE c.relation_id = ?1
+              WHERE c.set_id = ?1
               LIMIT 2",
         )?;
         // Cached statements keep their counters between runs.
@@ -85,16 +87,23 @@ impl Index {
         targets.reset_status(rusqlite::StatementStatus::VmStep);
         let mut unique = BTreeSet::new();
         {
+            // The single file each set's candidates lie in, if there is one.
+            let mut target_of: HashMap<i64, Option<String>> = HashMap::new();
             let rows = imports.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get(1)?)))?;
             for row in rows {
-                let (relation, from): (i64, String) = row?;
-                let found = targets
-                    .query_map([relation], |row| row.get::<_, String>(0))?
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                if let [to] = found.as_slice() {
-                    if *to != from {
-                        unique.insert((from, to.clone()));
+                let (set, from): (i64, String) = row?;
+                let to = match target_of.entry(set) {
+                    Entry::Occupied(known) => known.into_mut(),
+                    Entry::Vacant(new) => {
+                        let mut found = targets
+                            .query_map([set], |row| row.get::<_, String>(0))?
+                            .collect::<std::result::Result<Vec<_>, _>>()?;
+                        let only = if found.len() == 1 { found.pop() } else { None };
+                        new.insert(only)
                     }
+                };
+                if let Some(to) = to.as_ref().filter(|to| **to != from) {
+                    unique.insert((from, to.clone()));
                 }
             }
         }
