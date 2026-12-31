@@ -420,3 +420,13 @@ fn static_functions_and_variables_of_a_source_file_are_file_scoped() {
     );
     assert!(scoped("a.h").is_empty());
 }
+
+#[test]
+fn annotation_words_are_not_references() {
+    let parsed = parse(
+        "@implementation W\n- (nonnull X *)f:(nullable Y *)y g:(null_unspecified Z *)z b:(void (__attribute__((noescape)) ^)(void))b {}\n- (nonnull instancetype)h {}\n@end\n",
+    );
+    let used = relations(&parsed, "f:g:b:", RelationKind::References);
+    assert_eq!(used, ["X", "Y", "Z"]);
+    assert!(relations(&parsed, "h", RelationKind::References).is_empty());
+}

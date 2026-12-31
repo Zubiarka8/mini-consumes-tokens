@@ -93,6 +93,10 @@ pub(crate) fn readable<T>(
     })
 }
 
+/// Words the grammar reads as types in `(nonnull NSString *)`. As plain
+/// identifiers they can be variables.
+const ANNOTATION_WORDS: [&str; 3] = ["nonnull", "nullable", "null_unspecified"];
+
 fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) -> bool {
     match node.kind() {
         "class_interface" => class_interface(walker, node, ctx, depth),
@@ -100,6 +104,9 @@ fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) 
         "protocol_declaration" => protocol(walker, node, depth),
         // The class itself, written as a return type: no name to look up.
         "type_identifier" if walker.text(node) == "instancetype" => {}
+        // Annotations of a type or of a block parameter, which name nothing.
+        "type_identifier" if ANNOTATION_WORDS.contains(&walker.text(node)) => {}
+        "identifier" if walker.text(node) == "noescape" => {}
         "preproc_include" => {
             header_import(walker, node, ctx);
             // The import as written is recorded as C's `#include` is.
