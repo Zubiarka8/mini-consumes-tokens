@@ -3321,11 +3321,17 @@ pub fn migrations() -> Migrations<'static> {
         // 52: the Objective-C parser reads headers, which the C++ parser
         // rejected or took for its own, and records more uses, some of them
         // through the C walker. Forgetting the hashes makes a plain reindex parse them again (ADR-064).
+        // Relations are looked up by kind alone only for imports and
+        // inheritance, a small part of the rows, so the index holds no others.
+        // SQLite uses it only for a condition written like one side of the `OR`.
         M::up(
             "UPDATE files SET content_hash = '' WHERE language IN ('objc', 'c')
              OR (language = 'cpp' AND relative_path LIKE '%.h');
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
-             AND (relative_path LIKE '%.m' OR relative_path LIKE '%.h');",
+             AND (relative_path LIKE '%.m' OR relative_path LIKE '%.h');
+             DROP INDEX idx_relations_kind;
+             CREATE INDEX idx_relations_kind ON relations(kind)
+             WHERE kind = 'imports' OR kind IN ('extends', 'implements');",
         ),
     ])
 }

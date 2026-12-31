@@ -299,10 +299,18 @@ fn reindex_inner(
 /// rebuilds an automatic index over `symbols` on every evaluation of the
 /// `relation_candidates` view, which made `find_references` of a common name
 /// take tens of seconds. Later runs keep the first statistics: the table
-/// sizes they describe stay close enough for the plans to hold.
+/// sizes they describe stay close enough for the plans to hold. Migration 52
+/// replaces `idx_relations_kind`, which drops its row: without it the planner
+/// prefers that index to the one on names, so an upgraded index is analyzed
+/// again.
 fn analyze_if_missing(conn: &rusqlite::Connection) -> Result<()> {
-    let analyzed: bool = conn.query_row(
+    let analyzed = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1')",
+        [],
+        |row| row.get::<_, bool>(0),
+    )? && conn.query_row(
+        "SELECT NOT EXISTS (SELECT 1 FROM relations)
+             OR EXISTS (SELECT 1 FROM sqlite_stat1 WHERE idx = 'idx_relations_kind')",
         [],
         |row| row.get(0),
     )?;
@@ -3321,6 +3329,51 @@ mod prefix_query_tests {
 
     /// Deleting a path must not scan whole tables: each table's prefix
     /// query has to be served by an index on its path column.
+    #[test]
+    fn an_upgraded_index_gets_statistics_for_the_replaced_index_once() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::search::register_functions(&conn).unwrap();
+        crate::schema::migrations()
+            .to_version(&mut conn, 51)
+            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 VALUES (1, 'a.x', 'alpha', '', 0);
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 VALUES (1, 1, 'f', 'function', 1, 1, 1);
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+             INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len)
+                 SELECT 1, CASE i % 2 WHEN 0 THEN 'imports' ELSE 'calls' END, 'n' || i, i, 1, 1
+                 FROM n;
+             ANALYZE;",
+        )
+        .unwrap();
+        crate::schema::migrations().to_latest(&mut conn).unwrap();
+        super::analyze_if_missing(&conn).unwrap();
+        let plan = |condition: &str| -> String {
+            conn.prepare(&format!(
+                "EXPLAIN QUERY PLAN SELECT * FROM relations r WHERE {condition}"
+            ))
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+            .concat()
+        };
+        // Lookups by kind alone find the partial index; by name, the other.
+        for condition in ["r.kind = 'imports'", "r.kind IN ('extends', 'implements')"] {
+            assert!(
+                plan(condition).contains("idx_relations_kind"),
+                "{condition}"
+            );
+        }
+        assert!(plan("r.to_name = 'n4' AND r.kind = 'imports'").contains("idx_relations_to_name"));
+        let before = conn.total_changes();
+        super::analyze_if_missing(&conn).unwrap();
+        assert_eq!(conn.total_changes(), before, "analyzed only once");
+    }
+
     #[test]
     fn the_prefix_query_is_an_index_search_on_every_table() {
         let root = std::env::temp_dir();
