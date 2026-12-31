@@ -325,6 +325,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - `.mm` (Objective-C++) is not indexed, and a header that mixes C++ and Objective-C is rejected: tree-sitter-objc reads no C++.
 - A class or method declared in a `.h` and defined in a `.m` is two symbols, as in C++, so a call to it is ambiguous between both.
 - `#import "x.h"` resolves to an Objective-C header beside the importing file (or at the written relative path). Search paths, Xcode header maps, `<Framework/x.h>` and headers indexed as C++ do not resolve.
+- A global or enum constant used only in a comparison, a `case` or a subscript is not a reference.
 - A property read through anything but `self` is not a reference: the receiver's type is unknown.
 - When a file parses only with one branch of each `#if`, the other branches are not indexed.
 - Macros that open a class (`SpecBegin(X)` followed by methods, `QuickConfigurationBegin(X)`) and keyword macros (`@onExit { … }`) are syntax errors.

@@ -113,6 +113,13 @@ fn visit<'a>(walker: &mut Walker<'a>, node: Node<'a>, ctx: Ctx<'a>, depth: u32) 
         }
         "module_import" => module_import(walker, node, ctx),
         "selector_expression" => selector_use(walker, node, ctx),
+        // `id<P>` and `@protocol(P)`, which the grammar reads as a call.
+        "protocol_reference_list" => protocol_uses(walker, node, ctx),
+        "call_expression" if is_protocol_expression(walker, node) => {
+            if let Some(names) = node.child_by_field_name("arguments") {
+                protocol_uses(walker, names, ctx);
+            }
+        }
         "field_expression" => {
             property_use(walker, node, ctx);
             walker.visit_children(node, ctx, depth);
@@ -547,6 +554,24 @@ fn selector_use(walker: &mut Walker, node: Node, ctx: Ctx) {
     walker
         .out
         .push_relation(ctx.owner, RelationKind::References, name, location(node));
+}
+
+fn is_protocol_expression(walker: &Walker, call: Node) -> bool {
+    call.parent().is_some_and(|p| p.kind() == "at_expression")
+        && call
+            .child_by_field_name("function")
+            .is_some_and(|f| walker.text(f) == "protocol")
+}
+
+fn protocol_uses(walker: &mut Walker, names: Node, ctx: Ctx) {
+    let mut cursor = names.walk();
+    let protocols: Vec<Node> = names
+        .named_children(&mut cursor)
+        .filter(|n| n.kind() == "identifier")
+        .collect();
+    for protocol in protocols {
+        relate(walker, ctx.owner, RelationKind::References, protocol);
+    }
 }
 
 /// `self.title` uses the class's own property. Any other receiver's type is

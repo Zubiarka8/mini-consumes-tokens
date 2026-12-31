@@ -385,3 +385,15 @@ fn members_inside_a_conditional_belong_to_the_class() {
     assert_eq!(parsed.symbols.iter().filter(|s| s.name == "a").count(), 1);
     assert_eq!(relations(&parsed, "a", RelationKind::Calls), ["k"]);
 }
+
+#[test]
+fn values_and_protocols_used_in_an_expression_are_references() {
+    let parsed = parse(
+        "@implementation W\n- (void)f {\n    id<P> x = nil;\n    r(&cb);\n    r(c ? yes : no);\n    r((void *)raw);\n    [x add:kA to:x];\n    g(@{kB: @[kC]}, @protocol(Q));\n}\n@end\n",
+    );
+    assert_eq!(
+        relations(&parsed, "f", RelationKind::References),
+        ["P", "cb", "yes", "no", "raw", "kA", "kB", "kC", "Q"]
+    );
+    assert!(parsed.relations.iter().all(|r| r.to_name != "protocol"));
+}

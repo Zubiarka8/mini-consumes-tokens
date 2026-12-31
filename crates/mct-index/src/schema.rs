@@ -3319,10 +3319,10 @@ pub fn migrations() -> Migrations<'static> {
              AND relative_path LIKE '%.md';",
         ),
         // 52: the Objective-C parser reads headers, which the C++ parser
-        // rejected or took for its own, and records more uses. Forgetting
-        // the hashes makes a plain reindex parse them again (ADR-064).
+        // rejected or took for its own, and records more uses, some of them
+        // through the C walker. Forgetting the hashes makes a plain reindex parse them again (ADR-064).
         M::up(
-            "UPDATE files SET content_hash = '' WHERE language = 'objc'
+            "UPDATE files SET content_hash = '' WHERE language IN ('objc', 'c')
              OR (language = 'cpp' AND relative_path LIKE '%.h');
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND (relative_path LIKE '%.m' OR relative_path LIKE '%.h');",
@@ -4175,7 +4175,7 @@ mod tests {
         migrations().to_version(&mut conn, 51)?;
         conn.execute_batch(
             "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
-             VALUES ('a.m', 'objc', 'h', 0), ('a.h', 'cpp', 'h', 0), ('a.cpp', 'cpp', 'h', 0);
+             VALUES ('a.m', 'objc', 'h', 0), ('a.c', 'c', 'h', 0), ('a.h', 'cpp', 'h', 0), ('a.cpp', 'cpp', 'h', 0);
              INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
              VALUES ('b.h', 'syntax_error', 'x', 0, 'h'),
                     ('b.m', 'syntax_error', 'x', 0, 'h'),

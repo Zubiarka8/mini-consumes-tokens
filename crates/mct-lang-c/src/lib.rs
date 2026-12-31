@@ -503,7 +503,7 @@ const BUILTIN_VALUES: &[&str] = &["self", "super", "nil", "Nil", "YES", "NO", "N
 
 /// An identifier read as a value that may name a function or global: an
 /// initializer, the right side of an assignment, an argument or a returned
-/// value. A callee is a `Calls` instead, and a declared name is no use.
+/// value, also behind `&`, a cast or `? :`. A callee is a `Calls` instead, and a declared name is no use.
 fn is_value(node: Node) -> bool {
     let Some(parent) = node.parent() else {
         return false;
@@ -516,9 +516,27 @@ fn is_value(node: Node) -> bool {
     match parent.kind() {
         "init_declarator" => field("value"),
         "assignment_expression" => field("right"),
-        "argument_list" | "return_statement" | "initializer_list" => true,
+        // `run(&on_event)`, `ready ? on_event : NULL`, `(void *)on_event`.
+        "conditional_expression" => !field("condition"),
+        "cast_expression" => field("value"),
+        "argument_list" | "return_statement" | "initializer_list" | "pointer_expression" => true,
+        // Objective-C: `[o add:kKey]`, `@{kKey: x}`, `@[kKey]`.
+        "message_expression" => !field("receiver") && !is_selector_part(node),
+        "dictionary_pair" | "array_literal" => true,
         _ => false,
     }
+}
+
+/// Whether `node` is a keyword of the selector in `[o set:x to:y]`.
+fn is_selector_part(node: Node) -> bool {
+    let Some(message) = node.parent() else {
+        return false;
+    };
+    let mut cursor = message.walk();
+    let found = message
+        .children_by_field_name("method", &mut cursor)
+        .any(|part| part.id() == node.id());
+    found
 }
 
 /// The identifier a declarator names, through pointer, array, function and
