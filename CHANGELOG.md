@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- PHP: a call on a typed property of the same class (`$this->repo->save()`, `self::$repo->save()`) or on a typed closure parameter reaches the method of that class instead of every method of that name.
+- PHP: reading a constant, a class constant, an enum case or a static property is a reference to it. Before, `Status::Paid` referenced only `Status`, and `LIMIT` nothing. Run `mct-cli reindex --force` once to apply both PHP changes to an existing index.
 - Markdown files are no longer rejected for a place the grammar cannot read, such as a heading on a last line without a newline or a table delimiter row right after table rows. Only a NUL byte is a syntax error.
 - Standard Markdown links and link reference definitions to a local `.md` file are references to that note, and `[text](#part)` is a reference to that heading of the same note, numbered as GitHub does when headings repeat (`#added-1`). A repeated heading is told apart by its parent heading; two with the same text and parent stay ambiguous. The anchor of a link to another note, HTML `id` anchors, and links to other file types are not resolved.
 - Markdown heading names no longer include the closing `##`. Frontmatter is read after a byte order mark, and its comments, blank lines and quoted commas no longer end up in, or cut short, titles, aliases and tags.

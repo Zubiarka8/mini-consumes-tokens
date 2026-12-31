@@ -74,6 +74,9 @@
 //! - `new Foo(...)` is a `Calls` relation to `Foo` (the class name, as in
 //!   `mct-lang-csharp`); `new self`/`new static`/`new $class` have no static
 //!   name and record nothing. `$a?->f()` is a call like `$a->f()`.
+//! - A constant read by name (`LIMIT`, `\App\LIMIT`), a class constant or
+//!   enum case (`Post::STATUS`) and a static property (`self::$count`) are
+//!   `References`; the member of an object (`$o->name`) is not recorded.
 //! - `#[Attr(...)]` on a class, enum, method, property or parameter is a
 //!   `References` relation from the decorated declaration (the enclosing
 //!   function for a parameter) to `Attr`.
@@ -298,6 +301,8 @@ enum ClassContext {
         /// A trait's `$this` is whichever class uses it.
         is_trait: bool,
         eloquent_attributes: HashSet<String>,
+        /// The class each typed property holds (see `receivers::properties`).
+        properties: receivers::Types,
     },
     /// An anonymous class has no name to qualify a call with.
     Anonymous,
@@ -629,8 +634,9 @@ impl<'a> Walker<'a> {
     }
 
     /// Evidence for `$receiver->method()`: `$this` is the current class, a
-    /// variable the function proves holds one class (`receivers`) and
-    /// `(new Class())` are that class, and any other receiver is unproven.
+    /// variable the function proves holds one class (`receivers`), a typed
+    /// property of the current class and `(new Class())` are that class, and
+    /// any other receiver is unproven.
     fn member_call_target(&self, receiver: Option<Node>) -> RelationTarget {
         let unknown = RelationTarget {
             member: true,
@@ -647,10 +653,37 @@ impl<'a> Walker<'a> {
                 None => unknown,
             };
         }
-        match receivers::constructed(r, self.source) {
-            Some(class) => self.class_receiver_target(&class).unwrap_or(unknown),
-            None => unknown,
-        }
+        receivers::constructed(r, self.source)
+            .or_else(|| self.own_property_class(r))
+            .and_then(|class| self.class_receiver_target(&class))
+            .unwrap_or(unknown)
+    }
+
+    /// The declared class of `$this->property` or `self::$property`, when the
+    /// enclosing class itself declares the property with one class as type.
+    fn own_property_class(&self, receiver: Node) -> Option<String> {
+        let Some(ClassContext::Named { properties, .. }) = self.classes.last() else {
+            return None;
+        };
+        let name = receiver.child_by_field_name("name")?;
+        let name = match receiver.kind() {
+            "member_access_expression" | "nullsafe_member_access_expression" => {
+                let object = receiver.child_by_field_name("object")?;
+                if text(object, self.source) != "$this" || name.kind() != "name" {
+                    return None;
+                }
+                text(name, self.source)
+            }
+            "scoped_property_access_expression" => {
+                let scope = text(receiver.child_by_field_name("scope")?, self.source);
+                if !scope.eq_ignore_ascii_case("self") && !scope.eq_ignore_ascii_case("static") {
+                    return None;
+                }
+                variable_text(name, self.source)?
+            }
+            _ => return None,
+        };
+        properties.get(name).cloned()
     }
 
     /// The target of a call on a receiver of the class written `class`:
@@ -755,6 +788,93 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// `LIMIT`, `\App\LIMIT`: a name read as a value is a constant. The
+    /// grammar gives the same node to names that are not values: a called
+    /// function, a member, a named argument, a label, a declared constant and the key of
+    /// `"$a[key]"`.
+    #[inline(never)]
+    fn push_constant_read(&mut self, node: Node, owner: SymbolId) {
+        let Some(parent) = node.parent() else { return };
+        let named = |field| parent.child_by_field_name(field) == Some(node);
+        let is_value = match parent.kind() {
+            "member_access_expression" | "nullsafe_member_access_expression" | "argument" => {
+                !named("name")
+            }
+            "const_element" => parent.named_child(0) != Some(node),
+            "subscript_expression" => {
+                !parent
+                    .parent()
+                    .is_some_and(|p| matches!(p.kind(), "encapsed_string" | "heredoc_body"))
+                    || parent.prev_sibling().is_some_and(|open| open.kind() == "{")
+            }
+            "function_call_expression" => !named("function"),
+            "named_label_statement" | "goto_statement" => false,
+            _ => true,
+        };
+        let written = text(node, self.source).trim();
+        let Some(seg) = last_segment(node).filter(|_| is_value) else {
+            return;
+        };
+        // `__LINE__` and the other magic constants, a relative scope passed by
+        // itself and a bare `die;` read no declared constant.
+        if written.starts_with("__") && written.ends_with("__")
+            || matches!(written, "self" | "static" | "parent")
+            || written.eq_ignore_ascii_case("die")
+        {
+            return;
+        }
+        let resolved = self.scope.resolve_constant(written);
+        let name = match &resolved {
+            Some(resolved) => resolved.name.clone(),
+            None => text(seg, self.source).to_string(),
+        };
+        let target = RelationTarget {
+            kind: Some(SymbolKind::Constant),
+            // `define()` declares a global constant from any namespace, so
+            // the global one is not pinned to files without a namespace.
+            target_module: resolved
+                .filter(|r| !r.namespace.is_empty())
+                .map(|r| namespace_alias(&r.namespace)),
+            ..Default::default()
+        };
+        self.push_targeted(
+            owner,
+            RelationKind::References,
+            name,
+            location(seg),
+            Some(target),
+        );
+    }
+
+    /// `Post::STATUS`, `Status::Paid`, `self::$count`: the member read is
+    /// referenced when its class is known. `Post::class` names no member.
+    #[inline(never)]
+    fn push_static_member_read(&mut self, node: Node, scope: Node, owner: SymbolId) {
+        let Some(member) = named_children(node)
+            .into_iter()
+            .filter(|c| c.kind() != "comment")
+            .nth(1)
+        else {
+            return;
+        };
+        let name = match member.kind() {
+            "name" if member.named_child_count() == 0 => text(member, self.source),
+            "variable_name" => variable_text(member, self.source).unwrap_or_default(),
+            _ => return,
+        };
+        let target = self.scoped_call_target(Some(scope));
+        if target.member || name.is_empty() || name.eq_ignore_ascii_case("class") {
+            return;
+        }
+        self.push_targeted(
+            owner,
+            RelationKind::References,
+            name.to_string(),
+            location(member),
+            Some(target),
+        );
+    }
+
     /// `depth` bounds native stack usage against adversarially deep/nested
     /// input (see `MAX_TRAVERSAL_DEPTH`) — every recursive call below passes
     /// `depth + 1`, and this early-return prunes the subtree instead of
@@ -847,6 +967,7 @@ impl<'a> Walker<'a> {
             // that bound a closure to it uses that closure. Its call and its
             // assignment are handled by their own arms.
             "variable_name" => self.push_closure_read(node, owner),
+            "name" | "qualified_name" => self.push_constant_read(node, owner),
             "anonymous_function" | "arrow_function" => {
                 self.visit_closure(node, owner, type_name, depth)
             }
@@ -920,6 +1041,7 @@ impl<'a> Walker<'a> {
             parent,
             is_trait: kind == SymbolKind::Trait,
             eloquent_attributes,
+            properties: receivers::properties(node, self.source),
         });
         // A trait's `#[\Override]` is checked in the class that
         // uses it, so it has no supertype of its own.
@@ -960,6 +1082,7 @@ impl<'a> Walker<'a> {
             parent: None,
             is_trait: false,
             eloquent_attributes: HashSet::new(),
+            properties: receivers::Types::new(),
         });
         self.supertypes.push(self.override_supertypes(node));
         if let Some(body) = node.child_by_field_name("body") {
@@ -1355,9 +1478,10 @@ impl<'a> Walker<'a> {
         if let Some(scope) = scope {
             if last_segment(scope).is_some() {
                 self.push_class_reference(owner, RelationKind::References, None, scope);
-            } else {
+            } else if scope.kind() != "relative_scope" {
                 self.visit(scope, owner, type_name, depth + 1);
             }
+            self.push_static_member_read(node, scope, owner);
         }
     }
 
@@ -1512,7 +1636,17 @@ impl<'a> Walker<'a> {
     #[inline(never)]
     fn visit_closure(&mut self, node: Node, owner: SymbolId, type_name: Option<&str>, depth: u32) {
         self.closure_depth += 1;
+        let (proven, bindings) = receivers::locals(node, self.source);
         let outer_locals = std::mem::take(&mut self.locals);
+        // An arrow function reads the variables around it, except the ones it
+        // binds itself.
+        if node.kind() == "arrow_function" {
+            self.locals.clone_from(&outer_locals);
+            for binding in bindings {
+                self.locals.remove(text(binding, self.source));
+            }
+        }
+        self.locals.extend(proven);
         self.visit_children(node, owner, type_name, depth + 1);
         self.locals = outer_locals;
         self.closure_depth -= 1;

@@ -1,4 +1,5 @@
-//! The class a local variable is proven to hold, for `$x->method()`.
+//! The class a local variable or a typed property is proven to hold, for
+//! `$x->method()` and `$this->property->method()`.
 //!
 //! A variable is proven only when the function says so unambiguously: a
 //! parameter typed with one class and never assigned in the body, or a local
@@ -93,6 +94,54 @@ pub(crate) fn locals<'tree>(function: Node<'tree>, source: &str) -> (Types, Vec<
         })
     });
     (proven, scan.bindings)
+}
+
+/// Property name (without `$`) to the class it is declared with, for the
+/// properties a class-like declaration types with exactly one class. PHP
+/// checks every write against that type, so no assignment can change it.
+pub(crate) fn properties(declaration: Node, source: &str) -> Types {
+    let mut types = Types::new();
+    let Some(body) = declaration.child_by_field_name("body") else {
+        return types;
+    };
+    let mut add = |ty: Option<Node>, name: Option<Node>| {
+        let class = ty.and_then(|t| class_of(t, source));
+        let name = name.and_then(|n| variable_text(n, source));
+        if let (Some(class), Some(name)) = (class, name) {
+            types.insert(name.to_string(), class);
+        }
+    };
+    let mut members = body.walk();
+    for member in body.named_children(&mut members) {
+        match member.kind() {
+            "property_declaration" => {
+                let mut elements = member.walk();
+                for element in member.named_children(&mut elements) {
+                    if element.kind() == "property_element" {
+                        add(
+                            member.child_by_field_name("type"),
+                            element.child_by_field_name("name"),
+                        );
+                    }
+                }
+            }
+            "method_declaration" => {
+                if let Some(parameters) = member.child_by_field_name("parameters") {
+                    let mut cursor = parameters.walk();
+                    for parameter in parameters.named_children(&mut cursor) {
+                        if parameter.kind() == "property_promotion_parameter" {
+                            add(
+                                parameter.child_by_field_name("type"),
+                                parameter_variable(parameter),
+                            );
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    types
 }
 
 /// The class `new Class(...)` constructs, as written.
