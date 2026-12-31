@@ -147,6 +147,7 @@ pub struct RelationHit {
     /// `resolution` is [`Resolution::Resolved`].
     pub target_id: Option<i64>,
     /// How many definitions remain candidates (0 when unresolved/external).
+    /// An Objective-C header declaration and its definition count as one.
     pub candidate_count: usize,
     /// Identity of the first [`SHOWN_CANDIDATES`] candidates, by path then
     /// line: the target itself when resolved. Enough for output to say
@@ -1435,7 +1436,7 @@ fn query_relation_rows(
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut candidates = conn.prepare_cached(
-        "SELECT c.symbol_id, f.relative_path, s.line, s.parent
+        "SELECT c.symbol_id, f.relative_path, s.line, s.parent, s.kind
          FROM relation_candidates c
          JOIN symbols s ON s.id = c.symbol_id
          JOIN files f ON f.id = s.file_id
@@ -1446,6 +1447,7 @@ fn query_relation_rows(
     for (mut hit, (external, member, declared, shared_use)) in rows {
         let mut count = 0i64;
         let mut only: Option<i64> = None;
+        let mut pair: Vec<(i64, String)> = Vec::new();
         let found = candidates.query_map([hit.relation_id], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
@@ -1454,14 +1456,26 @@ fn query_relation_rows(
                     line: row.get(2)?,
                     parent: row.get(3)?,
                 },
+                row.get::<_, String>(4)?,
             ))
         })?;
         for candidate in found {
-            let (id, shown) = candidate?;
+            let (id, shown, kind) = candidate?;
             count += 1;
+            if count <= 2 {
+                pair.push((id, kind));
+            }
             only = Some(only.map_or(id, |min| min.min(id)));
             if hit.candidates.len() < SHOWN_CANDIDATES {
                 hit.candidates.push(shown);
+            }
+        }
+        if count == 2 && hit.language == "objc" {
+            if let Some(at) = objc_definition(&hit.candidates, &pair) {
+                only = Some(pair[at].0);
+                hit.candidates.swap(0, at);
+                hit.candidates.truncate(1);
+                count = 1;
             }
         }
         let (resolution, evidence) = classify(external, count, member, declared, shared_use);
@@ -1472,6 +1486,28 @@ fn query_relation_rows(
         out.push(hit);
     }
     Ok(out)
+}
+
+/// Which of two Objective-C candidates is the definition when the other is
+/// its declaration in a header: same class (or both at file scope) and same
+/// kind, one in a `.h` and one in a `.m`. A class name is unique in a
+/// program, so they are one entity. Both stay stored as candidates.
+fn objc_definition(shown: &[CandidateRef], pair: &[(i64, String)]) -> Option<usize> {
+    let ([a, b], [(_, a_kind), (_, b_kind)]) = (shown, pair) else {
+        return None;
+    };
+    if a.parent != b.parent || a_kind != b_kind {
+        return None;
+    }
+    let ends = |c: &CandidateRef, suffix| c.relative_path.ends_with(suffix);
+    match (
+        ends(a, ".h") && ends(b, ".m"),
+        ends(a, ".m") && ends(b, ".h"),
+    ) {
+        (true, _) => Some(1),
+        (_, true) => Some(0),
+        _ => None,
+    }
 }
 
 /// Calls made by the one symbol row `symbol_id` — the identity-based hop of
@@ -1721,8 +1757,8 @@ pub fn declared_tests(conn: &Connection, ids: &[i64]) -> Result<HashMap<i64, Str
 }
 
 /// Every candidate definition of relation `relation_id`, ordered by path then
-/// line: the one target when resolved, all of them when ambiguous, none when
-/// unresolved/external.
+/// line: the one target when resolved (and its Objective-C header
+/// declaration), all of them when ambiguous, none when unresolved/external.
 pub fn relation_candidates(conn: &Connection, relation_id: i64) -> Result<Vec<SymbolHit>> {
     let mut stmt = conn.prepare_cached(
         "SELECT s.name, s.kind, f.language, f.relative_path, s.line, s.column, s.parent, s.end_line, s.level, s.id
