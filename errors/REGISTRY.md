@@ -4,9 +4,18 @@
 
 On HEAD `91533783`, `get_indexing_status` and a read-only `batch` of `find_symbol` and `search_symbols_like` answered `index_state: indexing` at 10 s, 108 s, 236 s and 2,210 s after the installed 0.4.0 server started. Impact: no MCP query was possible; CLIs built from this checkout and isolated indexes were used. The worktree had no index before the session, and `mct-cli status` reported 0 files. ERR-054 stays OPEN. Next check: the one in the Markdown observation below.
 
-## Observation on 2026-12-31 (slow first index of projects that bundle JavaScript)
+## Observation on 2026-12-31 (slow first index of projects that bundle JavaScript, RESOLVED on this branch)
 
-With CLIs built from HEAD `91533783`, `init` took 648 s on a project of 4,151 files whose bundled JavaScript gives most of its 854,394 symbols, and 45 s on one of 3,093 files with a TypeScript front end. Their PHP files alone take 6.3 s and 2.3 s. Both spend the time in `candidates::store`, in the statement that stores the relation candidates: in the first, 159,162 representative relations meet 82 million same-named symbols; in the second it took 33 s of the total, for 33,022 representatives. The 648 s run shared the machine with other work. Status: OPEN, not caused by the PHP parser. Next: bound the same-named locals of a minified file, and measure the `@/` alias lookup, which the second project's query plan evaluates per relation.
+`init` with CLIs built from this branch before and after the candidate refresh was bounded, on the same trees and machine:
+
+| Project | Files | Symbols | Before | After |
+|---|---|---|---|---|
+| Bundled and minified JavaScript | 4,151 | 854,394 | 940 s (851 s user CPU) | 97 s (160 s user CPU) |
+| TypeScript front end with `@/` imports | 3,093 | 39,945 | 27 s | 3.7 s |
+
+Single runs; the 940 s run shared the machine with other work. Cause: for each candidate the refresh re-read every same-named symbol of the file, and for each `@/` import it walked every JS/TS file. Both are now read once per refresh. Symbols, relations and the candidates of each relation are identical before and after in both projects. A one-file edit of the larger project takes 2.58 s against 2.35 s (medians of 9, standard deviation 0.5 s). What remains in the larger project is mostly parsing and writing its symbols.
+
+An earlier note measured `find_dead_code` about 12% slower after the PHP parser recorded constant uses. It did not repeat: 15 interleaved runs on three PHP projects give 1% to 2%, with the same output.
 
 ## Observation on 2026-12-31 (Markdown audit worktree, ERR-054 recurrence, where the time goes)
 
