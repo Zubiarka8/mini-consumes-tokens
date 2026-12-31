@@ -228,6 +228,24 @@ fn property_hook_name<'a>(hook: Node, source: &'a str) -> Option<(String, &'a st
     ))
 }
 
+/// The magic constants of the PHP language, which the grammar parses as names.
+/// They are tokens, written in any case, so nothing can declare one; any other
+/// `__NAME__` is an ordinary constant, and so is a qualified `\__LINE__`.
+fn is_magic_constant(written: &str) -> bool {
+    const MAGIC: &[&str] = &[
+        "__CLASS__",
+        "__DIR__",
+        "__FILE__",
+        "__FUNCTION__",
+        "__LINE__",
+        "__METHOD__",
+        "__NAMESPACE__",
+        "__PROPERTY__",
+        "__TRAIT__",
+    ];
+    MAGIC.iter().any(|name| written.eq_ignore_ascii_case(name))
+}
+
 /// Last segment of a `name` / `qualified_name` / `relative_name`, i.e. the
 /// unqualified identifier — `\App\Models\User` and `User` both resolve to
 /// `User`, matching `mct-lang-java`'s `last_identifier` convention so a
@@ -815,9 +833,9 @@ impl<'a> Walker<'a> {
         let Some(seg) = last_segment(node).filter(|_| is_value) else {
             return;
         };
-        // `__LINE__` and the other magic constants, a relative scope passed by
-        // itself and a bare `die;` read no declared constant.
-        if written.starts_with("__") && written.ends_with("__")
+        // A magic constant, a relative scope passed by itself and a bare `die;`
+        // read no declared constant.
+        if is_magic_constant(written)
             || matches!(written, "self" | "static" | "parent")
             || written.eq_ignore_ascii_case("die")
         {

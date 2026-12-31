@@ -198,3 +198,54 @@ function a($m) { return \"{$m[LIMIT]}\" . $m[LIMIT]; }
 ";
     assert_eq!(uses_of("braced", braced, "LIMIT").len(), 2);
 }
+
+/// Only the language's own magic constants are special (checked with PHP 8.4):
+/// a project can declare any other name between double underscores.
+#[test]
+fn a_constant_named_like_a_magic_one_is_referenced() {
+    let uses = "<?php
+namespace App;
+const __LIMIT__ = 1;
+const __ = 2;
+define('__ROOT__', 3);
+function a() { return __LIMIT__ + \\App\\__LIMIT__; }
+function b() { return __ROOT__ . \\__ROOT__ . __; }
+";
+    assert_eq!(
+        uses_of("dunder", uses, "__LIMIT__"),
+        [resolved("references", 6, 3), resolved("references", 6, 3)]
+    );
+    assert_eq!(
+        uses_of("dunder_define", uses, "__ROOT__"),
+        [resolved("references", 7, 5), resolved("references", 7, 5)]
+    );
+    assert_eq!(
+        uses_of("dunder_bare", uses, "__"),
+        [resolved("references", 7, 4)]
+    );
+}
+
+#[test]
+fn a_magic_constant_is_not_a_reference() {
+    let names = [
+        "__CLASS__",
+        "__DIR__",
+        "__FILE__",
+        "__FUNCTION__",
+        "__LINE__",
+        "__METHOD__",
+        "__NAMESPACE__",
+        "__PROPERTY__",
+        "__TRAIT__",
+    ];
+    for (i, name) in names.iter().enumerate() {
+        for (case, written) in [(0, name.to_string()), (1, name.to_lowercase())] {
+            let uses = format!("<?php\nfunction a() {{ return {written}; }}\n");
+            assert_eq!(
+                uses_of(&format!("magic{i}{case}"), &uses, &written),
+                [],
+                "{written}"
+            );
+        }
+    }
+}
