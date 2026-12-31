@@ -129,11 +129,13 @@ const TRACKING: &str = "
     BEGIN
         INSERT INTO cand_names VALUES (NEW.alias);
         INSERT INTO cand_wide VALUES (NEW.alias);
+        INSERT INTO cand_touched SELECT file_id FROM main.symbols WHERE id = NEW.symbol_id;
     END;
     CREATE TEMP TRIGGER cand_alias_removed AFTER DELETE ON main.symbol_aliases
     BEGIN
         INSERT INTO cand_names VALUES (OLD.alias);
         INSERT INTO cand_wide VALUES (OLD.alias);
+        INSERT INTO cand_touched SELECT file_id FROM main.symbols WHERE id = OLD.symbol_id;
     END;
     CREATE TEMP TRIGGER cand_relation_added AFTER INSERT ON main.relations
     BEGIN
@@ -190,6 +192,7 @@ const UNTRACK: &str = "
     DROP TABLE IF EXISTS temp.cand_flags;
     DROP TABLE IF EXISTS temp.cand_scope;
     DROP TABLE IF EXISTS temp.cand_desc;
+    DROP TABLE IF EXISTS temp.cand_near;
     DROP TRIGGER IF EXISTS temp.cand_member_removed;
     DROP TRIGGER IF EXISTS temp.cand_mapping_removed;
     DROP TABLE IF EXISTS temp.cand_stale;
@@ -375,6 +378,7 @@ fn reached(conn: &Connection) -> Result<bool> {
         // Subtypes of every changed name: their members' lookups walk through it.
         conn.execute_batch(
             "DROP TABLE IF EXISTS temp.cand_desc;
+             DROP TABLE IF EXISTS temp.cand_near;
              CREATE TEMP TABLE cand_edges AS
                  SELECT DISTINCT t.name AS from_name, ir.to_name AS to_name
                  FROM main.relations ir JOIN main.symbols t ON t.id = ir.from_symbol_id
@@ -390,7 +394,20 @@ fn reached(conn: &Connection) -> Result<bool> {
                            FROM d JOIN cand_edges e ON e.to_name = d.name
                            WHERE d.depth < 9)
                  SELECT name FROM d WHERE name IS NOT NULL;
-             DROP TABLE temp.cand_edges;",
+             DROP TABLE temp.cand_edges;
+             -- What a file whose module came or went declares, or declared.
+             CREATE TEMP TABLE cand_near (name TEXT PRIMARY KEY);
+             INSERT OR IGNORE INTO cand_near
+                 SELECT name FROM cand_names WHERE name IS NOT NULL
+                 UNION ALL
+                 SELECT name FROM main.symbols
+                 WHERE file_id IN (SELECT file_id FROM cand_touched)
+                   AND id NOT IN (SELECT id FROM cand_born)
+                 UNION ALL
+                 SELECT a.alias FROM main.symbols s
+                 JOIN main.symbol_aliases a ON a.symbol_id = s.id
+                 WHERE s.file_id IN (SELECT file_id FROM cand_touched)
+                   AND s.id NOT IN (SELECT id FROM cand_born);",
         )?;
         // Every other changed name (a local variable inserted, any symbol
         // deleted) reaches a relation of another file only through the rules
@@ -404,7 +421,15 @@ fn reached(conn: &Connection) -> Result<bool> {
               AND (qualifier IS NOT NULL
                    OR substr(module, 1, 2) = '@/' OR substr(module, 1, 1) = '#'))",
         );
-        terms.push("target_module IN (SELECT name FROM temp.cand_names)");
+        // The view reads a pinned module only in the file of the candidate or
+        // of the qualifier's type. Every PHP file without a namespace declares
+        // the same one, so the module alone would reach most of a project.
+        terms.push(
+            "(target_module IN (SELECT name FROM temp.cand_names)
+              AND (to_name IN (SELECT name FROM temp.cand_near)
+                   OR qualifier IN (SELECT name FROM temp.cand_near)
+                   OR substr(module, 1, 2) = '@/' OR substr(module, 1, 1) = '#'))",
+        );
         terms.push("qualifier IN (SELECT name FROM temp.cand_desc)");
     }
     if any("cand_stale")? {
@@ -721,7 +746,8 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE temp.cand_nested; DROP TABLE temp.ts_alias_candidates; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
          DROP TABLE temp.cand_inh_edges; DROP TABLE temp.cand_anc; DROP TABLE temp.cand_own;
          DROP TABLE temp.cs_mod; DROP TABLE temp.cand_mod; DROP TABLE temp.cand_mod_types;
-         DROP TABLE IF EXISTS temp.cand_desc; DROP TABLE temp.cand_scope;",
+         DROP TABLE IF EXISTS temp.cand_desc; DROP TABLE IF EXISTS temp.cand_near;
+         DROP TABLE temp.cand_scope;",
     )?;
     Ok(())
 }
@@ -1470,6 +1496,142 @@ mod tests {
     fn an_alias_import_does_not_test_every_file() {
         let (small, large) = (alias_work(100), alias_work(400));
         assert!(large < small * 7, "{small} -> {large}");
+    }
+
+    /// PHP files without a namespace all declare the module `\\`: parsing one
+    /// again reaches the relations that name what it declares, not every
+    /// relation pinned to the module.
+    #[test]
+    fn a_file_of_a_shared_module_reaches_only_the_names_it_declares() {
+        let conn = database();
+        conn.execute_batch(
+            "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 50)
+             INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 SELECT i, 'f' || i || '.php', 'php', '', 0 FROM k;
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 SELECT id, id, '\\', 'module', 1, 1, 1 FROM files
+                 UNION ALL SELECT 100 + id, id, 'f' || id, 'function', 2, 1, 1 FROM files;
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed, target_module)
+                 SELECT id, 100 + id, 'calls', 'f' || (id % 50 + 1), 2, 5, 1, 1, '\\' FROM files;",
+        )
+        .unwrap();
+        let first = begin(&conn).unwrap();
+        finish(&conn, first).unwrap();
+        assert_eq!(candidates(&conn).len(), 50);
+        begin(&conn).unwrap();
+        conn.execute_batch(
+            "DELETE FROM symbols WHERE file_id = 7;
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 VALUES (207, 7, '\\', 'module', 1, 1, 1), (307, 7, 'f7', 'function', 2, 1, 1);
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed, target_module)
+                 VALUES (407, 307, 'calls', 'f8', 2, 5, 1, 1, '\\');",
+        )
+        .unwrap();
+        assert!(super::reached(&conn).unwrap());
+        let scope: Vec<i64> = conn
+            .prepare("SELECT id FROM temp.cand_scope ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(scope, vec![6, 407], "the call to `f7` and the file's own");
+    }
+
+    /// Files that share modules, some under an alias, with relations pinned to
+    /// them by name, by qualifier and through inheritance: whatever part of a
+    /// file a run changes, the table equals the view.
+    #[test]
+    fn changes_to_shared_modules_keep_the_table_equal_to_the_view() {
+        let mut state = 11_u64;
+        let mut below = |n: usize| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695);
+            usize::try_from(state >> 33).unwrap() % n
+        };
+        let mut next = 0;
+        // A module, sometimes known only by an alias, a class, sometimes with
+        // a base, members and functions, and relations pinned to a module.
+        let mut contents = |file: usize, below: &mut dyn FnMut(usize) -> usize| {
+            next += 100;
+            let (module, class) = (["m", "n"][below(2)], ["P", "Q"][below(2)]);
+            let named = if below(3) == 0 { "other" } else { module };
+            let mut sql = format!(
+                "INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len, end_line)
+                     VALUES ({next}, {file}, '{named}', 'module', 1, 1, 1, 9),
+                            ({next} + 1, {file}, '{class}', 'class', 2, 1, 1, 9);
+                 INSERT INTO symbol_aliases (symbol_id, alias) VALUES ({next}, '{module}');"
+            );
+            if below(2) == 0 {
+                sql.push_str(&format!(
+                    "INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len, targets_parsed)
+                         VALUES ({next} + 1, 'extends', '{}', 2, 1, 1, 1);",
+                    ["P", "Q"][below(2)]
+                ));
+            }
+            for i in 2..6 {
+                let parent = ["NULL", "'P'", "'Q'"][below(3)];
+                let kind = ["function", "method", "variable"][below(3)];
+                sql.push_str(&format!(
+                    "INSERT INTO symbols (id, file_id, name, kind, parent, line, column, byte_len, end_line)
+                         VALUES ({next} + {i}, {file}, '{}', '{kind}', {parent}, {i}, 1, 1, {i});
+                     INSERT INTO relations (from_symbol_id, kind, to_name, qualifier, target_module,
+                                            line, column, byte_len, targets_parsed)
+                         VALUES ({next} + {i}, 'calls', '{}', {}, {}, {i}, 2, 1, 1);",
+                    ["a", "b", "c"][below(3)],
+                    ["a", "b", "c", "P"][below(4)],
+                    ["NULL", "'P'", "'Q'"][below(3)],
+                    ["NULL", "'m'", "'n'", "'other'"][below(4)],
+                ));
+            }
+            sql
+        };
+        let mut stored = 0;
+        for _ in 0..25 {
+            let conn = database();
+            for file in 1..=4 {
+                conn.execute_batch(&format!(
+                    "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                         VALUES ({file}, 'f{file}.php', 'php', '', 0);{}",
+                    contents(file, &mut below)
+                ))
+                .unwrap();
+            }
+            let first = begin(&conn).unwrap();
+            finish(&conn, first).unwrap();
+            for _ in 0..12 {
+                let file = 1 + below(4);
+                let any = |filter: &str| {
+                    format!("(SELECT id FROM symbols WHERE file_id = {file} AND {filter} LIMIT 1)")
+                };
+                let change = match below(5) {
+                    0 => format!(
+                        "DELETE FROM symbols WHERE file_id = {file};{}",
+                        contents(file, &mut below)
+                    ),
+                    1 => format!("DELETE FROM symbols WHERE id = {};", any("kind = 'module'")),
+                    2 => format!(
+                        "DELETE FROM symbols WHERE id = {};",
+                        any("kind <> 'module'")
+                    ),
+                    3 => format!(
+                        "DELETE FROM symbol_aliases WHERE symbol_id = {};",
+                        any("kind = 'module'")
+                    ),
+                    _ => format!(
+                        "INSERT INTO symbols (file_id, name, kind, line, column, byte_len)
+                             VALUES ({file}, '{}', 'module', 1, 1, 1);",
+                        ["m", "n"][below(2)]
+                    ),
+                };
+                tracked(&conn, &change);
+                stored += candidates(&conn).len();
+            }
+        }
+        assert!(stored > 1000, "the projects produced {stored} candidates");
     }
 
     /// Functions and variables whose names, lines, columns and ends collide in
