@@ -1,5 +1,9 @@
 # Error registry
 
+## Observation on 2026-12-31 (Markdown audit worktree, ERR-054 recurrence, where the time goes)
+
+On HEAD `ff624987`, every tool, `get_indexing_status` included, answered `index_state: indexing` until at least 2,004 s after session start. A process sample of the installed 0.4.0 server at 31 minutes had all 1,427 samples of its indexing thread in `run_post_reindex_hook` > `write_vault` > `navigation_snapshot` > `direct_file_imports`, inside one SQLite query. CLIs built from this checkout finished `init` on an export of the same tree. Impact: the session MCP was unusable; built CLIs and isolated indexes were used. Commit `5bf5776d` (2026-12-12) reworked `direct_file_imports`; the installed binary is dated 2026-12-10, so it lacks that change. ERR-054 stays OPEN. Next check: reinstall from current `main`, reconnect, and run `get_indexing_status`.
+
 ERR-013 caller-path observation, 2026-12-06 (`examples/store-indexing-project`, HEAD `b8c59639`): `batch` called `get_file_tree` with `path: "crates/mct-lang-typescript"`, returning `I/O error at crates/mct-lang-typescript: No such file or directory (os error 2) — is `path` a real directory under the indexed project root?`. The initial tree was unavailable because the caller guessed the crate name incorrectly. Retrying with `crates/mct-lang-js-ts` succeeded. Index timestamp: `1796592290`; it also reported 20 expected malformed fixtures and one CSS parse failure. No server defect; ERR-013 remains RESOLVED.
 
 ## Observation on 2026-12-31 (Lua audit worktree, slow first index, recurrence)

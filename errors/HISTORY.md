@@ -406,3 +406,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-30 ERR-053: opened (a JS/TS import from a URL resolves to a local function).
 
 2026-12-30 ERR-041 and ERR-053: resolved in the JS/TS parser (relative imports state their whole path, URL imports are external). ERR-040 rechecked, unchanged. ERR-054 opened (MCP server stays in `indexing`).
+
+2026-12-31 ERR-054 recurrence (Markdown audit): the installed server was sampled inside `direct_file_imports`, called by the Obsidian vault hook after indexing. Current builds finish `init` on the same tree. Stays open until a reinstalled server is checked.
