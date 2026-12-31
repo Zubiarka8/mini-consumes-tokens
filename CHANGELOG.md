@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrading Kotlin projects: the next reindex parses the Kotlin files again, the rejected ones included (migration 49).
 - Lua calls resolve to the binding in scope: a local function, a parameter, a cached global (`local type = type`) or a member of a table of the file (`M.f()`), not to every definition with that name in the project.
 - Lua functions used by name are references, so `find_dead_code` no longer reports them: `local f = function` values, locals assigned a function later, members (`register(M.f)`, `util.f`), operands (`a or f`), and classes read as tables or named before their `__index` line.
+- Lua local functions with the same name in different functions are told apart, also inside `M.f = function` and table functions, which are now the parent of what they declare.
 - Lua calls inside `f(a)(b)`, `(f or g)(x)` and assignment targets (`t[f(x)] = v`) are recorded; they were lost. `M["name"]` is the member `name` of `M`.
 - Upgrading Lua projects: the next reindex parses the Lua files again (migration 50).
 - `find_dead_code` says when files failed to parse, since a candidate may be used there.

@@ -18,15 +18,15 @@ Proposed (2026-12-31). `CONTRIBUTING.md` asks for an issue and explicit sign-off
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 50.
 - The first reindex after the upgrade parses all Lua files once.
-- Measured on three public projects, before and after, 5 to 7 alternating runs on one laptop also running other work (medians, wall time):
+- Measured on three public projects, before and after, 5 or 6 alternating runs on one laptop also running other work (medians, wall time):
 
   | Project | `init` | One-file `reindex` | Index size | Dead-code candidates |
   |---|---|---|---|---|
-  | 101 Lua files | 534 → 562 ms | 86 → 86 ms | +2% | 10 → 4 |
-  | 162 Lua files | 505 → 513 ms | 91 → 96 ms | +3% | 1 → 0 |
-  | 1,312 Lua files | 3,972 → 3,709 ms | 971 → 763 ms | +6% | 85 → 2 |
+  | 101 Lua files | 550 → 554 ms | 85 → 91 ms | +2% | 10 → 4 |
+  | 162 Lua files | 496 → 492 ms | 89 → 90 ms | +3% | 1 → 0 |
+  | 1,312 Lua files | 3,939 → 3,528 ms | 938 → 770 ms | +6% | 85 → 2 |
 
-  On the two small projects the differences are within the spread of the runs. Peak memory of `init` stays within 3 MB. Five of the six candidates left have no use outside comments; the sixth is a table whose name is only read through another table.
+  On the two small projects the differences are within the spread of the runs. Peak memory of `init` grows by at most 5 MB. Five of the six candidates left have no use outside comments; the sixth is a table whose name is only read through another table.
 
 ## Upgrade and rollback
 As for [ADR-059](059-java-reparse-migration.md#upgrade-and-rollback).

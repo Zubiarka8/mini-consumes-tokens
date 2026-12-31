@@ -174,3 +174,84 @@ Set(1)
         );
     });
 }
+
+#[test]
+fn a_nested_local_function_means_the_one_of_its_own_function() {
+    let source = r#"local M = {}
+local function one()
+  local function helper() end
+  helper()
+end
+local function two()
+  local helper = function() end
+  helper()
+  register(helper)
+end
+M.three = function()
+  local function helper() end
+  helper()
+end
+local T = { four = function()
+  local function helper() end
+  helper()
+end }
+return { one, two, M, T }
+"#;
+    with_index("nested", &[("main.lua", source)], |index| {
+        assert_eq!(
+            uses(index, "helper"),
+            [
+                "main.lua:13 calls Resolved main.lua:12",
+                "main.lua:17 calls Resolved main.lua:16",
+                "main.lua:4 calls Resolved main.lua:3",
+                "main.lua:8 calls Resolved main.lua:7",
+                "main.lua:9 references Resolved main.lua:7",
+            ]
+        );
+    });
+}
+
+#[test]
+fn an_unused_nested_function_is_dead_beside_a_used_namesake() {
+    let source = r#"local function one()
+  local function helper() end
+  helper()
+end
+local function two()
+  local function helper() end
+end
+return { one, two }
+"#;
+    with_index("nested-dead", &[("main.lua", source)], |index| {
+        let lines: Vec<(String, u32)> = mct_index::find_dead_code_candidates(index, None, None)
+            .unwrap()
+            .into_iter()
+            .map(|c| (c.name, c.line))
+            .collect();
+        assert_eq!(lines, [("helper".to_string(), 6)]);
+    });
+}
+
+#[test]
+fn a_callback_parameter_is_never_an_outer_namesake() {
+    let source = r#"local function each(cb)
+  walk(function(cb) cb(1) end)
+  return cb(2)
+end
+local function inner(cb)
+  local function nested(cb) return cb(3) end
+  return nested(cb)
+end
+return { each, inner }
+"#;
+    with_index("callback", &[("main.lua", source)], |index| {
+        assert_eq!(
+            uses(index, "cb"),
+            [
+                "main.lua:2 calls Unresolved ",
+                "main.lua:3 calls Resolved main.lua:1",
+                "main.lua:6 calls Resolved main.lua:6",
+            ]
+        );
+    });
+}

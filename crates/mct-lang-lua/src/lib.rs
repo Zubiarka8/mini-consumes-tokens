@@ -122,6 +122,9 @@ struct Binding {
     /// A parameter, loop variable or other local of a function: its symbol,
     /// if it has one, is a `Variable`.
     variable: bool,
+    /// The function its symbol belongs to (the symbol's `parent`), which
+    /// tells it from a namesake in another function of the file.
+    parent: Option<String>,
     /// Initialised from a namesake (`local f = f`, `local f = T.f`): calls
     /// mean that other definition, which this file may not declare.
     forwards: bool,
@@ -343,6 +346,7 @@ impl<'a> Walker<'a> {
                     };
                     // A plain name inside a function belongs to it.
                     let parent = parent.or_else(|| self.enclosing.last().cloned());
+                    let declared_in = parent.clone();
                     let is_local = node.prev_sibling().is_some_and(|s| s.kind() == "local")
                         || text(node, self.source).starts_with("local ");
                     if name_node.kind() == "identifier" {
@@ -350,12 +354,13 @@ impl<'a> Walker<'a> {
                             let binding = Binding {
                                 indexed: true,
                                 function: true,
+                                parent: declared_in,
                                 ..Binding::default()
                             };
                             self.declare(&name, binding);
                         } else {
                             self.globals.insert(name.clone());
-                            self.assigned_function(&name);
+                            self.assigned_function(&name, declared_in);
                         }
                     }
                     let id = self.push_symbol(name.clone(), kind, location(node), parent);
@@ -367,10 +372,8 @@ impl<'a> Walker<'a> {
                         id,
                         self.source,
                     ));
-                    self.enclosing.push(name);
                     self.push_parameters(node, id);
-                    self.visit_function_body(node, id, depth);
-                    self.enclosing.pop();
+                    self.visit_named_body(node, name, id, depth);
                 }
             }
             "assignment_statement" => self.visit_assignment(node, owner, depth),
@@ -487,7 +490,7 @@ impl<'a> Walker<'a> {
             // special case below (e.g. passed inline as a callback
             // argument): no symbol to record, but calls inside it still
             // attach to whatever function currently owns this scope.
-            "function_definition" => self.visit_function_body(node, owner, depth),
+            "function_definition" => self.visit_function_body(node, None, owner, depth),
             "table_constructor" => self.visit_table(node, None, owner, depth),
             // `Cache[key]`, `Config.limit`: reading a class table uses it.
             "dot_index_expression" | "bracket_index_expression" => {
@@ -517,12 +520,28 @@ impl<'a> Walker<'a> {
         );
     }
 
-    fn visit_function_body(&mut self, function_node: Node, owner: SymbolId, depth: u32) {
+    /// The body of `function_node`, indexed as the function `name`.
+    fn visit_named_body(&mut self, function_node: Node, name: String, id: SymbolId, depth: u32) {
+        self.enclosing.push(name.clone());
+        self.visit_function_body(function_node, Some(name), id, depth);
+        self.enclosing.pop();
+    }
+
+    /// `name` is `None` for an anonymous function: its parameters have no
+    /// symbol, so a call to one must match nothing.
+    fn visit_function_body(
+        &mut self,
+        function_node: Node,
+        name: Option<String>,
+        owner: SymbolId,
+        depth: u32,
+    ) {
         self.function_depth += 1;
         self.push_scope();
         let parameter = Binding {
             indexed: true,
             variable: true,
+            parent: name,
             ..Binding::default()
         };
         let outer_self = self.self_table.clone();
@@ -578,6 +597,7 @@ impl<'a> Walker<'a> {
             let binding = Binding {
                 indexed: in_function,
                 variable: in_function,
+                parent: self.function_name(owner),
                 ..Binding::default()
             };
             self.declare(text(name, self.source), binding);
@@ -632,6 +652,7 @@ impl<'a> Walker<'a> {
                 let binding = Binding {
                     indexed: true,
                     variable: true,
+                    parent: self.function_name(owner),
                     ..Binding::default()
                 };
                 self.declare(text(name, self.source), binding);
@@ -711,7 +732,11 @@ impl<'a> Walker<'a> {
                         } else {
                             SymbolKind::Function
                         };
-                        let id = self.push_symbol(name, kind, span(*var, *value), parent);
+                        // `local f = function` inside a function belongs to
+                        // it, as `local function f` does.
+                        let parent =
+                            parent.or_else(|| self.enclosing.last().filter(|_| is_local).cloned());
+                        let id = self.push_symbol(name.clone(), kind, span(*var, *value), parent);
                         // `local f = function`: the annotations precede the
                         // whole `local` statement, and the header starts
                         // there unless the assignment has several targets.
@@ -733,13 +758,13 @@ impl<'a> Walker<'a> {
                             self.source,
                         ));
                         self.push_parameters(*value, id);
-                        self.visit_function_body(*value, id, depth);
+                        self.visit_named_body(*value, name, id, depth);
                         if !is_local && var.kind() == "identifier" {
-                            self.assigned_function(text(*var, self.source));
+                            self.assigned_function(text(*var, self.source), None);
                         }
                         continue;
                     }
-                    self.visit_function_body(*value, owner, depth);
+                    self.visit_function_body(*value, None, owner, depth);
                 }
                 "table_constructor" => {
                     // A table bound to a name at file level is a module; a
@@ -808,7 +833,7 @@ impl<'a> Walker<'a> {
                     continue;
                 }
                 let name = text(*var, self.source);
-                let binding = self.binding_for(name, vals.get(i).copied());
+                let binding = self.binding_for(name, vals.get(i).copied(), owner);
                 self.declare(name, binding);
             }
         }
@@ -839,12 +864,17 @@ impl<'a> Walker<'a> {
 
     /// What a local initialised from `value` stands for: the module it
     /// required, or the in-file name it aliases.
-    fn binding_for(&self, local: &str, value: Option<Node>) -> Binding {
+    fn binding_for(&self, local: &str, value: Option<Node>, owner: SymbolId) -> Binding {
         let function = value.is_some_and(|v| v.kind() == "function_definition");
         let mut binding = Binding {
             indexed: true,
             function,
             variable: !function && !self.at_file_scope(),
+            parent: if function {
+                self.enclosing.last().cloned()
+            } else {
+                self.function_name(owner)
+            },
             ..Binding::default()
         };
         let Some(value) = value else {
@@ -1405,8 +1435,14 @@ impl<'a> Walker<'a> {
             } else {
                 binding.variable.then_some(SymbolKind::Variable)
             };
+            let qualifier = if binding.variable && binding.parent.is_none() {
+                Some(NO_SYMBOL.to_string())
+            } else {
+                binding.parent.clone()
+            };
             self.relation_targets.push(RelationTarget {
                 relation,
+                qualifier,
                 path: Some(path),
                 kind,
                 ..Default::default()
@@ -1429,19 +1465,20 @@ impl<'a> Walker<'a> {
 
     /// `name` (no `local` here) was assigned or declared a function: uses of
     /// a `local name` written before this point mean it.
-    fn assigned_function(&mut self, name: &str) {
+    fn assigned_function(&mut self, name: &str, parent: Option<String>) {
         let Some(binding) = self.lookup_mut(name) else {
             self.global_functions.insert(name.to_string());
             return;
         };
         binding.function = true;
+        binding.parent = parent.clone();
         for site in std::mem::take(&mut binding.pending) {
-            self.link_function(name, site);
+            self.link_function(name, parent.clone(), site);
         }
     }
 
     /// Links a use of `name` to the function of that name in this file.
-    fn link_function(&mut self, name: &str, site: PendingUse) {
+    fn link_function(&mut self, name: &str, parent: Option<String>, site: PendingUse) {
         let relation = match site {
             PendingUse::Call(relation) => relation,
             PendingUse::Value(owner, loc) => {
@@ -1455,6 +1492,7 @@ impl<'a> Walker<'a> {
         };
         self.relation_targets.push(RelationTarget {
             relation,
+            qualifier: parent,
             path: Some(self.path.to_string()),
             kind: Some(SymbolKind::Function),
             ..Default::default()
@@ -1708,7 +1746,7 @@ impl<'a> Walker<'a> {
                     if value.kind() == "function_definition" =>
                 {
                     let id = self.push_symbol(
-                        name,
+                        name.clone(),
                         SymbolKind::Method,
                         location(field),
                         Some(table_name.clone()),
@@ -1722,7 +1760,7 @@ impl<'a> Walker<'a> {
                         self.source,
                     ));
                     self.push_parameters(value, id);
-                    self.visit_function_body(value, id, depth);
+                    self.visit_named_body(value, name, id, depth);
                 }
                 (Some(table_name), Some(name), Some(value)) if is_literal_value(value) => {
                     self.push_symbol(
@@ -1774,7 +1812,10 @@ impl<'a> Walker<'a> {
         let name = text(value, self.source);
         let site = PendingUse::Value(owner, location(value));
         match self.lookup_mut(name) {
-            Some(binding) if binding.function => self.link_function(name, site),
+            Some(binding) if binding.function => {
+                let parent = binding.parent.clone();
+                self.link_function(name, parent, site);
+            }
             Some(binding) => {
                 if !binding.indexed && binding.import.is_none() {
                     binding.pending.push(site);
@@ -1975,6 +2016,10 @@ fn is_literal_value(node: Node) -> bool {
                 .child_by_field_name("operand")
                 .is_some_and(|operand| operand.kind() == "number"))
 }
+
+/// Qualifies a call to a local that has no symbol. A keyword names no
+/// function, so the call matches nothing instead of an outer namesake.
+const NO_SYMBOL: &str = "function";
 
 /// The file-level module symbol: the walker pushes it first.
 const FILE_MODULE: SymbolId = 0;
