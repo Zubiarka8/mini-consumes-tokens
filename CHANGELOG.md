@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
-- The index advances to schema migrations 41 to 50. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 51. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Markdown files are no longer rejected for a place the grammar cannot read, such as a heading on a last line without a newline or a table delimiter row right after table rows. Only a NUL byte is a syntax error.
+- Standard Markdown links and link reference definitions to a local `.md` file are references to that note, and `[text](#part)` is a reference to that heading of the same note. The anchor of a link to another note, HTML `id` anchors, and links to other file types are not resolved.
+- Markdown heading names no longer include the closing `##`. Frontmatter is read after a byte order mark, and its comments, blank lines and quoted commas no longer end up in, or cut short, titles, aliases and tags.
+- Upgrading Markdown projects: the next reindex parses the Markdown files again, the rejected ones included (migration 51).
 - HTML files with template tags the grammar cannot read (`{% if a > b %}`, `{% if a == b %}` inside a tag, `{# a -> b #}`) or loose text (`a > b`, `a & b`) are indexed instead of rejected. Broken markup is still a syntax error.
 - The classes of an HTML element without an `id` are references of the nearest element that has one, or of the file. Template tags inside a `class` value are no longer recorded as class names.
 - Functions called from an inline `<script>`, or as `window.name()`, have the page as a caller, so `find_dead_code` no longer reports them. A name the page declares itself, or imports from a package or a URL, is not linked to a function of another file, and an imported name is linked to the file it is imported from. The same holds for modules loaded with `import()` and for functions called through a module (`m.save()`). Module files an inline script imports or loads are in the import graph.
