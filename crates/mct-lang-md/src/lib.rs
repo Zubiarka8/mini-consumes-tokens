@@ -42,9 +42,10 @@
 //! whose destination is a local `.md` path is a `References` relation to that
 //! note, relative to the source note's folder (a leading `/` is the repository
 //! root). `[text](#part)` references the heading of the source note with that
-//! GitHub-style slug; the anchor of a link to another note is not resolved,
-//! because its headings are not known here. URLs and other file types are
-//! ignored.
+//! GitHub-style slug, qualified by its parent heading when the text repeats
+//! and the parent tells it apart (else it is ambiguous). The anchor of a link
+//! to another note is not resolved, because its headings are not known here.
+//! URLs and other file types are ignored.
 //!
 //! Every text is valid Markdown, so a place the grammar cannot read (for
 //! example two table delimiter rows in a row) never rejects the file: the
@@ -377,6 +378,28 @@ fn slug(heading: &str) -> String {
         .collect()
 }
 
+/// The heading (by position) each anchor of a document names. A slug already
+/// taken gets the first free `-1`, `-2`... suffix, as GitHub numbers them:
+/// `Foo`, `Foo 1`, `Foo` are `foo`, `foo-1`, `foo-2`.
+fn heading_slugs<'t>(headings: impl Iterator<Item = &'t str>) -> HashMap<String, usize> {
+    let mut slugs = HashMap::new();
+    // The last suffix tried for each slug, taken ones included.
+    let mut last: HashMap<String, u32> = HashMap::new();
+    for (at, heading) in headings.enumerate() {
+        let base = slug(heading);
+        let mut unique = base.clone();
+        let mut n = last.get(&base).copied().unwrap_or(0);
+        while last.contains_key(&unique) {
+            n += 1;
+            unique = format!("{base}-{n}");
+        }
+        last.insert(base, n);
+        last.entry(unique.clone()).or_insert(0);
+        slugs.insert(unique, at);
+    }
+    slugs
+}
+
 /// What the note part of a link names, as far as the text alone proves.
 enum NoteRef {
     /// No note part (`[[#Heading]]`): the source note itself.
@@ -674,6 +697,9 @@ struct Walker<'a> {
     relation_targets: Vec<RelationTarget>,
     symbol_aliases: Vec<mct_core::SymbolAlias>,
     literals: LiteralCollector,
+    /// Every heading's text in document order, with its symbol; one inside a
+    /// block quote or a list has none, but takes a slug like the others.
+    headings: Vec<(String, Option<SymbolId>)>,
     /// `[text](#slug)` links, resolved once every heading is known.
     own_anchors: Vec<(SymbolId, String, Location)>,
     next_id: SymbolId,
@@ -693,6 +719,7 @@ impl<'a> Walker<'a> {
             relation_targets: Vec::new(),
             symbol_aliases: Vec::new(),
             literals: LiteralCollector::default(),
+            headings: Vec::new(),
             own_anchors: Vec::new(),
             next_id: 0,
         }
@@ -881,44 +908,53 @@ impl<'a> Walker<'a> {
         self.push_relation(from, RelationKind::References, name, loc, Some(target));
     }
 
-    /// References the heading each `[text](#slug)` link names. A repeated
-    /// heading gets the `-1`, `-2`... suffixes GitHub adds; an anchor no
-    /// heading has (an HTML `id`) is dropped.
+    /// References the heading each `[text](#slug)` link names. An anchor no
+    /// heading symbol has (an HTML `id`, a heading in a block quote) is dropped.
+    ///
+    /// A relation names its target by text, so a repeated heading is told
+    /// apart by its parent when only one with that parent exists. Otherwise
+    /// the relation stays ambiguous between the headings with that text.
     fn resolve_own_anchors(&mut self) {
         let anchors = std::mem::take(&mut self.own_anchors);
         if anchors.is_empty() {
             return;
         }
-        let mut headings: HashMap<String, String> = HashMap::new();
-        let mut repeats: HashMap<String, u32> = HashMap::new();
+        let headings = std::mem::take(&mut self.headings);
+        let slugs = heading_slugs(headings.iter().map(|(text, _)| text.as_str()));
+        // How many headings have each text, and each text under each parent.
+        let mut named: HashMap<&str, u32> = HashMap::new();
+        let mut placed: HashMap<(&str, &str), u32> = HashMap::new();
         for symbol in &self.symbols {
-            if symbol.kind != SymbolKind::Element || symbol.name.is_empty() {
-                continue;
+            if symbol.kind == SymbolKind::Element {
+                *named.entry(&symbol.name).or_default() += 1;
+                if let Some(parent) = &symbol.parent {
+                    *placed.entry((&symbol.name, parent)).or_default() += 1;
+                }
             }
-            let base = slug(&symbol.name);
-            let seen = repeats.entry(base.clone()).or_default();
-            let slug = match *seen {
-                0 => base,
-                n => format!("{base}-{n}"),
-            };
-            *seen += 1;
-            headings.entry(slug).or_insert_with(|| symbol.name.clone());
         }
+        let mut found = Vec::new();
         for (from, anchor, loc) in anchors {
-            if let Some(name) = headings.get(&anchor) {
-                let target = RelationTarget {
-                    path: Some(self.note_path.clone()),
-                    kind: Some(SymbolKind::Element),
-                    ..Default::default()
-                };
-                self.push_relation(
-                    from,
-                    RelationKind::References,
-                    name.clone(),
-                    loc,
-                    Some(target),
-                );
+            let target = slugs
+                .get(&anchor)
+                .and_then(|&at| headings[at].1)
+                .and_then(|id| self.symbols.get(id as usize))
+                .filter(|symbol| !symbol.name.is_empty());
+            if let Some(symbol) = target {
+                let name = symbol.name.as_str();
+                let qualifier = symbol.parent.clone().filter(|parent| {
+                    named.get(name) > Some(&1) && placed.get(&(name, parent.as_str())) == Some(&1)
+                });
+                found.push((from, symbol.name.clone(), qualifier, loc));
             }
+        }
+        for (from, name, qualifier, loc) in found {
+            let target = RelationTarget {
+                path: Some(self.note_path.clone()),
+                qualifier,
+                kind: Some(SymbolKind::Element),
+                ..Default::default()
+            };
+            self.push_relation(from, RelationKind::References, name, loc, Some(target));
         }
     }
 
@@ -951,6 +987,7 @@ impl<'a> Walker<'a> {
                         Some(level),
                     );
                     self.push_relations_from_text(id, &name, heading_loc);
+                    self.headings.push((name.clone(), Some(id)));
                     starts.push((id, level, block.start_position().row, block.start_byte()));
                     open.push((level, id, name));
                 }
@@ -986,6 +1023,9 @@ impl<'a> Walker<'a> {
         let kind = node.kind();
         if matches!(kind, "fenced_code_block" | "indented_code_block") {
             return;
+        }
+        if matches!(kind, "atx_heading" | "setext_heading") {
+            self.headings.push((heading_text(node, self.source), None));
         }
         if kind == "link_reference_definition" {
             let mut cursor = node.walk();

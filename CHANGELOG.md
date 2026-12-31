@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Markdown files are no longer rejected for a place the grammar cannot read, such as a heading on a last line without a newline or a table delimiter row right after table rows. Only a NUL byte is a syntax error.
-- Standard Markdown links and link reference definitions to a local `.md` file are references to that note, and `[text](#part)` is a reference to that heading of the same note. The anchor of a link to another note, HTML `id` anchors, and links to other file types are not resolved.
+- Standard Markdown links and link reference definitions to a local `.md` file are references to that note, and `[text](#part)` is a reference to that heading of the same note, numbered as GitHub does when headings repeat (`#added-1`). A repeated heading is told apart by its parent heading; two with the same text and parent stay ambiguous. The anchor of a link to another note, HTML `id` anchors, and links to other file types are not resolved.
 - Markdown heading names no longer include the closing `##`. Frontmatter is read after a byte order mark, and its comments, blank lines and quoted commas no longer end up in, or cut short, titles, aliases and tags.
 - Upgrading Markdown projects: the next reindex parses the Markdown files again, the rejected ones included (migration 51).
 - HTML files with template tags the grammar cannot read (`{% if a > b %}`, `{% if a == b %}` inside a tag, `{# a -> b #}`) or loose text (`a > b`, `a & b`) are indexed instead of rejected. Broken markup is still a syntax error.

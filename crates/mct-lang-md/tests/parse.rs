@@ -826,3 +826,22 @@ fn an_anchor_link_references_the_heading_with_that_slug() {
         .iter()
         .all(|t| { t.path.as_deref() == Some("doc.md") && t.kind == Some(SymbolKind::Element) }));
 }
+
+#[test]
+fn heading_slugs_are_numbered_as_github_does() {
+    // Expected targets from rehype-slug (github-slugger) on the same text: a
+    // taken `-1` is skipped, and a quoted heading takes a number too.
+    let headings = "# Foo\n\n# Foo 1\n\n# *Foo*\n\n> # Foo\n\n# FOO!\n\n# Foo 1\n";
+    for (anchor, expected) in [
+        ("foo", Some("Foo")),
+        ("foo-1", Some("Foo 1")),
+        ("foo-2", Some("*Foo*")),
+        ("foo-3", None),
+        ("foo-4", Some("FOO!")),
+        ("foo-1-1", Some("Foo 1")),
+        ("foo-5", None),
+    ] {
+        let found = references(&format!("[x](#{anchor})\n\n{headings}"));
+        assert_eq!(found.first().map(String::as_str), expected, "#{anchor}");
+    }
+}

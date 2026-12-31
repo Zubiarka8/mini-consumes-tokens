@@ -674,3 +674,43 @@ fn standard_links_resolve_by_path_and_follow_the_target_file() {
         "the root note must not stand in for the deleted one: {one:?}"
     );
 }
+
+/// `line` of every heading the link on `line` of `doc.md` may denote.
+fn anchor_targets(v: &Vault, heading: &str, line: u32) -> Vec<u32> {
+    let hits = v.link("doc.md", heading);
+    let mut on_line = hits.iter().filter(|h| h.line == line);
+    let hit = on_line.next().unwrap();
+    assert!(on_line.next().is_none(), "one link per line: {hits:?}");
+    let candidates = v.index.relation_candidates(hit.relation_id).unwrap();
+    candidates.iter().map(|s| s.line).collect()
+}
+
+#[test]
+fn a_link_to_a_repeated_heading_reaches_the_one_its_slug_numbers() {
+    // Lines and slugs as rendered by rehype-slug (github-slugger).
+    let doc =
+        "# Log\n\n[a](#added)\n\n[b](#added-1)\n\n## 1.0\n\n### Added\n\n## 2.0\n\n### Added\n";
+    let mut v = Vault::new(&[("doc.md", doc), ("other.md", "# 2.0\n\n## Added\n")]);
+    assert_eq!(anchor_targets(&v, "Added", 3), [9]);
+    assert_eq!(anchor_targets(&v, "Added", 5), [13]);
+
+    // A section added above renumbers the anchors.
+    v.write(
+        "doc.md",
+        &doc.replace("## 1.0", "## 3.0\n\n### Added\n\n## 1.0"),
+    );
+    v.reindex();
+    assert_eq!(anchor_targets(&v, "Added", 3), [9]);
+    assert_eq!(anchor_targets(&v, "Added", 5), [13]);
+}
+
+#[test]
+fn a_repeated_heading_its_parent_cannot_tell_apart_stays_ambiguous() {
+    let v = Vault::new(&[(
+        "doc.md",
+        "[a](#top-1)\n\n[b](#sub-1)\n\n[c](#sub-2)\n\n# Top\n\n## Sub\n\n## Sub\n\n# Top\n\n# End\n\n## Sub\n",
+    )]);
+    assert_eq!(anchor_targets(&v, "Top", 1), [7, 13]);
+    assert_eq!(anchor_targets(&v, "Sub", 3), [9, 11, 17]);
+    assert_eq!(anchor_targets(&v, "Sub", 5), [17], "the only one under End");
+}
