@@ -1,4 +1,4 @@
-# language=c files=5 symbols=562 relations=566 name_matched_across_files=73
+# language=c files=5 symbols=562 relations=567 name_matched_across_files=73
 
 == src/arena.c (346 lines)
 S 1-346 module arena
@@ -1135,5 +1135,6 @@ R 318:31 references table_clear_dirty -> table
 R 321:13 calls table_clear_dirty -> slot_is_live
 R 327:32 references table_load -> table
 R 334:5 calls table_stats_reset -> memset
+R 334:13 references table_stats_reset -> stats
 R 337:1 references table_stats_get -> table_stats
 R 339:12 references table_stats_get -> stats

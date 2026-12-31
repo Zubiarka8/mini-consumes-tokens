@@ -3364,6 +3364,21 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND relative_path LIKE '%.md';",
         ),
+        // 52: the Objective-C parser reads headers, which the C++ parser
+        // rejected or took for its own, and records more uses, some of them
+        // through the C walker. Forgetting the hashes makes a plain reindex parse them again (ADR-064).
+        // Relations are looked up by kind alone only for imports and
+        // inheritance, a small part of the rows, so the index holds no others.
+        // SQLite uses it only for a condition written like one side of the `OR`.
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language IN ('objc', 'c')
+             OR (language = 'cpp' AND relative_path LIKE '%.h');
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND (relative_path LIKE '%.m' OR relative_path LIKE '%.h');
+             DROP INDEX idx_relations_kind;
+             CREATE INDEX idx_relations_kind ON relations(kind)
+             WHERE kind = 'imports' OR kind IN ('extends', 'implements');",
+        ),
     ])
 }
 
@@ -4234,6 +4249,31 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.lua b.css");
+        Ok(())
+    }
+
+    #[test]
+    fn objc_migration_reparses_objc_files_and_headers() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 51)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.m', 'objc', 'h', 0), ('a.c', 'c', 'h', 0), ('a.h', 'cpp', 'h', 0), ('a.cpp', 'cpp', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.h', 'syntax_error', 'x', 0, 'h'),
+                    ('b.m', 'syntax_error', 'x', 0, 'h'),
+                    ('b.css', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 52)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.cpp b.css");
         Ok(())
     }
 }

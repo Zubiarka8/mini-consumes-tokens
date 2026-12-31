@@ -374,9 +374,10 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // (ADR-059, #814), 48 reparses JS/TS files (ADR-060, #816),
     // 49 reparses Kotlin files and retries rejected ones
     // (ADR-061, #818), 50 reparses Lua files
-    // (ADR-062, #820), and 51 reparses Markdown files and retries rejected
+    // (ADR-062, #820), 51 reparses Markdown files, 52 Objective-C files and headers (ADR-064),
+    // and both retry rejected
     // ones (ADR-063, #822).
-    assert_eq!(before, 51);
+    assert_eq!(before, 52);
     drop(conn);
 
     let mut index = Index::open(&dir, &db, ExcludeSet::default()).unwrap();

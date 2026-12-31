@@ -1,6 +1,6 @@
 //! Manifest ownership and note-by-note publication under an OS writer lock.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
@@ -148,6 +148,30 @@ fn check_ancestors(path: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// [`check_ancestors`] for many files read in one pass: each folder is looked
+/// at once, not once per note in it. Writes still check every time.
+#[derive(Default)]
+struct CheckedFolders(HashSet<PathBuf>);
+
+impl CheckedFolders {
+    fn check(&mut self, file: &Path) -> Result<()> {
+        let Some(folder) = file.parent() else {
+            return check_ancestors(file);
+        };
+        if !self.0.contains(folder) {
+            check_ancestors(folder)?;
+            self.0.insert(folder.to_path_buf());
+        }
+        match fs::symlink_metadata(file) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                Err(VaultError::Symlink(file.display().to_string()))
+            }
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(io_error(file, err)),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// How long a publication waits for another one to finish before failing.
@@ -357,9 +381,10 @@ fn intact(out: &Path, manifest: &str) -> Option<usize> {
         return None;
     }
     let manifest = Manifest::parse(manifest)?;
+    let mut folders = CheckedFolders::default();
     for (path, hash) in &manifest.notes {
         let file = safe_join(out, path)?;
-        check_ancestors(&file).ok()?;
+        folders.check(&file).ok()?;
         if !is_real_file(&file) || hash_note(&fs::read_to_string(&file).ok()?) != *hash {
             return None;
         }
@@ -417,13 +442,14 @@ fn publish_locked(
         .collect();
     // Notes whose file already holds the text to publish.
     let mut current = BTreeSet::new();
+    let mut folders = CheckedFolders::default();
     // Check actual contents as well as the manifest; local edits must not be
     // silently overwritten, including when an indexed file has been removed.
     // A file that already holds its new text was written by an interrupted
     // publication, not edited.
     for (path, expected) in &old.notes {
         let file = safe_join(out, path).ok_or_else(|| VaultError::UnsafePath(path.clone()))?;
-        check_ancestors(&file)?;
+        folders.check(&file)?;
         match fs::read_to_string(&file) {
             Ok(text) => {
                 let found = hash_note(&text);
@@ -442,7 +468,7 @@ fn publish_locked(
             continue;
         }
         let file = safe_join(out, path).ok_or_else(|| VaultError::UnsafePath(path.clone()))?;
-        check_ancestors(&file)?;
+        folders.check(&file)?;
         if file.exists() {
             let ours = is_real_file(&file)
                 && fs::read_to_string(&file).is_ok_and(|text| hash_note(&text) == *hash);

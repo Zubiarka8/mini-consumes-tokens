@@ -187,10 +187,14 @@ pub(crate) fn scoped_start<'n>(
 /// only the ones written on that type do.
 fn reaches_start(index: &Index, hit: &RelationHit, start: &Start) -> Result<bool> {
     Ok(match hit.resolution {
-        Resolution::Resolved => hit.target_id.is_some_and(|id| start.ids.contains(&id)),
-        Resolution::Ambiguous => queries::relation_candidates(&index.conn, hit.relation_id)?
-            .iter()
-            .any(|c| start.ids.contains(&c.id)),
+        Resolution::Resolved if hit.target_id.is_some_and(|id| start.ids.contains(&id)) => true,
+        // An Objective-C target may be asked for by its header declaration.
+        Resolution::Resolved if hit.language != "objc" => false,
+        Resolution::Resolved | Resolution::Ambiguous => {
+            queries::relation_candidates(&index.conn, hit.relation_id)?
+                .iter()
+                .any(|c| start.ids.contains(&c.id))
+        }
         Resolution::External | Resolution::Unresolved => start
             .written
             .as_ref()
