@@ -47,8 +47,9 @@ pub(crate) fn blank(source: &str) -> String {
     let code = code_only(source, true);
     let bytes = code.as_bytes();
     let mut out = source.as_bytes().to_vec();
-    // Open braces; `extern "C" {` does not nest what it holds.
+    // Open braces, and how many of them nest: `extern "C" {` does not.
     let mut braces: Vec<bool> = Vec::new();
+    let mut nested = 0usize;
     let mut parens = 0usize;
     let mut previous = "";
     let mut method_line = false;
@@ -60,9 +61,13 @@ pub(crate) fn blank(source: &str) -> String {
             let c = bytes[at];
             match c {
                 b'\n' => line_start = true,
-                b'{' => braces.push(!previous.starts_with('"')),
+                b'{' => {
+                    let nests = !previous.starts_with('"');
+                    braces.push(nests);
+                    nested += usize::from(nests);
+                }
                 b'}' => {
-                    braces.pop();
+                    nested -= usize::from(braces.pop() == Some(true));
                 }
                 b'(' => parens += 1,
                 b')' => parens = parens.saturating_sub(1),
@@ -87,15 +92,16 @@ pub(crate) fn blank(source: &str) -> String {
         }
         let name_end = at + word.len();
         let end = arguments_end(bytes, name_end).unwrap_or(name_end);
-        let file_scope = parens == 0 && !braces.contains(&true);
+        let file_scope = parens == 0 && nested == 0;
         let next = code[end..].trim_start();
-        let same_line = code[end..].split('\n').next().unwrap_or_default().trim();
+        let after = code[end..].trim_start_matches([' ', '\t', '\r']);
+        let ends_line = after.is_empty() || after.starts_with('\n');
         let known = PREFIXES.iter().any(|p| word.starts_with(p))
             || MEANINGS.iter().any(|m| word.contains(m));
         let upper = is_macro_name(word);
         let macro_call = end > name_end;
         let annotation = upper
-            && ((file_scope && line_start && same_line.is_empty())
+            && ((file_scope && line_start && ends_line)
                 || (known && starts_name(next))
                 || (file_scope
                     && line_start
@@ -124,7 +130,7 @@ pub(crate) fn blank(source: &str) -> String {
         let wrapper = file_scope
             && line_start
             && (word.ends_with("Begin") || word.ends_with("End"))
-            && matches!(same_line, "" | "{");
+            && (ends_line || after.starts_with('{'));
         if annotation || statement || type_argument || wrapper {
             for byte in &mut out[at..end] {
                 if !matches!(byte, b'\n' | b'\r') {
@@ -150,9 +156,9 @@ pub(crate) fn blank(source: &str) -> String {
 pub(crate) fn one_branch(source: &str) -> Option<String> {
     let code = code_only(source, false);
     let mut out = source.as_bytes().to_vec();
-    // For each open `#if`: whether the branch being read is kept, and
-    // whether one was already.
-    let mut open: Vec<(bool, bool)> = Vec::new();
+    // For each open `#if`: whether the branch being read is kept, whether
+    // one was already, and whether the `#if` itself is in a kept branch.
+    let mut open: Vec<(bool, bool, bool)> = Vec::new();
     let mut found = false;
     let mut at = 0;
     while at < code.len() {
@@ -167,11 +173,12 @@ pub(crate) fn one_branch(source: &str) -> Option<String> {
                 let test = directive.map_or("", |d| d[word.len()..].trim());
                 let keep =
                     !(word == "if" && test == "0" || word == "ifdef" && test == "__cplusplus");
-                open.push((keep, keep));
+                let outer = open.last().is_none_or(|(keep, ..)| *keep);
+                open.push((keep && outer, keep, outer));
             }
             "elif" | "else" => {
-                if let Some((keep, kept)) = open.last_mut() {
-                    *keep = !*kept;
+                if let Some((keep, kept, outer)) = open.last_mut() {
+                    *keep = !*kept && *outer;
                     *kept = true;
                 }
             }
@@ -180,7 +187,7 @@ pub(crate) fn one_branch(source: &str) -> Option<String> {
             }
             _ => {}
         }
-        if conditional || open.iter().any(|(keep, _)| !keep) {
+        if conditional || open.last().is_some_and(|(keep, ..)| !keep) {
             for byte in &mut out[at..end] {
                 if !matches!(byte, b'\n' | b'\r') {
                     *byte = b' ';
