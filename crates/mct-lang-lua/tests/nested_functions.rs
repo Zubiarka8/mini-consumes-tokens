@@ -60,8 +60,9 @@ fn a_named_function_inside_a_function_has_it_as_parent() {
     assert_eq!(parent_of("helper"), Some("outer"));
     assert_eq!(parent_of("deepest"), Some("helper"));
     assert_eq!(parent_of("global_in_outer"), Some("outer"));
-    // An anonymous function is transparent: the named one around it counts.
-    assert_eq!(parent_of("in_callback"), Some("outer"));
+    // `local cb = function` is the function `cb`, as `local function cb` is.
+    assert_eq!(parent_of("cb"), Some("outer"));
+    assert_eq!(parent_of("in_callback"), Some("cb"));
     assert_eq!(parent_of("inside_run"), Some("run"));
     assert_eq!(parent_of("inside_method"), Some("method"));
 }

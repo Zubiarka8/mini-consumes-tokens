@@ -3275,6 +3275,10 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND (relative_path LIKE '%.kt' OR relative_path LIKE '%.kts');",
         ),
+        // 50: the Lua parser ties calls to the binding in scope and records
+        // functions used by name. Forgetting the hashes makes a plain reindex
+        // parse the files again (ADR-062).
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'lua';"),
     ])
 }
 
@@ -4068,6 +4072,25 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.java,a.css b.css");
+        Ok(())
+    }
+
+    #[test]
+    fn lua_migration_reparses_only_lua_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 49)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.lua', 'lua', 'h', 0), ('a.kt', 'kotlin', 'h', 0);",
+        )?;
+        migrations().to_version(&mut conn, 50)?;
+        let kept: String = conn.query_row(
+            "SELECT group_concat(relative_path) FROM files WHERE content_hash <> ''",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.kt");
         Ok(())
     }
 }

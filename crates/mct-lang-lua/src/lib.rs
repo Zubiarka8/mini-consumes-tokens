@@ -116,11 +116,44 @@ struct Binding {
     import: Option<Import>,
     /// The in-file name an alias such as `local B = Child` stands for.
     alias_of: Option<String>,
-    /// The name is a `local function` of this file.
+    /// The name is a function of this file (`local function f`,
+    /// `local f = function`, or `local f` assigned a function later).
     function: bool,
+    /// A parameter, loop variable or other local of a function: its symbol,
+    /// if it has one, is a `Variable`.
+    variable: bool,
+    /// The function its symbol belongs to (the symbol's `parent`), which
+    /// tells it from a namesake in another function of the file.
+    parent: Option<String>,
+    /// Initialised from a namesake (`local f = f`, `local f = T.f`): calls
+    /// mean that other definition, which this file may not declare.
+    forwards: bool,
+    /// Uses of a `local f` that has no value yet, settled when a function is
+    /// assigned to it.
+    pending: Vec<PendingUse>,
     /// The class of this file an instance local is built from
     /// (`local self = setmetatable({}, T)`): its `x.f = …` are fields of `T`.
     instance_of: Option<String>,
+}
+
+/// A use of a declared but still unassigned local.
+#[derive(Clone)]
+enum PendingUse {
+    /// `f(…)`, recorded as this relation.
+    Call(usize),
+    /// `register(f)`, by this owner at this place.
+    Value(SymbolId, Location),
+}
+
+/// A member of a table of this file, used before the file is fully read.
+struct MemberUse {
+    /// The dotted path of the table, as written.
+    table: String,
+    name: String,
+    /// The table is a local of this file, so no other file adds to it under
+    /// this name.
+    local: bool,
+    site: PendingUse,
 }
 
 /// The target of an `Extends` or `References` relation: the name to link and
@@ -139,6 +172,13 @@ struct Walker<'a> {
     /// dotted table path and where it is written. `finish` keeps those that
     /// name a class.
     qualifier_uses: Vec<(SymbolId, String, Location)>,
+    /// Calls and value uses of a member of a table of this file (`M.f(…)`,
+    /// `register(M.f)`). `finish` links those the file declares.
+    member_uses: Vec<MemberUse>,
+    /// Bare names used as values that no local binds. `finish` keeps those
+    /// that name a global function of this file.
+    global_uses: Vec<(SymbolId, String, Location)>,
+    global_functions: HashSet<String>,
     symbols: Vec<SymbolRecord>,
     relations: Vec<SymbolRelation>,
     relation_targets: Vec<RelationTarget>,
@@ -173,6 +213,9 @@ impl<'a> Walker<'a> {
             source,
             path,
             qualifier_uses: Vec::new(),
+            member_uses: Vec::new(),
+            global_uses: Vec::new(),
+            global_functions: HashSet::new(),
             join_points: Vec::new(),
             routes: Vec::new(),
             lapis: http_routes::mentions_lapis(source),
@@ -303,6 +346,7 @@ impl<'a> Walker<'a> {
                     };
                     // A plain name inside a function belongs to it.
                     let parent = parent.or_else(|| self.enclosing.last().cloned());
+                    let declared_in = parent.clone();
                     let is_local = node.prev_sibling().is_some_and(|s| s.kind() == "local")
                         || text(node, self.source).starts_with("local ");
                     if name_node.kind() == "identifier" {
@@ -310,11 +354,13 @@ impl<'a> Walker<'a> {
                             let binding = Binding {
                                 indexed: true,
                                 function: true,
+                                parent: declared_in,
                                 ..Binding::default()
                             };
                             self.declare(&name, binding);
                         } else {
                             self.globals.insert(name.clone());
+                            self.assigned_function(&name, declared_in);
                         }
                     }
                     let id = self.push_symbol(name.clone(), kind, location(node), parent);
@@ -326,10 +372,8 @@ impl<'a> Walker<'a> {
                         id,
                         self.source,
                     ));
-                    self.enclosing.push(name);
                     self.push_parameters(node, id);
-                    self.visit_function_body(node, id, depth);
-                    self.enclosing.pop();
+                    self.visit_named_body(node, name, id, depth);
                 }
             }
             "assignment_statement" => self.visit_assignment(node, owner, depth),
@@ -374,8 +418,15 @@ impl<'a> Walker<'a> {
                         self.visit_setmetatable(node);
                         self.push_instance_keys(node);
                         let relation = self.relations.len();
-                        self.push_relation(owner, RelationKind::Calls, name, location(name_node));
+                        let to_name = name.clone();
+                        self.push_relation(
+                            owner,
+                            RelationKind::Calls,
+                            to_name,
+                            location(name_node),
+                        );
                         self.push_std_evidence(relation, callee);
+                        self.push_local_evidence(relation, callee, &name);
                     } else if name == "require" && callee.kind() == "identifier" {
                         if let Some(module) = require_argument(node, self.source) {
                             let merged = self.push_module_import(owner, &module, location(node));
@@ -410,12 +461,24 @@ impl<'a> Walker<'a> {
                         }
                         self.push_std_evidence(relation, callee);
                         self.push_import_evidence(relation, callee, &name);
-                        self.push_qualifier_use(owner, callee);
+                        self.push_local_evidence(relation, callee, &name);
+                        if let Some(table) = callee.child_by_field_name("table") {
+                            self.push_qualifier_use(owner, table);
+                        }
                     }
                     // `money.gross(net):to_json()`: the call this one is
-                    // chained on sits in the callee's table expression.
-                    if let Some(table) = callee.child_by_field_name("table") {
-                        self.visit(table, owner, depth + 1);
+                    // chained on sits in the callee's table expression; in
+                    // `f(a)(b)`, `(f or g)(x)` and `t[f(x)]()` it is, or is
+                    // part of, the callee itself.
+                    if callee.kind() == "method_index_expression"
+                        || member(callee, self.source).is_some()
+                    {
+                        if let Some(table) = callee.child_by_field_name("table") {
+                            self.visit(table, owner, depth + 1);
+                        }
+                    } else if callee.kind() != "identifier" {
+                        self.reference_function_value(callee, owner);
+                        self.visit(callee, owner, depth + 1);
                     }
                 }
                 if let Some(arguments) = node.child_by_field_name("arguments") {
@@ -427,8 +490,15 @@ impl<'a> Walker<'a> {
             // special case below (e.g. passed inline as a callback
             // argument): no symbol to record, but calls inside it still
             // attach to whatever function currently owns this scope.
-            "function_definition" => self.visit_function_body(node, owner, depth),
+            "function_definition" => self.visit_function_body(node, None, owner, depth),
             "table_constructor" => self.visit_table(node, None, owner, depth),
+            // `Cache[key]`, `Config.limit`: reading a class table uses it.
+            "dot_index_expression" | "bracket_index_expression" => {
+                if let Some(table) = node.child_by_field_name("table") {
+                    self.push_qualifier_use(owner, table);
+                }
+                self.visit_children(node, owner, depth + 1);
+            }
             _ => self.visit_children(node, owner, depth + 1),
         }
     }
@@ -450,11 +520,28 @@ impl<'a> Walker<'a> {
         );
     }
 
-    fn visit_function_body(&mut self, function_node: Node, owner: SymbolId, depth: u32) {
+    /// The body of `function_node`, indexed as the function `name`.
+    fn visit_named_body(&mut self, function_node: Node, name: String, id: SymbolId, depth: u32) {
+        self.enclosing.push(name.clone());
+        self.visit_function_body(function_node, Some(name), id, depth);
+        self.enclosing.pop();
+    }
+
+    /// `name` is `None` for an anonymous function: its parameters have no
+    /// symbol, so a call to one must match nothing.
+    fn visit_function_body(
+        &mut self,
+        function_node: Node,
+        name: Option<String>,
+        owner: SymbolId,
+        depth: u32,
+    ) {
         self.function_depth += 1;
         self.push_scope();
         let parameter = Binding {
             indexed: true,
+            variable: true,
+            parent: name,
             ..Binding::default()
         };
         let outer_self = self.self_table.clone();
@@ -509,6 +596,8 @@ impl<'a> Walker<'a> {
             }
             let binding = Binding {
                 indexed: in_function,
+                variable: in_function,
+                parent: self.function_name(owner),
                 ..Binding::default()
             };
             self.declare(text(name, self.source), binding);
@@ -562,6 +651,8 @@ impl<'a> Walker<'a> {
                 }
                 let binding = Binding {
                     indexed: true,
+                    variable: true,
+                    parent: self.function_name(owner),
                     ..Binding::default()
                 };
                 self.declare(text(name, self.source), binding);
@@ -612,10 +703,21 @@ impl<'a> Walker<'a> {
         let is_local = node
             .parent()
             .is_some_and(|p| p.kind() == "variable_declaration");
+        for var in &vars {
+            self.visit_target(*var, owner, depth);
+        }
         for (i, value) in vals.iter().enumerate() {
-            // `alias = handler` and `M.slot = handler` use the function.
-            self.reference_function_value(*value, owner);
             let matching_var = vars.get(i);
+            // `alias = handler` and `M.slot = handler` use the function, but
+            // a class wired to itself (`T.__index = T`) is not used by that.
+            let wires_itself = matching_var
+                .and_then(|var| member(*var, self.source))
+                .is_some_and(|(table, _, name)| {
+                    name.starts_with("__") && text(table, self.source) == text(*value, self.source)
+                });
+            if !wires_itself {
+                self.reference_function_value(*value, owner);
+            }
             // Every name is declared (or found to be a reassignment) once,
             // whatever the value turns out to be.
             let new = matching_var.is_none_or(|var| self.declares(*var, is_local));
@@ -630,7 +732,11 @@ impl<'a> Walker<'a> {
                         } else {
                             SymbolKind::Function
                         };
-                        let id = self.push_symbol(name, kind, span(*var, *value), parent);
+                        // `local f = function` inside a function belongs to
+                        // it, as `local function f` does.
+                        let parent =
+                            parent.or_else(|| self.enclosing.last().filter(|_| is_local).cloned());
+                        let id = self.push_symbol(name.clone(), kind, span(*var, *value), parent);
                         // `local f = function`: the annotations precede the
                         // whole `local` statement, and the header starts
                         // there unless the assignment has several targets.
@@ -652,10 +758,13 @@ impl<'a> Walker<'a> {
                             self.source,
                         ));
                         self.push_parameters(*value, id);
-                        self.visit_function_body(*value, id, depth);
+                        self.visit_named_body(*value, name, id, depth);
+                        if !is_local && var.kind() == "identifier" {
+                            self.assigned_function(text(*var, self.source), None);
+                        }
                         continue;
                     }
-                    self.visit_function_body(*value, owner, depth);
+                    self.visit_function_body(*value, None, owner, depth);
                 }
                 "table_constructor" => {
                     // A table bound to a name at file level is a module; a
@@ -723,17 +832,49 @@ impl<'a> Walker<'a> {
                 if var.kind() != "identifier" {
                     continue;
                 }
-                let binding = self.binding_for(vals.get(i).copied());
-                self.declare(text(*var, self.source), binding);
+                let name = text(*var, self.source);
+                let binding = self.binding_for(name, vals.get(i).copied(), owner);
+                self.declare(name, binding);
             }
+        }
+    }
+
+    /// The expressions inside an assignment target: `t[key(x)] = v` and
+    /// `find(id).name = v` call `key` and `find`.
+    fn visit_target(&mut self, target: Node, owner: SymbolId, depth: u32) {
+        let mut node = target;
+        while matches!(
+            node.kind(),
+            "dot_index_expression" | "bracket_index_expression"
+        ) {
+            if node.kind() == "bracket_index_expression" {
+                if let Some(key) = node.child_by_field_name("field") {
+                    self.visit(key, owner, depth + 1);
+                }
+            }
+            let Some(table) = node.child_by_field_name("table") else {
+                return;
+            };
+            node = table;
+        }
+        if node.kind() != "identifier" {
+            self.visit(node, owner, depth + 1);
         }
     }
 
     /// What a local initialised from `value` stands for: the module it
     /// required, or the in-file name it aliases.
-    fn binding_for(&self, value: Option<Node>) -> Binding {
+    fn binding_for(&self, local: &str, value: Option<Node>, owner: SymbolId) -> Binding {
+        let function = value.is_some_and(|v| v.kind() == "function_definition");
         let mut binding = Binding {
             indexed: true,
+            function,
+            variable: !function && !self.at_file_scope(),
+            parent: if function {
+                self.enclosing.last().cloned()
+            } else {
+                self.function_name(owner)
+            },
             ..Binding::default()
         };
         let Some(value) = value else {
@@ -741,6 +882,7 @@ impl<'a> Walker<'a> {
         };
         binding.import = self.import_of(value);
         binding.instance_of = self.instance_class(value);
+        binding.forwards = names_member(value, local, self.source) && !self.is_host_value(value);
         if binding.import.is_none() && value.kind() == "identifier" {
             let name = text(value, self.source);
             binding.alias_of = Some(
@@ -752,6 +894,20 @@ impl<'a> Walker<'a> {
         binding
     }
 
+    /// `type` or `string.find` where no local rebinds `type` or `string`: a
+    /// local caching it (`local type = type`) stands for nothing indexed.
+    fn is_host_value(&self, value: Node) -> bool {
+        let root = match member(value, self.source) {
+            Some((table, _, _)) => table,
+            None => value,
+        };
+        let name = text(root, self.source);
+        root.kind() == "identifier"
+            && globals::is_host_name(name)
+            && self.lookup(name).is_none()
+            && !self.globals.contains(name)
+    }
+
     /// The module `node` evaluates to when that is provable from the source:
     /// a literal `require`, a local bound to one, or a field of either.
     fn import_of(&self, node: Node) -> Option<Import> {
@@ -761,12 +917,11 @@ impl<'a> Walker<'a> {
                 field: None,
             }),
             "identifier" => self.lookup(text(node, self.source))?.import.clone(),
-            "dot_index_expression" => {
-                let table = node.child_by_field_name("table")?;
-                let field = node.child_by_field_name("field")?;
+            "dot_index_expression" | "bracket_index_expression" => {
+                let (table, _, field) = member(node, self.source)?;
                 let base = self.import_of(table).filter(|i| i.field.is_none())?;
                 Some(Import {
-                    field: Some(text(field, self.source).to_string()),
+                    field: Some(field),
                     ..base
                 })
             }
@@ -804,7 +959,7 @@ impl<'a> Walker<'a> {
         owner: SymbolId,
         literal: bool,
     ) {
-        if !is_name_target(var) {
+        if !is_name_target(var) && member(var, self.source).is_none() {
             return;
         }
         let (name, parent, _) = target_name(var, self.source);
@@ -1204,19 +1359,26 @@ impl<'a> Walker<'a> {
     /// dotted path of names whose first name means this file's table: one
     /// declared at file scope that no local or parameter shadows and no
     /// `require` binds.
-    fn push_qualifier_use(&mut self, owner: SymbolId, callee: Node) {
-        let Some(table) = callee.child_by_field_name("table") else {
-            return;
-        };
+    fn push_qualifier_use(&mut self, owner: SymbolId, table: Node) {
+        if self.file_table(table).is_some() {
+            let path = flatten_table(table, self.source);
+            self.qualifier_uses.push((owner, path, location(table)));
+        }
+    }
+
+    /// Whether `table` is a dotted path of names whose first name means this
+    /// file's table: `Some(true)` for a local of the file, `Some(false)` for a
+    /// global.
+    fn file_table(&self, table: Node) -> Option<bool> {
         let mut root = table;
         while root.kind() == "dot_index_expression" {
             match root.child_by_field_name("table") {
                 Some(inner) => root = inner,
-                None => return,
+                None => return None,
             }
         }
         if root.kind() != "identifier" {
-            return;
+            return None;
         }
         let name = text(root, self.source);
         let innermost = self
@@ -1224,15 +1386,117 @@ impl<'a> Walker<'a> {
             .iter()
             .rposition(|scope| scope.contains_key(name));
         let file_binding = match innermost {
-            Some(0) => self.scopes[0].get(name),
-            Some(_) => return,
+            Some(depth) => self.scopes[depth].get(name),
             None => None,
         };
+        // A table local to a file-level `do … end` is the file's too, unless
+        // it hides an outer one of the same name.
+        if innermost.is_some_and(|depth| {
+            depth > 0
+                && (file_binding.is_some_and(|b| b.variable)
+                    || self.scopes[..depth].iter().any(|s| s.contains_key(name)))
+        }) {
+            return None;
+        }
         if file_binding.is_some_and(|b| b.import.is_some() || b.alias_of.is_some()) {
+            return None;
+        }
+        Some(file_binding.is_some())
+    }
+
+    /// `f(…)` where `f` is a local of this file means that local, never a
+    /// namesake of another file; `M.f(…)` on a table of this file waits for
+    /// `finish`, because `M.f` may be declared further down.
+    fn push_local_evidence(&mut self, relation: usize, callee: Node, name: &str) {
+        if self.relations.len() <= relation {
             return;
         }
-        let path = flatten_table(table, self.source);
-        self.qualifier_uses.push((owner, path, location(table)));
+        if callee.kind() == "identifier" {
+            if self
+                .relation_targets
+                .last()
+                .is_some_and(|t| t.relation == relation)
+            {
+                return;
+            }
+            let path = self.path.to_string();
+            let Some(binding) = self.lookup_mut(name) else {
+                return;
+            };
+            if binding.import.is_some() || binding.forwards {
+                return;
+            }
+            if !binding.indexed && !binding.function {
+                binding.pending.push(PendingUse::Call(relation));
+                return;
+            }
+            let kind = if binding.function {
+                Some(SymbolKind::Function)
+            } else {
+                binding.variable.then_some(SymbolKind::Variable)
+            };
+            let qualifier = if binding.variable && binding.parent.is_none() {
+                Some(NO_SYMBOL.to_string())
+            } else {
+                binding.parent.clone()
+            };
+            self.relation_targets.push(RelationTarget {
+                relation,
+                qualifier,
+                path: Some(path),
+                kind,
+                ..Default::default()
+            });
+        } else if let Some(table) = callee.child_by_field_name("table") {
+            self.push_member_use(table, name, PendingUse::Call(relation));
+        }
+    }
+
+    fn push_member_use(&mut self, table: Node, name: &str, site: PendingUse) {
+        if let Some(local) = self.file_table(table) {
+            self.member_uses.push(MemberUse {
+                table: flatten_table(table, self.source),
+                name: name.to_string(),
+                local,
+                site,
+            });
+        }
+    }
+
+    /// `name` (no `local` here) was assigned or declared a function: uses of
+    /// a `local name` written before this point mean it.
+    fn assigned_function(&mut self, name: &str, parent: Option<String>) {
+        let Some(binding) = self.lookup_mut(name) else {
+            self.global_functions.insert(name.to_string());
+            return;
+        };
+        binding.function = true;
+        binding.parent = parent.clone();
+        for site in std::mem::take(&mut binding.pending) {
+            self.link_function(name, parent.clone(), site);
+        }
+    }
+
+    /// Links a use of `name` to the function of that name in this file.
+    fn link_function(&mut self, name: &str, parent: Option<String>, site: PendingUse) {
+        let relation = match site {
+            PendingUse::Call(relation) => relation,
+            PendingUse::Value(owner, loc) => {
+                let relation = self.relations.len();
+                self.push_relation(owner, RelationKind::References, name.to_string(), loc);
+                if self.relations.len() == relation {
+                    return;
+                }
+                relation
+            }
+        };
+        self.relation_targets.push(RelationTarget {
+            relation,
+            qualifier: parent,
+            path: Some(self.path.to_string()),
+            kind: Some(SymbolKind::Function),
+            ..Default::default()
+        });
     }
 
     /// `self.f()` on an instance of `T` (see [`Walker::instance_table`]) is
@@ -1275,13 +1539,15 @@ impl<'a> Walker<'a> {
             return;
         }
         let import = match callee.kind() {
-            "dot_index_expression" => callee
-                .child_by_field_name("table")
-                .and_then(|table| self.import_of(table))
+            "dot_index_expression" | "bracket_index_expression" => member(callee, self.source)
+                .and_then(|(table, _, _)| self.import_of(table))
                 .filter(|import| import.field.is_none()),
-            "identifier" => self
-                .import_of(callee)
-                .filter(|import| import.field.as_deref() == Some(name)),
+            "identifier" => self.import_of(callee).filter(|import| match &import.field {
+                Some(field) => field == name,
+                // `Set{…}` after `local Set = require("pl.Set")` calls
+                // the class that module is named after.
+                None => import.module.rsplit('.').next() == Some(name),
+            }),
             _ => None,
         };
         let Some(import) = import else {
@@ -1480,7 +1746,7 @@ impl<'a> Walker<'a> {
                     if value.kind() == "function_definition" =>
                 {
                     let id = self.push_symbol(
-                        name,
+                        name.clone(),
                         SymbolKind::Method,
                         location(field),
                         Some(table_name.clone()),
@@ -1494,7 +1760,7 @@ impl<'a> Walker<'a> {
                         self.source,
                     ));
                     self.push_parameters(value, id);
-                    self.visit_function_body(value, id, depth);
+                    self.visit_named_body(value, name, id, depth);
                 }
                 (Some(table_name), Some(name), Some(value)) if is_literal_value(value) => {
                     self.push_symbol(
@@ -1519,29 +1785,70 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// `value` is a bare name that stands for a function or class of this
-    /// file: a `local function` in scope, a class table bound in scope
-    /// (`setmetatable(o, Account)`, `M.Account = Account`), or a global
-    /// function or class declared earlier that no parameter or local
-    /// shadows. It is a `References` relation from `owner`; any other name
-    /// (a parameter, a variable, an unknown name) records nothing.
+    /// `value` is a name that stands for a function or class of this file, or
+    /// for a member of a module a `require` loaded, also as an operand
+    /// (`f or g`, LPeg's `pattern / f`): a `References` relation from `owner`. Any other name (a
+    /// parameter, a variable, an unknown name) records nothing.
     fn reference_function_value(&mut self, value: Node, owner: SymbolId) {
-        if value.kind() != "identifier" {
-            return;
+        // A loop, so a long `a or b or c` costs heap, never stack.
+        let mut pending = vec![value];
+        while let Some(value) = pending.pop() {
+            match value.kind() {
+                "parenthesized_expression" => pending.extend(value.named_child(0)),
+                "binary_expression" => {
+                    pending.extend(value.child_by_field_name("right"));
+                    pending.extend(value.child_by_field_name("left"));
+                }
+                "identifier" => self.reference_name(value, owner),
+                "dot_index_expression" | "bracket_index_expression" => {
+                    self.reference_member(value, owner);
+                }
+                _ => {}
+            }
         }
+    }
+
+    fn reference_name(&mut self, value: Node, owner: SymbolId) {
         let name = text(value, self.source);
-        let declared = |kind: SymbolKind| {
-            self.symbols
-                .iter()
-                .any(|s| s.name == name && s.kind == kind && s.parent.is_none())
+        let site = PendingUse::Value(owner, location(value));
+        match self.lookup_mut(name) {
+            Some(binding) if binding.function => {
+                let parent = binding.parent.clone();
+                self.link_function(name, parent, site);
+            }
+            Some(binding) => {
+                if !binding.indexed && binding.import.is_none() {
+                    binding.pending.push(site);
+                }
+                self.push_qualifier_use(owner, value);
+            }
+            None => {
+                self.global_uses
+                    .push((owner, name.to_string(), location(value)));
+                self.push_qualifier_use(owner, value);
+            }
+        }
+    }
+
+    /// `register(M.f)`: a use of the function `f` of a table of this file, or
+    /// of the member `f` of a required module.
+    fn reference_member(&mut self, value: Node, owner: SymbolId) {
+        let Some((table, leaf, name)) = member(value, self.source) else {
+            return;
         };
-        let names_declaration = match self.lookup(name) {
-            Some(binding) => binding.function || (binding.indexed && declared(SymbolKind::Class)),
-            None => declared(SymbolKind::Function) || declared(SymbolKind::Class),
-        };
-        if names_declaration {
-            let name = name.to_string();
-            self.push_relation(owner, RelationKind::References, name, location(value));
+        if self.import_of(table).is_some_and(|i| i.field.is_none()) {
+            let relation = self.relations.len();
+            self.push_relation(
+                owner,
+                RelationKind::References,
+                name.clone(),
+                location(leaf),
+            );
+            if self.relations.len() > relation {
+                self.push_import_evidence(relation, value, &name);
+            }
+        } else {
+            self.push_member_use(table, &name, PendingUse::Value(owner, location(leaf)));
         }
     }
 
@@ -1559,17 +1866,20 @@ impl<'a> Walker<'a> {
         // declares that class: `Animal` a file-level class, `W.Widget` the
         // class `Widget` of `W`. The target is that class, never a function
         // or field named like it.
+        let classes: HashSet<String> = self
+            .symbols
+            .iter()
+            .filter(|s| s.kind == SymbolKind::Class)
+            .map(|s| match &s.parent {
+                Some(parent) => format!("{parent}.{}", s.name),
+                None => s.name.clone(),
+            })
+            .collect();
         for (owner, path, loc) in std::mem::take(&mut self.qualifier_uses) {
-            let (outer, name) = match path.rsplit_once('.') {
-                Some((outer, name)) => (Some(outer), name),
-                None => (None, path.as_str()),
-            };
-            let declared = self.symbols.iter().any(|s| {
-                s.kind == SymbolKind::Class && s.name == name && s.parent.as_deref() == outer
-            });
-            if !declared {
+            if !classes.contains(&path) {
                 continue;
             }
+            let name = path.rsplit('.').next().unwrap_or(&path);
             let relation = self.relations.len();
             self.push_relation(owner, RelationKind::References, name.to_string(), loc);
             if self.relations.len() > relation {
@@ -1581,6 +1891,12 @@ impl<'a> Walker<'a> {
                 });
             }
         }
+        for (owner, name, loc) in std::mem::take(&mut self.global_uses) {
+            if self.global_functions.contains(&name) {
+                self.push_relation(owner, RelationKind::References, name, loc);
+            }
+        }
+        self.link_member_uses();
         ParsedFile {
             symbols: self.symbols,
             relations: self.relations,
@@ -1589,6 +1905,57 @@ impl<'a> Walker<'a> {
             join_points: self.join_points,
             ..Default::default()
         }
+    }
+
+    /// Qualifies each use of a member this file declares (`M.f`) by its table.
+    /// A value use counts only for a function: other fields are plain data.
+    fn link_member_uses(&mut self) {
+        let mut members: HashMap<(String, String), bool> = HashMap::new();
+        for symbol in &self.symbols {
+            if let Some(parent) = &symbol.parent {
+                *members
+                    .entry((parent.clone(), symbol.name.clone()))
+                    .or_default() |= symbol.kind == SymbolKind::Method;
+            }
+        }
+        let mut targets = Vec::new();
+        for MemberUse {
+            table,
+            name,
+            local,
+            site,
+        } in std::mem::take(&mut self.member_uses)
+        {
+            let key = (table, name);
+            let Some(&is_method) = members.get(&key) else {
+                continue;
+            };
+            let (table, name) = key;
+            let relation = match site {
+                PendingUse::Call(relation) => relation,
+                PendingUse::Value(owner, loc) if is_method => {
+                    let relation = self.relations.len();
+                    self.push_relation(owner, RelationKind::References, name, loc);
+                    if self.relations.len() == relation {
+                        continue;
+                    }
+                    relation
+                }
+                PendingUse::Value(..) => continue,
+            };
+            targets.push(RelationTarget {
+                relation,
+                qualifier: Some(table),
+                path: local.then(|| self.path.to_string()),
+                ..Default::default()
+            });
+        }
+        // Naming the table proves more than the "some receiver" evidence a
+        // colon call got when it was read.
+        let proven: HashSet<usize> = targets.iter().map(|t| t.relation).collect();
+        self.relation_targets
+            .retain(|t| !proven.contains(&t.relation));
+        self.relation_targets.extend(targets);
     }
 
     /// `dofile("p")` (runs the file) or `loadfile("p")` (compiles it, runs
@@ -1650,6 +2017,10 @@ fn is_literal_value(node: Node) -> bool {
                 .is_some_and(|operand| operand.kind() == "number"))
 }
 
+/// Qualifies a call to a local that has no symbol. A keyword names no
+/// function, so the call matches nothing instead of an outer namesake.
+const NO_SYMBOL: &str = "function";
+
 /// The file-level module symbol: the walker pushes it first.
 const FILE_MODULE: SymbolId = 0;
 
@@ -1696,8 +2067,57 @@ fn target_name(node: Node, source: &str) -> (String, Option<String>, bool) {
                 .map(|n| flatten_table(n, source));
             (method_name, table_name, true)
         }
+        // `T["f"]` names the member `f` of `T`; a computed `T[k]` is named
+        // `[k]`, as the same key in a table constructor is.
+        "bracket_index_expression" => {
+            let name = node
+                .child_by_field_name("field")
+                .and_then(|key| table_key_name(key, source));
+            let table = node.child_by_field_name("table");
+            match (name, table) {
+                (Some(name), Some(table)) => (name, Some(flatten_table(table, source)), false),
+                _ => (text(node, source).to_string(), None, false),
+            }
+        }
         _ => (text(node, source).to_string(), None, false),
     }
+}
+
+/// `T.f` or `T["f"]`: the table, the node naming the member, and its name.
+/// `None` for a computed key, which names no member.
+fn member<'t>(node: Node<'t>, source: &str) -> Option<(Node<'t>, Node<'t>, String)> {
+    let field = node.child_by_field_name("field")?;
+    let named = match node.kind() {
+        "dot_index_expression" => true,
+        "bracket_index_expression" => field.kind() == "string",
+        _ => false,
+    };
+    if !named {
+        return None;
+    }
+    let name = table_key_name(field, source)?;
+    Some((node.child_by_field_name("table")?, field, name))
+}
+
+/// Whether `value` is `name` itself or a member called `name`, possibly behind
+/// `and`/`or` (`table.unpack or unpack`).
+fn names_member(value: Node, name: &str, source: &str) -> bool {
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        let found = match value.kind() {
+            "identifier" => text(value, source) == name,
+            "binary_expression" => {
+                pending.extend(value.child_by_field_name("left"));
+                pending.extend(value.child_by_field_name("right"));
+                false
+            }
+            _ => member(value, source).is_some_and(|(_, _, field)| field == name),
+        };
+        if found {
+            return true;
+        }
+    }
+    false
 }
 
 /// The callee's own name node for a `function_call` — never the whole
@@ -1714,7 +2134,12 @@ fn call_target_name<'a>(node: Node<'a>, source: &str) -> (String, Node<'a>) {
             Some(method) => (text(method, source).to_string(), method),
             None => (text(node, source).to_string(), node),
         },
-        _ => (text(node, source).to_string(), node),
+        "identifier" => (text(node, source).to_string(), node),
+        // `f(a)(b)`, `t[k]()`: the callee is computed and names nothing.
+        _ => match member(node, source) {
+            Some((_, leaf, name)) => (name, leaf),
+            None => (String::new(), node),
+        },
     }
 }
 

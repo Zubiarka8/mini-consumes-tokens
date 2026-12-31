@@ -788,7 +788,7 @@ Done 16 · Partial 7 · Not done 4 · Not verified 0 · Not applicable 28
 - [ ] DA06 Parameter: `find_symbol(input)` returns no symbol (MCT probe)
 **Relations**
 
-- [x] RE01 Calls: `p_top` → `p_local`, `p_mod`
+- [x] RE01 Calls: `p_top` → `p_local`, `p_mod`; `f(a)(b)` and `t[f(x)] = v` call `f`
 - [x] RE04 Imports: `require("lib")` → edge
 - [x] RE05 Class extends class: `Child` extends `Base` via `setmetatable` (MCT probe)
 - [~] RE10 Cross-language HTTP link: Lapis `app:get("/x", handler)`, `ngx.location.capture` and lua-resty-http `request_uri("http://localhost/x")`

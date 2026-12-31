@@ -176,16 +176,8 @@ fn push_assigned_functions(assignment: Node, source: &str, out: &mut Vec<Callabl
         if value.kind() != "function_definition" {
             continue;
         }
-        let name_node = match target.kind() {
-            "identifier" => Some(*target),
-            "dot_index_expression" => target.child_by_field_name("field"),
-            _ => None,
-        };
-        let Some(name) = name_node.and_then(|n| source.get(n.byte_range())) else {
-            continue;
-        };
         out.push(CallableSpan {
-            name: name.to_string(),
+            name: crate::target_name(*target, source).0,
             lines: LineRange {
                 start: target.start_position().row as u32 + 1,
                 end: value.end_position().row as u32 + 1,
