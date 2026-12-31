@@ -357,6 +357,30 @@ macro_rules! candidates_view_33_tail {
         )
     };
     ($in_module:expr, $qualifier_in_module:expr) => {
+        candidates_view_33_tail!(
+            $in_module,
+            $qualifier_in_module,
+            r#"NOT EXISTS (SELECT 1 FROM symbols p
+                                      WHERE p.file_id = s.file_id AND p.name = s.parent
+                                        AND p.kind IN ('function', 'method'))
+                       OR EXISTS (SELECT 1 FROM symbols p
+                                  WHERE p.file_id = s.file_id AND p.name = s.parent
+                                    AND p.kind NOT IN ('function', 'method', 'variable',
+                                                       'constant', 'field'))"#,
+            r#"NOT EXISTS (
+                           SELECT 1 FROM symbols p
+                           WHERE p.file_id = s.file_id
+                             AND p.id <> s.id
+                             AND p.kind IN ('function', 'method')
+                             AND (p.line < s.line
+                                  OR (p.line = s.line AND p.column < s.column))
+                             AND (p.end_line > s.end_line
+                                  OR (p.line = s.line AND p.end_line = s.line
+                                      AND s.end_line = s.line
+                                      AND p.column + p.byte_len >= s.column + s.byte_len)))"#
+        )
+    };
+    ($in_module:expr, $qualifier_in_module:expr, $not_a_local:expr, $not_nested:expr) => {
         concat!(
         r#"                  AND (s.file_scoped = 0 OR sf.id = cf.id)
                   AND (r.target_kind IS NULL OR s.kind = r.target_kind)
@@ -375,27 +399,15 @@ macro_rules! candidates_view_33_tail {
                   AND (sf.id = cf.id
                        OR s.kind <> 'variable'
                        OR s.parent IS NULL
-                       OR NOT EXISTS (SELECT 1 FROM symbols p
-                                      WHERE p.file_id = s.file_id AND p.name = s.parent
-                                        AND p.kind IN ('function', 'method'))
-                       OR EXISTS (SELECT 1 FROM symbols p
-                                  WHERE p.file_id = s.file_id AND p.name = s.parent
-                                    AND p.kind NOT IN ('function', 'method', 'variable',
-                                                       'constant', 'field')))
+                       OR "#,
+        $not_a_local,
+        r#")
                   AND (sf.id = cf.id
                        OR s.kind <> 'function'
                        OR s.end_line IS NULL
-                       OR NOT EXISTS (
-                           SELECT 1 FROM symbols p
-                           WHERE p.file_id = s.file_id
-                             AND p.id <> s.id
-                             AND p.kind IN ('function', 'method')
-                             AND (p.line < s.line
-                                  OR (p.line = s.line AND p.column < s.column))
-                             AND (p.end_line > s.end_line
-                                  OR (p.line = s.line AND p.end_line = s.line
-                                      AND s.end_line = s.line
-                                      AND p.column + p.byte_len >= s.column + s.byte_len))))))
+                       OR "#,
+        $not_nested,
+        r#")))
                   "#
         )
     };
@@ -463,6 +475,124 @@ macro_rules! project_scope_predicate {
                        OR sf.project IS NULL
                        OR sf.project = cf.project)
 "#
+    };
+}
+
+/// The body of the `ts_alias_candidates` view: the module each `@/` or `#`
+/// import reaches through a path alias. `$sf_language` and `$s_kind` are the
+/// target's language and kind columns and `$only` an extra ` AND` on the
+/// relation. The view takes them plain. The refresh passes the columns with a
+/// `+`, which keeps SQLite from starting at every JS/TS file or module, so it
+/// looks up the few paths an alias can mean.
+macro_rules! ts_alias_select {
+    ($sf_language:literal, $s_kind:literal, $only:literal) => {
+        concat!(
+            r#"                SELECT r.id AS relation_id, s.id AS symbol_id
+                FROM relations r
+                JOIN symbols caller ON caller.id = r.from_symbol_id
+                JOIN files cf ON cf.id = caller.file_id AND cf.language = 'javascript_typescript'
+                JOIN ts_configs config ON (config.directory = '' OR substr(cf.relative_path, 1, length(config.directory) + 1) = config.directory || '/')
+                JOIN ts_paths mapping ON mapping.manifest_path = config.manifest_path
+                JOIN files sf ON "#,
+            $sf_language,
+            r#" = 'javascript_typescript'
+                JOIN symbols s ON s.file_id = sf.id AND "#,
+            $s_kind,
+            r#" = 'module'
+                WHERE r.targets_parsed = 1"#,
+            $only,
+            r#" AND r.external = 0 AND r.kind = 'imports'
+                  AND r.target_kind = 'module' AND substr(r.module, 1, 2) = '@/'
+                  AND NOT EXISTS (SELECT 1 FROM ts_configs nearer
+                      WHERE length(nearer.directory) > length(config.directory)
+                        AND (config.directory = '' OR substr(nearer.directory, 1, length(config.directory) + 1) = config.directory || '/')
+                        AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/')
+                  AND substr(r.module, 1, instr(mapping.pattern, '*') - 1) = substr(mapping.pattern, 1, instr(mapping.pattern, '*') - 1)
+                  AND substr(r.module, length(r.module) - length(mapping.pattern) + instr(mapping.pattern, '*') + 1) = substr(mapping.pattern, instr(mapping.pattern, '*') + 1)
+                  AND length(r.module) >= length(mapping.pattern) - 1
+                  AND sf.relative_path IN (
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)),
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.ts',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.tsx',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.js',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.jsx',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '/index.ts',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '/index.js'
+                  )
+                UNION ALL
+                SELECT r.id AS relation_id, s.id AS symbol_id
+                FROM relations r
+                JOIN symbols caller ON caller.id = r.from_symbol_id
+                JOIN files cf ON cf.id = caller.file_id AND cf.language = 'javascript_typescript'
+                JOIN package_manifests package ON (package.directory = '' OR substr(cf.relative_path, 1, length(package.directory) + 1) = package.directory || '/')
+                JOIN package_imports mapping ON mapping.manifest_path = package.manifest_path
+                JOIN files sf ON "#,
+            $sf_language,
+            r#" = 'javascript_typescript'
+                JOIN symbols s ON s.file_id = sf.id AND "#,
+            $s_kind,
+            r#" = 'module'
+                WHERE r.targets_parsed = 1"#,
+            $only,
+            r#" AND r.external = 0 AND r.kind = 'imports'
+                  AND r.target_kind = 'module' AND substr(r.module, 1, 1) = '#'
+                  AND NOT EXISTS (SELECT 1 FROM package_manifests nearer
+                      WHERE length(nearer.directory) > length(package.directory)
+                        AND (package.directory = '' OR substr(nearer.directory, 1, length(package.directory) + 1) = package.directory || '/')
+                        AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/')
+                  AND ((instr(mapping.pattern, '*') = 0 AND r.module = mapping.pattern)
+                       OR (instr(mapping.pattern, '*') > 0
+                           AND substr(r.module, 1, instr(mapping.pattern, '*') - 1) = substr(mapping.pattern, 1, instr(mapping.pattern, '*') - 1)
+                           AND substr(r.module, length(r.module) - length(mapping.pattern) + instr(mapping.pattern, '*') + 1) = substr(mapping.pattern, instr(mapping.pattern, '*') + 1)
+                           AND length(r.module) >= length(mapping.pattern)))
+                  AND sf.relative_path IN (
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END),
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.ts',
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.tsx',
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.js',
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.jsx',
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '/index.ts',
+                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '/index.js'
+                  )
+                UNION ALL
+                SELECT r.id AS relation_id, s.id AS symbol_id
+                FROM relations r
+                JOIN symbols caller ON caller.id = r.from_symbol_id
+                JOIN files cf ON cf.id = caller.file_id AND cf.language = 'javascript_typescript'
+                JOIN vite_aliases mapping ON (mapping.directory = '' OR substr(cf.relative_path, 1, length(mapping.directory) + 1) = mapping.directory || '/')
+                JOIN files sf ON "#,
+            $sf_language,
+            r#" = 'javascript_typescript'
+                JOIN symbols s ON s.file_id = sf.id AND "#,
+            $s_kind,
+            r#" = 'module'
+                WHERE r.targets_parsed = 1"#,
+            $only,
+            r#" AND r.external = 0 AND r.kind = 'imports'
+                  AND r.target_kind = 'module' AND substr(r.module, 1, 2) = '@/'
+                  AND NOT EXISTS (SELECT 1 FROM vite_aliases nearer
+                      WHERE length(nearer.directory) > length(mapping.directory)
+                        AND (mapping.directory = '' OR substr(nearer.directory, 1, length(mapping.directory) + 1) = mapping.directory || '/')
+                        AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/')
+                  AND NOT EXISTS (SELECT 1 FROM ts_configs config
+                      JOIN ts_paths same ON same.manifest_path = config.manifest_path AND same.pattern = mapping.pattern
+                      WHERE (config.directory = '' OR substr(cf.relative_path, 1, length(config.directory) + 1) = config.directory || '/')
+                        AND NOT EXISTS (SELECT 1 FROM ts_configs nearer
+                            WHERE length(nearer.directory) > length(config.directory)
+                              AND (config.directory = '' OR substr(nearer.directory, 1, length(config.directory) + 1) = config.directory || '/')
+                              AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/'))
+                  AND substr(r.module, 1, instr(mapping.pattern, '*') - 1) = substr(mapping.pattern, 1, instr(mapping.pattern, '*') - 1)
+                  AND length(r.module) >= length(mapping.pattern)
+                  AND sf.relative_path IN (
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))),
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.ts',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.tsx',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.js',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.jsx',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '/index.ts',
+                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '/index.js'
+                  )"#
+        )
     };
 }
 
@@ -2964,7 +3094,7 @@ pub fn migrations() -> Migrations<'static> {
         // 32: `@` alias of a Vite or webpack config's `resolve.alias`, merged with
         // tsconfig `paths` (a tsconfig mapping of the same pattern wins;
         // #563, ADR-050). Vite configs are reparsed to fill the table.
-        M::up(
+        M::up(concat!(
             r#"
             CREATE TABLE vite_aliases (
                 file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
@@ -2978,95 +3108,11 @@ pub fn migrations() -> Migrations<'static> {
                      OR relative_path LIKE 'webpack.config.%' OR relative_path LIKE '%/webpack.config.%');
             DROP VIEW ts_alias_candidates;
             CREATE VIEW ts_alias_candidates AS
-                SELECT r.id AS relation_id, s.id AS symbol_id
-                FROM relations r
-                JOIN symbols caller ON caller.id = r.from_symbol_id
-                JOIN files cf ON cf.id = caller.file_id AND cf.language = 'javascript_typescript'
-                JOIN ts_configs config ON (config.directory = '' OR substr(cf.relative_path, 1, length(config.directory) + 1) = config.directory || '/')
-                JOIN ts_paths mapping ON mapping.manifest_path = config.manifest_path
-                JOIN files sf ON sf.language = 'javascript_typescript'
-                JOIN symbols s ON s.file_id = sf.id AND s.kind = 'module'
-                WHERE r.targets_parsed = 1 AND r.external = 0 AND r.kind = 'imports'
-                  AND r.target_kind = 'module' AND substr(r.module, 1, 2) = '@/'
-                  AND NOT EXISTS (SELECT 1 FROM ts_configs nearer
-                      WHERE length(nearer.directory) > length(config.directory)
-                        AND (config.directory = '' OR substr(nearer.directory, 1, length(config.directory) + 1) = config.directory || '/')
-                        AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/')
-                  AND substr(r.module, 1, instr(mapping.pattern, '*') - 1) = substr(mapping.pattern, 1, instr(mapping.pattern, '*') - 1)
-                  AND substr(r.module, length(r.module) - length(mapping.pattern) + instr(mapping.pattern, '*') + 1) = substr(mapping.pattern, instr(mapping.pattern, '*') + 1)
-                  AND length(r.module) >= length(mapping.pattern) - 1
-                  AND sf.relative_path IN (
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)),
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.ts',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.tsx',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.js',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '.jsx',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '/index.ts',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) || '/index.js'
-                  )
-                UNION ALL
-                SELECT r.id AS relation_id, s.id AS symbol_id
-                FROM relations r
-                JOIN symbols caller ON caller.id = r.from_symbol_id
-                JOIN files cf ON cf.id = caller.file_id AND cf.language = 'javascript_typescript'
-                JOIN package_manifests package ON (package.directory = '' OR substr(cf.relative_path, 1, length(package.directory) + 1) = package.directory || '/')
-                JOIN package_imports mapping ON mapping.manifest_path = package.manifest_path
-                JOIN files sf ON sf.language = 'javascript_typescript'
-                JOIN symbols s ON s.file_id = sf.id AND s.kind = 'module'
-                WHERE r.targets_parsed = 1 AND r.external = 0 AND r.kind = 'imports'
-                  AND r.target_kind = 'module' AND substr(r.module, 1, 1) = '#'
-                  AND NOT EXISTS (SELECT 1 FROM package_manifests nearer
-                      WHERE length(nearer.directory) > length(package.directory)
-                        AND (package.directory = '' OR substr(nearer.directory, 1, length(package.directory) + 1) = package.directory || '/')
-                        AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/')
-                  AND ((instr(mapping.pattern, '*') = 0 AND r.module = mapping.pattern)
-                       OR (instr(mapping.pattern, '*') > 0
-                           AND substr(r.module, 1, instr(mapping.pattern, '*') - 1) = substr(mapping.pattern, 1, instr(mapping.pattern, '*') - 1)
-                           AND substr(r.module, length(r.module) - length(mapping.pattern) + instr(mapping.pattern, '*') + 1) = substr(mapping.pattern, instr(mapping.pattern, '*') + 1)
-                           AND length(r.module) >= length(mapping.pattern)))
-                  AND sf.relative_path IN (
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END),
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.ts',
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.tsx',
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.js',
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '.jsx',
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '/index.ts',
-                      (CASE WHEN instr(mapping.pattern, '*') = 0 THEN mapping.target ELSE replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'), length(r.module) - length(mapping.pattern) + 1)) END) || '/index.js'
-                  )
-                UNION ALL
-                SELECT r.id AS relation_id, s.id AS symbol_id
-                FROM relations r
-                JOIN symbols caller ON caller.id = r.from_symbol_id
-                JOIN files cf ON cf.id = caller.file_id AND cf.language = 'javascript_typescript'
-                JOIN vite_aliases mapping ON (mapping.directory = '' OR substr(cf.relative_path, 1, length(mapping.directory) + 1) = mapping.directory || '/')
-                JOIN files sf ON sf.language = 'javascript_typescript'
-                JOIN symbols s ON s.file_id = sf.id AND s.kind = 'module'
-                WHERE r.targets_parsed = 1 AND r.external = 0 AND r.kind = 'imports'
-                  AND r.target_kind = 'module' AND substr(r.module, 1, 2) = '@/'
-                  AND NOT EXISTS (SELECT 1 FROM vite_aliases nearer
-                      WHERE length(nearer.directory) > length(mapping.directory)
-                        AND (mapping.directory = '' OR substr(nearer.directory, 1, length(mapping.directory) + 1) = mapping.directory || '/')
-                        AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/')
-                  AND NOT EXISTS (SELECT 1 FROM ts_configs config
-                      JOIN ts_paths same ON same.manifest_path = config.manifest_path AND same.pattern = mapping.pattern
-                      WHERE (config.directory = '' OR substr(cf.relative_path, 1, length(config.directory) + 1) = config.directory || '/')
-                        AND NOT EXISTS (SELECT 1 FROM ts_configs nearer
-                            WHERE length(nearer.directory) > length(config.directory)
-                              AND (config.directory = '' OR substr(nearer.directory, 1, length(config.directory) + 1) = config.directory || '/')
-                              AND substr(cf.relative_path, 1, length(nearer.directory) + 1) = nearer.directory || '/'))
-                  AND substr(r.module, 1, instr(mapping.pattern, '*') - 1) = substr(mapping.pattern, 1, instr(mapping.pattern, '*') - 1)
-                  AND length(r.module) >= length(mapping.pattern)
-                  AND sf.relative_path IN (
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))),
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.ts',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.tsx',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.js',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '.jsx',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '/index.ts',
-                      replace(mapping.target, '*', substr(r.module, instr(mapping.pattern, '*'))) || '/index.js'
-                  );
-            "#,
-        ),
+"#,
+            ts_alias_select!("sf.language", "s.kind", ""),
+            ";
+            ",
+        )),
         // 33: a relation that pins its target's file may name the symbol by
         // a parser-declared alias (ADR-051): a Godot scene names the script
         // it attaches by file (`hero`), while the script's class is named by
@@ -3336,15 +3382,47 @@ pub(crate) const STORE_CANDIDATES_SQL: &str = concat!(
     ),
     project_scope_predicate!(),
     fixture_role_predicate!(),
-    local_scope_predicate!(),
+    // `local_scope_predicate`, read from what the refresh grouped per file: a
+    // minified bundle holds thousands of functions of one name, and the
+    // predicate reads them all for each candidate.
+    "                  AND (s.kind <> 'variable'
+                       OR s.parent IS NULL
+                       OR NOT EXISTS (SELECT 1 FROM temp.cand_callers p
+                                      WHERE p.file_id = s.file_id AND p.name = s.parent)
+                       OR (sf.id = cf.id
+                           AND EXISTS (SELECT 1 FROM temp.cand_ranges p
+                                       WHERE p.file_id = s.file_id AND p.name = s.parent
+                                         AND p.line <= r.line AND p.end_line >= r.line)))
+",
     candidates_view_33_tail!(
         "EXISTS (SELECT 1 FROM temp.cand_mod cm
                  WHERE cm.file_id = s.file_id AND cm.name = r.target_module)",
         "EXISTS (SELECT 1 FROM temp.cand_mod_types mt
-                 WHERE mt.q = r.qualifier AND mt.module = r.target_module)"
+                 WHERE mt.q = r.qualifier AND mt.module = r.target_module)",
+        "NOT EXISTS (SELECT 1 FROM temp.cand_callers p
+                                   WHERE p.file_id = s.file_id AND p.name = s.parent)",
+        "NOT EXISTS (SELECT 1 FROM temp.cand_nested n WHERE n.id = s.id)"
     ),
     shadowed_module_predicate!(),
     "\n AND r.id IN (SELECT rep FROM temp.cand_rep)"
+);
+
+/// Fills `temp.ts_alias_candidates` with the view's rows for the relations the
+/// refresh evaluates. In `temp` it hides the view of the same name from
+/// [`STORE_CANDIDATES_SQL`], which asks for them once per relation and once per
+/// candidate.
+pub(crate) const STORE_TS_ALIASES_SQL: &str = concat!(
+    "CREATE TEMP TABLE ts_alias_candidates (relation_id INTEGER, symbol_id INTEGER);
+     INSERT INTO temp.ts_alias_candidates
+     ",
+    ts_alias_select!(
+        "+sf.language",
+        "+s.kind",
+        " AND r.id IN (SELECT rep FROM temp.cand_rep)"
+    ),
+    ";
+     CREATE INDEX temp.ts_alias_candidates_key
+         ON ts_alias_candidates(relation_id, symbol_id);"
 );
 
 #[cfg(test)]

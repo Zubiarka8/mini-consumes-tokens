@@ -39,7 +39,7 @@
 use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::schema::STORE_CANDIDATES_SQL;
+use crate::schema::{STORE_CANDIDATES_SQL, STORE_TS_ALIASES_SQL};
 use crate::Result;
 
 /// Tables the view reads through paths, directories or manifests rather than
@@ -467,6 +467,12 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
     // recursive query). Both are computed once here.
     conn.execute_batch(
         "DROP TABLE IF EXISTS temp.cs;
+         DROP TABLE IF EXISTS temp.cand_targets;
+         DROP TABLE IF EXISTS temp.cand_scoped;
+         DROP TABLE IF EXISTS temp.cand_callers;
+         DROP TABLE IF EXISTS temp.cand_ranges;
+         DROP TABLE IF EXISTS temp.cand_nested;
+         DROP TABLE IF EXISTS temp.ts_alias_candidates;
          DROP TABLE IF EXISTS temp.qa;
          DROP TABLE IF EXISTS temp.cand_combos;
          DROP TABLE IF EXISTS temp.cand_inh_edges;
@@ -475,6 +481,57 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          DROP TABLE IF EXISTS temp.cs_mod;
          DROP TABLE IF EXISTS temp.cand_mod;
          DROP TABLE IF EXISTS temp.cand_mod_types;
+         -- The symbols of a kind with a scope that some relation can reach, by
+         -- name or alias: the scopes below are read for these only. `CROSS JOIN`
+         -- fixes the order, so that a small refresh does not read every symbol.
+         CREATE TEMP TABLE cand_targets (name TEXT PRIMARY KEY) WITHOUT ROWID;
+         INSERT INTO cand_targets
+             SELECT DISTINCT to_name FROM main.relations
+             WHERE id IN (SELECT id FROM temp.cand_scope);
+         CREATE TEMP TABLE cand_scoped AS
+             SELECT s.file_id, s.kind, CASE WHEN s.kind = 'variable' THEN s.parent END AS parent
+             FROM temp.cand_targets t CROSS JOIN main.symbols s ON s.name = t.name
+             WHERE s.kind IN ('variable', 'function')
+             UNION
+             SELECT s.file_id, s.kind, CASE WHEN s.kind = 'variable' THEN s.parent END
+             FROM temp.cand_targets t CROSS JOIN main.symbol_aliases a ON a.alias = t.name
+             CROSS JOIN main.symbols s ON s.id = a.symbol_id
+             WHERE s.kind IN ('variable', 'function');
+         -- The names whose variables are local to a function, per file, and the
+         -- lines of those functions: `local_scope_predicate`, grouped once.
+         CREATE TEMP TABLE cand_callers AS
+             SELECT p.file_id, p.name FROM temp.cand_scoped v
+             CROSS JOIN main.symbols p ON p.name = v.parent AND p.file_id = v.file_id
+             WHERE v.kind = 'variable'
+             GROUP BY p.file_id, p.name
+             HAVING MAX(p.kind IN ('function', 'method'))
+                AND NOT MAX(p.kind NOT IN ('function', 'method', 'variable',
+                                           'constant', 'field'));
+         CREATE UNIQUE INDEX temp.cand_callers_key ON cand_callers(file_id, name);
+         CREATE TEMP TABLE cand_ranges AS
+             SELECT DISTINCT p.file_id, p.name, p.line, COALESCE(p.end_line, p.line) AS end_line
+             FROM temp.cand_callers c
+             CROSS JOIN main.symbols p ON p.name = c.name AND p.file_id = c.file_id
+             WHERE p.kind IN ('function', 'method');
+         CREATE INDEX temp.cand_ranges_key ON cand_ranges(file_id, name, line, end_line);
+         -- The functions written inside another function or method, which the
+         -- view hides from other files: an earlier one ends on a later line,
+         -- or both are on one line and the earlier one ends no sooner.
+         CREATE TEMP TABLE cand_nested (id INTEGER PRIMARY KEY);
+         INSERT INTO cand_nested
+             SELECT id FROM (
+                 SELECT id, kind, line, end_line, column + byte_len AS stop,
+                        MAX(end_line) OVER (PARTITION BY file_id ORDER BY line, column
+                            GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS outer_line,
+                        MAX(CASE WHEN end_line = line THEN column + byte_len END)
+                            OVER (PARTITION BY file_id, line ORDER BY column
+                            GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS outer_stop
+                 FROM (SELECT DISTINCT file_id AS scoped FROM temp.cand_scoped
+                       WHERE kind = 'function')
+                 CROSS JOIN main.symbols ON file_id = scoped
+                 WHERE kind IN ('function', 'method'))
+             WHERE kind = 'function'
+               AND (outer_line > end_line OR (end_line = line AND outer_stop >= stop));
          -- `only_file` is the file of a variable local to a function, which the
          -- view's `local_scope_predicate` hides from every other file, so an
          -- unqualified relation never tests the locals of other files. Names
@@ -482,13 +539,8 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
          CREATE TEMP TABLE cs AS
              SELECT id, name, parent, file_id,
                     CASE WHEN kind = 'variable' AND parent IS NOT NULL
-                          AND EXISTS (SELECT 1 FROM main.symbols p
-                                      WHERE p.file_id = s.file_id AND p.name = s.parent
-                                        AND p.kind IN ('function', 'method'))
-                          AND NOT EXISTS (SELECT 1 FROM main.symbols p
-                                          WHERE p.file_id = s.file_id AND p.name = s.parent
-                                            AND p.kind NOT IN ('function', 'method', 'variable',
-                                                               'constant', 'field'))
+                          AND EXISTS (SELECT 1 FROM temp.cand_callers p
+                                      WHERE p.file_id = s.file_id AND p.name = s.parent)
                          THEN file_id END AS only_file
              FROM main.symbols s
              WHERE name IN (SELECT to_name FROM main.relations
@@ -624,11 +676,14 @@ fn store(conn: &Connection, all: bool) -> Result<()> {
              relation_id INTEGER NOT NULL, symbol_id INTEGER NOT NULL,
              PRIMARY KEY (relation_id, symbol_id)) WITHOUT ROWID;",
     )?;
+    conn.execute_batch(STORE_TS_ALIASES_SQL)?;
     conn.execute_batch(STORE_CANDIDATES_SQL)?;
     store_sets(conn, all)?;
     conn.execute_batch(
         "DROP TABLE temp.cand_rc; DROP TABLE temp.cand_keys; DROP TABLE temp.cand_rep; DROP TABLE temp.cand_vars;
-         DROP TABLE temp.cs; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
+         DROP TABLE temp.cs; DROP TABLE temp.cand_targets; DROP TABLE temp.cand_scoped;
+         DROP TABLE temp.cand_callers; DROP TABLE temp.cand_ranges;
+         DROP TABLE temp.cand_nested; DROP TABLE temp.ts_alias_candidates; DROP TABLE temp.qa; DROP TABLE temp.cand_combos;
          DROP TABLE temp.cand_inh_edges; DROP TABLE temp.cand_anc; DROP TABLE temp.cand_own;
          DROP TABLE temp.cs_mod; DROP TABLE temp.cand_mod; DROP TABLE temp.cand_mod_types;
          DROP TABLE IF EXISTS temp.cand_desc; DROP TABLE temp.cand_scope;",
@@ -1267,5 +1322,134 @@ mod tests {
     fn relations_pinned_to_a_file_do_not_test_homonyms_of_other_files() {
         let (small, large) = (pinned_refresh_work(200), pinned_refresh_work(800));
         assert!(large < small * 6, "{small} -> {large}");
+    }
+
+    /// SQLite operations (in hundreds) of one full refresh of `setup`.
+    fn refresh_work(setup: &str) -> (Connection, usize) {
+        let mut conn = database();
+        conn.execute_batch(setup).unwrap();
+        let ticks = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&ticks);
+        conn.progress_handler(
+            100,
+            Some(move || {
+                counter.fetch_add(1, Ordering::Relaxed);
+                false
+            }),
+        )
+        .unwrap();
+        refresh_all(&conn).unwrap();
+        conn.progress_handler(0, None::<fn() -> bool>).unwrap();
+        (conn, ticks.load(Ordering::Relaxed))
+    }
+
+    /// A minified file: `n` functions `e` on one line, each with a local `t`
+    /// that it reads, and `n` more functions that another file calls.
+    fn minified_work(n: i64) -> usize {
+        let (conn, work) = refresh_work(&format!(
+            "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 VALUES (1, 'a.min.js', 'javascript_typescript', '', 0),
+                        (2, 'b.js', 'javascript_typescript', '', 0);
+             CREATE TEMP TABLE k AS
+                 WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < {n})
+                 SELECT i FROM k;
+             INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len)
+                 SELECT i, 1, 'e', 'function', NULL, 1, 1, i * 10, 5 FROM k
+                 UNION ALL SELECT {n} + i, 1, 't', 'variable', 'e', 1, 1, i * 10 + 1, 1 FROM k
+                 UNION ALL SELECT 2 * {n} + i, 1, 'f' || i, 'function', NULL, 2, 2, i * 10, 5 FROM k
+                 UNION ALL SELECT 3 * {n} + 1, 2, 'main', 'function', NULL, 1, 9, 1, 1;
+             INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed)
+                 SELECT i, 'references', 't', 1, i * 10 + 2, 1, 1 FROM k
+                 UNION ALL SELECT 3 * {n} + 1, 'calls', 'f' || i, 2, i, 1, 1 FROM k;"
+        ));
+        let n = usize::try_from(n).unwrap();
+        assert_eq!(candidates(&conn).len(), n * n + n);
+        work
+    }
+
+    #[test]
+    fn homonyms_of_a_minified_file_are_not_tested_against_each_other() {
+        let (small, large) = (minified_work(100), minified_work(400));
+        assert!(large < small * 7, "{small} -> {large}");
+    }
+
+    /// `n` files that import the next one through `@/`.
+    fn alias_work(n: i64) -> usize {
+        let (conn, work) = refresh_work(&format!(
+            "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < {n})
+             INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                 SELECT i, 'src/m' || i || '.ts', 'javascript_typescript', '', 0 FROM k;
+             INSERT INTO symbols (id, file_id, name, kind, line, column, byte_len)
+                 SELECT id, id, 'm' || id || '.ts', 'module', 1, 1, 1 FROM files;
+             INSERT INTO ts_configs (manifest_path, directory) VALUES ('tsconfig.json', '');
+             INSERT INTO ts_paths (manifest_path, position, pattern, target)
+                 VALUES ('tsconfig.json', 0, '@/*', 'src/*');
+             INSERT INTO relations (id, from_symbol_id, kind, to_name, line, column, byte_len,
+                                    targets_parsed, target_kind, module)
+                 SELECT id, id, 'imports', 'x', 1, 1, 1, 1, 'module', '@/m' || (id % {n} + 1)
+                 FROM files;"
+        ));
+        let expected: Vec<_> = (1..=n).map(|id| (id, id % n + 1)).collect();
+        assert_eq!(candidates(&conn), expected);
+        work
+    }
+
+    #[test]
+    fn an_alias_import_does_not_test_every_file() {
+        let (small, large) = (alias_work(100), alias_work(400));
+        assert!(large < small * 7, "{small} -> {large}");
+    }
+
+    /// Functions and variables whose names, lines, columns and ends collide in
+    /// every way the grouped scope rules must tell apart, one-line files and
+    /// unknown end lines included.
+    #[test]
+    fn colliding_scopes_keep_the_table_equal_to_the_view() {
+        let mut state = 7_u64;
+        let mut below = |n: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695);
+            (state >> 33) % n
+        };
+        let mut stored = 0;
+        for seed in 0..60 {
+            let mut sql = String::from(
+                "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
+                     VALUES (1, 'a.x', 'alpha', '', 0), (2, 'b.x', 'alpha', '', 0);",
+            );
+            let lines = if seed % 3 == 0 { 1 } else { 5 };
+            for id in 1..=24 {
+                let kind = [
+                    "function", "function", "method", "variable", "variable", "class", "field",
+                ][usize::try_from(below(7)).unwrap()];
+                let name = ["a", "b", "c"][usize::try_from(below(3)).unwrap()];
+                let parent = ["NULL", "'a'", "'b'", "'d'"][usize::try_from(below(4)).unwrap()];
+                let line = 1 + below(lines);
+                let end = match below(5) {
+                    0 => "NULL".to_string(),
+                    1 | 2 => line.to_string(),
+                    _ => (line + below(lines)).to_string(),
+                };
+                sql.push_str(&format!(
+                    "INSERT INTO symbols (id, file_id, name, kind, parent, line, end_line, column, byte_len)
+                         VALUES ({id}, {}, '{name}', '{kind}', {parent}, {line}, {end}, {}, {});
+                     INSERT INTO relations (from_symbol_id, kind, to_name, line, column, byte_len, targets_parsed)
+                         VALUES ({id}, 'calls', '{}', {}, 1, 1, 1);",
+                    1 + below(2),
+                    1 + below(4),
+                    1 + below(6),
+                    ["a", "b", "c"][usize::try_from(below(3)).unwrap()],
+                    1 + below(lines + 2),
+                ));
+            }
+            let conn = database();
+            conn.execute_batch(&sql).unwrap();
+            refresh_all(&conn).unwrap();
+            assert_eq!(differences_from_view(&conn).unwrap(), vec![], "seed {seed}");
+            stored += candidates(&conn).len();
+        }
+        assert!(stored > 1000, "the projects produced {stored} candidates");
     }
 }
