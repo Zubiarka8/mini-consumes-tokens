@@ -9,11 +9,12 @@ Proposed (2026-12-31).
 - A plain `reindex` skips unchanged files and rejected files, so an existing index would keep the old rows.
 
 ## Decision
-- A parser can declare extensions it shares with another one (`LanguageParser::shared_extensions`) and claim a file by content (`claims`). A header is Objective-C when it has `#import` or an Objective-C `@` directive outside comments. If the Objective-C parser cannot read it, the C++ parser still tries.
+- A parser can declare extensions it shares with another one (`LanguageParser::shared_extensions`) and claim a file by content (`claims`). A header is Objective-C when it has an Objective-C `@` directive outside comments, or imports `Foundation`, `UIKit`, `AppKit` or `Cocoa` outside any `#if` but its include guard: C and C++ cannot compile those. Any other `#import` is valid in C and C++ too, so the C++ parser reads that header and the Objective-C one only if C++ fails. Whichever goes first, the other tries a file the first cannot read.
 - Migration 52 changes data only: it clears the content hash of Objective-C and C files (the C walker both share records more uses), of `.h` files indexed as C++, and of `.m` and `.h` syntax errors. No row is deleted.
 
 ## Alternatives
-- Try C++ first and Objective-C only after a failure: a header with only `#import` and C declarations would stay C++, and names do not resolve across languages.
+- Try C++ first for every header: one with `<Foundation/Foundation.h>` and only C declarations or constants would stay C++, and names do not resolve across languages.
+- Take any `#import` as Objective-C: C++ files lose the declarations of a C++ header that uses it.
 - No migration, and a changelog note to run `reindex --force`: indexes stay mixed without any warning.
 
 ## Consequences
@@ -35,14 +36,15 @@ Proposed (2026-12-31).
 
   The growth comes from the files that were rejected before. On the larger sets most of the extra reindex time is the Obsidian vault, which checks every indexed file; the rest is candidates for names that now also have a header symbol. Query time did not change.
 - Calls resolved to one definition, before the change and after it: 866 → 1,622, 1,704 → 1,893, 337 → 749 and 1,043 → 17,064 on the same sets. Without the pairing of declaration and definition the first two fell to 357 and 916.
+- A header whose only sign of Objective-C is a quoted `#import` or a macro body stays C++, as before, so an Objective-C call to a function or macro it declares is unresolved. On eight projects this is 26 headers; one project has 151 calls to such macros. On all eight, C and C++ calls resolve as they did before the change.
 - `find_dead_code` lists more candidates on projects that use their headers from `.mm` or Swift files, whose uses are not linked.
 - Upgrade and rollback are as in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback).
 
 ## Verification
 - `mct-index/src/schema.rs` `objc_migration_reparses_objc_files_and_headers`.
-- `mct-languages/src/lib.rs` `a_header_goes_to_the_language_it_is_written_in`.
+- `mct-languages/src/lib.rs` `a_header_goes_to_the_language_it_is_written_in`, with C, C++, Objective-C and mixed headers.
 - `mct-lang-objc/tests/parse.rs` and the unit tests of `annotations.rs`.
 - Four projects indexed by the previous build and upgraded with a plain `reindex` list the same symbols as a new index.
-- `mct-cli/tests/objc_headers.rs`: resolution and walks through a header declaration, linkage, name collisions with C, and incremental changes of both.
+- `mct-cli/tests/objc_headers.rs`: resolution and walks through a header declaration, linkage, name collisions with C, and incremental changes of both and of a header's language.
 - Upgrade, refusal by the old binary, both ways back and a second upgrade on two of the projects, with decisions saved on real findings before the upgrade and after the backup: `review-decisions.toon` was byte-identical after each rollback, every decision applied again where its finding exists, and each index listed the same symbols as a new one. Restoring the whole folder loses the later decisions, as ADR-063 warns.
 - Not tested: an upgrade while another process writes, a power loss, and the rollback on Linux or Windows.

@@ -320,3 +320,52 @@ fn an_incremental_reindex_follows_a_change_of_dispatch() {
         assert_eq!(target(index, "caller"), resolved("Thing.m:2"));
     });
 }
+
+const SHARED: &str = "#import \"dep.h\"\nint shared();\n";
+const CPP_USE: &str = "#include \"api.h\"\nint use() { return shared(); }\n";
+
+#[test]
+fn a_cpp_header_with_import_stays_visible_to_cpp() {
+    let objc_use = "#import \"api.h\"\nint objc_use(void) { return shared(); }\n";
+    let c_use = "#include \"api.h\"\nint c_use(void) { return shared(); }\n";
+    let files = [
+        ("api.h", SHARED),
+        ("dep.h", ""),
+        ("a.cpp", CPP_USE),
+        ("b.c", c_use),
+        ("c.m", objc_use),
+    ];
+    with_index("cpp-import", &files, |index| {
+        assert_eq!(target(index, "use"), resolved("api.h:2"));
+        // Neither C nor Objective-C is offered a symbol of a C++ header.
+        assert_eq!(target(index, "c_use").0, Resolution::Unresolved);
+        assert_eq!(target(index, "objc_use").0, Resolution::Unresolved);
+    });
+    // The framework makes the header Objective-C, so its calls reach it.
+    let framework = SHARED.replace("\"dep.h\"", "<Foundation/Foundation.h>");
+    let files = [("api.h", framework.as_str()), ("c.m", objc_use)];
+    with_index("objc-import", &files, |index| {
+        assert_eq!(target(index, "objc_use"), resolved("api.h:2"));
+    });
+}
+
+#[test]
+fn an_incremental_reindex_follows_a_header_to_another_language() {
+    let files = [("api.h", SHARED), ("dep.h", ""), ("a.cpp", CPP_USE)];
+    with_index_mut("language", &files, |index, root| {
+        let registry = mct_languages::build_registry();
+        let write = |index: &mut Index, source: &str, language: &str| {
+            std::fs::write(root.join("api.h"), source).unwrap();
+            assert_eq!(index.reindex(&registry, false).unwrap().files_parsed, 1);
+            assert_eq!(index.relation_candidate_differences().unwrap(), []);
+            let shared = index.find_symbol("shared").unwrap();
+            assert_eq!(shared.len(), 1, "no row of the other language is left");
+            assert_eq!(shared[0].language, language);
+        };
+        assert_eq!(target(index, "use"), resolved("api.h:2"));
+        write(index, &format!("{SHARED}@class Foo;\n"), "objc");
+        assert_eq!(target(index, "use").0, Resolution::Unresolved);
+        write(index, SHARED, "cpp");
+        assert_eq!(target(index, "use"), resolved("api.h:2"));
+    });
+}

@@ -15,9 +15,10 @@
 //!   header is rewritten to `enum Name : T` before parsing (see `ns_enum`).
 //! - Annotation macros (`NS_ASSUME_NONNULL_BEGIN`, `NS_SWIFT_NAME(x)`) are
 //!   blanked when the file does not parse with them (see `annotations`).
-//! - The C++ parser owns `.h`; this one claims a header that has an
-//!   Objective-C directive (`@interface`, `#import`). `.mm` is
-//!   Objective-C++, which this grammar cannot read.
+//! - The C++ parser owns `.h`; this one claims a header with an
+//!   Objective-C directive (`@interface`) or framework, and tries one with
+//!   any other `#import` that C++ cannot read (see `annotations::claim`).
+//!   `.mm` is Objective-C++, which this grammar cannot read.
 
 mod annotations;
 mod details;
@@ -27,8 +28,8 @@ pub mod tokens;
 pub use tokens::ObjcTokenSource;
 
 use mct_core::{
-    resolve_reference_path, LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget,
-    SourceFile, SymbolId, SymbolKind, MAX_TRAVERSAL_DEPTH,
+    resolve_reference_path, Claim, LanguageParser, ParseError, ParsedFile, RelationKind,
+    RelationTarget, SourceFile, SymbolId, SymbolKind, MAX_TRAVERSAL_DEPTH,
 };
 use mct_lang_c::{declarator_name, parse_with, Ctx, Walker};
 use mct_tree_sitter::{location, module_name};
@@ -66,8 +67,8 @@ impl LanguageParser for ObjcParser {
         &["h"]
     }
 
-    fn claims(&self, file: &SourceFile) -> bool {
-        annotations::has_directive(&file.contents)
+    fn claims(&self, file: &SourceFile) -> Claim {
+        annotations::claim(&file.contents)
     }
 }
 

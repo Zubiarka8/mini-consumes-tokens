@@ -151,6 +151,17 @@ pub struct SymbolAlias {
     pub name: String,
 }
 
+/// What a parser makes of a file whose extension another parser owns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Claim {
+    /// Not this language.
+    No,
+    /// Valid in both: the owner reads it, and this parser only if it cannot.
+    IfOwnerFails,
+    /// The owner's language cannot contain this: this parser reads it first.
+    First,
+}
+
 /// Implemented once per supported language, in its own crate. The indexer
 /// resolves which parser to use for a given file purely by extension via
 /// [`LanguageParser::file_extensions`] — callers never need to know or specify
@@ -181,8 +192,8 @@ pub trait LanguageParser: Send + Sync {
 
     /// Whether `file`, which has one of [`Self::shared_extensions`], is
     /// written in this language.
-    fn claims(&self, _file: &SourceFile) -> bool {
-        false
+    fn claims(&self, _file: &SourceFile) -> Claim {
+        Claim::No
     }
 
     /// A path scheme this language roots at a project directory, which only

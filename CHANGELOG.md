@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Objective-C headers are indexed. A `.h` file with `#import` or an Objective-C directive goes to the Objective-C parser instead of being rejected by the C++ one; other headers stay C++.
+- Objective-C headers are indexed. A `.h` file with an Objective-C directive (`@interface`) or an unconditional import of Foundation, UIKit, AppKit or Cocoa goes to the Objective-C parser instead of being rejected by the C++ one. A header with any other `#import`, which C and C++ accept too, does so only when the C++ parser cannot read it.
 - Objective-C files are no longer rejected for annotation macros (`NS_ASSUME_NONNULL_BEGIN`, `NS_SWIFT_NAME(x)`, a project's own `X_DEPRECATED`), `NS_ERROR_ENUM` and similar enum macros, or an `#if` that splits a statement. When only one branch of each `#if` can be read, the others are not indexed.
 - Objective-C instance variables of an `@implementation`, members inside `#if`, `@import`, and protocols adopted by a category or class extension are indexed. `@selector(…)`, `self.property`, and the types in method signatures and properties are references, and `#import "x.h"` depends on that file. A type parameter (`Box<T>`) is no longer an adopted protocol, and `id<P>` and `@protocol(P)` are references to `P`.
 - In C and Objective-C, a function or global named behind `&`, a cast or `? :`, and in Objective-C also as a message argument or in a collection literal, is a reference, so `find_dead_code` no longer reports it.

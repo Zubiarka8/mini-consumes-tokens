@@ -2,6 +2,8 @@
 //! Objective-C file: whether a header is Objective-C at all, and where the
 //! annotation macros are that tree-sitter-objc cannot read.
 
+use mct_core::Claim;
+
 /// Prefixes of Apple's annotation macros (`NS_SWIFT_NAME`, `API_AVAILABLE`).
 const PREFIXES: [&str; 9] = [
     "NS_", "API_", "UI_", "CF_", "CG_", "UIKIT_", "__OSX_", "__IOS_", "__TVOS_",
@@ -19,25 +21,67 @@ const MEANINGS: [&str; 5] = [
 /// Endings of the linkage macros a project defines for itself.
 const LINKAGE: [&str; 4] = ["_EXTERN", "_EXPORT", "_INLINE", "_EXTERN_C"];
 
-/// Whether `source` has a directive only Objective-C has, outside comments
-/// and strings.
-pub(crate) fn has_directive(source: &str) -> bool {
+/// Frameworks whose umbrella header neither C nor C++ can compile.
+const OBJC_ONLY: [&str; 4] = [
+    "<Foundation/Foundation.h>",
+    "<UIKit/UIKit.h>",
+    "<AppKit/AppKit.h>",
+    "<Cocoa/Cocoa.h>",
+];
+
+/// Whether the header `source` is Objective-C, by what it has outside
+/// comments and strings: an `@` directive, or the import of a framework only
+/// Objective-C can compile. Any other `#import` is valid in C and C++ too.
+pub(crate) fn claim(source: &str) -> Claim {
     // Most headers of a C or C++ project stop here.
     if !source.contains("import") && !source.contains('@') {
-        return false;
+        return Claim::No;
     }
     let code = code_only(source, false);
-    code.lines().map(str::trim_start).any(|line| {
-        if let Some(directive) = line.strip_prefix('#') {
-            return directive.trim_start().starts_with("import");
-        }
-        line.strip_prefix('@').is_some_and(|rest| {
+    let mut claim = Claim::No;
+    // Open `#if`s other than the header's own include guard: an import in
+    // one (`#ifdef __OBJC__`) can be left out of a C++ build.
+    let mut conditions: Vec<bool> = Vec::new();
+    let mut guard = "";
+    for line in code.lines().map(str::trim_start) {
+        if let Some(directive) = line.strip_prefix('#').map(str::trim_start) {
+            let word = leading_word(directive);
+            let rest = directive[word.len()..].trim();
+            match word {
+                "if" | "ifdef" | "ifndef" => {
+                    guard = if word == "ifndef" { rest } else { "" };
+                    conditions.push(true);
+                    continue;
+                }
+                "define" if !guard.is_empty() && leading_word(rest) == guard => {
+                    conditions.pop();
+                    conditions.push(false);
+                }
+                "endif" => {
+                    conditions.pop();
+                }
+                "import" => {
+                    let framework = OBJC_ONLY.iter().any(|f| rest.starts_with(f));
+                    if framework && !conditions.contains(&true) {
+                        return Claim::First;
+                    }
+                    claim = Claim::IfOwnerFails;
+                }
+                _ => {}
+            }
+        } else if line.strip_prefix('@').is_some_and(|rest| {
             matches!(
                 leading_word(rest),
                 "interface" | "protocol" | "class" | "import" | "implementation" | "end"
             )
-        })
-    })
+        }) {
+            return Claim::First;
+        }
+        if !line.is_empty() {
+            guard = "";
+        }
+    }
+    claim
 }
 
 /// `source` with its annotation macros blanked, every position unchanged.
@@ -317,7 +361,7 @@ fn string_end(bytes: &[u8], start: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{blank, has_directive, one_branch};
+    use super::{blank, claim, one_branch, Claim};
 
     /// `blank(source)` with runs of blanks collapsed, to compare by eye.
     fn left(source: &str) -> String {
@@ -329,13 +373,25 @@ mod tests {
 
     #[test]
     fn a_header_is_objective_c_by_its_directives() {
-        assert!(has_directive("  @interface Foo : NSObject\n@end\n"));
-        assert!(has_directive("#import <Foundation/Foundation.h>\n"));
-        assert!(has_directive("# import \"a.h\"\n"));
-        assert!(!has_directive("#include <vector>\nclass Foo {};\n"));
+        assert_eq!(claim("  @interface Foo : NSObject\n@end\n"), Claim::First);
+        assert_eq!(claim("#import <Foundation/Foundation.h>\n"), Claim::First);
+        assert_eq!(claim("# import \"a.h\"\n"), Claim::IfOwnerFails);
+        assert_eq!(claim("#include <vector>\nclass Foo {};\n"), Claim::No);
         // Doxygen writes commands as directives.
-        assert!(!has_directive("/**\n@class Foo\n*/\nclass Foo {};\n"));
-        assert!(!has_directive("// @end\nconst char *s = \"\\\n@end\";\n"));
+        assert_eq!(claim("/**\n@class Foo\n*/\nclass Foo {};\n"), Claim::No);
+        assert_eq!(claim("// @end\nconst char *s = \"\\\n@end\";\n"), Claim::No);
+    }
+
+    #[test]
+    fn a_framework_import_counts_only_when_always_compiled() {
+        let framework = "#import <Foundation/Foundation.h>\n";
+        let inside = |open: &str| claim(&format!("{open}\n{framework}#endif\n"));
+        assert_eq!(inside("#ifndef A_H\n\n#define A_H"), Claim::First);
+        assert_eq!(inside("#ifdef __OBJC__"), Claim::IfOwnerFails);
+        assert_eq!(inside("#ifndef __cplusplus"), Claim::IfOwnerFails);
+        assert_eq!(inside("#ifndef A_H\n#define B_H"), Claim::IfOwnerFails);
+        let after = format!("#ifdef X\n#endif\n{framework}");
+        assert_eq!(claim(&after), Claim::First);
     }
 
     #[test]

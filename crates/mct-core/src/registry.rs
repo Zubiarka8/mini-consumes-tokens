@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::{LanguageParser, ParseError, ParsedFile, SourceFile};
+use crate::{Claim, LanguageParser, ParseError, ParsedFile, SourceFile};
 
 /// Central lookup from file extension to the [`LanguageParser`] that handles
 /// it. This is the only place the indexer and MCP server go to resolve a
@@ -64,9 +64,9 @@ impl LanguageRegistry {
         self.parse_as(file).1
     }
 
-    /// Parses `file` with the parser that claims its content, else with the
-    /// owner of its extension, and says which one it was. A claimed file its
-    /// claimant cannot read still goes to the owner: a header can mix both.
+    /// Parses `file` and says which parser did. A parser that shares the
+    /// extension may claim the file by content ([`Claim`]); whichever of the
+    /// two goes first, the other tries a file the first cannot read.
     pub fn parse_as(
         &self,
         file: &SourceFile,
@@ -76,25 +76,28 @@ impl LanguageRegistry {
     ) {
         let extension = file.relative_path.rsplit('.').next().unwrap_or_default();
         let owner = self.for_extension(extension);
-        let claimant = self
-            .shared
-            .get(extension)
-            .and_then(|parsers| parsers.iter().find(|parser| parser.claims(file)));
-        if let Some(claimant) = claimant {
-            let parsed = claimant.parse(file);
-            if parsed.is_err() {
-                if let Some(Ok(by_owner)) = owner.map(|owner| owner.parse(file)) {
-                    return (owner, Ok(by_owner));
-                }
-            }
-            return (Some(claimant), parsed);
-        }
-        let parsed = match owner {
-            Some(parser) => parser.parse(file),
-            None => Err(ParseError::UnsupportedExtension {
-                extension: extension.to_string(),
-            }),
+        let claimant = self.shared.get(extension).and_then(|parsers| {
+            parsers.iter().find_map(|parser| match parser.claims(file) {
+                Claim::No => None,
+                claim => Some((parser, claim)),
+            })
+        });
+        let (first, second) = match claimant {
+            Some((claimant, Claim::First)) => (Some(claimant), owner),
+            Some((claimant, _)) if owner.is_some() => (owner, Some(claimant)),
+            Some((claimant, _)) => (Some(claimant), None),
+            None => (owner, None),
         };
-        (owner, parsed)
+        let Some(parser) = first else {
+            let extension = extension.to_string();
+            return (None, Err(ParseError::UnsupportedExtension { extension }));
+        };
+        let parsed = parser.parse(file);
+        if parsed.is_err() {
+            if let Some(Ok(by_second)) = second.map(|second| second.parse(file)) {
+                return (second, Ok(by_second));
+            }
+        }
+        (first, parsed)
     }
 }
