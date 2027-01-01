@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Upgrading from 0.4.0
 
 - **Back up before running any command of the new version.** The first one that opens the index migrates it, `status` included, and no backup is made. Stop every MCP server and dashboard that uses the index, then copy `.mct-index/index.sqlite3` to a place outside `.mct-index/`. To go back, follow [ADR-063](docs/01-architecture/adrs/063-markdown-reparse-migration.md#upgrade-and-rollback).
-- The index advances to schema migrations 41 to 55. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 56. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- PowerShell files are no longer rejected for valid syntax the grammar cannot read: an empty `{ }` argument, `$PSScriptRoot/x.ps1` and other paths that start with a variable, bare words in argument lists, dotted or generic base classes, `: base(…)`, attributes on enums and values, `OutputType([T], ParameterSetName = …)`, `1MB`, `.Where(…)`, `.ForEach(…)`, `-bor` in method arguments, `??`, `? :` and more. An `else` on the line after `$x = if (…) {…}` is no longer recorded as a call.
+- PowerShell: `. $PSScriptRoot/x.ps1`, `Import-Module "$PSScriptRoot/x.psm1"` and `using module ./x.psm1` import that file, and `${Name}` is found as `Name`. The next reindex after the upgrade parses PowerShell files again (migration 56).
 - Indexing no longer slows down out of proportion on projects with minified or bundled JavaScript, or with many imports through a path alias (`@/`, `#`). Storing the relation candidates tested every same-named symbol of a file for each candidate, and every JS/TS file for each alias import. Editing a PHP file without a namespace no longer recomputes every relation to the global namespace. The stored candidates are the same.
 - TypeScript: files are no longer rejected for valid syntax the grammar cannot read: an import type inside another type (`import('x').T[]`), `export type *`, `export … with {}`, `<const T>`, `<in out T>`, `accessor` fields, type keywords used as names (`abstract: string`, `i < unique.length`) and a bare `&` in JSX text. A real syntax error is still reported.
 - TypeScript: `declare function`, `declare const`, the methods of a `declare class`, and what `declare module` and `declare global` declare are found by name, so `.d.ts` files are no longer nearly empty. The variables of a `namespace` are its fields, and the types in an abstract method's signature are references from that method. An overload signature no longer counts as a use of its function, which hid unused overloaded functions from the dead-code check. The next reindex after the upgrade parses JS/TS files again (migration 55).

@@ -3403,6 +3403,14 @@ pub fn migrations() -> Migrations<'static> {
                   OR relative_path LIKE '%.cts' OR relative_path LIKE '%.tsx'
                   OR relative_path LIKE '%.astro' OR relative_path LIKE '%.vue');",
         ),
+        // 56: the PowerShell parser reads files it used to reject and names
+        // `${Name}` without its braces. Forgetting the hashes makes a plain
+        // reindex parse them again (ADR-068).
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language = 'powershell';
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND (relative_path LIKE '%.ps1' OR relative_path LIKE '%.psm1');",
+        ),
     ])
 }
 
@@ -4320,6 +4328,32 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.css b.php");
+        Ok(())
+    }
+
+    #[test]
+    fn powershell_migration_reparses_scripts_and_retries_rejected_ones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 55)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.ps1', 'powershell', 'h', 0), ('a.sh', 'bash', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.ps1', 'syntax_error', 'x', 0, 'h'),
+                    ('B.PSM1', 'syntax_error', 'x', 0, 'h'),
+                    ('b.php', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 56)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.sh b.php");
         Ok(())
     }
 

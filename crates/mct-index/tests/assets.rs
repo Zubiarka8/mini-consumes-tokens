@@ -379,7 +379,8 @@ fn an_index_from_before_assets_gains_them_on_a_normal_reindex() {
     // ones (ADR-063, #822), 53 reparses PHP files (ADR-065, #826), 54
     // reparses CSS files and retries rejected ones (ADR-066, #828), and 55 does
     // the same for JS/TS files (ADR-067).
-    assert_eq!(before, 55);
+    // 56 does the same for PowerShell (ADR-068).
+    assert_eq!(before, 56);
     drop(conn);
 
     let mut index = Index::open(&dir, &db, ExcludeSet::default()).unwrap();
