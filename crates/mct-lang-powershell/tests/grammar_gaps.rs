@@ -207,3 +207,60 @@ fn a_parameter_is_at_its_variable_not_at_a_type_of_the_same_name() {
     let agent = parsed.symbols.iter().find(|s| s.name == "Agent").unwrap();
     assert_eq!(agent.location.line, 4);
 }
+
+/// Each verdict is PowerShell 7.7.1's own: the argument's AST node is an
+/// expandable string or a constant, or the script does not parse.
+#[test]
+fn only_an_expandable_argument_reads_the_script_root() {
+    for (source, expected) in [
+        (
+            r#"Import-Module "$PSScriptRoot/A.psm1""#,
+            vec!["A", "./A.psm1"],
+        ),
+        (
+            r#"Import-Module -Name "$PSScriptRoot/A.psm1" -Force"#,
+            vec!["A", "./A.psm1"],
+        ),
+        (
+            r#"Import-Module "$PSScriptRoot/A's.psm1""#,
+            vec!["A's", "./A's.psm1"],
+        ),
+        (r"Import-Module '$PSScriptRoot/A.psm1'", vec![]),
+        (r"Import-Module -Name '$PSScriptRoot/A.psm1' -Force", vec![]),
+        (r"Import-Module '$PSScriptRoot\A.psm1'", vec![]),
+        (r"Import-Module './A.psm1'", vec!["A", "./A.psm1"]),
+        // Only the outer quotes delimit; the inner ones are part of the name.
+        (r#"Import-Module "'$PSScriptRoot/A.psm1'""#, vec![]),
+        (r#"Import-Module '"$PSScriptRoot/A.psm1"'"#, vec![]),
+        // A backtick makes the `$` literal, or changes the character after it.
+        (r#"Import-Module "`$PSScriptRoot/A.psm1""#, vec![]),
+        (r#"Import-Module "$PSScriptRoot/A`e.psm1""#, vec![]),
+        (r#"Import-Module "$PSScriptRoot/$Name.psm1""#, vec![]),
+        (r#"Import-Module "$PSScriptRoot/$(Get-Name).psm1""#, vec![]),
+        (
+            r#"Import-Module '$PSScriptRoot/A.psm1', "$PSScriptRoot/B.psm1""#,
+            vec!["B", "./B.psm1"],
+        ),
+        (
+            r#"Import-Module "$PSScriptRoot/A.psm1", '$PSScriptRoot/B.psm1'"#,
+            vec!["A", "./A.psm1"],
+        ),
+        (r". '$PSScriptRoot/A.ps1'", vec![]),
+        (r#". "$PSScriptRoot/A.ps1""#, vec!["A", "./A.ps1"]),
+        (r#". "`$PSScriptRoot/A.ps1""#, vec![]),
+        (r". './A.ps1'", vec!["A", "./A.ps1"]),
+        // `using module` takes a constant: a variable in it is an error.
+        (r"using module '$PSScriptRoot/A.psm1'", vec![]),
+        (r#"using module "$PSScriptRoot/A.psm1""#, vec![]),
+        (r"using module $PSScriptRoot/A.psm1", vec![]),
+        (r"using module './A.psm1'", vec!["A", "./A.psm1"]),
+        (r#"using module "./A.psm1""#, vec!["A", "./A.psm1"]),
+    ] {
+        let parsed = parse(source);
+        assert_eq!(
+            targets(&parsed, RelationKind::Imports),
+            expected,
+            "{source}"
+        );
+    }
+}

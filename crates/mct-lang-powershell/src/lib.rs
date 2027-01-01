@@ -867,24 +867,46 @@ fn using_module(command: Node, source: &str) -> Option<String> {
     if !text(kind, source).eq_ignore_ascii_case("module") {
         return None;
     }
-    import_target(text(arguments.next()?, source))
+    // PowerShell takes only a constant here: `$PSScriptRoot` is an error.
+    let name = text(arguments.next()?, source);
+    let unquoted = quoted(name, '\'').or_else(|| quoted(name, '"'));
+    constant_target(unquoted.unwrap_or(name))
 }
 
-/// A script or module named by `raw`, without its quotes. `$PSScriptRoot` is
-/// the directory of the file that writes it, so a path under it is relative
-/// to that file; any other variable, or an expression, names no known file.
+/// The script or module an argument names, when the source alone tells.
+/// `$PSScriptRoot` is the directory of the file that writes it, so a path
+/// under it is relative to that file; any other variable, or an expression,
+/// names no known file. A single-quoted argument is literal: its `$` is part
+/// of the name.
 fn import_target(raw: &str) -> Option<String> {
     const ROOT: &str = "$PSScriptRoot";
-    let raw = raw.trim_matches(|c| c == '"' || c == '\'');
-    let target = match raw.get(..ROOT.len()) {
-        Some(root) if root.eq_ignore_ascii_case(ROOT) => {
-            let rest = raw.get(ROOT.len()..)?;
-            format!("./{}", rest.strip_prefix(['/', '\\'])?)
-        }
-        _ => raw.to_string(),
+    if let Some(literal) = quoted(raw, '\'') {
+        return constant_target(literal);
+    }
+    let value = quoted(raw, '"').unwrap_or(raw);
+    let Some(rest) = value
+        .get(..ROOT.len())
+        .filter(|root| root.eq_ignore_ascii_case(ROOT))
+        .and_then(|_| value.get(ROOT.len()..)?.strip_prefix(['/', '\\']))
+    else {
+        return constant_target(value);
     };
-    (!target.is_empty() && !target.contains('$') && !target.starts_with(['(', '@']))
-        .then_some(target)
+    // A backtick changes the character after it.
+    if rest.contains('`') {
+        return None;
+    }
+    constant_target(&format!("./{rest}"))
+}
+
+/// `value` as a name, unless it holds a variable or is an expression.
+fn constant_target(value: &str) -> Option<String> {
+    (!value.is_empty() && !value.contains('$') && !value.starts_with(['(', '@']))
+        .then(|| value.to_string())
+}
+
+/// What is between the outer `quote`s of `raw`.
+fn quoted(raw: &str, quote: char) -> Option<&str> {
+    raw.strip_prefix(quote)?.strip_suffix(quote)
 }
 
 /// A bare command or function name: `Verb-Noun`, letters, digits, `_`.
