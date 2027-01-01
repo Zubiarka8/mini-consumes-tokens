@@ -293,6 +293,9 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 - `.json` and asset imports are skipped; a dotted stem with a script extension (`./cart.svelte.js`) is a module, not an asset.
 - JSX has no dedicated render relation and no framework-specific resolution (issue #51). Vue `.vue` SFCs: only `<script>` blocks, template component tags and the script names template expressions read are indexed; `<style>`, `src=` blocks, props and events are not (issue #51).
 - A token source exists (`build_token_sources`).
+- Syntax the grammars reject but TypeScript accepts is masked and read again (`crates/mct-lang-js-ts/src/repair.rs`): `import('x').T[]`, `export type *`, `export … with {}`, `<const T>`, `<in out T>`, `accessor x`, type keywords used as names (`abstract: string`, `i < unique.length`) and a bare `&` in JSX text. Still rejected, with the whole file: `export default function (): T;` without a name or body, `keyof readonly T[]`, an import type split over lines, and an invalid escape in a tagged template.
+- Not symbols: members of an object type in a type alias (`type P = { a: string }`), destructured module-level bindings, `using` at module level, the name of a class expression, `declare module 'x'` itself, and parameters of a callback without a symbol. A quoted method name keeps its quotes.
+- A `.d.ts` file next to the source it describes declares the same names, so a call to one of them can be ambiguous between both. An unused ambient function is listed by `find_dead_code` with the note that its code is elsewhere.
 
 ### Java
 - `this(...)` and `super(...)` are `Calls`; a method reference such as `Money::plus` is a `References`.

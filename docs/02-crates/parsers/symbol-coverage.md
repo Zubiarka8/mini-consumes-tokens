@@ -391,11 +391,14 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | class `get x()` / `set x()` | `method_definition` with a `get`/`set` keyword under `class_body` | one `field` `x` of the class with the first accessor as signature, spanning every accessor of that name and owning their calls; a typed getter (`get repo(): Repo`) or setter parameter types the field for `this.repo.m()`. An object literal's accessor stays a `function` |
 | class fields (`#private`, `static`) | `field_definition`, `public_field_definition` | `field`; an arrow-function value becomes `method` |
 | constructor parameter properties (`constructor(private readonly store: Store)`) | `required_parameter`, `optional_parameter` with an `accessibility_modifier` or `readonly` | `field` of the class at the parameter, with its visibility and `readonly`; a plain parameter declares nothing |
-| `interface` | `interface_declaration` | `interface` (members skipped) |
+| `interface` | `interface_declaration` | `interface`; its method signatures are `method`s and its property signatures `field`s |
+| `declare function f(): void`, an overload no implementation follows | `function_signature` | `function`, one per name, with an `ambient-declaration` entry-point hint: its code is elsewhere |
+| methods, `constructor` and accessors of a `declare class` | `method_signature` under `class_body` | as those of a class with bodies; overloads give the first one |
+| `declare const X`, and `const`/`let`/`var` in `declare module` or `declare global` | `ambient_declaration`, `statement_block` | `constant` or `variable`, with no parent |
 | `enum` | `enum_declaration` | `enum`; each member (`A`, `B = 2`, `'c-d' = 3`) a `field` of the enum, and a call in a member's value is from the enum |
 | `type X = …` | `type_alias_declaration` | `type_alias` |
 | module-level `const X = 1`, `let x`, `var y` (exported or not) | `lexical_declaration`, `variable_declaration` under `program` | `const` is `constant`, `let`/`var` `variable`, with no parent and the declaration without its value as signature; a function value stays `function`; a destructuring pattern and a `require(…)` binding (an import, as an ES `import` is) declare nothing |
-| `namespace N {}` | `internal_module` | `module`; its functions keep no parent |
+| `namespace N {}` | `internal_module` | `module`; its functions keep no parent, and its `const`/`let`/`var` are `field`s of `N`, as `N.x` reads them |
 | `extends`, `implements` | `extends_clause`, `implements_clause` | `extends`, `implements` |
 | ES `import`, CommonJS `require` | `import_statement`, `named_imports`, `namespace_import`, `call_expression` | `imports`; each bound name (default, `* as ns`, `{ x }`) names the module its specifier ends in (`pkg` for `@scope/pkg`, `core` for `../core/index.ts`), so a same-named definition in another module never matches it |
 | string and template literals, not a directive (`"use strict"`) or other string statement, nor a JSX `className` / `class` value | `string`, `template_string` (`string_fragment`, `escape_sequence`) | literals for exact-text search, one per run of fixed text between `${…}` holes, escapes resolved |
@@ -951,7 +954,7 @@ percentages and denominators; these checklists provide the scored evidence.
 - [x] Constructor: `constructor` as `method`
 - [x] Property accessors (get/set): one `field` of the class, as in C#, Kotlin and Python: the first accessor declares it, the other adds to its range and calls
 - [x] Abstract / pure virtual method: `abstract m(): T;` → `method` of the class, with its signature
-- [~] Overloads kept apart: only the implementation signature is a row; overload signatures are dropped
+- [~] Overloads kept apart: only the implementation signature is a row; with no implementation (`declare function`, a `.d.ts` file), only the first signature is
 
 **Types and object-oriented programming**
 
@@ -971,8 +974,8 @@ percentages and denominators; these checklists provide the scored evidence.
 
 - [x] Field / instance attribute: `field`, `#private` and `static` too
 - [x] Constructor-promoted field: `constructor(private x)` / `readonly x` → `field`
-- [x] Constant (module or global): module-level `const X = 1` → `constant`
-- [x] Global / module-level variable: module-level `let`/`var` → `variable`
+- [x] Constant (module or global): module-level `const X = 1` → `constant`, `declare const` too; in a `namespace` it is a `field`
+- [x] Global / module-level variable: module-level `let`/`var` → `variable`, `declare global { var x }` too
 - [x] Local variable: `variable` of its function or method; not a `catch` parameter
 - [~] Parameter: `variable` of its function or method; not a destructured one, nor one of a callback without a symbol
 
