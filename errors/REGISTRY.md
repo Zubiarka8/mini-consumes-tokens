@@ -362,3 +362,5 @@ ERR-054, observed again 2026-12-31 (Objective-C audit worktree, checkout at `915
 ERR-055, first and last observed 2027-01-01 (RESOLVED by `crates/mct-lang-js-ts/src/repair.rs`, base `97e53e4e`): more than 100 TypeScript files the TypeScript compiler accepts were rejected with `line N: syntax error`, so none of their symbols was indexed. The pinned grammar cannot read import types inside other types, `export type *` and the other constructs listed in `docs/02-crates/parsers/language-gaps.md`. The parser now masks them and reads the file again; a few files remain (KNOWN_LIMITATION, same list).
 
 ERR-051, observed again 2027-01-01 (TypeScript audit worktree, base `97e53e4e`): the client reported `connection timed out after 30000ms` for the `mini-consumes-tokens` MCP server, so the session had no project tools. CLIs built from the checkout on isolated roots were used instead. Still OPEN; next check as recorded.
+
+Caller mistake, 2027-01-01 (no defect): during the independent review of the TypeScript change, `mct-cli call --tool find_references` with `name` instead of `symbol` answered `missing field `symbol``. The call worked once corrected.

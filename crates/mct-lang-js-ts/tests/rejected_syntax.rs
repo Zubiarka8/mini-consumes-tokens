@@ -64,6 +64,64 @@ fn syntax_errors_are_still_rejected() {
     }
 }
 
+/// A mask never makes an error valid: each of these would parse if the spot
+/// it masks elsewhere were masked here too.
+#[test]
+fn a_mask_never_hides_an_error() {
+    let any = [
+        "export const x = 1 &| 2;",
+        "export const x = 1 |& 2;",
+        "export const x = 1 &&| 2;",
+        "export const x = 1 & | 2;",
+        "export const x = a &&& b;",
+        "if (a &| b) {}",
+        "const a = 'a' with { b: 1 };",
+        "{ accessor x = 1 }",
+    ];
+    let typescript = [
+        "f(a, const b);",
+        "const a = [b, in c];",
+        "f(a, out b);",
+        "const a = b < const c;",
+        "function f<in\nT>() {}",
+        "export { a } from './a' with { type 'json' };",
+        "let a: import('x' junk).T[];",
+        "let a: import('x', { with }}).T[];",
+        "const a = f<typeof import('x')a>();",
+        "import b = import('x').c;",
+        "namespace import('x').y {}",
+        "let a: Foo<keyof.length>;",
+        "let a: Foo<infer, B>;",
+        // Next to a construct that is repaired.
+        "export type * from './x';\nconst y = 1 &| 2;",
+        "let a: import('x').T[] = 1 &| 2;",
+    ];
+    let jsx = [
+        "const p = <p>a & b {1 &| 2}</p>;",
+        "const p = <p>a & b</p>;\nconst q = 1 &| 2;",
+    ];
+    let cases = any
+        .iter()
+        .flat_map(|s| [("a.ts", s), ("a.tsx", s), ("a.js", s)])
+        .chain(typescript.iter().map(|s| ("a.ts", s)))
+        .chain(jsx.iter().flat_map(|s| [("a.tsx", s), ("a.jsx", s)]));
+    for (path, source) in cases {
+        assert!(parse(path, source).is_none(), "{path} accepted: {source}");
+    }
+}
+
+/// Operators, types and attribute strings around repaired JSX text still parse.
+#[test]
+fn valid_code_next_to_a_repair_keeps_its_meaning() {
+    let source = "const Page = () => (\n  <a title=\"a&b\" href={x & y}>\n    \
+                  Look &| feel && go {a && b & c} R&D\n  </a>\n);\n\
+                  const mask = (1 & 2) | (a && b ? 3 : 4);\n";
+    for path in ["src/a.tsx", "src/a.jsx"] {
+        let parsed = parse(path, source).unwrap_or_else(|| panic!("rejected: {path}"));
+        assert!(parsed.symbols.iter().any(|s| s.name == "mask"), "{path}");
+    }
+}
+
 /// Names, signatures and strings come from the source, not from the mask.
 #[test]
 fn a_masked_file_keeps_its_own_text() {

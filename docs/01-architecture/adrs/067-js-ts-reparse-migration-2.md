@@ -17,7 +17,7 @@ Proposed (2027-01-01). The owner has not approved the migration or its cost.
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 55.
 - The first reindex after the upgrade parses all JS/TS files once.
-- A file is parsed twice only when its first parse fails.
+- A file is parsed again only when its first parse fails: once with its unreadable spots masked, and once more when a mask falls where its construct is not legal and is undone.
 - Release builds, alternating runs on one laptop, medians of 3, in CPU instructions, on a mid-size set of projects:
 
   | Operation | Before | After |
