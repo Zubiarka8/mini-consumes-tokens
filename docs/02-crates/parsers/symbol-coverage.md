@@ -921,7 +921,7 @@ percentages and denominators; these checklists provide the scored evidence.
 - [x] Imports: module and each imported name
 - [x] Class extends class: one `extends` per base, generic (`Base[int]`) or not; `metaclass=` and type arguments are `references`
 - [x] Decorator / annotation / attribute: `references` to the decorator
-- [x] Value use: a class or function of the file, or a `from` import, read by name in any expression (`Color.RED`, `raise Failure`, `case Point():`, a default value) is a `references`; not through a module (`models.Order`)
+- [x] Value use: a class or function of the file, or a `from` import, read by name in any expression (`Color.RED`, `raise Failure`, `case Point():`, a default value) is a `references`, when the name's scope reaches the definition (a nested one only from its function or class body); not through a module (`models.Order`)
 
 **Features: Search and lookup**
 

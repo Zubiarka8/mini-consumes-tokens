@@ -46,11 +46,14 @@ pub(crate) fn pattern_capture(node: Node) -> Option<Node> {
     }
 }
 
-/// The names `body`'s own `global` and `nonlocal` statements declare.
+/// What the statements directly in one scope declare, outside nested
+/// scopes: its `global` and `nonlocal` names, and its `def`s and `class`es.
 #[derive(Default)]
 pub(crate) struct Declared<'s> {
     pub(crate) globals: HashSet<&'s str>,
     nonlocals: HashSet<&'s str>,
+    pub(crate) functions: HashSet<&'s str>,
+    pub(crate) classes: HashSet<&'s str>,
 }
 
 impl<'s> Declared<'s> {
@@ -67,7 +70,18 @@ impl<'s> Declared<'s> {
         let names = match node.kind() {
             "global_statement" => &mut self.globals,
             "nonlocal_statement" => &mut self.nonlocals,
-            "function_definition" | "lambda" | "class_definition" => return,
+            "function_definition" | "class_definition" => {
+                let names = if node.kind() == "class_definition" {
+                    &mut self.classes
+                } else {
+                    &mut self.functions
+                };
+                if let Some(name) = node.child_by_field_name("name") {
+                    names.extend(name.utf8_text(source.as_bytes()));
+                }
+                return;
+            }
+            "lambda" => return,
             _ => {
                 let mut cursor = node.walk();
                 for child in node.named_children(&mut cursor) {

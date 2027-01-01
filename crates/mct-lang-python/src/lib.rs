@@ -85,6 +85,10 @@ impl LanguageParser for PythonParser {
             module_location.end_line = Some(end.row as u32);
         }
         let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location, None);
+        walker.lexical.push(Lexical {
+            declared: locals::Declared::of(root, &file.contents),
+            ..Default::default()
+        });
         walker.visit_children(root, module_id, None, 0);
         walker.push_global_bindings();
         let mut parsed = walker.finish();
@@ -133,6 +137,9 @@ struct Walker<'a> {
     /// The enclosing functions' names, innermost last; `None` for a class
     /// body, whose `def`s are methods of the class.
     functions: Vec<Option<String>>,
+    /// The scopes around the code being walked, innermost last: the module,
+    /// then each function, class body, lambda or class-body comprehension.
+    lexical: Vec<Lexical<'a>>,
     /// The next `def` is a `@property` getter: a `field`, not a method.
     property_getter: bool,
     /// The properties each class of this file declares, `(class, name)`
@@ -149,6 +156,29 @@ struct Walker<'a> {
     global_bindings: Vec<(String, Location)>,
     /// The file names a web framework: the evidence a decorator is a route.
     web_framework: bool,
+}
+
+/// One scope a bare name can be looked up in.
+#[derive(Default)]
+struct Lexical<'a> {
+    /// The function or class; empty for the module, a lambda and a
+    /// comprehension.
+    name: &'a str,
+    class_body: bool,
+    declared: locals::Declared<'a>,
+}
+
+impl Lexical<'_> {
+    fn defines(&self, name: &str) -> bool {
+        self.declared.functions.contains(name) || self.declared.classes.contains(name)
+    }
+
+    /// The parent the symbol of `name`, defined here, was recorded with. A
+    /// class in a function has none.
+    fn member_parent(&self, name: &str) -> Option<String> {
+        let recorded = self.class_body || !self.declared.classes.contains(name);
+        (recorded && !self.name.is_empty()).then(|| self.name.to_string())
+    }
 }
 
 /// What a decorated `def` is to a property (see `Walker::property_role`).
@@ -319,7 +349,12 @@ impl<'a> Walker<'a> {
                                 );
                             }
                             // `@router.get("/")` uses `router` too.
-                            if named_by(expr).kind() == "attribute" {
+                            // `@x.setter` before `def x` names an older `x`.
+                            let own_name = definition
+                                .and_then(|d| d.child_by_field_name("name"))
+                                .map(|n| text(n, self.source));
+                            let object = named_by(expr).child_by_field_name("object");
+                            if object.is_some_and(|o| Some(text(o, self.source)) != own_name) {
                                 self.visit(
                                     named_by(expr),
                                     target_id.unwrap_or(owner),
@@ -478,12 +513,59 @@ impl<'a> Walker<'a> {
             // A lambda's parameters may shadow the enclosing function's names.
             "lambda" => {
                 self.frames.push(receivers::Frame::opaque());
-                self.visit_children(node, owner, class_name, depth + 1);
+                if let Some(params) = node.child_by_field_name("parameters") {
+                    self.visit(params, owner, class_name, depth + 1);
+                }
+                self.lexical.push(Lexical::default());
+                if let Some(body) = node.child_by_field_name("body") {
+                    self.visit(body, owner, class_name, depth + 1);
+                }
+                self.lexical.pop();
                 self.frames.pop();
+            }
+            "list_comprehension"
+            | "set_comprehension"
+            | "dictionary_comprehension"
+            | "generator_expression"
+                if !self.outside_class_body() =>
+            {
+                self.visit_class_comprehension(node, owner, class_name, depth);
             }
             "identifier" => self.push_name_use(node, owner, depth),
             _ => self.visit_children(node, owner, class_name, depth + 1),
         }
+    }
+
+    /// A comprehension directly in a class body: a scope of its own, which
+    /// does not see the class's names, but for its first iterable.
+    fn visit_class_comprehension(
+        &mut self,
+        node: Node,
+        owner: SymbolId,
+        class_name: Option<&str>,
+        depth: u32,
+    ) {
+        let mut cursor = node.walk();
+        let first = node
+            .named_children(&mut cursor)
+            .find(|child| child.kind() == "for_in_clause")
+            .and_then(|clause| clause.child_by_field_name("right"));
+        if let Some(first) = first {
+            self.visit(first, owner, class_name, depth + 1);
+        }
+        self.lexical.push(Lexical::default());
+        mct_tree_sitter::for_each_child(node, |child| {
+            if first.is_some() && first.and_then(|f| f.parent()) == Some(child) {
+                mct_tree_sitter::for_each_child(child, |part| {
+                    if Some(part) != first {
+                        self.visit(part, owner, class_name, depth + 2);
+                    }
+                });
+            } else {
+                self.visit(child, owner, class_name, depth + 1);
+            }
+        });
+        self.lexical.pop();
     }
 
     /// A class or function of this file, or a `from` import, read by name
@@ -493,9 +575,8 @@ impl<'a> Walker<'a> {
     /// way (`str.join`) records nothing: it would only add external rows.
     fn push_name_use(&mut self, node: Node, owner: SymbolId, depth: u32) {
         let name = text(node, self.source);
-        if (self.scope.is_local_function(name) || self.scope.imported_from(name).is_some())
-            && is_value_use(node)
-        {
+        let defined = self.scope.only_definitions(name) && self.definition_scope(name).is_some();
+        if (defined || self.scope.imported_from(name).is_some()) && is_value_use(node) {
             self.push_value_references(node, owner, depth);
         }
     }
@@ -684,13 +765,14 @@ impl<'a> Walker<'a> {
     ) {
         let name = node
             .child_by_field_name("name")
-            .map(|n| text(n, self.source).to_string())
+            .map(|n| text(n, self.source))
             .unwrap_or_default();
         let class = class_name.and_then(|_| self.class_scopes.last());
         let frame = receivers::Frame::of(node, self.source, class, &self.scope, &self.classes);
         self.frames.push(frame);
+        let mut declared = locals::Declared::default();
         if let Some(body) = node.child_by_field_name("body") {
-            let declared = locals::Declared::of(body, self.source);
+            declared = locals::Declared::of(body, self.source);
             self.collect_global_bindings(body, &declared.globals);
             mct_tree_sitter::push_locals(
                 &mut self.symbols,
@@ -702,13 +784,20 @@ impl<'a> Walker<'a> {
                 &locals::excluded(node, &declared, self.source),
             );
         }
-        self.functions.push(Some(name));
+        self.functions.push(Some(name.to_string()));
+        // Defaults and annotations are read in the scope around the `def`.
         if let Some(params) = node.child_by_field_name("parameters") {
             self.visit_children(params, id, None, depth + 1);
         }
+        self.lexical.push(Lexical {
+            name,
+            class_body: false,
+            declared,
+        });
         if let Some(body) = node.child_by_field_name("body") {
             self.visit_children(body, id, None, depth + 1);
         }
+        self.lexical.pop();
         self.functions.pop();
         self.frames.pop();
     }
@@ -871,7 +960,16 @@ impl<'a> Walker<'a> {
                 self.frames.push(receivers::Frame::default());
                 self.functions.push(None);
                 if let Some(body) = node.child_by_field_name("body") {
+                    self.lexical.push(Lexical {
+                        name: node
+                            .child_by_field_name("name")
+                            .map(|n| text(n, self.source))
+                            .unwrap_or_default(),
+                        class_body: true,
+                        declared: locals::Declared::of(body, self.source),
+                    });
                     self.visit_children(body, id, Some(&name), depth + 1);
+                    self.lexical.pop();
                 }
                 self.functions.pop();
                 self.frames.pop();
@@ -1036,6 +1134,9 @@ impl<'a> Walker<'a> {
         let receiver = match object.kind() {
             "identifier" => {
                 let object = text(object, self.source);
+                if self.is_out_of_reach(object) {
+                    return false;
+                }
                 let method = text(method, self.source);
                 match self.frames.last() {
                     Some(frame) => frame.receiver(object, method, &self.scope, &self.classes),
@@ -1113,8 +1214,11 @@ impl<'a> Walker<'a> {
         if self.push_bare_evidence(expr) || expr.kind() != "identifier" {
             return;
         }
-        let unimported = self.scope.is_unimported(text(expr, self.source));
+        let name = text(expr, self.source);
+        let unimported = self.scope.is_unimported(name);
         self.push_target(RelationTarget {
+            // Only a definition out of reach has the name: no candidate.
+            kind: self.is_out_of_reach(name).then_some(SymbolKind::Variable),
             path: unimported.then(|| self.path.to_string()),
             top_level: self.outside_class_body(),
             ..Default::default()
@@ -1125,13 +1229,36 @@ impl<'a> Walker<'a> {
     /// only place where a bare name reaches a member of the class: in
     /// `def open(self): return open(path)` the call is the builtin's.
     fn outside_class_body(&self) -> bool {
-        !matches!(self.functions.last(), Some(None))
+        !self.lexical.last().is_some_and(|scope| scope.class_body)
+    }
+
+    /// The innermost scope a bare `name` reaches that defines it with a
+    /// `def` or `class`. A class body counts only for the code directly in
+    /// it.
+    fn definition_scope(&self, name: &str) -> Option<&Lexical<'a>> {
+        let innermost = self.lexical.len().checked_sub(1)?;
+        self.lexical
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(i, scope)| *i == innermost || !scope.class_body)
+            .map(|(_, scope)| scope)
+            .find(|scope| scope.defines(name))
+    }
+
+    /// Whether every binding of `name` in this file is a `def` or `class`
+    /// in a scope the code being walked does not reach.
+    fn is_out_of_reach(&self, name: &str) -> bool {
+        self.scope.is_local_function(name) && self.definition_scope(name).is_none()
     }
 
     /// The name a bare `expr` reaches: for a name only a `from m import f
     /// as g` binds, `f`, the definition `m` declares; otherwise `name`.
     fn imported_name(&self, expr: Node, name: String) -> String {
-        if expr.kind() != "identifier" || self.is_class_attribute_use(expr, &name) {
+        if expr.kind() != "identifier"
+            || self.definition_scope(&name).is_some()
+            || self.is_class_attribute_use(expr, &name)
+        {
             return name;
         }
         match self.scope.original_name(&name) {
@@ -1151,23 +1278,18 @@ impl<'a> Walker<'a> {
             return false;
         }
         let name = text(expr, self.source);
-        let in_class_body = !self.outside_class_body();
-        let target = if in_class_body && self.scope.is_class_attribute(name) {
-            if !self.scope.is_method(name) {
-                return false;
-            }
+        let definition = self.definition_scope(name);
+        let target = if definition.is_some() && !self.scope.only_definitions(name) {
+            return false;
+        } else if let Some(holder) = definition {
             RelationTarget {
+                qualifier: holder.member_parent(name),
                 path: Some(self.path.to_string()),
                 ..Default::default()
             }
-        } else if self.scope.is_builtin(name) {
+        } else if self.scope.reaches_builtin(name) {
             RelationTarget {
                 external: true,
-                ..Default::default()
-            }
-        } else if self.scope.is_local_function(name) {
-            RelationTarget {
-                path: Some(self.path.to_string()),
                 ..Default::default()
             }
         } else if let Some(module) = self
@@ -1219,7 +1341,7 @@ impl<'a> Walker<'a> {
             let name = text(string, self.source)
                 .trim_matches(['"', '\''])
                 .to_string();
-            if self.scope.is_local_function(&name) {
+            if self.scope.only_definitions(&name) && self.definition_scope(&name).is_some() {
                 self.push_target(RelationTarget {
                     path: Some(self.path.to_string()),
                     ..Default::default()

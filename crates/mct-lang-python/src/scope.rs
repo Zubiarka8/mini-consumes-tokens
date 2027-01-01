@@ -188,10 +188,6 @@ pub(crate) struct ModuleScope {
     imports: HashMap<String, Option<Import>>,
     /// Names bound by anything other than an import.
     rebound: HashSet<String>,
-    /// Names a `def` in a class body binds: only a bare name in a class body
-    /// reaches them (`size = property(get_size)`), so elsewhere they hide
-    /// neither a builtin, an import nor a `def` of the module.
-    methods: HashSet<String>,
     /// Names an assignment in a class body binds: class attributes, which
     /// rebind nothing outside that body.
     class_attributes: HashSet<String>,
@@ -265,10 +261,7 @@ impl ModuleScope {
 
     /// Whether a bare `name` can only be the `builtins` one.
     pub(crate) fn is_builtin(&self, name: &str) -> bool {
-        BUILTINS.binary_search(&name).is_ok()
-            && !self.opaque
-            && !self.functions.contains(name)
-            && !self.other.contains(name)
+        self.reaches_builtin(name) && !self.functions.contains(name)
     }
 
     /// Whether a bare `name` can only be `typing.<member>`: every binding
@@ -293,18 +286,21 @@ impl ModuleScope {
             && !self.rebound.contains(name)
     }
 
-    /// Whether a bare `name` used directly in a class body can only be a
-    /// method of this file.
-    pub(crate) fn is_method(&self, name: &str) -> bool {
-        !self.opaque
-            && self.methods.contains(name)
-            && !self.functions.contains(name)
-            && !self.other.contains(name)
+    /// Whether nothing but a `def` or `class` binds `name` in this file: one
+    /// the name's scope reaches is then what it stands for.
+    pub(crate) fn only_definitions(&self, name: &str) -> bool {
+        !self.opaque && !self.other.contains(name)
+    }
+
+    /// Whether a bare `name` no `def` or `class` in reach defines can only
+    /// be the `builtins` one.
+    pub(crate) fn reaches_builtin(&self, name: &str) -> bool {
+        BUILTINS.binary_search(&name).is_ok() && self.only_definitions(name)
     }
 
     /// Whether a bare `name` can only be a `def`/`class` of this file.
     pub(crate) fn is_local_function(&self, name: &str) -> bool {
-        !self.opaque && self.functions.contains(name) && !self.other.contains(name)
+        self.only_definitions(name) && self.functions.contains(name)
     }
 
     /// The module a bare `name` was imported from (`util` for `from
@@ -354,9 +350,9 @@ impl ModuleScope {
         self.functions.contains(name)
     }
 
-    /// Whether an assignment or `def` in some class body binds `name`.
+    /// Whether an assignment in some class body binds `name`.
     pub(crate) fn is_class_attribute(&self, name: &str) -> bool {
-        self.class_attributes.contains(name) || self.methods.contains(name)
+        self.class_attributes.contains(name)
     }
 
     fn import_of(&self, name: &str) -> Option<&Import> {
@@ -421,13 +417,11 @@ impl ModuleScope {
         }
         match node.kind() {
             "function_definition" | "class_definition" => {
-                if let Some(name) = node.child_by_field_name("name") {
-                    let name = text(name, source).to_string();
-                    if class_level && node.kind() == "function_definition" {
-                        self.methods.insert(name);
-                    } else {
-                        self.functions.insert(name);
-                    }
+                // A method is an attribute of its class: no bare name outside
+                // the class body reaches it.
+                let method = class_level && node.kind() == "function_definition";
+                if let Some(name) = node.child_by_field_name("name").filter(|_| !method) {
+                    self.functions.insert(text(name, source).to_string());
                 }
             }
             "parameters" | "lambda_parameters" => self.parameters(node, source),
