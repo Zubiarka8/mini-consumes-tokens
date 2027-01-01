@@ -104,7 +104,7 @@ impl TokenSource for PowerShellTokenSource {
 
     fn tokenize(&self, relative_path: &str, source: &str) -> Result<TokenizedFile, ParseError> {
         tokenize_source_with_callables(
-            &tree_sitter_powershell::LANGUAGE.into(),
+            &crate::grammar::LANGUAGE.into(),
             &CLASSES,
             relative_path,
             source,

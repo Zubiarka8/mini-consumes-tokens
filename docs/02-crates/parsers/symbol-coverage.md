@@ -232,7 +232,7 @@ snapshots and metadata. They were recounted for this review.
 | PHP / [`mct-lang-php`](../../../crates/mct-lang-php) | tree-sitter-php 0.24.2 | `php`; .php | 854 |
 | Lua / [`mct-lang-lua`](../../../crates/mct-lang-lua) | tree-sitter-lua 0.5.0 | `lua`; .lua | 484 |
 | Bash / [`mct-lang-bash`](../../../crates/mct-lang-bash) | tree-sitter-bash 0.25.1 | `bash`; .sh, .bash | 471 |
-| PowerShell / [`mct-lang-powershell`](../../../crates/mct-lang-powershell) | tree-sitter-powershell 0.26.4 | `powershell`; .ps1, .psm1 | 500 |
+| PowerShell / [`mct-lang-powershell`](../../../crates/mct-lang-powershell) | tree-sitter-powershell 0.26.6, patched | `powershell`; .ps1, .psm1 | 500 |
 | GDScript / [`mct-lang-gdscript`](../../../crates/mct-lang-gdscript) | tree-sitter-gdscript 6.1.0 | `gdscript`; .gd, .godot, .tscn, .tres | 1549 |
 | HTML / [`mct-lang-html`](../../../crates/mct-lang-html) | tree-sitter-html 0.23.2 | `html`; .html, .htm | 412 |
 | CSS / [`mct-lang-css`](../../../crates/mct-lang-css) | tree-sitter-css 0.25.0 | `css`; .css | 1041 |
@@ -702,15 +702,15 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | any literal command or cmdlet | `command`, `command_name`, `command_name_expr` | `calls`; only a `function` can be its target, never a method of the same name |
 | `[Location]::new(…)`, `New-Object Location` | `invokation_expression`, `type_literal`; `command` | `calls Location`, whose target must be a `class`; none for a dotted or generic type, another static member or `New-Object -ComObject` |
 | any other `[T]` (`[StorageZone]::Frozen`, `[Location] $x`, `[OutputType([CycleCount])]`) | `type_literal` | `references T` when this file declares one class or enum `T` (any case), pinned to this file and that kind; none otherwise |
-| simple bare identifier comma lists (`Write-Output alpha,beta`) | `command_elements`, `generic_token` | accepted through [targeted recovery](../../../crates/mct-lang-powershell/src/lib.rs#L117); extraction retains original text and locations |
+| bare words in comma lists (`Write-Output alpha, beta`) | `command_elements`, `generic_token` | read by the [patched grammar](../../../crates/mct-lang-powershell/grammar/README.md) |
 
 #### Why the gaps exist
 
 | Gap | Cause | Detail |
 |---|---|---|
 | `[T]` of a class from another file | Not implemented | a script class is visible elsewhere only through `using module`, which the parser does not read; `[string]` and other .NET types give no relation |
-| `: base(…)` constructors, `??`, ternary | Grammar | tree-sitter-powershell 0.26.4 rejects these forms; simple bare identifier comma lists are recovered, not an unconditional gap (`errors/REGISTRY.md` ERR-002) |
-| Variables inside functions, computed import paths | By design | explicit static/scope limits in [crate docs](../../../crates/mct-lang-powershell/src/lib.rs#L16) |
+| `$a?.b`, a word that starts with a string (`F "$a"/b`), `-p:X="$(…)"` | Grammar | still rejected; `: base(…)`, `??` and the ternary are read by the patched grammar |
+| Computed import paths other than `$PSScriptRoot/…` | By design | [crate docs](../../../crates/mct-lang-powershell/src/lib.rs#L16) |
 
 ### GDScript
 

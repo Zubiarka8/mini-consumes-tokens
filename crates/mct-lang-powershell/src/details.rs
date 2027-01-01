@@ -82,7 +82,7 @@ fn parameters(list: Node, source: &str) -> Vec<Parameter> {
         .filter(|c| c.kind() == "script_parameter")
         .map(|param| {
             let name = find_child(param, "variable")
-                .map(|v| slice(v, source).trim_start_matches('$').to_string())
+                .map(|v| crate::bare_variable(slice(v, source)).to_string())
                 .filter(|n| !n.is_empty());
             let type_text = find_child(param, "attribute_list").and_then(|attrs| {
                 let mut cursor = attrs.walk();
@@ -163,7 +163,7 @@ pub(crate) fn method_detail(node: Node, symbol: SymbolId, source: &str) -> Symbo
                 .filter(|c| c.kind() == "class_method_parameter")
                 .map(|param| Parameter {
                     name: find_child(param, "variable")
-                        .map(|v| slice(v, source).trim_start_matches('$').to_string())
+                        .map(|v| crate::bare_variable(slice(v, source)).to_string())
                         .filter(|n| !n.is_empty()),
                     type_text: type_literal(param, source),
                     default: None,

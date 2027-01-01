@@ -195,7 +195,7 @@ tree-sitter-language 0.1.8 (MIT): https://crates.io/crates/tree-sitter-language/
 tree-sitter-lua 0.5.0 (MIT): https://crates.io/crates/tree-sitter-lua/0.5.0
 tree-sitter-md 0.5.4 (MIT): crates.io
 tree-sitter-php 0.25.2 (MIT): crates.io
-tree-sitter-powershell 0.26.4 (MIT): https://crates.io/crates/tree-sitter-powershell/0.26.4
+tree-sitter-powershell 0.26.6, modified (MIT): https://crates.io/crates/tree-sitter-powershell/0.26.6
 tree-sitter-python 0.25.0 (MIT): https://crates.io/crates/tree-sitter-python/0.25.0
 tree-sitter-rust 0.24.2 (MIT): https://crates.io/crates/tree-sitter-rust/0.24.2
 tree-sitter-typescript 0.23.2 (MIT): https://crates.io/crates/tree-sitter-typescript/0.23.2
@@ -16113,11 +16113,36 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-tree-sitter-powershell 0.26.4 (MIT) [LICENSE]
+tree-sitter-powershell 0.26.6, modified (MIT) [LICENSE]
 ========================================================================
 MIT License
 
 Copyright (c) 2023 Airbus CERT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+========================================================================
+tree-sitter-powershell 0.26.6, modified (MIT) [LICENSE-MICROSOFT, for the Microsoft header of src/scanner.c]
+========================================================================
+MIT License
+
+Copyright (c) 2019 Microsoft Corporation
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

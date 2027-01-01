@@ -1,4 +1,4 @@
-# language=powershell files=5 symbols=335 relations=274 name_matched_across_files=62
+# language=powershell files=5 symbols=335 relations=275 name_matched_across_files=62
 
 == Deploy-Warehouse.ps1 (301 lines)
 S 1-301 module Deploy-Warehouse
@@ -211,6 +211,8 @@ R 24:1 calls Invoke-NightlyJobs -> Set-StrictMode
 R 27:16 calls Invoke-NightlyJobs -> Join-Path
 R 28:16 calls Invoke-NightlyJobs -> Join-Path
 R 29:16 calls Invoke-NightlyJobs -> Join-Path
+R 30:3 imports Invoke-NightlyJobs -> Mail
+R 30:3 imports Invoke-NightlyJobs -> ./lib/Mail.ps1
 R 54:9 calls Invoke-NightlyJobs::Invoke-Job -> Write-WarehouseLog (name-matched: Warehouse.Common.psm1)
 R 66:9 calls Invoke-NightlyJobs::Invoke-Job -> Write-WarehouseLog (name-matched: Warehouse.Common.psm1)
 R 88:27 calls Invoke-NightlyJobs::Assert-KnownJob -> Where-Object
@@ -257,7 +259,6 @@ R 237:67 calls Invoke-NightlyJobs::Remove-OldReport -> Where-Object
 R 238:31 calls Invoke-NightlyJobs::Remove-OldReport -> Get-Date
 R 240:12 calls Invoke-NightlyJobs::Remove-OldReport -> Remove-Item
 R 251:28 calls Invoke-NightlyJobs::Send-Summary -> Where-Object
-R 255:5 calls Invoke-NightlyJobs::Send-Summary -> else
 R 259:34 calls Invoke-NightlyJobs::Send-Summary -> Get-Date
 R 261:3 calls Invoke-NightlyJobs::Send-Summary -> Format-Table2 (name-matched: Warehouse.Common.psm1)
 R 266:9 calls Invoke-NightlyJobs::Send-Summary -> Write-Output

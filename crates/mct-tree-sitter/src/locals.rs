@@ -87,8 +87,8 @@ pub fn push_locals(
 /// at the name's node inside `list` (the parameter list as written). The
 /// names come from the function's entry in `details`, so a parser need not
 /// say again which nodes name a parameter: each is the next leaf of `list`,
-/// in source order, whose text is the name (or `$name`, as PowerShell
-/// writes it). A receiver (`self`, `this`, a Go receiver), an unnamed
+/// in source order, whose text is the name (or `$name` or `${name}`, as
+/// PowerShell writes it). A receiver (`self`, `this`, a Go receiver), an unnamed
 /// slot and a destructuring pattern declare nothing. Call it before
 /// [`push_locals`], so a local rebinding a parameter is not pushed twice.
 pub fn push_parameters(
@@ -124,7 +124,9 @@ pub fn push_parameters(
         };
         let found = leaves.by_ref().find(|leaf| {
             let text = leaf.utf8_text(source.as_bytes()).unwrap_or_default();
-            text == name || text.strip_prefix('$') == Some(name)
+            let sigiled = text.strip_prefix('$').unwrap_or(text);
+            let braced = sigiled.strip_prefix('{').and_then(|t| t.strip_suffix('}'));
+            text == name || sigiled == name || braced == Some(name)
         });
         if let Some(leaf) = found {
             push_symbol(

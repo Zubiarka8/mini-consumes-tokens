@@ -20,9 +20,12 @@
 //!   external cmdlet/executable alike — same "unresolved external name"
 //!   precedent every other language plugin in this workspace follows.
 //! - Dot-sourcing (`. .\lib.ps1`) and `Import-Module <name>` become
-//!   `Imports` when the target is a literal argument. A computed target
-//!   (`Import-Module (Join-Path $PSScriptRoot 'X.psm1')`,
-//!   `. "$PSScriptRoot/lib.ps1"`) is not evaluated and records no import.
+//!   `Imports` when the target is a literal argument or a path under
+//!   `$PSScriptRoot` (`. "$PSScriptRoot/lib.ps1"`), which is the script's
+//!   own directory. So does `using module`; `using namespace` and `using
+//!   assembly` name no script and give no relation. Any other computed
+//!   target (`Import-Module (Join-Path $PSScriptRoot 'X.psm1')`) is not
+//!   evaluated and records no import.
 //! - Only *top-level* `$var = ...` assignments become `Variable` symbols —
 //!   one assigned inside a function or class body is almost always local
 //!   scratch state and would just add noise, and `$x.Name = ...` or
@@ -47,6 +50,7 @@ use mct_tree_sitter::{find_child, first_error, location, module_location};
 use tree_sitter::{Node, Parser};
 
 mod details;
+mod grammar;
 mod http_routes;
 mod literals;
 mod locals;
@@ -68,41 +72,22 @@ impl LanguageParser for PowerShellParser {
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
         let mut parser = Parser::new();
         #[allow(clippy::expect_used)]
-        // SAFETY: `tree_sitter_powershell::LANGUAGE` is a statically linked
+        // SAFETY: `grammar::LANGUAGE` is a statically linked
         // grammar compiled into this binary; `set_language` only fails on an
         // ABI mismatch between the grammar and this `tree-sitter` version,
         // which Cargo.lock pins at build time — it never depends on the
         // content of an indexed repo.
         parser
-            .set_language(&tree_sitter_powershell::LANGUAGE.into())
+            .set_language(&grammar::LANGUAGE.into())
             .expect("tree-sitter-powershell grammar is statically valid");
 
-        let mut tree = parser
+        let tree = parser
             .parse(&file.contents, None)
             .ok_or_else(|| ParseError::Syntax {
                 path: file.relative_path.clone(),
                 line: 1,
                 message: "tree-sitter produced no parse tree".to_string(),
             })?;
-
-        if tree.root_node().has_error() {
-            let mut normalized = file.contents.as_bytes().to_vec();
-            let commas = normalize_identifier_comma_arguments(
-                tree.root_node(),
-                &file.contents,
-                &mut normalized,
-                0,
-            );
-            let params = terminate_param_blocks(tree.root_node(), &mut normalized, 0);
-            let lists = join_spaced_comma_lists(tree.root_node(), &mut normalized, 0);
-            if commas || params || lists {
-                if let Some(reparsed) = parser.parse(&normalized, None) {
-                    if !reparsed.root_node().has_error() {
-                        tree = reparsed;
-                    }
-                }
-            }
-        }
 
         let root = tree.root_node();
         if root.has_error() {
@@ -127,123 +112,6 @@ impl LanguageParser for PowerShellParser {
         parsed.literals = literals::collect(root, &file.contents);
         Ok(parsed)
     }
-}
-
-/// Repair only the pinned grammar's missing separator between bare identifiers
-/// in command arguments. PowerShell permits comma lists for cmdlets and literal
-/// commas for native commands. A full reparse must accept the entire file.
-/// One-byte substitutions preserve locations; extraction reads original text.
-fn normalize_identifier_comma_arguments(
-    node: Node,
-    source: &str,
-    normalized: &mut [u8],
-    depth: u32,
-) -> bool {
-    if depth >= MAX_TRAVERSAL_DEPTH {
-        return false;
-    }
-    let mut changed = false;
-    let mut cursor = node.walk();
-    let children: Vec<_> = node.children(&mut cursor).collect();
-    if node.kind() == "command_elements" {
-        for group in children.windows(3) {
-            let [previous, separator, next] = group else {
-                continue;
-            };
-            if previous.kind() != "generic_token"
-                || separator.kind() != "command_argument_sep"
-                || next.kind() != "generic_token"
-                || separator.start_byte() != separator.end_byte()
-                || previous.end_byte() != separator.start_byte()
-                || next.start_byte() != separator.end_byte()
-                || separator.child_count() != 1
-                || !separator
-                    .child(0)
-                    .is_some_and(|child| child.is_missing() && child.kind() == " ")
-            {
-                continue;
-            }
-            let before = text(*previous, source).trim_start_matches(',');
-            let after = text(*next, source);
-            if simple_identifier(before) && after.strip_prefix(',').is_some_and(simple_identifier) {
-                if let Some(byte) = normalized.get_mut(next.start_byte()) {
-                    *byte = b'_';
-                    changed = true;
-                }
-            }
-        }
-    }
-    for child in children {
-        changed |= normalize_identifier_comma_arguments(child, source, normalized, depth + 1);
-    }
-    changed
-}
-
-/// Repair only the pinned grammar's rejection of a statement that follows a
-/// `param(...)` block on the same line (`function F { param($a) $a + 1 }`),
-/// which PowerShell accepts: the grammar leaves the block in an `ERROR` node.
-/// The blank after the block becomes `;`, a one-byte substitution that keeps
-/// every location. A full reparse must accept the entire file.
-fn terminate_param_blocks(node: Node, normalized: &mut [u8], depth: u32) -> bool {
-    if depth >= MAX_TRAVERSAL_DEPTH {
-        return false;
-    }
-    let mut changed = false;
-    if node.kind() == "param_block" && node.parent().is_some_and(|p| p.kind() == "ERROR") {
-        if let Some(byte) = normalized.get_mut(node.end_byte()) {
-            if matches!(*byte, b' ' | b'\t') {
-                *byte = b';';
-                changed = true;
-            }
-        }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        changed |= terminate_param_blocks(child, normalized, depth + 1);
-    }
-    changed
-}
-
-/// Repair only the pinned grammar's rejection of a bare-word argument list
-/// with a blank after the comma (`Remove-Item a, b -Force`), which PowerShell
-/// accepts as one array argument. On every line an `ERROR` node starts on, each
-/// `word, word` comma and blank become `_`, so the list reads as one word,
-/// and two one-byte substitutions keep every location. The arguments are not
-/// extracted, and symbols read the original text. A full reparse must accept
-/// the entire file.
-fn join_spaced_comma_lists(node: Node, normalized: &mut [u8], depth: u32) -> bool {
-    if depth >= MAX_TRAVERSAL_DEPTH {
-        return false;
-    }
-    let mut changed = false;
-    if node.kind() == "ERROR" {
-        let start = node.start_byte().min(normalized.len());
-        let line_start = normalized[..start]
-            .iter()
-            .rposition(|&b| b == b'\n')
-            .map_or(0, |n| n + 1);
-        let line_end = normalized[start..]
-            .iter()
-            .position(|&b| b == b'\n')
-            .map_or(normalized.len(), |n| start + n);
-        for at in line_start..line_end.saturating_sub(2) {
-            let word = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b':' | b'-' | b'.');
-            if normalized[at + 1] == b','
-                && normalized[at + 2] == b' '
-                && word(normalized[at])
-                && normalized.get(at + 3).is_some_and(|&b| word(b))
-            {
-                normalized[at + 1] = b'_';
-                normalized[at + 2] = b'_';
-                changed = true;
-            }
-        }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        changed |= join_spaced_comma_lists(child, normalized, depth + 1);
-    }
-    changed
 }
 
 /// `IFoo`: an `I`, an upper-case letter, then a lower-case one — the .NET
@@ -301,11 +169,20 @@ fn is_member_or_element_target(lhs: Node, var: Node) -> bool {
     false
 }
 
+/// A variable without its `$` or the braces of `${Name}`, which only delimit
+/// the same name.
+fn bare_variable(raw: &str) -> &str {
+    let name = raw.strip_prefix('$').unwrap_or(raw);
+    name.strip_prefix('{')
+        .and_then(|n| n.strip_suffix('}'))
+        .unwrap_or(name)
+}
+
 /// `$Global:Foo` / `$script:Baz` / plain `$Foo` → `"Foo"`/`"Baz"`/`"Foo"` —
 /// strips the sigil and a recognized scope prefix so the same variable
 /// referenced with or without an explicit scope indexes under one name.
 fn clean_variable_name(raw: &str) -> String {
-    let without_sigil = raw.strip_prefix('$').unwrap_or(raw);
+    let without_sigil = bare_variable(raw);
     if let Some((scope, rest)) = without_sigil.split_once(':') {
         let known_scope = matches!(
             scope.to_ascii_lowercase().as_str(),
@@ -527,7 +404,13 @@ impl<'a> Walker<'a> {
                     .push(details::function_detail(node, id, self.source));
                 // The whole block: a plain statement list or a
                 // `begin`/`process`/`end` named block list, plus `param()`.
-                let parameters: Vec<Node> = locals::parameter_list(node).into_iter().collect();
+                // Only the variables: a type may be named like its parameter.
+                let mut parameters = Vec::new();
+                if let Some(list) = locals::parameter_list(node) {
+                    mct_tree_sitter::for_each_child(list, |parameter| {
+                        parameters.extend(find_child(parameter, "variable"));
+                    });
+                }
                 mct_tree_sitter::push_parameters(
                     &mut self.symbols,
                     &mut self.next_id,
@@ -571,7 +454,14 @@ impl<'a> Walker<'a> {
                 self.visit_children(node, owner, scope_name, module_id, depth + 1);
             }
             "command" => {
-                if let Some(name_field) = node.child_by_field_name("command_name") {
+                let dot_sourced = find_child(node, "command_invokation_operator")
+                    .is_some_and(|op| text(op, self.source) == ".");
+                let name_field = node.child_by_field_name("command_name");
+                if let Some(target) = name_field.filter(|_| dot_sourced) {
+                    if let Some(script) = dot_source_target(target, self.source) {
+                        self.push_import(owner, script, location(target));
+                    }
+                } else if let Some(name_field) = name_field {
                     if let Some((cmd_text, name_node)) =
                         command_literal_name(name_field, self.source)
                     {
@@ -584,26 +474,13 @@ impl<'a> Walker<'a> {
                                 self.source,
                             ));
                         }
-                        let is_dot_source = find_child(node, "command_invokation_operator")
-                            .map(|op| text(op, self.source) == ".")
-                            .unwrap_or(false);
-                        if is_dot_source {
-                            self.push_file_import(owner, &cmd_text, location(name_node));
-                            self.push_relation(
-                                owner,
-                                RelationKind::Imports,
-                                cmd_text,
-                                location(name_node),
-                            );
+                        if cmd_text.eq_ignore_ascii_case("using") {
+                            if let Some(module) = using_module(node, self.source) {
+                                self.push_import(owner, module, location(node));
+                            }
                         } else if cmd_text.eq_ignore_ascii_case("Import-Module") {
                             for module in first_command_argument_texts(node, self.source) {
-                                self.push_file_import(owner, &module, location(node));
-                                self.push_relation(
-                                    owner,
-                                    RelationKind::Imports,
-                                    module,
-                                    location(node),
-                                );
+                                self.push_import(owner, module, location(node));
                             }
                         } else {
                             if cmd_text.eq_ignore_ascii_case("Export-ModuleMember") {
@@ -861,6 +738,12 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// An `Imports` of `spec` as written, and of the file it names.
+    fn push_import(&mut self, owner: SymbolId, spec: String, loc: Location) {
+        self.push_file_import(owner, &spec, loc);
+        self.push_relation(owner, RelationKind::Imports, spec, loc);
+    }
+
     /// Dot-sourcing or `Import-Module` of a script/module file by relative
     /// path depends on that file: an `Imports` relation to its `Module`
     /// symbol, pinned to the exact path. The path is read against the
@@ -945,10 +828,8 @@ fn new_object_class<'a>(command: Node<'a>, source: &str) -> Option<Node<'a>> {
         .filter(|arg| simple_identifier(text(*arg, source)))
 }
 
-/// A `command`'s `command_name` field is either the literal name directly
-/// (`command_name` node holding the text itself, the common case) or —
-/// specifically for dot-sourcing — a `command_name_expr` wrapping an inner
-/// `command_name` that holds the target path instead.
+/// The literal name a `command` runs: `Invoke-Thing`, or `& Invoke-Thing`.
+/// A path (`& ./build.ps1`) names a script, not a function.
 fn command_literal_name<'a>(name_field: Node<'a>, source: &str) -> Option<(String, Node<'a>)> {
     match name_field.kind() {
         "command_name" => Some((text(name_field, source).to_string(), name_field)),
@@ -957,14 +838,75 @@ fn command_literal_name<'a>(name_field: Node<'a>, source: &str) -> Option<(Strin
                 let trimmed = text(inner, source).trim_matches(|c| c == '"' || c == '\'');
                 return Some((trimmed.to_string(), inner));
             }
-            // `& Invoke-Thing`: the call operator runs a command by name. A
-            // path (`& ./build.ps1`) names a script, not a function.
             let inner = find_child(name_field, "path_command_name")?;
             let name = text(inner, source);
             command_name_like(name).then(|| (name.to_string(), inner))
         }
         _ => None,
     }
+}
+
+/// The script `. target` runs: a bare or quoted path known without running
+/// the script (`import_target`).
+fn dot_source_target(target: Node, source: &str) -> Option<String> {
+    matches!(
+        target.named_child(0)?.kind(),
+        "command_name" | "path_command_name" | "string_literal"
+    )
+    .then(|| import_target(text(target, source)))?
+}
+
+/// The module `using module X` loads.
+fn using_module(command: Node, source: &str) -> Option<String> {
+    let elements = command.child_by_field_name("command_elements")?;
+    let mut cursor = elements.walk();
+    let mut arguments = elements
+        .named_children(&mut cursor)
+        .filter(|c| c.kind() != "command_argument_sep");
+    let kind = arguments.next()?;
+    if !text(kind, source).eq_ignore_ascii_case("module") {
+        return None;
+    }
+    // PowerShell takes only a constant here: `$PSScriptRoot` is an error.
+    let name = text(arguments.next()?, source);
+    let unquoted = quoted(name, '\'').or_else(|| quoted(name, '"'));
+    constant_target(unquoted.unwrap_or(name))
+}
+
+/// The script or module an argument names, when the source alone tells.
+/// `$PSScriptRoot` is the directory of the file that writes it, so a path
+/// under it is relative to that file; any other variable, or an expression,
+/// names no known file. A single-quoted argument is literal: its `$` is part
+/// of the name.
+fn import_target(raw: &str) -> Option<String> {
+    const ROOT: &str = "$PSScriptRoot";
+    if let Some(literal) = quoted(raw, '\'') {
+        return constant_target(literal);
+    }
+    let value = quoted(raw, '"').unwrap_or(raw);
+    let Some(rest) = value
+        .get(..ROOT.len())
+        .filter(|root| root.eq_ignore_ascii_case(ROOT))
+        .and_then(|_| value.get(ROOT.len()..)?.strip_prefix(['/', '\\']))
+    else {
+        return constant_target(value);
+    };
+    // A backtick changes the character after it.
+    if rest.contains('`') {
+        return None;
+    }
+    constant_target(&format!("./{rest}"))
+}
+
+/// `value` as a name, unless it holds a variable or is an expression.
+fn constant_target(value: &str) -> Option<String> {
+    (!value.is_empty() && !value.contains('$') && !value.starts_with(['(', '@']))
+        .then(|| value.to_string())
+}
+
+/// What is between the outer `quote`s of `raw`.
+fn quoted(raw: &str, quote: char) -> Option<&str> {
+    raw.strip_prefix(quote)?.strip_suffix(quote)
 }
 
 /// A bare command or function name: `Verb-Noun`, letters, digits, `_`.
@@ -1003,27 +945,27 @@ fn exported_functions<'a>(command: Node<'a>, source: &str) -> Vec<(String, Node<
     out
 }
 
-/// The literal text of a `command`'s first real argument (skipping
-/// whitespace separators and named `-Parameter` flags), quotes trimmed —
-/// used for `Import-Module`'s target name.
+/// What a `command`'s first real argument names, each value of a list
+/// (`Import-Module Alpha, "Beta"`) apart — used for `Import-Module`.
 fn first_command_argument_texts(command_node: Node, source: &str) -> Vec<String> {
-    first_command_argument_node(command_node)
-        .map(|arg| {
-            let raw = text(arg, source);
-            if arg.kind() == "generic_token"
-                && raw.contains(',')
-                && raw.split(',').all(simple_identifier)
-            {
-                return raw.split(',').map(str::to_string).collect();
-            }
-            let trimmed = raw.trim_matches(|c| c == '"' || c == '\'');
-            if trimmed.is_empty() || trimmed.contains('$') || trimmed.starts_with(['(', '@']) {
-                Vec::new()
-            } else {
-                vec![trimmed.to_string()]
-            }
-        })
-        .unwrap_or_default()
+    let mut values = Vec::new();
+    let mut argument = first_command_argument_node(command_node);
+    while let Some(value) = argument {
+        if value.kind() == "array_literal_expression" {
+            let mut cursor = value.walk();
+            values.extend(value.named_children(&mut cursor));
+        } else {
+            values.push(value);
+        }
+        argument = value
+            .next_sibling()
+            .filter(|n| n.kind() == ",")
+            .and_then(|comma| comma.next_sibling());
+    }
+    values
+        .into_iter()
+        .filter_map(|value| import_target(text(value, source)))
+        .collect()
 }
 
 fn first_command_argument_node(command_node: Node) -> Option<Node> {

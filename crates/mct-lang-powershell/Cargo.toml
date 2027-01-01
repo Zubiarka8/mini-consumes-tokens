@@ -1,9 +1,10 @@
 [package]
 name = "mct-lang-powershell"
-description = "PowerShell language plugin (tree-sitter-powershell) for mini-consumes-tokens's LanguageParser trait."
+description = "PowerShell language plugin (a patched tree-sitter-powershell) for mini-consumes-tokens's LanguageParser trait."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+# Not inherited: `grammar/` is a modified copy of MIT code.
+license = "Apache-2.0 AND MIT"
 repository.workspace = true
 keywords = ["mcp", "tree-sitter", "powershell", "code-index"]
 categories = ["development-tools", "parser-implementations"]
@@ -12,7 +13,10 @@ categories = ["development-tools", "parser-implementations"]
 mct-core.workspace = true
 mct-tree-sitter.workspace = true
 tree-sitter.workspace = true
-tree-sitter-powershell = "0.26.4"
+tree-sitter-language = "0.1"
+
+[build-dependencies]
+cc = "1.2"
 
 [dev-dependencies]
 mct-corpus.workspace = true

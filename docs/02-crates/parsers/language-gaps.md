@@ -369,7 +369,8 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### PowerShell
 - Classes (properties as `field`, methods and constructors as `method`) and enums (members as `field`) are indexed, and `[Location]::new(…)` or `New-Object Location` calls the class; a class's first base is `extends` unless named like `IFoo` (the rest `implements`); any other type literal (`[StorageZone]::Frozen`) gives no relation.
-- Computed dot-source paths (`$PSScriptRoot`-based) and bare module names (`Import-Module Pester`) do not resolve.
+- A path under `$PSScriptRoot` resolves (`. $PSScriptRoot/x.ps1`, `"$PSScriptRoot/x.ps1"`), but not in single quotes or `using module`, where PowerShell does not expand it. Other computed paths (`Join-Path $PSScriptRoot 'x.ps1'`) and the name of an installed module do not.
+- Valid syntax still rejected: `$a?.b`, a bare word that starts with a backtick (`` F `$a ``), a path that goes on in quotes (`$a/'b'`), a word that starts with a string (`F "$a"/b`), and a native option holding a quoted expression (`-p:X="$(…)"`).
 - `Variable` symbols are top-level scope-prefixed assignments only.
 - A token source exists (`build_token_sources`).
 

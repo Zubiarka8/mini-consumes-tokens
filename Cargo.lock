@@ -1687,12 +1687,13 @@ dependencies = [
 name = "mct-lang-powershell"
 version = "0.4.0"
 dependencies = [
+ "cc",
  "mct-core",
  "mct-corpus",
  "mct-index",
  "mct-tree-sitter",
  "tree-sitter",
- "tree-sitter-powershell",
+ "tree-sitter-language",
 ]
 
 [[package]]
@@ -3401,16 +3402,6 @@ name = "tree-sitter-php"
 version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5be68f5b75fc311f7bef753d164d7bb891e5b63cb036c27899ca86c1d0a57c0a"
-dependencies = [
- "cc",
- "tree-sitter-language",
-]
-
-[[package]]
-name = "tree-sitter-powershell"
-version = "0.26.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3faf304d44b9ddd4a7d97804bb8de7daf564336dd5a526dc6de5b39238243022"
 dependencies = [
  "cc",
  "tree-sitter-language",
