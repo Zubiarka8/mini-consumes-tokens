@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Indexing no longer slows down out of proportion on projects with minified or bundled JavaScript, or with many imports through a path alias (`@/`, `#`). Storing the relation candidates tested every same-named symbol of a file for each candidate, and every JS/TS file for each alias import. The stored candidates are the same.
+- Indexing no longer slows down out of proportion on projects with minified or bundled JavaScript, or with many imports through a path alias (`@/`, `#`). Storing the relation candidates tested every same-named symbol of a file for each candidate, and every JS/TS file for each alias import. Editing a PHP file without a namespace no longer recomputes every relation to the global namespace. The stored candidates are the same.
 - PHP: a call on a typed property of the same class (`$this->repo->save()`, `self::$repo->save()`) or on a typed closure parameter reaches the method of that class instead of every method of that name.
 - PHP: reading a constant, a class constant, an enum case or a static property is a reference to it. Before, `Status::Paid` referenced only `Status`, and `LIMIT` nothing. The next reindex after the upgrade parses PHP files again (migration 53).
 - Objective-C headers are indexed. A `.h` file with an Objective-C directive (`@interface`) or an unconditional import of Foundation, UIKit, AppKit or Cocoa goes to the Objective-C parser instead of being rejected by the C++ one. A header with any other `#import`, which C and C++ accept too, does so only when the C++ parser cannot read it.

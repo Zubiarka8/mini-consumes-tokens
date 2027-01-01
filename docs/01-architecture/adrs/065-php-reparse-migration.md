@@ -18,19 +18,20 @@ Accepted (2026-12-31). The owner directed to take the recommended option in MCT 
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 53.
 - The first reindex after the upgrade parses all PHP files once: 1 to 9 s on projects of 125 to 627 PHP files, 16 to 31 s on one of 1,845, and 20 to 40 s on one of 2,075 PHP files and 854,000 symbols, most of them in bundled JavaScript. These are single runs with other tests running.
-- Release builds of the previous version and this one, alternating runs on one laptop also running other work, so instructions are the reliable figure. Medians of 3 runs for `init` and of 5 for the rest, except where noted:
+- Release builds of the previous version and this one, alternating runs on one laptop also running other work, so instructions are the reliable figure. Medians of 3 runs for `init` and of 5 for the `reindex` of a median PHP file, except where noted:
 
   | Set | PHP files | `init` instructions | One-file PHP `reindex` instructions | Index size |
   |---|---|---|---|---|
-  | 1 | 230 | +4% | +9% | +4% |
-  | 2 | 627 | +3% | +2% | +3% |
-  | 3 | 342 | +5% | +1% | +4% |
-  | 4 | 125 | +2% | 0% | +2% |
-  | 5, with a TypeScript front end | 1,845 | -89% (25.9 → 3.1 s) | -6% | +1% |
-  | 6, with bundled JavaScript | 2,075 | one run: 827 → 150-190 s of CPU | +25% to +33% | +1% |
+  | 1 | 230 | +4% | -23% | +4% |
+  | 2 | 627 | +3% | 0% | +3% |
+  | 3 | 342 | +5% | -6% | +4% |
+  | 4 | 125 | +2% | -9% | +2% |
+  | 5, with a TypeScript front end | 1,845 | -89% (25.9 → 3.1 s) | -7% | +1% |
+  | 6, with bundled JavaScript | 2,075 | one run: 827 → 150-190 s of CPU | -39% (15.3 → 9.4 G) | +1% |
 
 - The gains on sets 5 and 6 come from the candidate refresh ([ADR-056](056-stored-relation-candidates.md)), which ships with this change and applies to every language, not from the PHP parser. It stores the same candidates.
-- On set 6 a one-file PHP `reindex` costs more: about half for the tables the refresh builds first, half for the new relations. A small JavaScript edit there costs 7% more, and an edit of a large bundle 51% to 92% less (61 → 8 s for the largest measured).
+- Every PHP file without a namespace declares the same module, so a one-file `reindex` used to compute again every relation pinned to it: 27,000 on set 6. It now reaches those that name something the file declares, in every language. The large PHP files measured there take 27% fewer instructions.
+- On set 6 an edit of a small JavaScript file takes up to 10% more instructions, for the functions the refresh looks up once instead of once per relation. An edit of a large bundle takes 51% to 92% less (61 → 8 s for the largest measured).
 - `find_dead_code` lists as many candidates as before on the six sets. Its time did not change with this version: on set 6 it takes 24 or 95 G instructions with either one, depending on the sample `ANALYZE` took.
 
 ## Upgrade and rollback
@@ -39,7 +40,7 @@ As in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback). Stoppin
 ## Verification
 - `mct-index/src/schema.rs` `php_migration_reparses_only_php_files`.
 - `mct-lang-php/tests/value_uses.rs`.
-- `mct-index/src/candidates.rs` `colliding_scopes_keep_the_table_equal_to_the_view`.
+- `mct-index/src/candidates.rs` `colliding_scopes_keep_the_table_equal_to_the_view`, `a_file_of_a_shared_module_reaches_only_the_names_it_declares` and `changes_to_shared_modules_keep_the_table_equal_to_the_view`.
 - Release builds on the six sets, from version 51 and from version 52: a plain `reindex` parses only PHP files again, and its symbols, relations and candidates equal those of a new index. The old binary refuses `status`, `reindex` and `init`, and leaves the index as it was.
 - Decisions on 4 to 7 real findings per set, dead code and duplicates, some saved or changed after the backup: `review-decisions.toon` was byte-identical after the upgrade, after both ways back (the restored copy, and a rebuild with the old binary) and after a second upgrade, and every decision applied each time. On set 6 the rebuild ran only from version 51, since the old binary needs 17 minutes from 52. That rebuild and the whole run from 52 used the build before the last change to the refresh, which stores the same rows.
 - Candidates of the previous version and this one, with the same parser rows, are equal for the 811,493 relations of set 6 and for every relation outside PHP files of the other sets and of this repository.
