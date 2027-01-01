@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See the LICENSE file in the project root for full license information.
 
 #include "tree_sitter/parser.h"
+#include <string.h>
 #include <wctype.h>
 
 enum TOKEN_TYPE {
@@ -25,6 +26,28 @@ bool tree_sitter_powershell_external_scanner_scan(void *payload, TSLexer *lexer,
 
 static void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
+// Whether the next word, after blank lines, continues the statement before it:
+// `$x = if ($a) { 1 }` may put its `else` on the next line. None of these words
+// can start a statement.
+static bool scan_continuation_keyword(TSLexer *lexer)
+{
+    static const char *const KEYWORDS[] = {"else", "elseif", "catch", "finally"};
+    char word[8];
+    unsigned length = 0;
+
+    while (iswspace(lexer->lookahead)) skip(lexer);
+    while (iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '-') {
+        if (length == sizeof(word) - 1 || lexer->lookahead > 127) return false;
+        word[length++] = (char)towlower(lexer->lookahead);
+        lexer->advance(lexer, false);
+    }
+    word[length] = 0;
+    for (unsigned i = 0; i < sizeof(KEYWORDS) / sizeof(KEYWORDS[0]); i++) {
+        if (strcmp(word, KEYWORDS[i]) == 0) return true;
+    }
+    return false;
+}
+
 static bool scan_statement_terminator(void *payload, TSLexer *lexer, const bool *valid_symbols)
 {
     if (valid_symbols[STATEMENT_TERMINATOR]) {
@@ -37,7 +60,7 @@ static bool scan_statement_terminator(void *payload, TSLexer *lexer, const bool 
             if (lexer->lookahead == '}') return true;
             if (lexer->lookahead == ';') return true;
             if (lexer->lookahead == ')') return true;
-            if (lexer->lookahead == '\n') return true;
+            if (lexer->lookahead == '\n') return !scan_continuation_keyword(lexer);
             if (!iswspace(lexer->lookahead)) return false;
             skip(lexer);
         }

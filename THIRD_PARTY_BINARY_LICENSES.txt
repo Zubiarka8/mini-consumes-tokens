@@ -195,7 +195,7 @@ tree-sitter-language 0.1.8 (MIT): https://crates.io/crates/tree-sitter-language/
 tree-sitter-lua 0.5.0 (MIT): https://crates.io/crates/tree-sitter-lua/0.5.0
 tree-sitter-md 0.5.4 (MIT): crates.io
 tree-sitter-php 0.25.2 (MIT): crates.io
-tree-sitter-powershell 0.26.4 (MIT): https://crates.io/crates/tree-sitter-powershell/0.26.4
+tree-sitter-powershell 0.26.6, modified (MIT): https://crates.io/crates/tree-sitter-powershell/0.26.6
 tree-sitter-python 0.25.0 (MIT): https://crates.io/crates/tree-sitter-python/0.25.0
 tree-sitter-rust 0.24.2 (MIT): https://crates.io/crates/tree-sitter-rust/0.24.2
 tree-sitter-typescript 0.23.2 (MIT): https://crates.io/crates/tree-sitter-typescript/0.23.2
@@ -16113,7 +16113,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-tree-sitter-powershell 0.26.4 (MIT) [LICENSE]
+tree-sitter-powershell 0.26.6, modified (MIT) [LICENSE]
 ========================================================================
 MIT License
 

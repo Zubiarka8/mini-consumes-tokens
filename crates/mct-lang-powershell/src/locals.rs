@@ -52,7 +52,7 @@ fn variables<'t>(target: Node<'t>, node: Node<'t>, out: &mut Vec<Node<'t>>, dept
 /// The local's name for the variable written `raw`, or `None` when the
 /// write is not to a local of the function.
 fn local_name(raw: &str) -> Option<&str> {
-    let name = raw.strip_prefix('$')?;
+    let name = raw.starts_with('$').then(|| crate::bare_variable(raw))?;
     let name = match name.split_once(':') {
         Some((scope, rest)) => match scope.to_ascii_lowercase().as_str() {
             "local" | "private" => rest,

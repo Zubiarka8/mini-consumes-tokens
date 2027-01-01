@@ -110,7 +110,7 @@ fn commands_are_calls() {
 }
 
 #[test]
-fn only_a_literal_import_target_is_an_import() {
+fn a_literal_or_script_root_import_target_is_an_import() {
     let c = corpus();
     c.relation(
         "Deploy-Warehouse.ps1",
@@ -118,16 +118,24 @@ fn only_a_literal_import_target_is_an_import() {
         Imports,
         "Microsoft.PowerShell.SecretManagement",
     );
-    // Known limit: a computed path (`Import-Module (Join-Path $PSScriptRoot
-    // 'X.psm1')`, `. "$PSScriptRoot/lib/Mail.ps1"`) is not evaluated, so it
-    // is no import at all — never its source text (see the crate docs).
+    // `. "$PSScriptRoot/lib/Mail.ps1"` names a file next to the script.
+    // Known limit: another computed path (`Import-Module (Join-Path
+    // $PSScriptRoot 'X.psm1')`) is not evaluated, so it is no import at all —
+    // never its source text (see the crate docs).
     let imports: Vec<_> = c
         .relations()
         .into_iter()
         .filter(|r| r.kind == Imports)
         .map(|r| r.to)
         .collect();
-    assert_eq!(imports, ["Microsoft.PowerShell.SecretManagement"]);
+    assert_eq!(
+        imports,
+        [
+            "Microsoft.PowerShell.SecretManagement",
+            "Mail",
+            "./lib/Mail.ps1"
+        ]
+    );
 }
 
 #[test]

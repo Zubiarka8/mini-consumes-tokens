@@ -24,6 +24,10 @@ The vendored `tree-sitter-php` grammar uses the MIT License. Its full license
 and copyright notices are in [`vendor/tree-sitter-php/LICENSE`](vendor/tree-sitter-php/LICENSE)
 and [`THIRD_PARTY_BINARY_LICENSES.txt`](THIRD_PARTY_BINARY_LICENSES.txt).
 
+The PowerShell grammar in `crates/mct-lang-powershell/grammar` is a modified
+copy of `tree-sitter-powershell` 0.26.6, under the MIT License. Its license is in
+[`grammar/LICENSE`](crates/mct-lang-powershell/grammar/LICENSE).
+
 ## Optional embedding models
 
 The default `bge-small-en-v1.5` model is published under MIT;

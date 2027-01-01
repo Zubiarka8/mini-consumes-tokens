@@ -108,6 +108,10 @@
       "required": true,
       "types": [
         {
+          "type": "generic_token",
+          "named": true
+        },
+        {
           "type": "unary_expression",
           "named": true
         }
@@ -276,7 +280,19 @@
           "named": true
         },
         {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
           "type": "simple_name",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
+          "named": true
+        },
+        {
+          "type": "type_literal",
           "named": true
         }
       ]
@@ -322,6 +338,25 @@
       "types": [
         {
           "type": "type_spec",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "attributed_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         }
       ]
@@ -457,6 +492,10 @@
       "required": true,
       "types": [
         {
+          "type": "argument_expression_list",
+          "named": true
+        },
+        {
           "type": "attribute",
           "named": true
         },
@@ -538,6 +577,14 @@
           "named": true
         },
         {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
+          "named": true
+        },
+        {
           "type": "type_literal",
           "named": true
         },
@@ -556,6 +603,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
         {
           "type": "class_method_definition",
           "named": true
@@ -977,6 +1028,10 @@
           "named": true
         },
         {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
           "type": "parenthesized_expression",
           "named": true
         },
@@ -1002,6 +1057,10 @@
         },
         {
           "type": "sub_expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
           "named": true
         },
         {
@@ -1104,6 +1163,10 @@
       "required": true,
       "types": [
         {
+          "type": "attribute",
+          "named": true
+        },
+        {
           "type": "enum_member",
           "named": true
         },
@@ -1160,6 +1223,10 @@
       "multiple": false,
       "required": true,
       "types": [
+        {
+          "type": "attributed_expression",
+          "named": true
+        },
         {
           "type": "cast_expression",
           "named": true
@@ -1762,6 +1829,10 @@
       "required": true,
       "types": [
         {
+          "type": "argument_list",
+          "named": true
+        },
+        {
           "type": "array_expression",
           "named": true
         },
@@ -1856,6 +1927,10 @@
           "named": true
         },
         {
+          "type": "simple_name",
+          "named": true
+        },
+        {
           "type": "unary_expression",
           "named": true
         }
@@ -1872,6 +1947,14 @@
       "types": [
         {
           "type": "logical_expression",
+          "named": true
+        },
+        {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
           "named": true
         }
       ]
@@ -2127,6 +2210,29 @@
     }
   },
   {
+    "type": "null_coalescing_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "logical_expression",
+          "named": true
+        },
+        {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "parallel_statement",
     "named": true,
     "fields": {},
@@ -2249,7 +2355,15 @@
           "named": true
         },
         {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
           "type": "redirections",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
           "named": true
         },
         {
@@ -2446,6 +2560,10 @@
       "required": true,
       "types": [
         {
+          "type": "named_block_list",
+          "named": true
+        },
+        {
           "type": "param_block",
           "named": true
         },
@@ -2502,6 +2620,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "argument_list",
+          "named": true
+        },
         {
           "type": "array_expression",
           "named": true
@@ -2676,13 +2798,9 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
-      "required": true,
+      "multiple": false,
+      "required": false,
       "types": [
-        {
-          "type": "param_block",
-          "named": true
-        },
         {
           "type": "script_block",
           "named": true
@@ -2723,6 +2841,14 @@
       "types": [
         {
           "type": "logical_expression",
+          "named": true
+        },
+        {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
           "named": true
         }
       ]
@@ -3141,6 +3267,29 @@
         },
         {
           "type": "switch_parameters",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "ternary_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "logical_expression",
+          "named": true
+        },
+        {
+          "type": "null_coalescing_expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
           "named": true
         }
       ]
@@ -3910,6 +4059,18 @@
     "named": false
   },
   {
+    "type": "?",
+    "named": false
+  },
+  {
+    "type": "??",
+    "named": false
+  },
+  {
+    "type": "??=",
+    "named": false
+  },
+  {
     "type": "@(",
     "named": false
   },
@@ -3927,6 +4088,10 @@
   },
   {
     "type": "]",
+    "named": false
+  },
+  {
+    "type": "base",
     "named": false
   },
   {
