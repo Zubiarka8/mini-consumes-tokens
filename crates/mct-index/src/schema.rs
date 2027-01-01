@@ -3383,6 +3383,14 @@ pub fn migrations() -> Migrations<'static> {
         // the uses of constants, enum cases and static properties. Forgetting
         // the hashes makes a plain reindex parse the files again (ADR-065).
         M::up("UPDATE files SET content_hash = '' WHERE language = 'php';"),
+        // 54: the CSS parser reads files it used to reject and records more
+        // selectors and custom properties. Forgetting the hashes makes a
+        // plain reindex parse them again (ADR-066).
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language = 'css';
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND relative_path LIKE '%.css';",
+        ),
     ])
 }
 
@@ -4250,6 +4258,31 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.lua b.php");
+        Ok(())
+    }
+
+    #[test]
+    fn css_migration_reparses_css_files_and_retries_rejected_ones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 53)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.css', 'css', 'h', 0), ('a.html', 'html', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.css', 'syntax_error', 'x', 0, 'h'),
+                    ('b.php', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 54)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.html b.php");
         Ok(())
     }
 

@@ -414,3 +414,5 @@ defect. Runtime inference and untested tools remain outside this comparison.
 2026-12-31 ERR-054 recurrence (Markdown audit): the installed server was sampled inside `direct_file_imports`, called by the Obsidian vault hook after indexing. Current builds finish `init` on the same tree. Stays open until a reinstalled server is checked.
 
 2026-12-31 ERR-054 recurrence (Objective-C audit): the installed server stayed in `indexing` for at least 275 s. During the same audit nine sub-queries of one `mct-cli call --tool batch` were rejected for wrong argument names (caller mistake: `symbol`, `function` and `module` are the documented ones) and succeeded when corrected.
+
+2027-01-01, ERR-005 (KNOWN_LIMITATION, CSS audit branch, base `38e837ae`): most valid CSS the grammar rejects no longer drops the file; `.a&`, `&div` and `&&` still do. ERR-024 stays open: its two generated files were not available to check, though other minified Tailwind output now parses. During the audit `mct-cli call --tool find_references` was called with `name` instead of `symbol` (caller mistake, no server defect).

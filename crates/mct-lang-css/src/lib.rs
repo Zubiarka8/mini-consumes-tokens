@@ -25,7 +25,7 @@
 //!
 //! Inside a rule's block only two kinds of declaration are modeled. A
 //! custom property declaration (`--brand: red`) is a `Variable` symbol named
-//! `--brand`, one per declaration, and `var(--brand)` anywhere in a value is
+//! `--brand`, one per declaration (and one per `@property --brand`), and `var(--brand)` anywhere in a value is
 //! a `References` relation to it. `@keyframes spin` is an `Animation` symbol
 //! `spin`, and each animation name in an `animation` or `animation-name`
 //! value is a `References` relation to it: a keyword (`infinite`, `ease`)
@@ -92,112 +92,9 @@ const RESOLVED_BUDGET_PER_SOURCE_BYTE: usize = 8;
 #[cfg(test)]
 mod libraries;
 mod literals;
+mod repair;
 
 pub struct CssParser;
-
-/// Repair only the pinned grammar's rejection of a one-line statement at-rule
-/// whose prelude is a string, a selector list or a function (`@source "./";`,
-/// `@custom-variant dark (&:is(.d *));`), valid CSS that Tailwind 4 uses. On
-/// every line an `ERROR` node covers that begins with `@` and ends with `;`,
-/// the prelude's bytes become `x`, a same-offset substitution; extraction
-/// reads the original text. A full reparse must accept the entire file.
-fn blank_at_rule_strings(node: Node, blanked: &mut [u8], depth: u32) -> bool {
-    if depth >= MAX_TRAVERSAL_DEPTH {
-        return false;
-    }
-    let mut changed = false;
-    if node.kind() == "ERROR" {
-        let end = node.end_byte().min(blanked.len());
-        let start = node.start_byte().min(end);
-        let first = blanked[..start]
-            .iter()
-            .rposition(|&b| b == b'\n')
-            .map_or(0, |n| n + 1);
-        let mut line_start = first;
-        while line_start < end.max(first + 1).min(blanked.len()) {
-            let line_end = blanked[line_start..]
-                .iter()
-                .position(|&b| b == b'\n')
-                .map_or(blanked.len(), |n| line_start + n);
-            changed |= blank_strings_of_statement_at_rule(&mut blanked[line_start..line_end]);
-            line_start = line_end + 1;
-        }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        changed |= blank_at_rule_strings(child, blanked, depth + 1);
-    }
-    changed
-}
-
-/// Turns the prelude of `line` (everything between the at-keyword and the
-/// closing `;`) into one run of `x`s when it is a one-line statement at-rule;
-/// whether it changed anything.
-fn blank_strings_of_statement_at_rule(line: &mut [u8]) -> bool {
-    let Some(from) = line.iter().position(|b| !b.is_ascii_whitespace()) else {
-        return false;
-    };
-    let Some(to) = line.iter().rposition(|b| !b.is_ascii_whitespace()) else {
-        return false;
-    };
-    if line[from] != b'@' || line[to] != b';' {
-        return false;
-    }
-    let name_end = line[from..to]
-        .iter()
-        .position(|b| b.is_ascii_whitespace())
-        .map_or(to, |n| from + n);
-    let prelude = &mut line[name_end..to];
-    let mut changed = false;
-    for byte in prelude.iter_mut().filter(|b| **b != b'x') {
-        *byte = b'x';
-        changed = true;
-    }
-    changed
-}
-
-/// Repair only the pinned grammar's rejection of an empty `var()` fallback
-/// (`var(--tw-ordinal,)`), which CSS Custom Properties Level 1 makes valid ("a
-/// bare comma, with nothing following it, must be treated as valid in var()")
-/// and Tailwind 4 emits. An `ERROR` that is one comma directly inside the
-/// arguments of a `var()` call, with only whitespace or comments before its
-/// closing `)`, becomes a space: a same-offset substitution, and a full
-/// reparse must accept the entire file.
-fn blank_empty_var_fallbacks(node: Node, source: &[u8], blanked: &mut [u8], depth: u32) -> bool {
-    if depth >= MAX_TRAVERSAL_DEPTH {
-        return false;
-    }
-    let start = node.start_byte();
-    if node.kind() == "ERROR" && node.end_byte() == start + 1 && source.get(start) == Some(&b',') {
-        // The parser's own siblings, so a comment (`var(--a,/* c */)`) counts
-        // as nothing, as it does in CSS.
-        let mut next = node.next_sibling();
-        while next.is_some_and(|sibling| sibling.kind() == "comment") {
-            next = next.and_then(|sibling| sibling.next_sibling());
-        }
-        let closes = next.is_some_and(|sibling| sibling.kind() == ")");
-        let in_var = node
-            .parent()
-            .filter(|arguments| arguments.kind() == "arguments")
-            .and_then(|arguments| arguments.parent())
-            .filter(|call| call.kind() == "call_expression")
-            .and_then(|call| call.child(0))
-            .is_some_and(|name| {
-                name.kind() == "function_name"
-                    && source[name.start_byte()..name.end_byte()].eq_ignore_ascii_case(b"var")
-            });
-        if closes && in_var {
-            blanked[start] = b' ';
-            return true;
-        }
-    }
-    let mut changed = false;
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        changed |= blank_empty_var_fallbacks(child, source, blanked, depth + 1);
-    }
-    changed
-}
 
 impl LanguageParser for CssParser {
     fn language_id(&self) -> &'static str {
@@ -228,19 +125,13 @@ impl LanguageParser for CssParser {
                 message: "tree-sitter produced no parse tree".to_string(),
             })?;
 
+        let mut empty_properties = Vec::new();
         if tree.root_node().has_error() {
-            let mut blanked = file.contents.as_bytes().to_vec();
-            let mut changed = blank_at_rule_strings(tree.root_node(), &mut blanked, 0);
-            changed |= blank_empty_var_fallbacks(
-                tree.root_node(),
-                file.contents.as_bytes(),
-                &mut blanked,
-                0,
-            );
-            if changed {
-                if let Some(reparsed) = parser.parse(&blanked, None) {
+            if let Some(masked) = repair::mask(&file.contents) {
+                if let Some(reparsed) = parser.parse(&masked.bytes, None) {
                     if !reparsed.root_node().has_error() {
                         tree = reparsed;
+                        empty_properties = masked.empty_properties;
                     }
                 }
             }
@@ -268,6 +159,7 @@ impl LanguageParser for CssParser {
         }
         let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location);
         walker.visit_children(root, module_id, 0, Parents::Root);
+        walker.push_empty_properties(&empty_properties);
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
         Ok(parsed)
@@ -285,6 +177,12 @@ fn module_name_for(relative_path: &str) -> String {
 
 fn text<'a>(node: Node, source: &'a str) -> &'a str {
     node.utf8_text(source.as_bytes()).unwrap_or_default()
+}
+
+/// `name` without the quotes of a string: `@keyframes "spin"` and
+/// `@keyframes spin` define the same animation.
+fn unquoted(name: &str) -> &str {
+    name.trim_matches(['"', '\''])
 }
 
 /// The selector context a rule is nested in.
@@ -538,10 +436,27 @@ impl<'a> Walker<'a> {
             // Inside `@scope`, `&` is the scoping root, not a parent rule.
             "scope_statement" => self.visit_children(node, owner, depth + 1, Parents::Root),
             "declaration" => self.index_declaration(node, owner, depth),
+            "at_rule" => {
+                let mut cursor = node.walk();
+                let mut children = node.named_children(&mut cursor);
+                let property = children.next().is_some_and(|keyword| {
+                    text(keyword, self.source).eq_ignore_ascii_case("@property")
+                });
+                // `@property --x` registers, and so defines, `--x`.
+                if let Some(name) = children.next().filter(|name| {
+                    property
+                        && name.kind() == "keyword_query"
+                        && text(*name, self.source).starts_with("--")
+                }) {
+                    let name_text = text(name, self.source).to_string();
+                    self.push_symbol(name_text, SymbolKind::Variable, location(name));
+                }
+                self.visit_children(node, owner, depth + 1, parents);
+            }
             "keyframes_statement" => {
                 if let Some(name) = find_named_child(node, "keyframes_name") {
-                    let name_text = text(name, self.source).to_string();
-                    self.push_symbol(name_text, SymbolKind::Animation, location(name));
+                    let name_text = unquoted(text(name, self.source));
+                    self.push_symbol(name_text.to_string(), SymbolKind::Animation, location(name));
                 }
                 self.visit_children(node, owner, depth + 1, parents);
             }
@@ -576,9 +491,11 @@ impl<'a> Walker<'a> {
             if value.id() == property.id() {
                 continue;
             }
+            // A quoted name is never a keyword.
             if names_animations
-                && value.kind() == "plain_value"
-                && !is_animation_keyword(text(value, self.source))
+                && (value.kind() == "string_value"
+                    || value.kind() == "plain_value"
+                        && !is_animation_keyword(text(value, self.source)))
             {
                 self.push_reference(owner, value, SymbolKind::Animation);
             }
@@ -615,7 +532,7 @@ impl<'a> Walker<'a> {
             kind: Some(kind),
             ..Default::default()
         });
-        let to_name = text(name, self.source).to_string();
+        let to_name = unquoted(text(name, self.source)).to_string();
         self.push_relation(owner, RelationKind::References, to_name, location(name));
     }
 
@@ -629,7 +546,11 @@ impl<'a> Walker<'a> {
             };
         };
         let mut cursor = selectors.walk();
-        let nodes: Vec<Node> = selectors.named_children(&mut cursor).collect();
+        // A comment between selectors is a child too, and names nothing.
+        let nodes: Vec<Node> = selectors
+            .named_children(&mut cursor)
+            .filter(|node| !matches!(node.kind(), "comment" | "js_comment"))
+            .collect();
         let parts: Vec<SelectorParts> = nodes
             .iter()
             .map(|node| selector_parts(*node, self.source, depth))
@@ -723,6 +644,29 @@ impl<'a> Walker<'a> {
         }
         self.resolved_budget -= cost;
         Ok(parts.iter().map(|part| part.resolve(parents)).collect())
+    }
+
+    /// The custom properties [`repair::mask`] had to blank, `ranges` being
+    /// their names in source order.
+    fn push_empty_properties(&mut self, ranges: &[(usize, usize)]) {
+        let (mut row, mut line_start) = (0u32, 0usize);
+        let mut at = 0usize;
+        for &(from, to) in ranges {
+            let skipped = self.source.as_bytes().get(at..from).unwrap_or_default();
+            for (i, _) in skipped.iter().enumerate().filter(|(_, b)| **b == b'\n') {
+                row += 1;
+                line_start = at + i + 1;
+            }
+            at = from;
+            let name = self.source.get(from..to).unwrap_or_default().to_string();
+            let loc = Location {
+                line: row + 1,
+                column: (from - line_start) as u32 + 1,
+                byte_len: (to - from) as u32,
+                end_line: Some(row + 1),
+            };
+            self.push_symbol(name, SymbolKind::Variable, loc);
+        }
     }
 
     fn finish(self) -> ParsedFile {
@@ -896,7 +840,7 @@ fn unescape_css(s: &str) -> String {
 /// walker's depth at the rule, so the search stays within the same guard.
 fn selector_parts(selector: Node, source: &str, depth: u32) -> SelectorParts {
     let mut amps: Vec<(usize, usize)> = Vec::new();
-    let complete = collect_nesting_selectors(selector, &mut amps, depth);
+    let complete = collect_nesting_selectors(selector, source, &mut amps, depth);
     let mut pieces = Vec::with_capacity(amps.len() + 1);
     let mut from = selector.start_byte();
     for &(start, end) in &amps {
@@ -950,18 +894,26 @@ fn has_outer_combinator(node: Node, depth: u32) -> bool {
 
 /// Pushes the byte range of every `nesting_selector` under `node`, in source
 /// order. Returns `false` when the depth guard cut the search short.
-fn collect_nesting_selectors(node: Node, out: &mut Vec<(usize, usize)>, depth: u32) -> bool {
+fn collect_nesting_selectors(
+    node: Node,
+    source: &str,
+    out: &mut Vec<(usize, usize)>,
+    depth: u32,
+) -> bool {
     if depth >= MAX_TRAVERSAL_DEPTH {
         return false;
     }
-    if node.kind() == "nesting_selector" {
+    // `repair::mask` turns `&` into the universal selector.
+    if node.kind() == "nesting_selector"
+        || node.kind() == "universal_selector" && text(node, source) == "&"
+    {
         out.push((node.start_byte(), node.end_byte()));
         return true;
     }
     let mut complete = true;
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
-        complete &= collect_nesting_selectors(child, out, depth + 1);
+        complete &= collect_nesting_selectors(child, source, out, depth + 1);
     }
     complete
 }
@@ -976,7 +928,9 @@ fn contains_any(node: Node, amps: &[usize]) -> bool {
 /// pair for every atomic class/id/tag/pseudo/attribute component nested
 /// inside it — e.g. `div.container` yields `div` and `.container`;
 /// `.navbar .nav-link` yields `.navbar` and `.nav-link`; `.btn:hover`
-/// yields `.btn` and `.btn:hover`. A pseudo/attribute component whose text
+/// yields `.btn` and `.btn:hover`, and `:is(.a, .b)` yields `.a`, `.b` and
+/// itself. Inside such a function only classes, ids and tags are collected. A
+/// pseudo/attribute component whose text
 /// contains a `&` starting at a byte in `hidden` is skipped (its resolved
 /// form is a full name already). See the module doc for how these
 /// combine with the full-selector name in `Walker::index_selector`.
@@ -986,7 +940,7 @@ fn collect_selector_atoms(
     hidden: &[usize],
     out: &mut Vec<(String, Location)>,
 ) {
-    collect_selector_atoms_at_depth(node, source, hidden, out, 0);
+    collect_selector_atoms_at_depth(node, source, hidden, out, 0, false);
 }
 
 fn collect_selector_atoms_at_depth(
@@ -995,6 +949,7 @@ fn collect_selector_atoms_at_depth(
     hidden: &[usize],
     out: &mut Vec<(String, Location)>,
     depth: u32,
+    in_function: bool,
 ) {
     if depth >= MAX_TRAVERSAL_DEPTH {
         return;
@@ -1009,7 +964,14 @@ fn collect_selector_atoms_at_depth(
                         location(child),
                     ));
                 } else {
-                    collect_selector_atoms_at_depth(child, source, hidden, out, depth + 1);
+                    collect_selector_atoms_at_depth(
+                        child,
+                        source,
+                        hidden,
+                        out,
+                        depth + 1,
+                        in_function,
+                    );
                 }
             }
         }
@@ -1022,7 +984,14 @@ fn collect_selector_atoms_at_depth(
                         location(child),
                     ));
                 } else {
-                    collect_selector_atoms_at_depth(child, source, hidden, out, depth + 1);
+                    collect_selector_atoms_at_depth(
+                        child,
+                        source,
+                        hidden,
+                        out,
+                        depth + 1,
+                        in_function,
+                    );
                 }
             }
         }
@@ -1034,23 +1003,31 @@ fn collect_selector_atoms_at_depth(
             // parses `.a .b[x]` as `[x]` applied to `.a .b`. A bare `[x]`'s
             // first child is its `attribute_name`, which adds no atom.
             if let Some(base) = node.named_child(0) {
-                collect_selector_atoms_at_depth(base, source, hidden, out, depth + 1);
+                collect_selector_atoms_at_depth(base, source, hidden, out, depth + 1, in_function);
             }
-            if !contains_any(node, hidden) {
+            if !in_function && !contains_any(node, hidden) {
                 out.push((unescape_css(text(node, source)), location(node)));
             }
         }
         "pseudo_class_selector" | "pseudo_element_selector" => {
-            // Children are [base?, name-token]: a lone child is the
-            // pseudo name itself (`::before`), not a base to recurse
-            // into; two-or-more means the first child is a real base
-            // selector (`.btn` in `.btn:hover`) and the rest is the name.
-            if node.named_child_count() >= 2 {
-                if let Some(base) = node.named_child(0) {
-                    collect_selector_atoms_at_depth(base, source, hidden, out, depth + 1);
+            // Children are [base?, name, arguments?]. Only a base
+            // (`.btn` in `.btn:hover`) starts where the node does; without
+            // one the node starts at its colon.
+            let mut cursor = node.walk();
+            let mut children = node.named_children(&mut cursor).peekable();
+            if let Some(base) = children.next_if(|c| c.start_byte() == node.start_byte()) {
+                collect_selector_atoms_at_depth(base, source, hidden, out, depth + 1, in_function);
+            }
+            let selectors = children
+                .next()
+                .is_some_and(|name| repair::takes_selectors(text(name, source).as_bytes()));
+            if let Some(arguments) = children.find(|c| selectors && c.kind() == "arguments") {
+                let mut cursor = arguments.walk();
+                for argument in arguments.named_children(&mut cursor) {
+                    collect_selector_atoms_at_depth(argument, source, hidden, out, depth + 1, true);
                 }
             }
-            if !contains_any(node, hidden) {
+            if !in_function && !contains_any(node, hidden) {
                 out.push((unescape_css(text(node, source)), location(node)));
             }
         }
@@ -1060,7 +1037,7 @@ fn collect_selector_atoms_at_depth(
             let skip = usize::from(node.named_child_count() >= 2);
             let mut cursor = node.walk();
             for child in node.named_children(&mut cursor).skip(skip) {
-                collect_selector_atoms_at_depth(child, source, hidden, out, depth + 1);
+                collect_selector_atoms_at_depth(child, source, hidden, out, depth + 1, in_function);
             }
         }
         "descendant_selector"
@@ -1069,7 +1046,7 @@ fn collect_selector_atoms_at_depth(
         | "adjacent_sibling_selector" => {
             let mut cursor = node.walk();
             for child in node.named_children(&mut cursor) {
-                collect_selector_atoms_at_depth(child, source, hidden, out, depth + 1);
+                collect_selector_atoms_at_depth(child, source, hidden, out, depth + 1, in_function);
             }
         }
         _ => {}

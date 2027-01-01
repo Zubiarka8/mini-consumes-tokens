@@ -1,4 +1,4 @@
-# language=css files=12 symbols=1216 relations=553 name_matched_across_files=422
+# language=css files=12 symbols=1225 relations=553 name_matched_across_files=422
 
 == app.css (361 lines)
 S 1-361 module app
@@ -170,8 +170,10 @@ S 315-315 rule .is-done
 S 315-315 rule .check
 S 320-322 rule .onboarding__step:is(.is-current, :focus-within)
 S 320-320 rule .onboarding__step
+S 320-320 rule .is-current
 S 324-326 rule .onboarding__step:where(.is-skipped)
 S 324-324 rule .onboarding__step
+S 324-324 rule .is-skipped
 S 331-333 rule .dashboard .app-main > .container
 S 331-331 rule .dashboard
 S 331-331 rule .app-main
@@ -316,6 +318,7 @@ S 59-59 variable --bs-accordion-btn-focus-box-shadow
 S 62-64 rule .catalog-filters .accordion-button:not(.collapsed)
 S 62-62 rule .catalog-filters
 S 62-62 rule .accordion-button
+S 62-62 rule .collapsed
 S 66-69 rule .catalog-filters .form-check-input:checked
 S 66-66 rule .catalog-filters
 S 66-66 rule .form-check-input
@@ -764,6 +767,7 @@ S 208-213 rule kbd
 S 209-213 rule samp
 S 210-213 rule pre
 S 215-219 rule :not(pre) > code
+S 215-215 rule pre
 S 215-215 rule :not(pre)
 S 215-215 rule code
 S 221-226 rule pre
@@ -982,6 +986,7 @@ S 256-256 rule .check
 S 256-256 rule input
 S 262-265 rule .check:has(input:disabled)
 S 262-262 rule .check
+S 262-262 rule input
 S 267-272 rule .switch
 S 274-278 rule .switch input
 S 274-274 rule .switch
@@ -1015,6 +1020,7 @@ S 345-347 rule .form__row
 S 349-352 rule .form--inline
 S 356-358 rule .field:has(.input:focus) .field__label
 S 356-356 rule .field
+S 356-356 rule .input
 S 356-356 rule .field:has(.input:focus)
 S 356-356 rule .field__label
 R 7:1 imports controls -> ../tokens.css
@@ -1463,6 +1469,8 @@ R 331:22 references layout -> --radius-pill (name-matched: styles/tokens.css)
 
 == styles/tokens.css (353 lines)
 S 1-353 module tokens
+S 53-53 variable --harbor-progress
+S 59-59 variable --harbor-angle
 S 67-126 rule :root
 S 70-70 variable --color-gray-0
 S 71-71 variable --color-gray-50
@@ -1735,6 +1743,7 @@ S 79-79 variable --color-surface
 S 87-89 rule &:where([data-theme="midnight"] *)
 S 100-102 rule &:hover
 S 121-123 rule &::-webkit-scrollbar
+S 137-137 variable --hero-angle
 S 148-151 rule html
 S 153-157 rule h1
 S 154-157 rule h2

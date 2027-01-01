@@ -2,8 +2,7 @@
 //! or a function (`@source "./";`, `@custom-variant dark (&:is(.d *));`,
 //! `@source inline("x");`: Tailwind 4's directives) is valid CSS, but the
 //! pinned grammar rejects it and the whole file was dropped. The parser
-//! reparses with the prelude's bytes replaced, at the same offsets, and keeps
-//! the tree only when it is clean.
+//! masks the prelude (`src/repair.rs`) and parses again.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
