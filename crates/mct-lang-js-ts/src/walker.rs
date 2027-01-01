@@ -43,6 +43,9 @@ pub(super) struct Walker<'a> {
     /// Methods written in an object literal: a library may call them
     /// through the object (issue #475).
     object_methods: Vec<SymbolId>,
+    /// Functions declared with no body (`declare function f(): void`): their
+    /// code is elsewhere, so no use here never makes them dead.
+    ambient_functions: Vec<SymbolId>,
     /// Locals bound by the enclosing functions (parameters, `let`/`const`
     /// values that are not functions, patterns): a value use of one of these
     /// names reads the local, never the same-named function.
@@ -94,6 +97,7 @@ impl<'a> Walker<'a> {
             value_uses: Vec::new(),
             template_uses: Vec::new(),
             object_methods: Vec::new(),
+            ambient_functions: Vec::new(),
             bound: HashSet::new(),
             bare_calls: Vec::new(),
             generics: HashSet::new(),
@@ -376,15 +380,10 @@ impl<'a> Walker<'a> {
         let Some(declaration) = declarator.parent() else {
             return;
         };
-        let top_level = declaration.parent().is_some_and(|p| match p.kind() {
-            "program" => true,
-            "export_statement" => p.parent().is_some_and(|g| g.kind() == "program"),
-            _ => false,
-        });
         let name = declarator
             .child_by_field_name("name")
             .filter(|n| n.kind() == "identifier");
-        let (true, Some(name)) = (top_level, name) else {
+        let (true, Some(name)) = (is_module_level(declaration), name) else {
             return;
         };
         if value.is_some_and(|v| is_require(v, self.source)) {
@@ -399,11 +398,20 @@ impl<'a> Walker<'a> {
         } else {
             SymbolKind::Variable
         };
+        // `namespace Geo { export const ORIGIN = 0; }`: `Geo.ORIGIN` is a
+        // property of the namespace object, as an enum's member is.
+        let namespace = enclosing_namespace(declaration)
+            .and_then(|n| n.child_by_field_name("name"))
+            .map(|n| text(n, self.source).to_string());
+        let kind = match namespace {
+            Some(_) => SymbolKind::Field,
+            None => kind,
+        };
         let id = self.push_symbol(
             text(name, self.source).to_string(),
             kind,
             location(declarator),
-            None,
+            namespace,
         );
         self.details.push(details::binding_detail(
             declarator,
@@ -658,6 +666,19 @@ impl<'a> Walker<'a> {
                 self.push_parameters(node, id);
                 self.visit_function_like_body(node, id, depth);
             }
+            // `declare function f(): void` declares `f`; an overload its
+            // implementation follows is not a second one.
+            "function_signature" if declares_alone(node, self.source) => {
+                let name = node
+                    .child_by_field_name("name")
+                    .map(|n| text(n, self.source).to_string())
+                    .unwrap_or_default();
+                let id = self.push_symbol(name, SymbolKind::Function, location(node), None);
+                self.ambient_functions.push(id);
+                self.details
+                    .push(details::function_detail(node, node, id, self.source));
+                self.visit_children(node, id, None, depth + 1);
+            }
             "class_declaration" | "abstract_class_declaration" => {
                 let name = node
                     .child_by_field_name("name")
@@ -691,7 +712,16 @@ impl<'a> Walker<'a> {
             }
             // `abstract run(): void;` declares a method of its abstract
             // class, which an `override` in a subclass overrides.
-            "abstract_method_signature" if type_name.is_some() => {
+            // The same goes for a method of a `declare class`.
+            "method_signature" if type_name.is_some() && is_class_accessor(node) => {
+                self.visit_accessor(node, type_name.unwrap_or_default(), depth);
+            }
+            "abstract_method_signature" | "method_signature"
+                if type_name.is_some()
+                    && (node.kind() == "abstract_method_signature"
+                        || (node.parent().is_some_and(|p| p.kind() == "class_body")
+                            && declares_alone(node, self.source))) =>
+            {
                 let name = node
                     .child_by_field_name("name")
                     .map(|n| text(n, self.source).to_string())
@@ -704,6 +734,7 @@ impl<'a> Walker<'a> {
                 );
                 self.details
                     .push(details::function_detail(node, node, id, self.source));
+                self.visit_children(node, id, None, depth + 1);
             }
             "method_signature" | "property_signature"
                 if node.parent().is_some_and(|p| p.kind() == "interface_body") =>
@@ -1105,7 +1136,10 @@ impl<'a> Walker<'a> {
             // own arms. Bindings (parameters, patterns, `catch (e)`) are not.
             "identifier" | "shorthand_property_identifier" => {
                 let name = text(node, self.source);
-                if !is_binding(node) && !self.bound.contains(name) {
+                // `import("./x")` masked to one name (see `crate::repair`).
+                if let Some(spec) = name.strip_prefix("import").and_then(quoted) {
+                    self.push_module_import(owner, spec, location(node));
+                } else if !is_binding(node) && !self.bound.contains(name) {
                     self.value_uses
                         .push((owner, name.to_string(), location(node)));
                 }
@@ -1567,15 +1601,109 @@ impl<'a> Walker<'a> {
                         .to_string(),
                     requires: None,
                 })
+                .chain(
+                    self.ambient_functions
+                        .into_iter()
+                        .map(|symbol| EntryPointHint {
+                            symbol,
+                            framework: "typescript".to_string(),
+                            rule: "ambient-declaration".to_string(),
+                            evidence: "declared with no body; its code is outside this file"
+                                .to_string(),
+                            requires: None,
+                        }),
+                )
                 .collect(),
             ..Default::default()
         }
     }
 }
 
+/// Whether `declaration` is in the file itself or in the block of a
+/// `namespace`, `declare module` or `declare global`.
+fn is_module_level(declaration: Node) -> bool {
+    let mut parent = declaration.parent();
+    while let Some(p) = parent {
+        match p.kind() {
+            "export_statement" | "ambient_declaration" => parent = p.parent(),
+            "statement_block" => {
+                return p.parent().is_some_and(|g| {
+                    matches!(
+                        g.kind(),
+                        "internal_module" | "module" | "ambient_declaration"
+                    )
+                })
+            }
+            kind => return kind == "program",
+        }
+    }
+    false
+}
+
+/// The `namespace` whose block holds `declaration` directly.
+fn enclosing_namespace(declaration: Node) -> Option<Node> {
+    let mut parent = declaration.parent()?;
+    while matches!(parent.kind(), "export_statement" | "statement_block") {
+        parent = parent.parent()?;
+    }
+    (parent.kind() == "internal_module").then_some(parent)
+}
+
+/// Whether the signature `node` (a function's or a class method's) is the
+/// one declaration of its name: the first of its overloads, with no
+/// implementation after them.
+fn declares_alone(node: Node, source: &str) -> bool {
+    // The statement among its siblings: `export declare function …`.
+    let mut statement = node;
+    while let Some(p) = statement
+        .parent()
+        .filter(|p| matches!(p.kind(), "export_statement" | "ambient_declaration"))
+    {
+        statement = p;
+    }
+    let same_name = |sibling: Node| {
+        let mut inner = sibling;
+        while matches!(inner.kind(), "export_statement" | "ambient_declaration") {
+            let Some(declaration) = inner
+                .child_by_field_name("declaration")
+                .or_else(|| inner.named_child(0))
+            else {
+                break;
+            };
+            inner = declaration;
+        }
+        let name = |n: Node| n.child_by_field_name("name").map(|n| text(n, source));
+        (name(inner) == name(node)).then_some(inner.kind())
+    };
+    let mut before = statement.prev_named_sibling();
+    while let Some(comment) = before.filter(|n| n.kind() == "comment") {
+        before = comment.prev_named_sibling();
+    }
+    if before.and_then(same_name) == Some(node.kind()) {
+        return false;
+    }
+    let mut after = statement.next_named_sibling();
+    while let Some(n) = after {
+        match (n.kind(), same_name(n)) {
+            ("comment", _) => {}
+            (_, Some(kind)) if kind == node.kind() => {}
+            (_, other) => return other.is_none(),
+        }
+        after = n.next_named_sibling();
+    }
+    true
+}
+
+/// The text between the first pair of equal quotes of `("./x")`.
+fn quoted(call: &str) -> Option<&str> {
+    let rest = call.trim_start().strip_prefix('(')?.trim_start();
+    let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    rest[1..].split_once(quote).map(|(spec, _)| spec)
+}
+
 /// True when `node` (an identifier) declares a local instead of reading a
 /// value: a parameter, a destructuring target, a `catch` parameter, a
-/// declarator's name or a `for … in/of` variable.
+/// declarator's or an overload signature's name, or a `for … in/of` variable.
 fn is_binding(node: Node) -> bool {
     let Some(parent) = node.parent() else {
         return false;
@@ -1592,7 +1720,7 @@ fn is_binding(node: Node) -> bool {
         "pair_pattern" => is_field("value"),
         "arrow_function" => is_field("parameter"),
         "catch_clause" => is_field("parameter"),
-        "variable_declarator" => is_field("name"),
+        "variable_declarator" | "function_signature" => is_field("name"),
         "for_in_statement" => is_field("left"),
         _ => false,
     }

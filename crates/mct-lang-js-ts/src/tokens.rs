@@ -181,13 +181,7 @@ impl TokenSource for JsTsTokenSource {
     }
 
     fn tokenize(&self, relative_path: &str, source: &str) -> Result<TokenizedFile, ParseError> {
-        tokenize_source_with_callables(
-            &crate::grammar_for(relative_path),
-            &CLASSES,
-            relative_path,
-            source,
-            bound_function,
-        )
+        tokenize(&CLASSES, relative_path, source)
     }
 
     fn tokenize_structural(
@@ -212,13 +206,35 @@ impl TokenSource for JsTsTokenSource {
             ],
             ..CLASSES
         };
-        tokenize_source_with_callables(
-            &crate::grammar_for(relative_path),
-            &classes,
+        tokenize(&classes, relative_path, source)
+    }
+}
+
+/// The tokens of `source`, read through [`crate::repair`] when the grammar
+/// rejects it and the parser does not.
+fn tokenize(
+    classes: &TokenClasses,
+    relative_path: &str,
+    source: &str,
+) -> Result<TokenizedFile, ParseError> {
+    let language = crate::grammar_for(relative_path);
+    let tokens =
+        tokenize_source_with_callables(&language, classes, relative_path, source, bound_function)?;
+    if tokens.error_lines.is_empty() {
+        return Ok(tokens);
+    }
+    let masked = crate::repair::parse(&language, source.as_bytes())
+        .and_then(|tree| crate::repair::repaired(&language, source, &tree))
+        .and_then(|(masked, _)| String::from_utf8(masked).ok());
+    match masked {
+        Some(masked) => tokenize_source_with_callables(
+            &language,
+            classes,
             relative_path,
-            source,
+            &masked,
             bound_function,
-        )
+        ),
+        None => Ok(tokens),
     }
 }
 
