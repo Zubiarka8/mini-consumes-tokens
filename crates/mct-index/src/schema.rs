@@ -3391,6 +3391,18 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND relative_path LIKE '%.css';",
         ),
+        // 55: the JS/TS parser reads files it used to reject and records
+        // ambient declarations and namespace variables. Forgetting the hashes
+        // makes a plain reindex parse them again (ADR-067).
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language = 'javascript_typescript';
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND (relative_path LIKE '%.js' OR relative_path LIKE '%.jsx'
+                  OR relative_path LIKE '%.mjs' OR relative_path LIKE '%.cjs'
+                  OR relative_path LIKE '%.ts' OR relative_path LIKE '%.mts'
+                  OR relative_path LIKE '%.cts' OR relative_path LIKE '%.tsx'
+                  OR relative_path LIKE '%.astro' OR relative_path LIKE '%.vue');",
+        ),
     ])
 }
 
@@ -4283,6 +4295,31 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.html b.php");
+        Ok(())
+    }
+
+    #[test]
+    fn js_ts_migration_reparses_js_ts_files_and_retries_rejected_ones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 54)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.ts', 'javascript_typescript', 'h', 0), ('a.css', 'css', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.tsx', 'syntax_error', 'x', 0, 'h'),
+                    ('b.php', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 55)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.css b.php");
         Ok(())
     }
 
