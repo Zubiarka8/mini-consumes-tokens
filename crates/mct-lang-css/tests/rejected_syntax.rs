@@ -168,3 +168,76 @@ fn deeply_nested_functions_are_bounded() {
     // Only that it returns: no stack overflow, whatever the verdict.
     let _ = try_parse(&source);
 }
+
+/// Every name and reference of `source`, with runs of whitespace made one
+/// space: a selector's name keeps the line breaks it is written with.
+fn extracted(source: &str) -> Vec<String> {
+    let parsed = parse(source);
+    let symbols = parsed
+        .symbols
+        .iter()
+        .map(|s| (format!("{:?}", s.kind), s.name.as_str()));
+    let relations = parsed
+        .relations
+        .iter()
+        .map(|r| (format!("{:?}", r.kind), r.to_name.as_str()));
+    let mut all: Vec<String> = symbols
+        .chain(relations)
+        .map(|(kind, name)| {
+            let name: Vec<&str> = name.split_whitespace().collect();
+            format!("{kind} {}", name.join(" "))
+        })
+        .collect();
+    // A custom property without a value is listed after the other symbols.
+    all.sort_unstable();
+    all
+}
+
+#[test]
+fn any_whitespace_gives_the_same_extraction() {
+    for construct in [
+        ".p { .dark & { color: red; } }",
+        ".p { .a & .b &.x:hover , .c & { .d & { color: red; } } }",
+        ".p { .a > & { color: red; } & > & { color: red; } }",
+        ".p { :is( .a & , & ) & { color: red; } li:nth-child( 2n of & & ) { color: red; } }",
+        ".p { @media print { [ data-x = y ] & { color: red; } } }",
+        ".p { .a /* c */ & { color: red; } } .a /* c */ .b { color: red; }",
+        ".p { * & { color: red; } } .a _b { color: red; }",
+        ".p { @apply flex p-4 }",
+        ".p { --x: ; --y: }",
+        "a[ href = \"x\" i ] .b { color: var( --a , 1. ) var( --b ); }",
+        "@import url( a.css ) layer( x ) ; @keyframes k { 0% , 33.3% { color: red; } }",
+    ] {
+        // The last rule makes every variant need masking.
+        let source = format!("{construct} .force {{ fill: url(#x); }}");
+        let spaces = extracted(&source);
+        assert!(spaces.contains(&"Rule .force".to_string()), "{source}");
+        assert!(!spaces.iter().any(|n| n.contains("&")), "{spaces:?}");
+        for blank in ["\n", "\r\n", "\n\t", "\n\n"] {
+            let variant = source.replace(' ', blank);
+            assert_eq!(extracted(&variant), spaces, "{variant:?}");
+        }
+    }
+}
+
+#[test]
+fn an_ampersand_after_a_newline_keeps_its_line_and_names() {
+    let parsed = parse(".parent { .dark\n& { color:red } } .force{fill:url(#x)}");
+    let rules = names(&parsed, SymbolKind::Rule);
+    assert_eq!(rules, [".parent", ".dark\n.parent", ".dark", ".force"]);
+    let force = parsed.symbols.iter().find(|s| s.name == ".force").unwrap();
+    assert_eq!((force.location.line, force.location.column), (2, 19));
+}
+
+#[test]
+fn a_comment_in_a_selector_list_is_no_selector() {
+    // The second source needs masking; both must give the same names.
+    for tail in ["", " .x { fill: url(#grad); }"] {
+        let parsed = parse(&format!(
+            ".a, /* why */\n.b {{ .c, /* nested */ .d {{ color: red; }} }}{tail}"
+        ));
+        let rules = names(&parsed, SymbolKind::Rule);
+        assert!(!rules.iter().any(|r| r.contains("/*")), "{rules:?}");
+        assert!(rules.contains(&".b .d"), "{rules:?}");
+    }
+}

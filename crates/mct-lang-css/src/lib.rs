@@ -546,7 +546,11 @@ impl<'a> Walker<'a> {
             };
         };
         let mut cursor = selectors.walk();
-        let nodes: Vec<Node> = selectors.named_children(&mut cursor).collect();
+        // A comment between selectors is a child too, and names nothing.
+        let nodes: Vec<Node> = selectors
+            .named_children(&mut cursor)
+            .filter(|node| !matches!(node.kind(), "comment" | "js_comment"))
+            .collect();
         let parts: Vec<SelectorParts> = nodes
             .iter()
             .map(|node| selector_parts(*node, self.source, depth))
@@ -836,7 +840,7 @@ fn unescape_css(s: &str) -> String {
 /// walker's depth at the rule, so the search stays within the same guard.
 fn selector_parts(selector: Node, source: &str, depth: u32) -> SelectorParts {
     let mut amps: Vec<(usize, usize)> = Vec::new();
-    let complete = collect_nesting_selectors(selector, &mut amps, depth);
+    let complete = collect_nesting_selectors(selector, source, &mut amps, depth);
     let mut pieces = Vec::with_capacity(amps.len() + 1);
     let mut from = selector.start_byte();
     for &(start, end) in &amps {
@@ -890,18 +894,26 @@ fn has_outer_combinator(node: Node, depth: u32) -> bool {
 
 /// Pushes the byte range of every `nesting_selector` under `node`, in source
 /// order. Returns `false` when the depth guard cut the search short.
-fn collect_nesting_selectors(node: Node, out: &mut Vec<(usize, usize)>, depth: u32) -> bool {
+fn collect_nesting_selectors(
+    node: Node,
+    source: &str,
+    out: &mut Vec<(usize, usize)>,
+    depth: u32,
+) -> bool {
     if depth >= MAX_TRAVERSAL_DEPTH {
         return false;
     }
-    if node.kind() == "nesting_selector" {
+    // `repair::mask` turns `&` into the universal selector.
+    if node.kind() == "nesting_selector"
+        || node.kind() == "universal_selector" && text(node, source) == "&"
+    {
         out.push((node.start_byte(), node.end_byte()));
         return true;
     }
     let mut complete = true;
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
-        complete &= collect_nesting_selectors(child, out, depth + 1);
+        complete &= collect_nesting_selectors(child, source, out, depth + 1);
     }
     complete
 }

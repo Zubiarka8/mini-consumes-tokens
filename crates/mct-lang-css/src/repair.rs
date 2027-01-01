@@ -26,6 +26,10 @@ pub(crate) struct Masked {
     pub(crate) empty_properties: Vec<(usize, usize)>,
 }
 
+/// What stands for `&`: the grammar's descendant operator knows `*` and not
+/// `&` (`.dark &`). The walker tells them apart by the original text.
+const NESTING: u8 = b'*';
+
 #[derive(Clone, Copy, PartialEq)]
 enum Block {
     Keyframes,
@@ -109,19 +113,32 @@ impl Masker<'_> {
         }
     }
 
+    /// One filler byte in `from..to`, at the first place that is no newline;
+    /// whether there was one.
+    fn placeholder(&mut self, from: usize, to: usize, byte: u8) -> bool {
+        let place = (from..to).find(|&at| self.src[at] != b'\n');
+        if let Some(at) = place {
+            self.put(at, byte);
+        }
+        place.is_some()
+    }
+
     /// Undoes the masking of `from..to`.
     fn keep(&mut self, from: usize, to: usize) {
         self.out[from..to].copy_from_slice(&self.src[from..to]);
     }
 
     /// Writes the identifier at `from..to` in the letters the grammar's
-    /// `identifier` token knows: escapes and non-ASCII become `x`.
+    /// `identifier` token knows: escapes and non-ASCII become `x`, and so does
+    /// a leading `_`, which its descendant operator does not expect.
     fn identifier(&mut self, from: usize, to: usize) {
         self.keep(from, to);
         let mut at = from;
         while at < to {
             let next = ident_char_end(self.src, at).unwrap_or(at + 1).min(to);
-            let plain = self.src[at].is_ascii_alphanumeric() || matches!(self.src[at], b'-' | b'_');
+            let plain = self.src[at].is_ascii_alphanumeric()
+                || self.src[at] == b'-'
+                || self.src[at] == b'_' && at > from;
             if !plain {
                 for i in at..next {
                     self.put(i, b'x');
@@ -185,7 +202,9 @@ impl Masker<'_> {
                 // The grammar wants the `;` CSS lets the last statement of a
                 // block leave out (`.a { @apply flex }`).
                 if last == b'}' {
-                    self.put(end - 1, b';');
+                    if let Some(at) = (from + 2..end).rev().find(|&at| src[at] != b'\n') {
+                        self.put(at, b';');
+                    }
                 }
                 Block::Other
             }
@@ -207,7 +226,7 @@ impl Masker<'_> {
         self.fill(from, colon, b"");
         self.identifier(name_start, name_end);
         let name = &src[name_start..name_end];
-        if colon + 1 == end {
+        if src[colon + 1..end].iter().all(|&byte| byte == b'\n') {
             if !name.starts_with(b"--") {
                 return None;
             }
@@ -258,9 +277,7 @@ impl Masker<'_> {
             at = next;
         }
         if !kept {
-            if let Some(at) = (from..end).find(|&at| src[at] != b'\n') {
-                self.put(at, b'x');
-            }
+            self.placeholder(from, end, b'x');
         }
     }
 
@@ -283,24 +300,24 @@ impl Masker<'_> {
     fn selectors(&mut self, from: usize, end: usize, depth: u32) -> Option<()> {
         let src = self.src;
         let mut at = from;
-        // Whether a compound selector ended before `at`, so that whitespace
-        // followed by `&` is a descendant combinator.
-        let mut compound = false;
         while at < end {
             let next = token_end(src, at)?.min(end);
             match src[at] {
                 b'[' => {
                     let close = bracket_end(src, at)?;
-                    self.fill(at + 1, close - 1, b"x");
+                    self.fill(at + 1, close - 1, b"");
+                    if src[at + 1..close - 1].iter().all(u8::is_ascii_whitespace)
+                        || !self.placeholder(at + 1, close - 1, b'x')
+                    {
+                        return None;
+                    }
                     at = close;
-                    compound = true;
                     continue;
                 }
                 b'(' => {
                     let close = bracket_end(src, at)?;
                     self.arguments(at + 1, close - 1);
                     at = close;
-                    compound = true;
                     continue;
                 }
                 b':' if src.get(at + 1).is_some_and(|_| starts_ident(src, at + 1)) => {
@@ -312,7 +329,6 @@ impl Masker<'_> {
                             let close = bracket_end(src, name_end)?;
                             self.selectors(name_end + 1, close - 1, depth + 1)?;
                             at = close;
-                            compound = true;
                             continue;
                         }
                         // A neutral name makes the grammar accept any argument.
@@ -321,19 +337,15 @@ impl Masker<'_> {
                         }
                     }
                     at = name_end;
-                    compound = true;
                     continue;
                 }
-                b'&' => {
-                    // The grammar's descendant operator does not know `&`.
-                    if compound && src[at - 1].is_ascii_whitespace() {
-                        let space = (from..at)
-                            .rev()
-                            .take_while(|&i| src[i].is_ascii_whitespace())
-                            .find(|&i| src[i] != b'\n')?;
-                        self.put(space, b'>');
-                    }
-                    compound = true;
+                b'&' => self.put(at, NESTING),
+                // The descendant operator does not look past a comment.
+                b'/' if src.get(at + 1) == Some(&b'*')
+                    && (src[at - 1].is_ascii_whitespace()
+                        || src.get(next).is_some_and(u8::is_ascii_whitespace)) =>
+                {
+                    self.fill(at, next, b"");
                 }
                 b'#' => {
                     // Not one token here: the name after it is read.
@@ -345,12 +357,9 @@ impl Masker<'_> {
                     at += 6;
                     continue;
                 }
-                b'>' | b'+' | b'~' | b',' | b'|' => compound = false,
                 _ if starts_ident(src, at) => {
                     self.identifier(at, next);
-                    compound = true;
                 }
-                b'*' => compound = true,
                 _ => {}
             }
             at = next;
@@ -370,18 +379,13 @@ impl Masker<'_> {
         let mut at = from;
         while at < end {
             if src[at] == b'&' {
-                if found {
-                    self.put(at - 1, b',');
-                }
-                self.put(at, b'&');
+                self.put(at, NESTING);
                 found = true;
             }
             at = token_end(src, at).unwrap_or(end);
         }
         if !found {
-            if let Some(at) = (from..end).find(|&at| src[at] != b'\n') {
-                self.put(at, b'x');
-            }
+            self.placeholder(from, end, b'x');
         }
     }
 }
