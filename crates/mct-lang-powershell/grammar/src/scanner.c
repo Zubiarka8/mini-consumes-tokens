@@ -1,5 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See the LICENSE file in the project root for full license information.
+//
+// Modified by the mini-consumes-tokens authors. Their changes are licensed under Apache-2.0; see "Licenses" in README.md.
 
 #include "tree_sitter/parser.h"
 #include <string.h>

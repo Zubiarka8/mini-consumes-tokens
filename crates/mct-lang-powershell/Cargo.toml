@@ -3,7 +3,8 @@ name = "mct-lang-powershell"
 description = "PowerShell language plugin (a patched tree-sitter-powershell) for mini-consumes-tokens's LanguageParser trait."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+# Not inherited: `grammar/` is a modified copy of MIT code.
+license = "Apache-2.0 AND MIT"
 repository.workspace = true
 keywords = ["mcp", "tree-sitter", "powershell", "code-index"]
 categories = ["development-tools", "parser-implementations"]

@@ -1,3 +1,5 @@
+// Modified by the mini-consumes-tokens authors. Their changes are licensed under Apache-2.0; see "Licenses" in README.md.
+
 const PREC = {
   KEYWORD: 1,
   UNARY: 2,

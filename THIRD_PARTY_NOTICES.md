@@ -25,8 +25,14 @@ and copyright notices are in [`vendor/tree-sitter-php/LICENSE`](vendor/tree-sitt
 and [`THIRD_PARTY_BINARY_LICENSES.txt`](THIRD_PARTY_BINARY_LICENSES.txt).
 
 The PowerShell grammar in `crates/mct-lang-powershell/grammar` is a modified
-copy of `tree-sitter-powershell` 0.26.6, under the MIT License. Its license is in
-[`grammar/LICENSE`](crates/mct-lang-powershell/grammar/LICENSE).
+copy of `tree-sitter-powershell` 0.26.6, under the MIT License, copyright (c) 2023
+Airbus CERT. Its scanner has a Microsoft Corporation copyright header that refers
+to the MIT License. The upstream grammar does not say where the scanner comes from,
+so the Microsoft license text included here is that of the most similar source
+found. Its C headers come from tree-sitter, MIT, copyright (c) 2018 Max Brunsfeld.
+This project's changes to the grammar are Apache-2.0. The license texts, and what is
+known and not known about the scanner, are in
+[`grammar/README.md`](crates/mct-lang-powershell/grammar/README.md#licenses).
 
 ## Optional embedding models
 
