@@ -342,6 +342,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 
 ### PHP
 - `use TraitName;` is recorded as `Implements`, because no mixin relation kind exists in `mct-core` (module docs in `crates/mct-lang-php/src/lib.rs`).
+- A property's type qualifies `$this->prop->m()` only when the class itself declares it; an inherited or PHPDoc-typed property, a union type and a variable captured with `use (...)` prove no class. Reads and writes of `$o->prop` are not references to the property.
 - `use function` and `use const` add no file-level module relation. General computed includes such as `include $x` do not produce file-target evidence; `__DIR__ . '/x.php'` with a literal path is supported.
 - `composer.json` `require` and `require-dev` are read (`crates/mct-index/src/manifests/composer.rs`); platform requirements are skipped, `composer.lock` is not a manifest, and `vendor/` is excluded.
 - Secret patterns for `wp-config.php` and `config/database.php` are not implemented (`ROADMAP.md` §2, `internal/checklist.md` open decision #2).

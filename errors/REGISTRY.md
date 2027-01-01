@@ -1,5 +1,22 @@
 # Error registry
 
+## Observation on 2026-12-31 (PHP audit worktree, ERR-054 recurrence)
+
+On HEAD `91533783`, `get_indexing_status` and a read-only `batch` of `find_symbol` and `search_symbols_like` answered `index_state: indexing` at 10 s, 108 s, 236 s and 2,210 s after the installed 0.4.0 server started. Impact: no MCP query was possible; CLIs built from this checkout and isolated indexes were used. The worktree had no index before the session, and `mct-cli status` reported 0 files. ERR-054 stays OPEN. Next check: the one in the Markdown observation below.
+
+## Observation on 2026-12-31 (slow first index of projects that bundle JavaScript, RESOLVED on this branch)
+
+`init` with CLIs built from this branch before and after the candidate refresh was bounded, on the same trees and machine:
+
+| Project | Files | Symbols | Before | After |
+|---|---|---|---|---|
+| Bundled and minified JavaScript | 4,151 | 854,394 | 940 s (851 s user CPU) | 97 s (160 s user CPU) |
+| TypeScript front end with `@/` imports | 3,093 | 39,945 | 27 s | 3.7 s |
+
+Single runs; the 940 s run shared the machine with other work. Cause: for each candidate the refresh re-read every same-named symbol of the file, and for each `@/` import it walked every JS/TS file. Both are now read once per refresh. Symbols, relations and the candidates of each relation are identical before and after in both projects. A one-file edit of the larger project takes 2.58 s against 2.35 s (medians of 9, standard deviation 0.5 s). What remains in the larger project is mostly parsing and writing its symbols.
+
+An earlier note measured `find_dead_code` about 12% slower after the PHP parser recorded constant uses. It did not repeat: 15 interleaved runs on three PHP projects give 1% to 2%, with the same output.
+
 ## Observation on 2026-12-31 (Markdown audit worktree, ERR-054 recurrence, where the time goes)
 
 On HEAD `ff624987`, every tool, `get_indexing_status` included, answered `index_state: indexing` until at least 2,004 s after session start. A process sample of the installed 0.4.0 server at 31 minutes had all 1,427 samples of its indexing thread in `run_post_reindex_hook` > `write_vault` > `navigation_snapshot` > `direct_file_imports`, inside one SQLite query. CLIs built from this checkout finished `init` on an export of the same tree. Impact: the session MCP was unusable; built CLIs and isolated indexes were used. Commit `5bf5776d` (2026-12-12) reworked `direct_file_imports`; the installed binary is dated 2026-12-10, so it lacks that change. ERR-054 stays OPEN. Next check: reinstall from current `main`, reconnect, and run `get_indexing_status`.

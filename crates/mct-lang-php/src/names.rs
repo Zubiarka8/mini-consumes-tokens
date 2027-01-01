@@ -103,6 +103,18 @@ impl Scope {
         Some(split_full_name(&full))
     }
 
+    /// Resolves a constant name. Like a function's, an unqualified name that
+    /// is not imported may be the global constant: `None`.
+    pub(crate) fn resolve_constant(&self, written: &str) -> Option<ResolvedName> {
+        let written = written.trim();
+        let full = if written.contains('\\') {
+            self.qualify(written, &self.classes, false)?
+        } else {
+            self.constants.get(written)?.clone()
+        };
+        Some(split_full_name(&full))
+    }
+
     /// `base` supplies the namespace aliases a qualified name starts with;
     /// `unqualified_is_local` says whether an unimported single segment
     /// belongs to the current namespace (true for classes).

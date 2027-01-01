@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
-- The index advances to schema migrations 41 to 52. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 53. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Indexing no longer slows down out of proportion on projects with minified or bundled JavaScript, or with many imports through a path alias (`@/`, `#`). Storing the relation candidates tested every same-named symbol of a file for each candidate, and every JS/TS file for each alias import. Editing a PHP file without a namespace no longer recomputes every relation to the global namespace. The stored candidates are the same.
+- PHP: a call on a typed property of the same class (`$this->repo->save()`, `self::$repo->save()`) or on a typed closure parameter reaches the method of that class instead of every method of that name.
+- PHP: reading a constant, a class constant, an enum case or a static property is a reference to it. Before, `Status::Paid` referenced only `Status`, and `LIMIT` nothing. The next reindex after the upgrade parses PHP files again (migration 53).
 - Objective-C headers are indexed. A `.h` file with an Objective-C directive (`@interface`) or an unconditional import of Foundation, UIKit, AppKit or Cocoa goes to the Objective-C parser instead of being rejected by the C++ one. A header with any other `#import`, which C and C++ accept too, does so only when the C++ parser cannot read it.
 - Objective-C files are no longer rejected for annotation macros (`NS_ASSUME_NONNULL_BEGIN`, `NS_SWIFT_NAME(x)`, a project's own `X_DEPRECATED`), `NS_ERROR_ENUM` and similar enum macros, or an `#if` that splits a statement. When only one branch of each `#if` can be read, the others are not indexed.
 - Objective-C instance variables of an `@implementation`, members inside `#if`, `@import`, and protocols adopted by a category or class extension are indexed. `@selector(…)`, `self.property`, and the types in method signatures and properties are references, and `#import "x.h"` depends on that file. A type parameter (`Box<T>`) is no longer an adopted protocol, and `id<P>` and `@protocol(P)` are references to `P`.

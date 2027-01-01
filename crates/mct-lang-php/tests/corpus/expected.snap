@@ -1,4 +1,4 @@
-# language=php files=6 symbols=838 relations=1045 name_matched_across_files=488
+# language=php files=6 symbols=838 relations=1118 name_matched_across_files=502
 
 == library/Domain.php (492 lines)
 S 1-492 module Domain
@@ -176,16 +176,35 @@ R 17:43 imports Domain -> money_format_cents (name-matched: library/Support.php)
 R 17:63 imports Domain -> slugify (name-matched: library/Support.php)
 R 18:5 imports Domain -> DATE_FORMAT (name-matched: library/Support.php)
 R 29:31 implements Genre -> HasLabel
+R 38:34 references Genre -> Fiction
+R 43:19 references Genre::label -> Fiction
+R 44:19 references Genre::label -> Mystery
+R 45:19 references Genre::label -> Science
+R 46:19 references Genre::label -> History
+R 47:19 references Genre::label -> Children
+R 48:19 references Genre::label -> Poetry
 R 54:24 calls Genre::fromLabel -> cases
 R 55:17 calls Genre::fromLabel -> slugify (name-matched: library/Support.php)
 R 55:33 calls Genre::fromLabel -> label
 R 55:46 calls Genre::fromLabel -> slugify (name-matched: library/Support.php)
 R 59:22 calls Genre::fromLabel -> tryFrom
 R 59:30 calls Genre::fromLabel -> strtolower
+R 59:59 references Genre::fromLabel -> DEFAULT
+R 66:19 references Genre::loanDays -> Science
+R 66:34 references Genre::loanDays -> History
+R 67:19 references Genre::loanDays -> Children
 R 73:37 implements MembershipTier -> HasLabel
 R 81:16 calls MembershipTier::label -> ucfirst
 R 81:24 calls MembershipTier::label -> strtolower
+R 87:19 references MembershipTier::loanLimit -> Basic
+R 88:19 references MembershipTier::loanLimit -> Plus
+R 89:19 references MembershipTier::loanLimit -> Premium
+R 97:19 references MembershipTier::finePerDay -> Basic
+R 98:19 references MembershipTier::finePerDay -> Plus
+R 99:19 references MembershipTier::finePerDay -> Premium
 R 105:22 calls MembershipTier::next -> tryFrom
+R 118:32 references LoanStatus::isOpen -> Active
+R 118:58 references LoanStatus::isOpen -> Overdue
 R 126:39 implements Isbn -> Stringable
 R 134:19 calls Isbn::parse -> preg_replace
 R 134:49 calls Isbn::parse -> strtoupper
@@ -221,6 +240,7 @@ R 254:20 extends Book -> Entity
 R 260:26 references Book::__construct -> Isbn
 R 263:17 references Book::__construct -> Genre
 R 263:32 references Book::__construct -> Genre
+R 263:39 references Book::__construct -> DEFAULT
 R 266:17 calls Book::__construct -> notBlank (name-matched: library/Support.php)
 R 266:9 references Book::__construct -> Assert (name-matched: library/Support.php)
 R 267:17 calls Book::__construct -> positive (name-matched: library/Support.php)
@@ -240,6 +260,7 @@ R 316:35 calls Book::toArray -> availableCopies
 R 321:22 extends Member -> Entity
 R 328:17 references Member::__construct -> MembershipTier
 R 328:40 references Member::__construct -> MembershipTier
+R 328:56 references Member::__construct -> Basic
 R 330:32 calls Member::__construct -> email
 R 330:24 references Member::__construct -> Assert (name-matched: library/Support.php)
 R 343:29 references Member::tier -> MembershipTier
@@ -271,10 +292,14 @@ R 406:30 references Loan::dueAt -> DateTimeImmutable
 R 411:28 references Loan::status -> Clock (name-matched: library/Support.php)
 R 411:43 references Loan::status -> LoanStatus
 R 414:28 references Loan::status -> LoanStatus
+R 414:40 references Loan::status -> Lost
 R 415:43 references Loan::status -> LoanStatus
+R 415:55 references Loan::status -> Returned
 R 416:21 calls Loan::status -> now (name-matched: library/Support.php)
 R 416:45 references Loan::status -> LoanStatus
+R 416:57 references Loan::status -> Overdue
 R 417:24 references Loan::status -> LoanStatus
+R 417:36 references Loan::status -> Active
 R 421:33 references Loan::daysOverdue -> Clock (name-matched: library/Support.php)
 R 423:45 calls Loan::daysOverdue -> now (name-matched: library/Support.php)
 R 424:16 calls Loan::daysOverdue -> max
@@ -282,6 +307,7 @@ R 424:23 calls Loan::daysOverdue -> days_between (name-matched: library/Support.
 R 427:27 references Loan::renew -> Clock (name-matched: library/Support.php)
 R 429:20 calls Loan::renew -> status
 R 429:39 references Loan::renew -> LoanStatus
+R 429:51 references Loan::renew -> Active
 R 430:23 calls Loan::renew -> ValidationException (name-matched: library/Support.php)
 R 433:38 calls Loan::renew -> modify
 R 433:45 calls Loan::renew -> sprintf
@@ -299,8 +325,11 @@ R 443:59 calls Loan::close -> daysOverdue
 R 454:36 calls Loan::toArray -> title
 R 455:40 calls Loan::toArray -> email
 R 456:46 calls Loan::toArray -> format (name-matched: library/Reports.php)
+R 456:53 references Loan::toArray -> DATE_FORMAT (name-matched: library/Support.php)
 R 457:36 calls Loan::toArray -> format (name-matched: library/Reports.php)
+R 457:43 references Loan::toArray -> DATE_FORMAT (name-matched: library/Support.php)
 R 458:47 calls Loan::toArray -> format (name-matched: library/Reports.php)
+R 458:54 references Loan::toArray -> DATE_FORMAT (name-matched: library/Support.php)
 R 470:49 references BookBorrowed::__construct -> Loan
 R 478:25 references BookReturned::__construct -> Loan
 R 487:25 references MemberUpgraded::__construct -> Member
@@ -479,6 +508,7 @@ R 139:36 extends TableFormatter -> TextFormatter
 R 141:28 references TableFormatter::format -> Report
 R 143:26 calls TableFormatter::format -> widths
 R 144:53 calls pad -> str_pad
+R 144:87 references pad -> COLUMN_GAP
 R 146:19 calls TableFormatter::format -> strtoupper
 R 147:20 calls TableFormatter::format -> rtrim
 R 147:26 calls TableFormatter::format -> implode
@@ -486,6 +516,7 @@ R 147:38 calls TableFormatter::format -> array_map
 R 147:48 references TableFormatter::format -> pad
 R 148:20 calls TableFormatter::format -> str_repeat
 R 148:36 calls TableFormatter::format -> array_sum
+R 148:57 references TableFormatter::format -> COLUMN_GAP
 R 148:71 calls TableFormatter::format -> count (name-matched: library/Repository.php)
 R 149:27 calls TableFormatter::format -> rows
 R 152:28 calls TableFormatter::format -> pad
@@ -494,6 +525,8 @@ R 154:24 calls TableFormatter::format -> rtrim
 R 154:30 calls TableFormatter::format -> implode
 R 156:27 calls TableFormatter::format -> notes
 R 159:16 calls TableFormatter::format -> implode
+R 159:24 references TableFormatter::format -> PHP_EOL
+R 159:43 references TableFormatter::format -> PHP_EOL
 R 168:37 implements CsvFormatter -> Formatter
 R 174:28 references CsvFormatter::format -> Report
 R 176:19 calls CsvFormatter::format -> fopen
@@ -510,6 +543,7 @@ R 197:26 calls MarkdownFormatter::format -> implode
 R 198:23 calls MarkdownFormatter::format -> str_repeat
 R 198:44 calls MarkdownFormatter::format -> count (name-matched: library/Repository.php)
 R 199:17 calls MarkdownFormatter::format -> implode
+R 199:25 references MarkdownFormatter::format -> PHP_EOL
 R 199:34 calls MarkdownFormatter::format -> array_map
 R 200:39 calls MarkdownFormatter::format -> implode
 R 200:54 calls MarkdownFormatter::format -> array_map
@@ -518,6 +552,9 @@ R 201:22 calls MarkdownFormatter::format -> rows
 R 223:38 implements JsonFormatter -> Formatter
 R 225:28 references JsonFormatter::format -> Report
 R 227:16 calls JsonFormatter::format -> json_encode
+R 227:37 references JsonFormatter::format -> JSON_PRETTY_PRINT
+R 227:57 references JsonFormatter::format -> JSON_UNESCAPED_UNICODE
+R 227:82 references JsonFormatter::format -> JSON_THROW_ON_ERROR
 R 236:39 references formatter_for -> Formatter
 R 238:19 calls formatter_for -> strtolower
 R 239:31 calls formatter_for -> TableFormatter
@@ -536,6 +573,7 @@ R 268:61 references ReportBuilder::report -> Report
 R 270:20 calls ReportBuilder::report -> Report
 R 270:66 calls ReportBuilder::report -> format
 R 270:59 calls ReportBuilder::report -> now (name-matched: library/Support.php)
+R 270:73 references ReportBuilder::report -> DATE_FORMAT (name-matched: library/Support.php)
 R 273:34 references ReportBuilder::inventory -> Report
 R 275:26 calls ReportBuilder::inventory -> report
 R 276:30 calls ReportBuilder::inventory -> each (name-matched: library/Support.php)
@@ -568,6 +606,7 @@ R 305:39 calls ReportBuilder::overdueRow -> title
 R 305:31 calls ReportBuilder::overdueRow -> book (name-matched: library/Domain.php)
 R 306:38 calls ReportBuilder::overdueRow -> format
 R 306:29 calls ReportBuilder::overdueRow -> dueAt (name-matched: library/Domain.php)
+R 306:45 references ReportBuilder::overdueRow -> DATE_FORMAT (name-matched: library/Support.php)
 R 307:30 calls ReportBuilder::overdueRow -> daysOverdue (name-matched: library/Domain.php)
 R 308:23 calls ReportBuilder::overdueRow -> money_format_cents (name-matched: library/Support.php)
 R 312:52 references ReportBuilder::topBorrowers -> Report
@@ -811,6 +850,7 @@ R 170:64 calls BookRepository::available -> availableCopies (name-matched: libra
 R 173:61 references BookRepository::search -> Collection (name-matched: library/Support.php)
 R 175:13 calls BookRepository::search -> mb_strlen
 R 175:23 calls BookRepository::search -> trim
+R 175:45 references BookRepository::search -> MIN_QUERY
 R 176:24 calls BookRepository::search -> Collection (name-matched: library/Support.php)
 R 178:19 calls BookRepository::search -> slugify (name-matched: library/Support.php)
 R 182:15 calls BookRepository::search -> take (name-matched: library/Support.php)
@@ -861,6 +901,7 @@ R 241:38 calls LoanRepository::overdue -> where
 R 242:24 references LoanRepository::overdue -> Loan (name-matched: library/Domain.php)
 R 242:40 calls LoanRepository::overdue -> status (name-matched: library/Domain.php)
 R 242:59 references LoanRepository::overdue -> LoanStatus (name-matched: library/Domain.php)
+R 242:71 references LoanRepository::overdue -> Overdue (name-matched: library/Domain.php)
 R 243:31 references LoanRepository::overdue -> Loan (name-matched: library/Domain.php)
 R 243:47 calls LoanRepository::overdue -> daysOverdue (name-matched: library/Domain.php)
 R 246:29 references LoanRepository::forBook -> Book (name-matched: library/Domain.php)
@@ -890,17 +931,25 @@ R 343:21 calls JsonFileStore::load -> exists
 R 346:16 calls JsonFileStore::load -> file_get_contents
 R 348:23 calls JsonFileStore::load -> ShelfException (name-matched: library/Support.php)
 R 350:17 calls JsonFileStore::load -> json_decode
+R 350:48 references JsonFileStore::load -> JSON_THROW_ON_ERROR
+R 351:47 references JsonFileStore::load -> VERSION
 R 354:19 calls JsonFileStore::load -> withContext (name-matched: library/Support.php)
 R 353:19 calls JsonFileStore::load -> withContext (name-matched: library/Support.php)
 R 352:24 calls JsonFileStore::load -> ShelfException (name-matched: library/Support.php)
+R 353:49 references JsonFileStore::load -> VERSION
 R 359:26 references JsonFileStore::save -> BookRepository
 R 359:49 references JsonFileStore::save -> MemberRepository
+R 362:32 references JsonFileStore::save -> VERSION
 R 363:39 calls JsonFileStore::save -> toArray (name-matched: library/Domain.php)
 R 363:32 calls JsonFileStore::save -> all
 R 364:43 calls JsonFileStore::save -> toArray (name-matched: library/Domain.php)
 R 364:36 calls JsonFileStore::save -> all
 R 366:17 calls JsonFileStore::save -> json_encode
+R 366:39 references JsonFileStore::save -> JSON_PRETTY_PRINT
+R 366:59 references JsonFileStore::save -> JSON_THROW_ON_ERROR
 R 368:18 calls JsonFileStore::save -> file_put_contents
+R 368:50 references JsonFileStore::save -> PHP_EOL
+R 368:59 references JsonFileStore::save -> LOCK_EX
 R 369:34 calls JsonFileStore::save -> rename
 R 370:23 calls JsonFileStore::save -> ShelfException (name-matched: library/Support.php)
 R 370:68 calls JsonFileStore::save -> str_limit (name-matched: library/Support.php)
@@ -918,6 +967,7 @@ R 384:17 calls JsonFileStore::hydrate -> max
 R 388:23 calls JsonFileStore::hydrate -> save
 R 388:32 calls JsonFileStore::hydrate -> Member (name-matched: library/Domain.php)
 R 388:68 references JsonFileStore::hydrate -> MembershipTier (name-matched: library/Domain.php)
+R 388:84 references JsonFileStore::hydrate -> Basic (name-matched: library/Domain.php)
 
 == library/Services.php (378 lines)
 S 1-378 module Services
@@ -1084,13 +1134,16 @@ R 92:29 references FineCalculator::fineFor -> Loan (name-matched: library/Domain
 R 92:42 references FineCalculator::fineFor -> Money (name-matched: library/Domain.php)
 R 94:20 calls FineCalculator::fineFor -> status (name-matched: library/Domain.php)
 R 94:45 references FineCalculator::fineFor -> LoanStatus (name-matched: library/Domain.php)
+R 94:57 references FineCalculator::fineFor -> Lost (name-matched: library/Domain.php)
 R 95:24 calls FineCalculator::fineFor -> Money (name-matched: library/Domain.php)
+R 95:36 references FineCalculator::fineFor -> LOST_BOOK_FEE
 R 97:24 calls FineCalculator::fineFor -> daysOverdue (name-matched: library/Domain.php)
 R 98:44 calls FineCalculator::fineFor -> finePerDay (name-matched: library/Domain.php)
 R 98:36 calls FineCalculator::fineFor -> tier (name-matched: library/Domain.php)
 R 98:26 calls FineCalculator::fineFor -> member (name-matched: library/Domain.php)
 R 99:20 calls FineCalculator::fineFor -> Money (name-matched: library/Domain.php)
 R 99:26 calls FineCalculator::fineFor -> min
+R 99:36 references FineCalculator::fineFor -> MAX_FINE
 R 102:30 references FineCalculator::totalFor -> Member (name-matched: library/Domain.php)
 R 102:46 references FineCalculator::totalFor -> LoanRepository (name-matched: library/Repository.php)
 R 102:70 references FineCalculator::totalFor -> Money (name-matched: library/Domain.php)
@@ -1443,6 +1496,7 @@ R 21:5 imports Support -> RuntimeException
 R 22:5 imports Support -> Traversable
 R 32:3 references ErrorCode -> Attribute
 R 32:13 references ErrorCode -> Attribute
+R 32:24 references ErrorCode -> TARGET_CLASS
 R 42:3 references ShelfException -> ErrorCode
 R 43:30 extends ShelfException -> RuntimeException
 R 61:54 calls ShelfException::code -> getAttributes
@@ -1464,6 +1518,7 @@ R 119:39 extends LoanLimitExceeded -> ValidationException
 R 124:24 calls LoanLimitExceeded::forMember -> sprintf
 R 129:3 references BookUnavailable -> ErrorCode
 R 130:37 extends BookUnavailable -> ShelfException
+R 138:60 references money_format_cents -> DEFAULT_CURRENCY
 R 141:14 calls money_format_cents -> abs
 R 142:12 calls money_format_cents -> sprintf
 R 142:43 calls money_format_cents -> intdiv
@@ -1484,6 +1539,7 @@ R 210:23 calls Assert::notBlank -> ValidationException
 R 218:23 calls Assert::positive -> ValidationException
 R 225:15 calls Assert::email -> notBlank
 R 226:13 calls Assert::email -> filter_var
+R 226:32 references Assert::email -> FILTER_VALIDATE_EMAIL
 R 227:23 calls Assert::email -> ValidationException
 R 229:16 calls Assert::email -> strtolower
 R 235:23 calls Assert::inRange -> ValidationException
@@ -1516,6 +1572,7 @@ R 378:16 calls Collection::groupBy -> array_map
 R 383:23 calls Collection::sum -> reduce
 R 388:27 calls Collection::take -> array_slice
 R 388:56 calls Collection::take -> min
+R 388:68 references Collection::take -> MAX_PAGE_SIZE
 R 393:9 calls Collection::each -> array_walk
 R 403:16 calls Collection::count -> count
 R 406:37 references Collection::getIterator -> Generator
@@ -1712,11 +1769,18 @@ R 36:1 calls console -> define
 R 36:28 calls console -> microtime
 R 42:3 references AsCommand -> Attribute
 R 42:13 references AsCommand -> Attribute
+R 42:24 references AsCommand -> TARGET_CLASS
 R 64:9 calls Output::line -> fwrite
+R 64:16 references Output::line -> STDOUT
+R 64:32 references Output::line -> PHP_EOL
 R 69:9 calls Output::error -> fwrite
+R 69:16 references Output::error -> STDERR
 R 69:31 calls Output::error -> color
+R 69:53 references Output::error -> PHP_EOL
 R 74:30 calls Output::color -> isset
+R 74:42 references Output::color -> COLORS
 R 77:16 calls Output::color -> sprintf
+R 77:51 references Output::color -> COLORS
 R 97:17 calls Input::__construct -> str_starts_with
 R 98:35 calls Input::__construct -> array_pad
 R 98:45 calls Input::__construct -> explode
@@ -1797,6 +1861,7 @@ R 236:55 references HelpCommand::__construct -> Output
 R 238:17 calls HelpCommand::__construct -> __construct
 R 241:25 references HelpCommand::run -> Input
 R 243:21 calls HelpCommand::run -> line
+R 243:37 references HelpCommand::run -> VERSION (name-matched: library/Repository.php)
 R 244:21 calls HelpCommand::run -> line
 R 246:25 calls HelpCommand::run -> line
 R 246:30 calls HelpCommand::run -> sprintf
@@ -1823,9 +1888,13 @@ R 287:66 calls Application::run -> getMessage
 R 293:15 references seed -> BookRepository (name-matched: library/Repository.php)
 R 293:38 references seed -> MemberRepository (name-matched: library/Repository.php)
 R 296:101 references seed -> Genre (name-matched: library/Domain.php)
+R 296:108 references seed -> Science (name-matched: library/Domain.php)
 R 297:67 references seed -> Genre (name-matched: library/Domain.php)
+R 297:74 references seed -> Fiction (name-matched: library/Domain.php)
 R 298:76 references seed -> Genre (name-matched: library/Domain.php)
+R 298:83 references seed -> Mystery (name-matched: library/Domain.php)
 R 299:59 references seed -> Genre (name-matched: library/Domain.php)
+R 299:66 references seed -> History (name-matched: library/Domain.php)
 R 302:17 calls seed -> save (name-matched: library/Repository.php)
 R 302:26 calls seed -> Book (name-matched: library/Domain.php)
 R 302:37 calls seed -> parse (name-matched: library/Domain.php)
@@ -1833,6 +1902,7 @@ R 302:31 references seed -> Isbn (name-matched: library/Domain.php)
 R 304:15 calls seed -> save (name-matched: library/Repository.php)
 R 304:24 calls seed -> Member (name-matched: library/Domain.php)
 R 304:66 references seed -> MembershipTier (name-matched: library/Domain.php)
+R 304:82 references seed -> Premium (name-matched: library/Domain.php)
 R 305:15 calls seed -> save (name-matched: library/Repository.php)
 R 305:24 calls seed -> Member (name-matched: library/Domain.php)
 R 308:20 references bootstrap -> Clock (name-matched: library/Support.php)
@@ -1883,6 +1953,7 @@ R 346:56 calls console -> env (name-matched: library/Support.php)
 R 346:82 calls console -> SystemClock (name-matched: library/Support.php)
 R 347:12 calls console -> Output
 R 347:25 calls console -> stream_isatty
+R 347:39 references console -> STDOUT
 R 350:12 calls main -> bootstrap
 R 351:21 calls main -> run
 R 352:9 calls main -> env (name-matched: library/Support.php)
@@ -1890,7 +1961,9 @@ R 353:15 calls main -> line
 R 353:26 calls main -> color
 R 353:39 calls main -> sprintf
 R 353:59 calls main -> microtime
+R 353:77 references main -> SHELF_STARTED_AT
 R 358:54 calls format -> extension (name-matched: library/Reports.php)
 R 358:32 calls format -> formatter_for (name-matched: library/Reports.php)
+R 360:5 references console -> PHP_SAPI
 R 360:27 calls console -> realpath
 R 361:10 calls console -> main
