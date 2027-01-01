@@ -86,6 +86,7 @@ impl LanguageParser for PythonParser {
         }
         let module_id = walker.push_symbol(module_name, SymbolKind::Module, module_location, None);
         walker.visit_children(root, module_id, None, 0);
+        walker.push_global_bindings();
         let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
         mct_core::add_qualified_aliases(
@@ -141,6 +142,11 @@ struct Walker<'a> {
     join_points: Vec<mct_core::JoinPoint>,
     /// Functions a library may call by convention (see `libraries::cffi`).
     entry_points: Vec<mct_core::EntryPointHint>,
+    /// Start bytes of the names already considered as value uses, so a
+    /// name its enclosing construct records is not recorded again.
+    value_uses: HashSet<usize>,
+    /// What functions bind in the module through a `global` statement.
+    global_bindings: Vec<(String, Location)>,
     /// The file names a web framework: the evidence a decorator is a route.
     web_framework: bool,
 }
@@ -253,6 +259,10 @@ impl<'a> Walker<'a> {
                         if let Some(property) = self.symbols.iter_mut().find(|s| s.id == id) {
                             property.location.end_line = property.location.end_line.max(end);
                         }
+                        // `value` of a setter: the property's own details
+                        // are its getter's, which has no such parameter.
+                        let detail = details::function_detail(definition, true, id, self.source);
+                        self.push_parameters(definition, id, &[detail]);
                         self.visit_function_scope(definition, id, class_name, depth + 1);
                         Some(id)
                     }
@@ -295,11 +305,7 @@ impl<'a> Walker<'a> {
                         if let Some(expr) = decorator.named_child(0) {
                             if let Some(name) = expr_name(expr, self.source) {
                                 // `@cache_page(60)` names `cache_page`.
-                                let named = if expr.kind() == "call" {
-                                    expr.child_by_field_name("function").unwrap_or(expr)
-                                } else {
-                                    expr
-                                };
+                                let named = named_by(expr);
                                 let name = self.imported_name(named, name);
                                 self.push_use_evidence(named);
                                 if !self.reaches_own_attribute(named) {
@@ -310,6 +316,15 @@ impl<'a> Walker<'a> {
                                     RelationKind::References,
                                     name,
                                     location(decorator),
+                                );
+                            }
+                            // `@router.get("/")` uses `router` too.
+                            if named_by(expr).kind() == "attribute" {
+                                self.visit(
+                                    named_by(expr),
+                                    target_id.unwrap_or(owner),
+                                    class_name,
+                                    depth + 1,
                                 );
                             }
                             // Decorator arguments run in the enclosing scope:
@@ -342,6 +357,9 @@ impl<'a> Walker<'a> {
                     );
                     self.details
                         .push(details::type_detail(node, id, self.source));
+                    if let Some(aliased) = node.child_by_field_name("right") {
+                        self.push_annotation_references(aliased, id, depth + 1);
+                    }
                 }
             }
             "import_statement" => {
@@ -463,7 +481,59 @@ impl<'a> Walker<'a> {
                 self.visit_children(node, owner, class_name, depth + 1);
                 self.frames.pop();
             }
+            "identifier" => self.push_name_use(node, owner, depth),
             _ => self.visit_children(node, owner, class_name, depth + 1),
+        }
+    }
+
+    /// A class or function of this file, or a `from` import, read by name
+    /// anywhere no enclosing construct records it: the object of an
+    /// attribute (`Color.RED`), a raised, compared or subscripted name, a
+    /// default value, the class of a `match` pattern. A builtin read this
+    /// way (`str.join`) records nothing: it would only add external rows.
+    fn push_name_use(&mut self, node: Node, owner: SymbolId, depth: u32) {
+        let name = text(node, self.source);
+        if (self.scope.is_local_function(name) || self.scope.imported_from(name).is_some())
+            && is_value_use(node)
+        {
+            self.push_value_references(node, owner, depth);
+        }
+    }
+
+    /// The module variables only a function's `global` statement binds.
+    /// They come last, so a module-level binding of the name wins.
+    fn push_global_bindings(&mut self) {
+        for (name, location) in std::mem::take(&mut self.global_bindings) {
+            self.push_binding_at(&name, location, SymbolKind::Variable, None, None);
+        }
+    }
+
+    /// Records what `body` assigns to `globals`, the names its own `global`
+    /// statements declare.
+    fn collect_global_bindings(&mut self, body: Node, globals: &HashSet<&str>) {
+        if globals.is_empty() {
+            return;
+        }
+        for name in mct_tree_sitter::collect_locals(body, self.source, &locals::GRAMMAR) {
+            let bound = text(name, self.source);
+            if globals.contains(bound) {
+                self.global_bindings
+                    .push((bound.to_string(), location(name)));
+            }
+        }
+    }
+
+    /// A `def`'s parameters as variables of `id`, named by `details`.
+    fn push_parameters(&mut self, def: Node, id: SymbolId, details: &[mct_core::SymbolDetail]) {
+        if let Some(params) = def.child_by_field_name("parameters") {
+            mct_tree_sitter::push_parameters(
+                &mut self.symbols,
+                &mut self.next_id,
+                details,
+                &[params],
+                self.source,
+                id,
+            );
         }
     }
 
@@ -571,6 +641,17 @@ impl<'a> Walker<'a> {
         annotation: Option<&str>,
     ) {
         let name = text(name_node, self.source);
+        self.push_binding_at(name, location(name_node), kind, parent, annotation);
+    }
+
+    fn push_binding_at(
+        &mut self,
+        name: &str,
+        location: Location,
+        kind: SymbolKind,
+        parent: Option<&str>,
+        annotation: Option<&str>,
+    ) {
         let parent = parent.map(str::to_string);
         if self.declared.contains(&(parent.clone(), name.to_string())) {
             return;
@@ -579,7 +660,7 @@ impl<'a> Walker<'a> {
             Some(ty) => format!("{name}: {ty}"),
             None => name.to_string(),
         };
-        let id = self.push_symbol(name.to_string(), kind, location(name_node), parent);
+        let id = self.push_symbol(name.to_string(), kind, location, parent);
         self.details.push(mct_core::SymbolDetail {
             symbol: id,
             signature: Some(signature),
@@ -608,17 +689,9 @@ impl<'a> Walker<'a> {
         let class = class_name.and_then(|_| self.class_scopes.last());
         let frame = receivers::Frame::of(node, self.source, class, &self.scope, &self.classes);
         self.frames.push(frame);
-        if let Some(params) = node.child_by_field_name("parameters") {
-            mct_tree_sitter::push_parameters(
-                &mut self.symbols,
-                &mut self.next_id,
-                &self.details,
-                &[params],
-                self.source,
-                id,
-            );
-        }
         if let Some(body) = node.child_by_field_name("body") {
+            let declared = locals::Declared::of(body, self.source);
+            self.collect_global_bindings(body, &declared.globals);
             mct_tree_sitter::push_locals(
                 &mut self.symbols,
                 &mut self.next_id,
@@ -626,7 +699,7 @@ impl<'a> Walker<'a> {
                 self.source,
                 &locals::GRAMMAR,
                 id,
-                &locals::excluded(node, self.source),
+                &locals::excluded(node, &declared, self.source),
             );
         }
         self.functions.push(Some(name));
@@ -732,14 +805,12 @@ impl<'a> Walker<'a> {
                     None => self.functions.last().cloned().flatten(),
                 };
                 let id = self.push_symbol(name.clone(), kind, location(node), parent);
-                self.details.push(details::function_detail(
-                    node,
-                    class_name.is_some(),
-                    id,
-                    self.source,
-                ));
+                let detail = details::function_detail(node, class_name.is_some(), id, self.source);
+                self.push_parameters(node, id, std::slice::from_ref(&detail));
+                self.details.push(detail);
                 if let Some(ty) = node.child_by_field_name("return_type") {
                     self.push_annotation_references(ty, id, depth + 1);
+                    self.visit_children(ty, id, None, depth + 1);
                 }
                 if let (true, Some(class)) = (getter, class_name) {
                     self.properties.insert((class.to_string(), name), id);
@@ -771,7 +842,9 @@ impl<'a> Walker<'a> {
                     .push(details::type_detail(node, id, self.source));
                 if let Some(superclasses) = node.child_by_field_name("superclasses") {
                     let mut cursor = superclasses.walk();
-                    for base in superclasses.named_children(&mut cursor) {
+                    for written in superclasses.named_children(&mut cursor) {
+                        self.visit_base_arguments(written, id, depth + 1);
+                        let base = unsubscripted(written);
                         if let Some(base_name) = expr_name(base, self.source) {
                             let base_name = self.imported_name(base, base_name);
                             self.push_use_evidence(base);
@@ -810,6 +883,42 @@ impl<'a> Walker<'a> {
                 self.visit(node, owner, class_name, depth);
                 None
             }
+        }
+    }
+
+    /// What one entry of a class's base list uses besides the base itself:
+    /// `models` of `models.Model`, the arguments of `Base[Row]` and `make_base(Row)`, and the value of
+    /// `metaclass=Meta`.
+    fn visit_base_arguments(&mut self, base: Node, class: SymbolId, depth: u32) {
+        if depth >= MAX_TRAVERSAL_DEPTH {
+            return;
+        }
+        match base.kind() {
+            "attribute" => self.visit(base, class, None, depth),
+            "subscript" => {
+                if let Some(generic) = base.child_by_field_name("value") {
+                    self.visit_base_arguments(generic, class, depth + 1);
+                }
+                let mut cursor = base.walk();
+                for argument in base.children_by_field_name("subscript", &mut cursor) {
+                    self.push_annotation_references(argument, class, depth);
+                    self.visit(argument, class, None, depth);
+                }
+            }
+            "keyword_argument" => {
+                self.push_value_references(base, class, depth);
+                self.visit_children(base, class, None, depth);
+            }
+            "call" => {
+                if let Some(function) = base.child_by_field_name("function") {
+                    self.visit_base_arguments(function, class, depth + 1);
+                }
+                if let Some(arguments) = base.child_by_field_name("arguments") {
+                    self.push_value_references(arguments, class, depth);
+                    self.visit_children(arguments, class, None, depth);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -1004,12 +1113,19 @@ impl<'a> Walker<'a> {
         if self.push_bare_evidence(expr) || expr.kind() != "identifier" {
             return;
         }
-        if self.scope.is_unimported(text(expr, self.source)) {
-            self.push_target(RelationTarget {
-                path: Some(self.path.to_string()),
-                ..Default::default()
-            });
-        }
+        let unimported = self.scope.is_unimported(text(expr, self.source));
+        self.push_target(RelationTarget {
+            path: unimported.then(|| self.path.to_string()),
+            top_level: self.outside_class_body(),
+            ..Default::default()
+        });
+    }
+
+    /// Whether the code being walked is not directly in a class body, the
+    /// only place where a bare name reaches a member of the class: in
+    /// `def open(self): return open(path)` the call is the builtin's.
+    fn outside_class_body(&self) -> bool {
+        !matches!(self.functions.last(), Some(None))
     }
 
     /// The name a bare `expr` reaches: for a name only a `from m import f
@@ -1035,7 +1151,16 @@ impl<'a> Walker<'a> {
             return false;
         }
         let name = text(expr, self.source);
-        let target = if self.scope.is_builtin(name) {
+        let in_class_body = !self.outside_class_body();
+        let target = if in_class_body && self.scope.is_class_attribute(name) {
+            if !self.scope.is_method(name) {
+                return false;
+            }
+            RelationTarget {
+                path: Some(self.path.to_string()),
+                ..Default::default()
+            }
+        } else if self.scope.is_builtin(name) {
             RelationTarget {
                 external: true,
                 ..Default::default()
@@ -1059,6 +1184,7 @@ impl<'a> Walker<'a> {
         };
         self.relation_targets.push(RelationTarget {
             relation: self.relations.len(),
+            top_level: self.outside_class_body(),
             ..target
         });
         true
@@ -1117,7 +1243,7 @@ impl<'a> Walker<'a> {
         }
         match value.kind() {
             "identifier" => {
-                if self.push_bare_evidence(value) {
+                if self.value_uses.insert(value.start_byte()) && self.push_bare_evidence(value) {
                     let name = self.imported_name(value, text(value, self.source).to_string());
                     self.push_relation(owner, RelationKind::References, name, location(value));
                 }
@@ -1462,6 +1588,43 @@ fn first_identifier(node: Node, depth: u32) -> Option<Node> {
         .find_map(|child| first_identifier(child, depth + 1))
 }
 
+/// The callee of a decorator that is a call, or the decorator's expression
+/// itself.
+fn named_by(decorator: Node) -> Node {
+    match decorator.kind() {
+        "call" => decorator
+            .child_by_field_name("function")
+            .unwrap_or(decorator),
+        _ => decorator,
+    }
+}
+
+/// The generic class of `Base[int]`, or `base` itself.
+fn unsubscripted(base: Node) -> Node {
+    match base.kind() {
+        "subscript" => base.child_by_field_name("value").unwrap_or(base),
+        _ => base,
+    }
+}
+
+/// Whether the identifier `node` is read as a value, rather than being the
+/// name of a keyword or attribute, or a callee, which is a `calls`.
+fn is_value_use(node: Node) -> bool {
+    let Some(parent) = node.parent() else {
+        return false;
+    };
+    let is_field = |field| parent.child_by_field_name(field) == Some(node);
+    match parent.kind() {
+        "attribute" => is_field("object"),
+        "call" => !is_field("function"),
+        "keyword_argument" => is_field("value"),
+        "keyword_pattern" => false,
+        // In a pattern: `Color` of `case Color():` and of `case Color.RED:`.
+        "dotted_name" => parent.named_child(0) == Some(node),
+        _ => true,
+    }
+}
+
 /// The bases a method of `class` can override: every positional base
 /// written as a name (`Base[int]` is `Base`), or the root `object`,
 /// external, when the class has no positional base at all. `metaclass=…`
@@ -1477,11 +1640,7 @@ fn class_supertypes(class: Node, source: &str) -> Vec<Supertype> {
                 continue;
             }
             has_base = true;
-            let base = if base.kind() == "subscript" {
-                base.child_by_field_name("value").unwrap_or(base)
-            } else {
-                base
-            };
+            let base = unsubscripted(base);
             if matches!(base.kind(), "identifier" | "attribute") {
                 if let Some(name) = expr_name(base, source) {
                     supertypes.push(Supertype {
@@ -1550,7 +1709,10 @@ pub(crate) fn target_names<'a>(target: Node<'a>, out: &mut Vec<Node<'a>>, depth:
     }
     match target.kind() {
         "identifier" => out.push(target),
-        "pattern_list" | "tuple_pattern" | "list_pattern" => {
+        // The grammar reads the target of `with f() as (a, *b)` as a plain
+        // `tuple` with a `list_splat`.
+        "pattern_list" | "tuple_pattern" | "list_pattern" | "list_splat_pattern" | "tuple"
+        | "list" | "list_splat" => {
             let mut cursor = target.walk();
             for child in target.named_children(&mut cursor) {
                 target_names(child, out, depth + 1);

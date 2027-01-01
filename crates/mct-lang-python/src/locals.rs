@@ -1,5 +1,5 @@
 //! The local variables of a `def`: names its body binds by assignment,
-//! `for` target, `with … as` or walrus, outside nested `def`s, lambdas and
+//! `for` target, `with … as`, walrus or `match` capture, outside nested `def`s, lambdas and
 //! classes. A parameter, or a name a `global`/`nonlocal` statement hands to
 //! another scope, is not a local of this function.
 
@@ -22,23 +22,78 @@ fn names<'t>(node: Node<'t>, _: &str, out: &mut Vec<Node<'t>>) {
         "assignment" | "for_statement" => node.child_by_field_name("left"),
         "as_pattern_target" => node.named_child(0),
         "named_expression" => node.child_by_field_name("name"),
-        _ => None,
+        _ => pattern_capture(node),
     };
     if let Some(target) = target {
         target_names(target, out, 0);
     }
 }
 
+/// The name a `match` pattern node binds: `x` of `case x:`, `*x`, `**x` and
+/// `case … as x:`. A class (`Point()`), a dotted value (`Color.RED`) and a
+/// keyword (`x=`) bind nothing.
+pub(crate) fn pattern_capture(node: Node) -> Option<Node> {
+    match node.kind() {
+        "dotted_name" if node.named_child_count() == 1 => node
+            .parent()
+            .filter(|p| p.kind() != "class_pattern" && p.kind().ends_with("_pattern"))
+            .and_then(|_| node.named_child(0)),
+        "splat_pattern" => node.named_child(0),
+        "as_pattern" => node
+            .named_child(1)
+            .filter(|alias| alias.kind() == "identifier"),
+        _ => None,
+    }
+}
+
+/// The names `body`'s own `global` and `nonlocal` statements declare.
+#[derive(Default)]
+pub(crate) struct Declared<'s> {
+    pub(crate) globals: HashSet<&'s str>,
+    nonlocals: HashSet<&'s str>,
+}
+
+impl<'s> Declared<'s> {
+    pub(crate) fn of(body: Node, source: &'s str) -> Self {
+        let mut declared = Self::default();
+        declared.collect(body, source, 0);
+        declared
+    }
+
+    fn collect(&mut self, node: Node, source: &'s str, depth: u32) {
+        if depth >= mct_core::MAX_TRAVERSAL_DEPTH {
+            return;
+        }
+        let names = match node.kind() {
+            "global_statement" => &mut self.globals,
+            "nonlocal_statement" => &mut self.nonlocals,
+            "function_definition" | "lambda" | "class_definition" => return,
+            _ => {
+                let mut cursor = node.walk();
+                for child in node.named_children(&mut cursor) {
+                    self.collect(child, source, depth + 1);
+                }
+                return;
+            }
+        };
+        let mut cursor = node.walk();
+        for name in node.named_children(&mut cursor) {
+            names.extend(name.utf8_text(source.as_bytes()));
+        }
+    }
+}
+
 /// The names that are not locals of `function` though its body binds them:
 /// its parameters, and the names its own `global`/`nonlocal` statements
 /// declare.
-pub(crate) fn excluded<'s>(function: Node, source: &'s str) -> HashSet<&'s str> {
-    let mut names = HashSet::new();
+pub(crate) fn excluded<'s>(
+    function: Node,
+    declared: &Declared<'s>,
+    source: &'s str,
+) -> HashSet<&'s str> {
+    let mut names = &declared.globals | &declared.nonlocals;
     if let Some(parameters) = function.child_by_field_name("parameters") {
         identifiers(parameters, source, &mut names, 0);
-    }
-    if let Some(body) = function.child_by_field_name("body") {
-        scope_statements(body, source, &mut names, 0);
     }
     names
 }
@@ -63,22 +118,5 @@ fn identifiers<'s>(node: Node, source: &'s str, out: &mut HashSet<&'s str>, dept
                 identifiers(child, source, out, depth + 1);
             }
         }
-    }
-}
-
-fn scope_statements<'s>(node: Node, source: &'s str, out: &mut HashSet<&'s str>, depth: u32) {
-    if depth >= mct_core::MAX_TRAVERSAL_DEPTH || opens_scope(node) {
-        return;
-    }
-    if matches!(node.kind(), "global_statement" | "nonlocal_statement") {
-        let mut cursor = node.walk();
-        for name in node.named_children(&mut cursor) {
-            out.extend(name.utf8_text(source.as_bytes()));
-        }
-        return;
-    }
-    let mut cursor = node.walk();
-    for child in node.named_children(&mut cursor) {
-        scope_statements(child, source, out, depth + 1);
     }
 }

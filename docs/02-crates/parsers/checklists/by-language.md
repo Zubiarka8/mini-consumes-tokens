@@ -25,7 +25,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Language | Done | Partial | Not done | Not verified | Not applicable |
 |---|--:|--:|--:|--:|--:|
 | Rust | 33 | 4 | 1 | 0 | 17 |
-| Python | 28 | 7 | 5 | 0 | 15 |
+| Python | 30 | 7 | 3 | 0 | 15 |
 | JS/TS | 34 | 9 | 3 | 0 | 9 |
 | Java | 28 | 5 | 7 | 0 | 15 |
 | Kotlin | 31 | 9 | 8 | 0 | 7 |
@@ -133,7 +133,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Python (`python`)
 
-Done 28 · Partial 7 · Not done 5 · Not verified 0 · Not applicable 15
+Done 30 · Partial 7 · Not done 3 · Not verified 0 · Not applicable 15
 
 **Functions and methods**
 
@@ -162,8 +162,8 @@ Done 28 · Partial 7 · Not done 5 · Not verified 0 · Not applicable 15
 - [~] DA01 Field / instance attribute: class-body assignments, annotations and `self.x = …` in a method are `field`; `__slots__` has no symbol
 - [x] DA03 Constant (module or global): `X: Final = 1` is `constant`; an unannotated `UPPER = 1` is `variable`, since Python has no constant syntax
 - [x] DA04 Global / module-level variable: module assignments are `variable`
-- [ ] DA05 Local variable: `find_symbol("local_value")` returns no symbol
-- [ ] DA06 Parameter: `find_symbol("argument")` returns no symbol
+- [x] DA05 Local variable: `variable` of its function or method: assignment, `for`, `with … as`, `except … as`, walrus, starred and `match` capture targets; a comprehension's own variable is none
+- [x] DA06 Parameter: `variable` of its function or method, a property setter's too; not `self`/`cls`, nor one of a lambda
 **Relations**
 
 - [x] RE01 Calls: `caller` → `p_top`

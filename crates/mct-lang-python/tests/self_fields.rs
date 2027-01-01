@@ -174,5 +174,5 @@ class BookAdmin:
             format!("{} {} {not_field}", r.location.line, r.to_name)
         })
         .collect();
-    assert_eq!(rows, ["5 action true", "9 cached false"]);
+    assert_eq!(rows, ["5 action true", "5 admin false", "9 cached false"]);
 }
