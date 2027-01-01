@@ -1703,7 +1703,7 @@ fn quoted(call: &str) -> Option<&str> {
 
 /// True when `node` (an identifier) declares a local instead of reading a
 /// value: a parameter, a destructuring target, a `catch` parameter, a
-/// declarator's name or a `for … in/of` variable.
+/// declarator's or an overload signature's name, or a `for … in/of` variable.
 fn is_binding(node: Node) -> bool {
     let Some(parent) = node.parent() else {
         return false;
@@ -1720,7 +1720,7 @@ fn is_binding(node: Node) -> bool {
         "pair_pattern" => is_field("value"),
         "arrow_function" => is_field("parameter"),
         "catch_clause" => is_field("parameter"),
-        "variable_declarator" => is_field("name"),
+        "variable_declarator" | "function_signature" => is_field("name"),
         "for_in_statement" => is_field("left"),
         _ => false,
     }

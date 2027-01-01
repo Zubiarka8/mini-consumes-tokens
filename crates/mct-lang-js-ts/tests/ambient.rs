@@ -96,6 +96,23 @@ fn an_implemented_overload_is_one_symbol() {
     assert_eq!(parsed.symbols[1].location.line, 2, "the implementation");
 }
 
+/// The name of an overload signature declares the function, it does not use
+/// it: an overloaded function nothing calls is still unused.
+#[test]
+fn an_overload_signature_is_no_use_of_its_function() {
+    for source in [
+        "function over(a: string): void;\nfunction over(a: any) {}\n",
+        "declare function over(a: string): void;\ndeclare function over(a: number): void;\n",
+    ] {
+        let parsed = parse(source);
+        assert!(
+            parsed.relations.iter().all(|r| r.to_name != "over"),
+            "{:?}",
+            parsed.relations
+        );
+    }
+}
+
 #[test]
 fn the_types_of_a_bodyless_method_are_its_own_references() {
     let parsed = parse("abstract class T { abstract go(d: Dep): Out; }\n");
