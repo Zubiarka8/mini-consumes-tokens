@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Upgrading from 0.4.0
 
 - **Back up before running any command of the new version.** The first one that opens the index migrates it, `status` included, and no backup is made. Stop every MCP server and dashboard that uses the index, then copy `.mct-index/index.sqlite3` to a place outside `.mct-index/`. To go back, follow [ADR-063](docs/01-architecture/adrs/063-markdown-reparse-migration.md#upgrade-and-rollback).
-- The index advances to schema migrations 41 to 56. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 57. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Python: a bare call such as `open(path)` no longer resolves to a method of the same name in the file (`Store.open`); only code directly in a class body reaches a method by its bare name. Run `mct-cli init --force` once to apply this and the next entry to Python files that do not change.
+- Python: a bare call such as `open(path)` no longer resolves to a method of the same name in the file (`Store.open`); only code directly in a class body reaches a method by its bare name, and a nested function or class is found only from the scopes that reach it. The next reindex after the upgrade parses Python files again (migration 57).
 - Python: a class or function read by name in any expression (`Color.RED`, `Repo.load()`, `raise Failure`, `x is Color`, a default value, `case Point():`) is a reference, so find_references and impact_analysis list it and it is no longer reported as dead code. Generic bases (`Repo(Base[Row])`) are in the type hierarchy, and `metaclass=` and the types of a `type` alias are references. A property setter's parameters, `match` captures, starred and `with … as (a, b)` targets, and names only a `global` statement binds are found by name.
 - PowerShell files are no longer rejected for valid syntax the grammar cannot read: an empty `{ }` argument, `$PSScriptRoot/x.ps1` and other paths that start with a variable, bare words in argument lists, dotted or generic base classes, `: base(…)`, attributes on enums and values, `OutputType([T], ParameterSetName = …)`, `1MB`, `.Where(…)`, `.ForEach(…)`, `-bor` in method arguments, `??`, `? :` and more. An `else` on the line after `$x = if (…) {…}` is no longer recorded as a call.
 - PowerShell: `. $PSScriptRoot/x.ps1`, `Import-Module "$PSScriptRoot/x.psm1"` and `using module ./x.psm1` import that file, and `${Name}` is found as `Name`. The next reindex after the upgrade parses PowerShell files again (migration 56).

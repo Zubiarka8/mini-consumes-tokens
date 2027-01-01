@@ -3411,6 +3411,11 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND (relative_path LIKE '%.ps1' OR relative_path LIKE '%.psm1');",
         ),
+        // 57: the Python parser resolves bare names by lexical scope and
+        // records more uses, bases and variables. Forgetting the hashes makes
+        // a plain reindex parse Python files again (ADR-069). It accepts no
+        // file it used to reject, so syntax errors keep theirs.
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'python';"),
     ])
 }
 
@@ -4278,6 +4283,30 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.lua b.php");
+        Ok(())
+    }
+
+    #[test]
+    fn python_migration_reparses_only_python_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 56)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.py', 'python', 'h', 0), ('a.pyi', 'python', 'h', 0),
+                    ('a.ps1', 'powershell', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.py', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 57)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.ps1 b.py");
         Ok(())
     }
 
