@@ -2,9 +2,8 @@
 //! be treated as valid in var(), indicating an empty fallback value" (CSS
 //! Custom Properties Level 1). Tailwind 4 emits it (`.tabular-nums` in the
 //! dashboard's committed `review.css`), but the pinned grammar rejects the
-//! comma and the whole file was dropped. The parser reparses with that comma
-//! replaced by a space, at the same offset, and keeps the tree only when it
-//! is clean.
+//! comma and the whole file was dropped. The parser masks such a value
+//! (`src/repair.rs`) and parses again.
 
 // Test code: an unwrap()/expect() here means a broken test precondition, and
 // panicking is the correct behavior — this is not production code parsing
@@ -55,11 +54,20 @@ fn a_comment_only_var_fallback_parses_at_the_same_offsets() {
 }
 
 #[test]
-fn an_empty_argument_of_another_function_is_still_rejected() {
-    assert!(parse(".a{color:rgb(1,)}\n").is_err());
-    assert!(parse(".a{width:calc(1px,)}\n").is_err());
-    assert!(parse(".a{color:var(--x,,)}\n").is_err());
+fn an_invalid_value_costs_its_declaration_not_the_file() {
+    // CSS drops a declaration it cannot read and keeps the rest of the sheet.
+    for value in [
+        "rgb(1,)",
+        "calc(1px,)",
+        "var(--x,,)",
+        "var(--x,/* c */,)",
+        "rgb(1,/* c */)",
+    ] {
+        let parsed = parse(&format!(".a{{color:{value}}}\n.next{{}}\n")).unwrap();
+        assert!(
+            parsed.symbols.iter().any(|s| s.name == ".next"),
+            "{value}: .next missing"
+        );
+    }
     assert!(parse(".a{color:var(--x,)\n").is_err());
-    assert!(parse(".a{color:var(--x,/* c */,)}\n").is_err());
-    assert!(parse(".a{color:rgb(1,/* c */)}\n").is_err());
 }

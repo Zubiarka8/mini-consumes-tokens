@@ -25,7 +25,7 @@ On 2026-10-30, the combined `cargo test` run for all 17 language crates and
 | Bash | Registered; functions, top-level variables and relations | No package manifest reader | Dynamic commands and some source paths are not resolved. |
 | PowerShell | Registered; functions, classes, enums, top-level variables and relations | No package manifest reader | `[Type]` uses other than `[T]::new()` are no relations; some source paths are unresolved. |
 | HTML | Registered; selected elements and relations | No language-specific package manifest | Elements without IDs and inline script/style declarations are not indexed as separate symbols. |
-| CSS | Registered; rules, selectors and imports | Bootstrap and Tailwind source fixtures; packages may be declared in `package.json` | Framework fixtures test the generic parser; some Tailwind syntax is unsupported. |
+| CSS | Registered; rules, selectors and imports | Bootstrap and Tailwind source fixtures; packages may be declared in `package.json` | Framework fixtures test the generic parser; Tailwind directives are read but not modeled. |
 | XML | Registered; selected elements | No dialect-specific dependency manifest reader | No relations are emitted. |
 | XAML | Registered; selected elements and relations | No manifest of its own; NuGet packages a `.csproj` declares are recorded under C# | Events use a fixed list; some resource URIs are skipped. |
 | Markdown | Registered; notes, headings, references, aliases and prose literals | No package manifest applicable | Table and escape fixes are local changes; unchanged files require forced reindexing to pick them up. |
@@ -51,7 +51,7 @@ on 2026-10-30, including these library unit tests.
 | Django | Model and view classes, inheritance, decorators, calls, imports, signal receiver and URL-registration calls | These are generic Python symbols and relations; fields appear as calls, not modeled Django fields or resolved framework routes. | `crates/mct-lang-python/src/libraries/django/mod.rs` |
 | Flask | Route and hook decorators, nested functions, `MethodView` inheritance, registration calls and imports | Decorators and calls are generic relations; no dedicated Flask route model or runtime framework resolution is claimed. | `crates/mct-lang-python/src/libraries/flask/mod.rs` |
 | Bootstrap | CSS imports and application-defined selectors, including compound and nested examples | Tests do not index the external Bootstrap distribution or compute the CSS cascade. | `crates/mct-lang-css/src/libraries/bootstrap/mod.rs` |
-| Tailwind CSS | CSS imports, application selectors, escaped classes and nested rules in v3/v4 fixtures | v4 `@utility` names and several `@theme`/`@custom-variant` constructs are not indexed; package resolution is separate. | `crates/mct-lang-css/src/libraries/tailwind/mod.rs` |
+| Tailwind CSS | CSS imports, application selectors, escaped classes and nested rules in v3/v4 fixtures | v4 `@utility` and `@custom-variant` names are not indexed; package resolution is separate. | `crates/mct-lang-css/src/libraries/tailwind/mod.rs` |
 | Vue / Svelte | No framework-specific source support established | Vue single-file components and Svelte are not supported by the shipped language registry. | `docs/01-architecture/library-support.md`, section 6 below |
 
 Baseline inventory of the 17 `crates/mct-lang-*` language crates, prepared on 2026-10-30 against `main` at `59231f0` (workspace version 0.3.0). The tables are an inventory of emitted kinds, not proof of complete behavior. The focused changes and verification below do not constitute an independent re-audit of every cell.
@@ -385,7 +385,8 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 ### CSS
 - Simple, compound and nested selectors can be indexed; the parser does not resolve their matches against a DOM or compute the cascade. See the Bootstrap and Tailwind fixtures above.
 - Declarations and values are not modeled.
-- Tailwind v4 at-rule preludes are not parsed (issues #87, #116). Nested rules are resolved against their parent selector (module docs in `crates/mct-lang-css/src/lib.rs`). Issue #115 is still open on GitHub. A nested rule that cannot be expanded keeps an `mct: not expanded` marker.
+- Valid CSS the grammar rejects is masked and parsed a second time (`crates/mct-lang-css/src/repair.rs`); names are read from the original text. At-rule preludes other than `@import`, `@keyframes` and `@property` are not modeled, so Tailwind v4 `@utility` and `@custom-variant` names are not indexed (issue #87). A file missing its last `}` is a syntax error, although browsers accept it.
+- Nested rules are resolved against their parent selector (module docs in `crates/mct-lang-css/src/lib.rs`). Issue #115 is still open on GitHub. A nested rule that cannot be expanded keeps an `mct: not expanded` marker.
 - A bare package import (`@import "tailwindcss"`) does not resolve.
 - Bootstrap and Tailwind have test modules under `src/libraries/`, but no framework-specific extraction.
 
