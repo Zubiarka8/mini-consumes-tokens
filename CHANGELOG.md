@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading from 0.4.0
 
+- **Back up before running any command of the new version.** The first one that opens the index migrates it, `status` included, and no backup is made. Stop every MCP server and dashboard that uses the index, then copy `.mct-index/index.sqlite3` to a place outside `.mct-index/`. To go back, follow [ADR-063](docs/01-architecture/adrs/063-markdown-reparse-migration.md#upgrade-and-rollback).
 - The index advances to schema migrations 41 to 55. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 

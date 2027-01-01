@@ -364,3 +364,5 @@ ERR-055, first and last observed 2027-01-01 (RESOLVED by `crates/mct-lang-js-ts/
 ERR-051, observed again 2027-01-01 (TypeScript audit worktree, base `97e53e4e`): the client reported `connection timed out after 30000ms` for the `mini-consumes-tokens` MCP server, so the session had no project tools. CLIs built from the checkout on isolated roots were used instead. Still OPEN; next check as recorded.
 
 Caller mistake, 2027-01-01 (no defect): during the independent review of the TypeScript change, `mct-cli call --tool find_references` with `name` instead of `symbol` answered `missing field `symbol``. The call worked once corrected.
+
+ERR-051, observed again later on 2027-01-01 (same worktree): the `mini-consumes-tokens` MCP server closed the connection at startup (`CONNECTION_CLOSED`). The CLI was used instead. Still OPEN; next check as recorded.
