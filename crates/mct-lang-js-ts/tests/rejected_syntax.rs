@@ -1,0 +1,112 @@
+//! Valid TypeScript that `tree-sitter-typescript` 0.23.2 cannot read: the
+//! file is read again with those spots masked (`src/repair.rs`), and every
+//! name, type and line stays the one written in the source.
+
+// Test code: an unwrap()/expect() here means a broken test precondition, and
+// panicking is the correct behavior — this is not production code parsing
+// untrusted repo content.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use mct_core::{LanguageParser, ParsedFile, RelationKind, SourceFile, TokenSource};
+use mct_lang_js_ts::{JsTsParser, JsTsTokenSource};
+
+fn parse(path: &str, source: &str) -> Option<ParsedFile> {
+    JsTsParser
+        .parse(&SourceFile {
+            relative_path: path.to_string(),
+            contents: source.to_string(),
+        })
+        .ok()
+}
+
+#[test]
+fn valid_syntax_the_grammar_rejects_is_indexed() {
+    for source in [
+        "let a: import('net').Socket[] = [];",
+        "let a: import('x').M['b']['c'];",
+        "let a: Extract<import('x', { with: { a: 'b' } }).M, { b: 1 }>;",
+        "function f(a: readonly import('./x.js').a.B[]) {}",
+        "const a = await original<typeof import('pkg')>();",
+        "for (let i = 1; i < unique.length; i++) { f(i); }",
+        "const a = i < infer.length || i < keyof.length || i < abstract.length;",
+        "interface A {\n  note: string\n  abstract: string\n  abstract?: number\n}",
+        "const a: [spoken: string, symbol: string][] = [];",
+        "export type * from './x';\nexport type * as y from './x';",
+        "export { a } from './a' with { type: 'json' };",
+        "function f<const T, const U>(x: T) {}\nclass B<in out T, out U> {}",
+        "interface A<\n  /** note */\n  out T extends object = {},\n> {}",
+        "class A {\n  accessor x = 1;\n  static accessor y = 2;\n}",
+    ] {
+        let source = format!("{source}\nfunction after() {{}}\n");
+        let parsed = parse("src/a.ts", &source).unwrap_or_else(|| panic!("rejected: {source}"));
+        assert!(parsed.symbols.iter().any(|s| s.name == "after"), "{source}");
+    }
+}
+
+#[test]
+fn a_bare_ampersand_in_jsx_text_is_text() {
+    let source = "const Page = () => <p>Look & feel, R&D &amp; a && b <b>{a && b & c}</b></p>;\n";
+    for path in ["src/a.tsx", "src/a.jsx"] {
+        let parsed = parse(path, source).unwrap_or_else(|| panic!("rejected: {path}"));
+        assert!(parsed.symbols.iter().any(|s| s.name == "Page"));
+    }
+}
+
+#[test]
+fn syntax_errors_are_still_rejected() {
+    for source in [
+        "let a: import('net').Socket[] = [;",
+        "export type * from './x'; function {",
+        "interface A { abstract: string",
+        "const a = 'import(\"x\").T[]' b c;",
+    ] {
+        assert!(parse("src/a.ts", source).is_none(), "accepted: {source}");
+    }
+}
+
+/// Names, signatures and strings come from the source, not from the mask.
+#[test]
+fn a_masked_file_keeps_its_own_text() {
+    let parsed = parse(
+        "src/a.ts",
+        "interface Words {\n  note: string\n  abstract: string\n}\n\
+         function f<const T>(a: import('./net').Socket[]): T {}\n\
+         const s = \"import('./no').T[]\";\n",
+    )
+    .expect("parses");
+    let field = parsed
+        .symbols
+        .iter()
+        .find(|s| s.name == "abstract")
+        .expect("the member keeps its name");
+    assert_eq!(field.location.line, 3);
+    let f = parsed.symbols.iter().find(|s| s.name == "f").unwrap();
+    let detail = parsed
+        .symbol_details
+        .iter()
+        .find(|d| d.symbol == f.id)
+        .unwrap();
+    assert_eq!(detail.generics.as_deref(), Some("<const T>"));
+    assert_eq!(
+        detail.parameters[0].type_text.as_ref().unwrap().text,
+        "import('./net').Socket[]"
+    );
+    let imports: Vec<&str> = parsed
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Imports)
+        .map(|r| r.to_name.as_str())
+        .collect();
+    assert_eq!(imports, ["net"], "the string is no import");
+    assert!(parsed
+        .relations
+        .iter()
+        .any(|r| r.kind == RelationKind::References && r.to_name == "Socket"));
+}
+
+#[test]
+fn the_duplicate_tokenizer_reads_the_same_files() {
+    let source = "export type * from './x';\nfunction f(a: import('x').T[]) { return a; }\n";
+    let tokens = JsTsTokenSource.tokenize("src/a.ts", source).unwrap();
+    assert!(tokens.error_lines.is_empty(), "{:?}", tokens.error_lines);
+}

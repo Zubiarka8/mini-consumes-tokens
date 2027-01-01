@@ -34,7 +34,7 @@
 //! template expressions read.
 //!
 //! Other known limits: a TS `namespace` is a `Module` symbol whose
-//! functions stay top-level (no parent). An object literal is not a type, so its methods are `Function`s.
+//! functions stay top-level (no parent), while its variables are its fields. An object literal is not a type, so its methods are `Function`s.
 //!
 //! CommonJS (`require`/`module.exports`) and ES modules (`import`/`export`)
 //! are handled by two independent sets of match arms on the node kind found —
@@ -51,6 +51,7 @@ mod libraries;
 mod literals;
 mod locals;
 mod nextjs;
+mod repair;
 mod template;
 mod tokens;
 mod walker;
@@ -122,7 +123,7 @@ impl LanguageParser for JsTsParser {
             .set_language(&language)
             .expect("tree-sitter-javascript/typescript grammars are statically valid");
 
-        let tree = parser
+        let mut tree = parser
             .parse(contents, None)
             .ok_or_else(|| ParseError::Syntax {
                 path: file.relative_path.clone(),
@@ -130,6 +131,12 @@ impl LanguageParser for JsTsParser {
                 message: "tree-sitter produced no parse tree".to_string(),
             })?;
 
+        // The mask only shapes the tree: every text below is the source's.
+        if tree.root_node().has_error() {
+            if let Some((_, repaired)) = repair::repaired(&language, contents, &tree) {
+                tree = repaired;
+            }
+        }
         let root = tree.root_node();
         if root.has_error() {
             let error_node = first_error(root).unwrap_or(root);

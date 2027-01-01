@@ -1105,7 +1105,10 @@ impl<'a> Walker<'a> {
             // own arms. Bindings (parameters, patterns, `catch (e)`) are not.
             "identifier" | "shorthand_property_identifier" => {
                 let name = text(node, self.source);
-                if !is_binding(node) && !self.bound.contains(name) {
+                // `import("./x")` masked to one name (see `crate::repair`).
+                if let Some(spec) = name.strip_prefix("import").and_then(quoted) {
+                    self.push_module_import(owner, spec, location(node));
+                } else if !is_binding(node) && !self.bound.contains(name) {
                     self.value_uses
                         .push((owner, name.to_string(), location(node)));
                 }
@@ -1571,6 +1574,13 @@ impl<'a> Walker<'a> {
             ..Default::default()
         }
     }
+}
+
+/// The text between the first pair of equal quotes of `("./x")`.
+fn quoted(call: &str) -> Option<&str> {
+    let rest = call.trim_start().strip_prefix('(')?.trim_start();
+    let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    rest[1..].split_once(quote).map(|(spec, _)| spec)
 }
 
 /// True when `node` (an identifier) declares a local instead of reading a
