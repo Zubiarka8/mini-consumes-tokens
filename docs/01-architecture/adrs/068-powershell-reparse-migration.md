@@ -58,4 +58,4 @@ Proposed (2027-01-01). The owner has not approved the migration or the bundled g
 - On a synthetic project of three scripts on macOS: an index of the released 0.4.0 was migrated by `status` and completed by a plain `reindex`; the 0.4.0 binary then refused `status`, `reindex` and `reindex --force`, and read the index again after the copy was restored.
 - On an index of an earlier build of this branch, a plain `reindex` kept the false import edge and `reindex --force` removed it.
 - `cargo package` builds the crate from its own archive: 347 KiB compressed.
-- macOS only. Not tested: the C build on Linux or Windows.
+- CI builds the C grammar and runs the workspace tests, with the unit test of the migration, on Linux, macOS and Windows. The upgrades and rollbacks above ran only on macOS. Not tested: the upgrade of an existing index, or its rollback, on Linux or Windows.
