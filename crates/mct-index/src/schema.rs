@@ -3429,6 +3429,10 @@ pub fn migrations() -> Migrations<'static> {
              UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
              AND relative_path LIKE '%.rs';",
         ),
+        // 61: the same for Solidity, whose parser records uses of types, state
+        // variables and constants, and calls with options (ADR-073). It
+        // accepts no file it used to reject, so syntax errors keep theirs.
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'solidity';"),
     ])
 }
 
@@ -4391,6 +4395,29 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.rb b.rb");
+        Ok(())
+    }
+
+    #[test]
+    fn solidity_migration_reparses_only_solidity_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 60)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.sol', 'solidity', 'h', 0), ('a.rs', 'rust', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.sol', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 61)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.rs b.sol");
         Ok(())
     }
 

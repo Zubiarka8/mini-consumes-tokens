@@ -42,10 +42,15 @@ fn package_imports_carry_their_directory() {
     let imports: Vec<_> = parsed
         .relations
         .iter()
+        .filter(|r| r.kind == mct_core::RelationKind::Imports)
         .map(|r| r.to_name.as_str())
         .collect();
     assert_eq!(imports, ["Ownable", "ERC20", "Lone"]);
-    let targets = &parsed.relation_targets;
+    let targets: Vec<_> = parsed
+        .relation_targets
+        .iter()
+        .filter(|t| parsed.relations[t.relation].kind == mct_core::RelationKind::Imports)
+        .collect();
     assert_eq!(targets[0].module.as_deref(), Some("access"));
     assert_eq!(targets[1].module.as_deref(), Some("solmate"));
     assert_eq!(targets[2].module, None);
