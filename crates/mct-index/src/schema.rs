@@ -3419,6 +3419,9 @@ pub fn migrations() -> Migrations<'static> {
         // 58: the same for R, whose parser records calls, uses, classes and
         // evidence it used to miss, and no `:=` variable (ADR-070).
         M::up("UPDATE files SET content_hash = '' WHERE language = 'r';"),
+        // 59: the same for Ruby, whose parser records the calls, constant uses,
+        // aliases, members and evidence it used to miss (ADR-071).
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'ruby';"),
     ])
 }
 
@@ -4333,6 +4336,29 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.py c.R");
+        Ok(())
+    }
+
+    #[test]
+    fn ruby_migration_reparses_only_ruby_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 58)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.rb', 'ruby', 'h', 0), ('b.rb', 'ruby', 'h', 0), ('a.R', 'r', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('c.rb', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 59)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.R c.rb");
         Ok(())
     }
 
