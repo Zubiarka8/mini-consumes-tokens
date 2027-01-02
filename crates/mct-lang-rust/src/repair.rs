@@ -2,7 +2,7 @@
 //!
 //! `tree-sitter-rust` 0.24.2 rejects a whole file for a few constructs that
 //! rustc's parser accepts: `safe fn` and `safe static` in an `extern` block,
-//! a struct expression ending in `..` (`S { q, .. } = w`), a turbofish in a
+//! a destructuring assignment with a rest (`S { q, .. } = w`), a turbofish in a
 //! struct pattern (`let G::<u8> { a } = g`) and an attribute on a field of a
 //! struct pattern. As in `mct-lang-js-ts`, a file with a syntax error is
 //! parsed once more with those spots replaced by as many bytes the grammar
@@ -21,7 +21,7 @@ use tree_sitter::{Node, Parser, Tree};
 enum Construct {
     /// `safe` before `fn` or `static`, blanked.
     Safe,
-    /// The `..` that closes a struct expression, as a shorthand field.
+    /// The `..` of `S { q, .. } = w`, as a shorthand field.
     Rest,
     /// `::<..>` before a struct pattern's `{`, blanked.
     Turbofish,
@@ -135,12 +135,50 @@ fn landed((range, construct): &Mask, root: Node, out: &[u8]) -> bool {
                 && ancestor(3) == "foreign_mod_item"
         }
         Construct::Rest => {
-            ancestor(1) == "shorthand_field_initializer" && ancestor(2) == "field_initializer_list"
+            ancestor(1) == "shorthand_field_initializer"
+                && node.parent().is_some_and(|field| is_assigned(field, out))
         }
         Construct::Turbofish => ancestor(0) == "{" && ancestor(1) == "struct_pattern",
         // The field's name, or the `ref` or `mut` before it.
         Construct::Attribute => (1..=2).any(|up| ancestor(up) == "field_pattern"),
     }
+}
+
+/// Whether the struct expression `field` belongs to is assigned to: the left
+/// of an `=`, or nested there in a tuple, array, struct or tuple struct.
+/// Anywhere else a `..` without a base is an error (E0797).
+fn is_assigned(field: Node, out: &[u8]) -> bool {
+    let mut node = field;
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "assignment_expression" => {
+                return parent
+                    .child_by_field_name("left")
+                    .is_some_and(|left| left.id() == node.id());
+            }
+            // `W(S { q, .. }) = w` names a tuple struct, never a function.
+            "call_expression" => {
+                let name = parent
+                    .child_by_field_name("function")
+                    .and_then(|f| f.utf8_text(out).ok())
+                    .and_then(|path| path.rsplit("::").next())
+                    .unwrap_or_default();
+                if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                    return false;
+                }
+            }
+            "field_initializer_list"
+            | "field_initializer"
+            | "struct_expression"
+            | "tuple_expression"
+            | "parenthesized_expression"
+            | "array_expression"
+            | "arguments" => {}
+            _ => return false,
+        }
+        node = parent;
+    }
+    false
 }
 
 fn is_name(byte: u8) -> bool {

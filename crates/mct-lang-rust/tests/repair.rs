@@ -50,6 +50,34 @@ fn a_struct_assignment_with_a_rest_is_read() {
 }
 
 #[test]
+fn a_rest_is_read_only_where_the_struct_is_assigned_to() {
+    let items = "struct S { q: u8 }\nstruct T { s: S }\nstruct W(S);\n";
+    // rustc accepts these.
+    for body in [
+        "fn f(w: S) { S { .. } = w; }",
+        "fn f(w: S) { let q; (S { q, .. }) = w; drop(q); }",
+        "fn f(w: S) { let q; (S { q, .. }, _) = (w, 1); drop(q); }",
+        "fn f(w: [S; 1]) { let q; [S { q, .. }] = w; drop(q); }",
+        "fn f(w: T) { let q; T { s: S { q, .. }, .. } = w; drop(q); }",
+        "fn f(w: W) { let q; W(S { q, .. }) = w; drop(q); }",
+    ] {
+        assert!(parse(&format!("{items}{body}\n")).is_ok(), "{body}");
+    }
+    // rustc rejects these: E0797, a base is required after `..`.
+    for body in [
+        "fn f() { let x = S { .. }; }",
+        "fn f() -> S { S { q: 1, .. } }",
+        "fn f(mut w: S) { w = S { .. }; }",
+        "fn f(w: u8) { S { .. }.q = w; }",
+        "fn g(s: S) -> usize { 0 } fn f(mut a: [u8; 1]) { a[g(S { .. })] = 1; }",
+        "fn f(w: S) { let q; S { q, .. } = w; let x = S { .. }; }",
+    ] {
+        let result = parse(&format!("{items}{body}\n"));
+        assert!(matches!(result, Err(ParseError::Syntax { .. })), "{body}");
+    }
+}
+
+#[test]
 fn a_struct_pattern_with_a_turbofish_or_an_attribute_is_read() {
     let src = "fn run(g: G<u8>, s: S) {
     let G::<Vec<u8>> { a } = g;

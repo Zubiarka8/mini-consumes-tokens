@@ -318,7 +318,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | a type in a parameter, return type, field, `let`/`const`/`static` annotation, type alias, generic argument, cast or struct literal | `type_identifier`, `scoped_type_identifier` | `references`; the item's own type parameters and `Self` are skipped |
 | the type a path goes through (`Dimension::Kind`, `Assessor::new()`) | `scoped_identifier` | `references` to the capitalized qualifier, besides the last segment |
 | a same-file unit struct used as a value (`&Broken`) | `identifier` | `references` |
-| a constant or static read or written (`MAX`, `COUNT += 1`, `[u8; MAX]`, a `MAX =>` arm) | `identifier` | `references`, pinned to this file when it declares the name; in a macro's arguments only a name this file declares or imports, or a path (`limits::MAX`) |
+| a constant or static read or written (`MAX`, `COUNT += 1`, `[u8; MAX]`, a `MAX =>` arm, `let ZERO = x` after `const ZERO: () = ()`) | `identifier` | `references`, pinned to this file when it declares the name; in a macro's arguments only a name this file declares or imports, or a path (`limits::MAX`) |
 | an imported function or unit type used as a value (`.filter(eligible)`) | `identifier` | `references` |
 | a bound, default or predicate of `<T: Tr = D>` and `where T: Tr` | `type_parameters`, `where_clause` | `references` from the item, or from the file module for an `impl` |
 | `<T as Tr>::f()` | `qualified_type` | `calls f` qualified by `Tr`, and `references` to both |

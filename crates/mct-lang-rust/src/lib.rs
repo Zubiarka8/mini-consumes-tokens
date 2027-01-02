@@ -127,9 +127,9 @@ struct Walker<'a> {
     /// resolved against when it's used as a value rather than called (see
     /// the `identifier` arm).
     free_fns: HashSet<String>,
-    /// Names of the `const` and `static` items this file declares outside an
-    /// `impl` or `trait`, which a bare identifier can use.
-    globals: HashSet<String>,
+    /// The `const` and `static` items this file declares outside an `impl` or
+    /// `trait`, which a bare identifier can use, and the blocks they reach.
+    globals: HashMap<String, Vec<std::ops::Range<usize>>>,
     macros: HashSet<String>,
     /// Names this file brings in with `use`: a bare `name(..)` inside a
     /// macro's flat token stream is a call of one of them, since the grammar
@@ -142,9 +142,9 @@ struct Walker<'a> {
     /// patterns) in the function currently being walked: a bare identifier
     /// with one of these names is the local, never the same-named function.
     bound: HashSet<String>,
-    /// The capitalized names among them that only a binding can explain
-    /// (`let N = 3;`, a parameter `N`): elsewhere a capital in a pattern
-    /// names a constant.
+    /// The capitalized names among them in a pattern that cannot fail
+    /// (`let N = 3;`, a parameter `N`) that no constant this file sees
+    /// explains.
     bound_capitals: HashSet<String>,
     /// Names of the closures bound by `let name = |..| ..` in the function
     /// currently being walked. They are also in `bound`, but a bare
@@ -194,7 +194,7 @@ impl<'a> Walker<'a> {
             literals: LiteralCollector::default(),
             next_id: 0,
             free_fns: HashSet::new(),
-            globals: HashSet::new(),
+            globals: HashMap::new(),
             macros: HashSet::new(),
             imported: HashSet::new(),
             scope: FileScope::default(),
@@ -403,7 +403,8 @@ impl<'a> Walker<'a> {
             return None;
         }
         let constant = is_constant_name(name);
-        let declared = self.globals.contains(name);
+        let at = node.start_byte();
+        let declared = reaches(&self.globals, name, at);
         let imported = self.imported.contains(name);
         if !(constant || declared || imported) {
             return None;
@@ -414,7 +415,6 @@ impl<'a> Walker<'a> {
         {
             return None;
         }
-        let at = node.start_byte();
         if declared && !imported {
             return Some((
                 name.to_string(),
@@ -425,6 +425,52 @@ impl<'a> Walker<'a> {
             ));
         }
         Some(self.named_item(name, at))
+    }
+
+    /// Whether a capitalized `name` in a pattern at `at` is a constant, unit
+    /// struct or variant this file declares or imports there. It is then a
+    /// use even where the pattern cannot fail: `let ZERO = x;` is valid
+    /// after `const ZERO: () = ();`.
+    fn names_constant(&self, name: &str, at: usize) -> bool {
+        self.free_fns.contains(name)
+            || reaches(&self.globals, name, at)
+            || reaches(&self.scope.other_imports, name, at)
+            || reaches(&self.scope.std_imports, name, at)
+            || self
+                .scope
+                .variant_globs
+                .iter()
+                .any(|(reach, variants)| reach.contains(&at) && variants.contains(name))
+    }
+
+    /// Whether a capitalized `name` in a pattern at `at` is a new local. A
+    /// glob there could bring in a constant of that name, so under one it is
+    /// taken for neither.
+    fn binds_capital(&self, name: &str, at: usize) -> bool {
+        self.bound_capitals.contains(name)
+            && !self.names_constant(name, at)
+            && !self.scope.opaque_globs.iter().any(|g| g.contains(&at))
+    }
+
+    /// The constants a parameter's or `let`'s pattern names. Its other names
+    /// are locals, which [`Self::push_bindings`] records.
+    fn visit_pattern_constants(&mut self, node: Node, owner: SymbolId, depth: u32) {
+        if depth >= MAX_TRAVERSAL_DEPTH {
+            return;
+        }
+        if node.kind() == "identifier" {
+            if text(node, self.source).starts_with(|c: char| c.is_ascii_uppercase()) {
+                self.visit(node, owner, None, depth + 1);
+            }
+            return;
+        }
+        let mut cursor = node.walk();
+        for child in node.named_children(&mut cursor) {
+            // A path's last segment is not a bare name.
+            if child.kind() != "scoped_identifier" {
+                self.visit_pattern_constants(child, owner, depth + 1);
+            }
+        }
     }
 
     /// The item a bare `name` at `at` stands for and its evidence: the
@@ -464,8 +510,13 @@ impl<'a> Walker<'a> {
                 // scope (it can't see its parent's locals) and the parent's
                 // scope is restored once it's done.
                 let mut locals = HashSet::new();
-                let mut capitals = HashSet::new();
+                let mut capitals = Vec::new();
                 collect_bound_names(node, self.source, &mut locals, &mut capitals, 0);
+                let capitals = capitals
+                    .into_iter()
+                    .filter(|(name, at)| !self.names_constant(name, *at))
+                    .map(|(name, _)| name)
+                    .collect();
                 let outer_capitals = std::mem::replace(&mut self.bound_capitals, capitals);
                 let outer = std::mem::replace(&mut self.bound, locals);
                 let outer_fns = std::mem::take(&mut self.local_fns);
@@ -674,6 +725,7 @@ impl<'a> Walker<'a> {
             "parameter" => {
                 if let Some(pattern) = node.child_by_field_name("pattern") {
                     self.push_bindings(pattern, owner, SymbolKind::Variable, depth + 1);
+                    self.visit_pattern_constants(pattern, owner, depth + 1);
                 }
                 if let Some(ty) = node.child_by_field_name("type") {
                     self.visit(ty, owner, None, depth + 1);
@@ -686,6 +738,7 @@ impl<'a> Walker<'a> {
                         self.visit(param, owner, None, depth + 1);
                     } else {
                         self.push_bindings(param, owner, SymbolKind::Variable, depth + 1);
+                        self.visit_pattern_constants(param, owner, depth + 1);
                     }
                 }
             }
@@ -731,6 +784,7 @@ impl<'a> Walker<'a> {
                         return;
                     }
                     self.push_bindings(pattern, owner, SymbolKind::Variable, depth + 1);
+                    self.visit_pattern_constants(pattern, owner, depth + 1);
                 }
                 if let Some(ty) = node.child_by_field_name("type") {
                     self.visit(ty, owner, None, depth + 1);
@@ -1436,7 +1490,12 @@ impl<'a> Walker<'a> {
     /// reaches `at` is that same alias and nothing in this file declares or
     /// binds `draw` itself.
     fn aliased_item(&self, name: &str, at: usize) -> Option<(String, Option<String>)> {
-        let local = self.bound.contains(name) || self.local_fns.contains(name);
+        // `bound` also has the constants a pattern names, capitals all.
+        let local = if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+            self.bound_capitals.contains(name)
+        } else {
+            self.bound.contains(name) || self.local_fns.contains(name)
+        };
         if local
             || !self.scope.aliases.contains(name)
             || self.scope.declared.contains(name)
@@ -1618,12 +1677,11 @@ impl<'a> Walker<'a> {
         }
         match node.kind() {
             // An initial capital names a constant or enum variant in a
-            // pattern (`LIMIT =>`, `None`), not a binding, unless the function
-            // also binds it where no constant can stand (`let N = 3;`).
+            // pattern (`LIMIT =>`, `None`), not a binding, unless the pattern
+            // cannot fail and no constant explains it (`let N = 3;`).
             "identifier" | "shorthand_field_identifier"
                 if !text(node, self.source).starts_with(|c: char| c.is_ascii_uppercase())
-                    || (self.bound_capitals.contains(text(node, self.source))
-                        && !self.free_fns.contains(text(node, self.source))) =>
+                    || self.binds_capital(text(node, self.source), node.start_byte()) =>
             {
                 self.push_symbol(
                     text(node, self.source).to_string(),
@@ -2223,7 +2281,7 @@ fn collect_value_items(
     node: Node,
     source: &str,
     out: &mut HashSet<String>,
-    globals: &mut HashSet<String>,
+    globals: &mut HashMap<String, Vec<std::ops::Range<usize>>>,
     depth: u32,
 ) {
     if depth >= MAX_TRAVERSAL_DEPTH {
@@ -2243,7 +2301,11 @@ fn collect_value_items(
         }
         "const_item" | "static_item" => {
             if let Some(name) = node.child_by_field_name("name") {
-                globals.insert(text(name, source).to_string());
+                let block = node.parent().unwrap_or(node);
+                globals
+                    .entry(text(name, source).to_string())
+                    .or_default()
+                    .push(block.byte_range());
             }
         }
         _ => {}
@@ -2252,6 +2314,12 @@ fn collect_value_items(
     for child in node.children(&mut cursor) {
         collect_value_items(child, source, out, globals, depth + 1);
     }
+}
+
+/// Whether one of the blocks `map` gives `name` contains the offset `at`.
+fn reaches(map: &HashMap<String, Vec<std::ops::Range<usize>>>, name: &str, at: usize) -> bool {
+    map.get(name)
+        .is_some_and(|blocks| blocks.iter().any(|block| block.contains(&at)))
 }
 
 /// Whether `name` is written as constants are (`MAX_SIZE`).
@@ -2286,13 +2354,13 @@ fn collect_imported_names(node: Node, source: &str, out: &mut HashSet<String>, d
 /// (`Some(x)` binds `x` but also yields `Some`) or a binding in a sibling
 /// block only makes the value-use check skip that name.
 ///
-/// `capitals` gets the capitalized names of the patterns that cannot fail (a
-/// parameter, a `for`, a `let` without `else`), where a constant is an error.
+/// `capitals` gets the capitalized names, and where they are, of the patterns
+/// that cannot fail (a parameter, a `for`, a `let` without `else`).
 fn collect_bound_names(
     node: Node,
     source: &str,
     out: &mut HashSet<String>,
-    capitals: &mut HashSet<String>,
+    capitals: &mut Vec<(String, usize)>,
     depth: u32,
 ) {
     if depth >= MAX_TRAVERSAL_DEPTH {
@@ -2317,7 +2385,8 @@ fn collect_bound_names(
             };
             if binds {
                 let capital = |n: &&String| n.starts_with(|c: char| c.is_ascii_uppercase());
-                capitals.extend(names.iter().filter(capital).cloned());
+                let at = child.start_byte();
+                capitals.extend(names.iter().filter(capital).map(|n| (n.clone(), at)));
             }
             out.extend(names);
         } else {

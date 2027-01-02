@@ -72,25 +72,72 @@ fn logs() {
     assert_eq!(path.module.as_deref(), Some("limits"));
 }
 
-#[test]
-fn a_binding_or_a_const_parameter_in_capitals_is_not_the_constant() {
-    let parsed = parse(
-        "const N: usize = 1;
-fn generic<const N: usize>() -> usize { N }
-fn local() -> usize { let N = 2; N }
-fn param(N: usize) -> usize { N }
-fn closure() { run(|N| N + 1); }
-fn real() -> usize { N }
-",
-    );
-    assert_eq!(uses(&parsed, "N"), [6]);
-    let bound: Vec<_> = parsed
+/// The functions that bind a local `name`, in source order.
+fn binders<'a>(parsed: &'a ParsedFile, name: &str) -> Vec<&'a str> {
+    parsed
         .symbols
         .iter()
-        .filter(|s| s.name == "N" && s.kind == SymbolKind::Variable)
-        .map(|s| s.parent.as_deref().unwrap())
-        .collect();
-    assert_eq!(bound, ["local", "param", "closure"]);
+        .filter(|s| s.name == name && s.kind == SymbolKind::Variable)
+        .filter_map(|s| s.parent.as_deref())
+        .collect()
+}
+
+// rustc accepts the source of the next four tests.
+
+#[test]
+fn a_binding_or_a_const_parameter_in_capitals_is_not_a_constant() {
+    let parsed = parse(
+        "fn local() -> usize { let N = 2; N }
+fn param(N: usize) -> usize { N }
+fn closure() -> usize { (|N: usize| N + 1)(1) }
+fn each() { for N in [1] { drop(N); } }
+fn generic<const N: usize>() -> usize { N }
+",
+    );
+    assert_eq!(uses(&parsed, "N"), [0; 0]);
+    assert_eq!(binders(&parsed, "N"), ["local", "param", "closure", "each"]);
+}
+
+#[test]
+fn a_constant_in_a_pattern_that_cannot_fail_is_a_use() {
+    let parsed = parse(
+        "const ZERO: () = ();
+fn param(ZERO: ()) {}
+fn local(x: ()) { let ZERO = x; }
+fn tuple(x: ((), u8)) -> u8 { let (ZERO, N) = x; N }
+fn closure() { (|ZERO: ()| ZERO)(()) }
+fn each() { for ZERO in [()] {} }
+",
+    );
+    assert_eq!(uses(&parsed, "ZERO"), [2, 3, 4, 5, 5, 6]);
+    assert!(binders(&parsed, "ZERO").is_empty());
+    assert_eq!(binders(&parsed, "N"), ["tuple"]);
+}
+
+#[test]
+fn an_imported_constant_in_a_pattern_is_a_use_and_a_glob_proves_neither() {
+    let parsed = parse(
+        "mod m { pub const ZERO: () = (); pub const UNIT: () = (); }
+mod named { use super::m::{UNIT as NIL, ZERO}; fn a(ZERO: (), NIL: ()) {} }
+mod glob { use super::m::*; fn b(ZERO: ()) { ZERO } }
+",
+    );
+    assert_eq!(uses(&parsed, "ZERO"), [2]);
+    assert_eq!(uses(&parsed, "UNIT"), [2]);
+    for name in ["ZERO", "UNIT", "NIL"] {
+        assert!(binders(&parsed, name).is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_constant_reaches_only_the_block_it_is_declared_in() {
+    let parsed = parse(
+        "fn owner() -> u8 { const Z: u8 = 1; Z }
+fn other(Z: u8) -> u8 { Z }
+",
+    );
+    assert_eq!(uses(&parsed, "Z"), [1]);
+    assert_eq!(binders(&parsed, "Z"), ["owner", "other"][1..]);
 }
 
 #[test]
