@@ -82,7 +82,7 @@ fn binders<'a>(parsed: &'a ParsedFile, name: &str) -> Vec<&'a str> {
         .collect()
 }
 
-// rustc accepts the source of the next four tests.
+// rustc accepts the source of the next six tests.
 
 #[test]
 fn a_binding_or_a_const_parameter_in_capitals_is_not_a_constant() {
@@ -127,6 +127,51 @@ mod glob { use super::m::*; fn b(ZERO: ()) { ZERO } }
     for name in ["ZERO", "UNIT", "NIL"] {
         assert!(binders(&parsed, name).is_empty(), "{name}");
     }
+}
+
+#[test]
+fn a_local_that_shadows_a_function_or_a_type_is_no_use_of_it() {
+    let parsed = parse(
+        "fn F() {}
+struct R { a: u8 }
+trait Q {}
+fn param(F: u8) -> u8 { F }
+fn local(x: u8) -> u8 { let F = x; F }
+fn types(R: u8, Q: u8) -> u8 { R + Q }
+fn run(f: fn()) {}
+fn real() { run(F) }
+",
+    );
+    assert_eq!(uses(&parsed, "F"), [8]);
+    assert_eq!(binders(&parsed, "F"), ["param", "local"]);
+    for name in ["R", "Q"] {
+        assert_eq!(uses(&parsed, name), [0; 0], "{name}");
+        assert_eq!(binders(&parsed, name), ["types"], "{name}");
+    }
+
+    // What an import or a glob names may be a constant: no local, no use.
+    let parsed = parse(
+        "mod m { pub fn F() {} pub struct R { a: u8 } }
+enum Level { A { x: u8 } }
+mod named { use super::m::{F, F as G, R}; fn f(F: u8, G: u8, R: u8) -> u8 { F + G + R } }
+mod glob { use super::Level::*; fn f(A: u8) -> u8 { A } }
+",
+    );
+    for name in ["F", "G", "R", "A"] {
+        assert_eq!(uses(&parsed, name), [0; 0], "{name}");
+        assert!(binders(&parsed, name).is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_unit_struct_in_a_pattern_is_a_use() {
+    let parsed = parse(
+        "struct Unit;
+fn run(x: Unit) { let Unit = x; }
+",
+    );
+    assert_eq!(uses(&parsed, "Unit"), [2, 2]);
+    assert!(binders(&parsed, "Unit").is_empty());
 }
 
 #[test]

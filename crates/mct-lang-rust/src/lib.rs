@@ -127,8 +127,9 @@ struct Walker<'a> {
     /// resolved against when it's used as a value rather than called (see
     /// the `identifier` arm).
     free_fns: HashSet<String>,
-    /// The `const` and `static` items this file declares outside an `impl` or
-    /// `trait`, which a bare identifier can use, and the blocks they reach.
+    /// The `const`, `static` and unit `struct` items this file declares outside
+    /// an `impl` or `trait`, which a bare identifier can use, also in a pattern,
+    /// and the blocks they reach.
     globals: HashMap<String, Vec<std::ops::Range<usize>>>,
     macros: HashSet<String>,
     /// Names this file brings in with `use`: a bare `name(..)` inside a
@@ -427,29 +428,43 @@ impl<'a> Walker<'a> {
         Some(self.named_item(name, at))
     }
 
-    /// Whether a capitalized `name` in a pattern at `at` is a constant, unit
-    /// struct or variant this file declares or imports there. It is then a
-    /// use even where the pattern cannot fail: `let ZERO = x;` is valid
-    /// after `const ZERO: () = ();`.
+    /// Whether a capitalized `name` in a pattern at `at` is a constant or unit
+    /// struct this file declares, directly or behind a `use`. It is then a use
+    /// even where the pattern cannot fail: `let ZERO = x;` is valid after
+    /// `const ZERO: () = ();`. A function or any other type of that name is
+    /// only shadowed.
     fn names_constant(&self, name: &str, at: usize) -> bool {
-        self.free_fns.contains(name)
-            || reaches(&self.globals, name, at)
-            || reaches(&self.scope.other_imports, name, at)
-            || reaches(&self.scope.std_imports, name, at)
-            || self
-                .scope
-                .variant_globs
-                .iter()
-                .any(|(reach, variants)| reach.contains(&at) && variants.contains(name))
+        if reaches(&self.globals, name, at) {
+            return true;
+        }
+        let originals = self.scope.import_originals.get(name);
+        let blocks = self.scope.other_imports.get(name);
+        originals
+            .into_iter()
+            .flatten()
+            .zip(blocks.into_iter().flatten())
+            .any(|(original, block)| {
+                block.contains(&at)
+                    && self
+                        .globals
+                        .contains_key(original.as_deref().unwrap_or(name))
+            })
     }
 
-    /// Whether a capitalized `name` in a pattern at `at` is a new local. A
-    /// glob there could bring in a constant of that name, so under one it is
-    /// taken for neither.
+    /// Whether a capitalized `name` in a pattern at `at` is a new local. An
+    /// import or a glob there can bring in a constant of another file, so
+    /// under one the name is taken for neither.
     fn binds_capital(&self, name: &str, at: usize) -> bool {
+        let scope = &self.scope;
         self.bound_capitals.contains(name)
             && !self.names_constant(name, at)
-            && !self.scope.opaque_globs.iter().any(|g| g.contains(&at))
+            && !reaches(&scope.other_imports, name, at)
+            && !reaches(&scope.std_imports, name, at)
+            && !scope.opaque_globs.iter().any(|block| block.contains(&at))
+            && !scope
+                .variant_globs
+                .iter()
+                .any(|(block, variants)| block.contains(&at) && variants.contains(name))
     }
 
     /// The constants a parameter's or `let`'s pattern names. Its other names
@@ -2276,7 +2291,7 @@ fn call_target<'a>(node: Node<'a>, source: &str) -> Option<(String, Node<'a>)> {
 /// name.
 /// Names of the items a bare identifier can use as a value: free functions
 /// and unit structs (`struct Broken;`, used as `&Broken`), and in `globals`
-/// constants and statics.
+/// constants, statics and unit structs with the blocks they reach.
 fn collect_value_items(
     node: Node,
     source: &str,
@@ -2299,16 +2314,18 @@ fn collect_value_items(
                 out.insert(text(name, source).to_string());
             }
         }
-        "const_item" | "static_item" => {
-            if let Some(name) = node.child_by_field_name("name") {
-                let block = node.parent().unwrap_or(node);
-                globals
-                    .entry(text(name, source).to_string())
-                    .or_default()
-                    .push(block.byte_range());
-            }
-        }
         _ => {}
+    }
+    if matches!(node.kind(), "const_item" | "static_item")
+        || node.kind() == "struct_item" && node.child_by_field_name("body").is_none()
+    {
+        if let Some(name) = node.child_by_field_name("name") {
+            let block = node.parent().unwrap_or(node);
+            globals
+                .entry(text(name, source).to_string())
+                .or_default()
+                .push(block.byte_range());
+        }
     }
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
