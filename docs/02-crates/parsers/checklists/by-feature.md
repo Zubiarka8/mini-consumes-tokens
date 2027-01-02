@@ -1058,7 +1058,7 @@ Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 ### DA05 Local variable
 
 - [x] Rust: `local_value` is a `variable` owned by its function, like the bindings of `for`, `if let`, `while let` and `match` arms
-- [ ] Python: `find_symbol("local_value")` returns no symbol
+- [x] Python: `variable` of its function or method: assignment, `for`, `with … as`, `except … as`, walrus, starred and `match` capture targets; a comprehension's own variable is none
 - [x] JS/TS: `let`, `const` and `var` inside a function are `variable`s of it; not a `catch` parameter
 - [ ] Java: lambda local not indexed
 - [ ] Kotlin: `find_symbol(local)` returns no symbol
@@ -1085,12 +1085,12 @@ Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 
 *Done when:* Variable inside a function indexed as a symbol.
 
-Done 9 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
+Done 10 · Partial 0 · Not done 10 · Not verified 0 · Not applicable 5
 
 ### DA06 Parameter
 
 - [x] Rust: `input` is a `variable` owned by its function
-- [ ] Python: `find_symbol("argument")` returns no symbol
+- [x] Python: `variable` of its function or method, a property setter's too; not `self`/`cls`, nor one of a lambda
 - [~] JS/TS: a parameter is a `variable` of its function or method; not a destructured one, nor one of a callback without a symbol
 - [ ] Java: parameter not indexed
 - [ ] Kotlin: `find_symbol(input)` returns no symbol
@@ -1117,7 +1117,7 @@ Done 9 · Partial 0 · Not done 11 · Not verified 0 · Not applicable 5
 
 *Done when:* Function parameter indexed as a symbol.
 
-Done 7 · Partial 1 · Not done 11 · Not verified 0 · Not applicable 6
+Done 8 · Partial 1 · Not done 10 · Not verified 0 · Not applicable 6
 
 ### DA07 Macro / preprocessor define
 

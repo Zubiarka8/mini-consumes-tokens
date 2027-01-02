@@ -181,7 +181,7 @@ round to the nearest whole percent, with halves rounded up.
 | Language | Constructs | Checks | Features | Checks | Unverified |
 |---|--:|--:|--:|--:|--:|
 | Rust | 98% | 26 | 90% | 10 | 0 |
-| Python | 91% | 29 | 95% | 10 | 0 |
+| Python | 98% | 30 | 95% | 10 | 0 |
 | JS/TS | 91% | 35 | 100% | 10 | 1 |
 | Java | 87% | 27 | 85% | 10 | 0 |
 | Kotlin | 83% | 35 | 85% | 10 | 0 |
@@ -279,7 +279,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | Language | Functions | Types / OOP | Data | Relations | Search | Quality | Structure |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Rust | 100% | 100% | 100% | 90% | 80% | 100% | 100% |
-| Python | 100% | 100% | 50% | 100% | 100% | 100% | 83% |
+| Python | 100% | 100% | 90% | 100% | 100% | 100% | 83% |
 | JS/TS | 85% | 90% | 92% | 100% | 100% | 100% | 100% |
 | Java | 80% | 95% | 50% | 100% | 100% | 75% | 67% |
 | Kotlin | 83% | 92% | 58% | 88% | 100% | 100% | 50% |
@@ -908,9 +908,9 @@ percentages and denominators; these checklists provide the scored evidence.
 
 - [~] Field / instance attribute: class-body assignments, annotations and `self.x = …` in a method are `field`; `__slots__` has no symbol
 - [x] Constant (module or global): `X: Final = 1` is `constant`; an unannotated `UPPER = 1` is `variable`, since Python has no constant syntax
-- [x] Global / module-level variable: module assignments are `variable`
-- [ ] Local variable
-- [ ] Parameter
+- [x] Global / module-level variable: module assignments are `variable`, and so is a name only a function binds through `global`; a module-level `for` or `with` target has no symbol
+- [x] Local variable: `variable` of its function or method: assignment, `for`, `with … as`, `except … as`, walrus, starred and `match` capture targets; a comprehension's own variable is none
+- [x] Parameter: `variable` of its function or method, a property setter's too; not `self`/`cls`, nor one of a lambda
 
 **Relations**
 
@@ -919,8 +919,9 @@ percentages and denominators; these checklists provide the scored evidence.
 - [x] Constructor call (`new X()` / `X()`): `calls X`
 - [x] Super / base constructor call: `super().__init__()` → `calls super` and `calls __init__`
 - [x] Imports: module and each imported name
-- [x] Class extends class: one `extends` per base
+- [x] Class extends class: one `extends` per base, generic (`Base[int]`) or not; `metaclass=` and type arguments are `references`
 - [x] Decorator / annotation / attribute: `references` to the decorator
+- [x] Value use: a class or function of the file, or a `from` import, read by name in any expression (`Color.RED`, `raise Failure`, `case Point():`, a default value) is a `references`, when the name's scope reaches the definition (a nested one only from its function or class body); not through a module (`models.Order`)
 
 **Features: Search and lookup**
 

@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 use mct_core::MAX_TRAVERSAL_DEPTH;
 use tree_sitter::Node;
 
+use crate::locals::pattern_capture;
 use crate::receivers::BUILTIN_LITERALS;
 use crate::text;
 
@@ -172,8 +173,8 @@ const DYNAMIC_BINDERS: &[&str] = &["globals", "exec", "vars"];
 
 #[derive(Debug, Default)]
 pub(crate) struct ModuleScope {
-    /// `def`/`class` names outside a class body (module level or nested in
-    /// a function): a bare call can only reach these in this file.
+    /// `def` names outside a class body and every `class` name: a bare call
+    /// can only reach these in this file.
     functions: HashSet<String>,
     /// Every other binding: methods, parameters, assignment, loop, `with`,
     /// `except`, walrus and `match` targets, `global`/`nonlocal` names,
@@ -219,7 +220,7 @@ enum Import {
 impl ModuleScope {
     pub(crate) fn collect(root: Node, source: &str) -> Self {
         let mut scope = Self::default();
-        scope.visit(root, source, false, false, 0);
+        scope.visit(root, source, false, 0);
         scope.module_literals(root, source, 0);
         scope
     }
@@ -260,10 +261,7 @@ impl ModuleScope {
 
     /// Whether a bare `name` can only be the `builtins` one.
     pub(crate) fn is_builtin(&self, name: &str) -> bool {
-        BUILTINS.binary_search(&name).is_ok()
-            && !self.opaque
-            && !self.functions.contains(name)
-            && !self.other.contains(name)
+        self.reaches_builtin(name) && !self.functions.contains(name)
     }
 
     /// Whether a bare `name` can only be `typing.<member>`: every binding
@@ -288,9 +286,21 @@ impl ModuleScope {
             && !self.rebound.contains(name)
     }
 
+    /// Whether nothing but a `def` or `class` binds `name` in this file: one
+    /// the name's scope reaches is then what it stands for.
+    pub(crate) fn only_definitions(&self, name: &str) -> bool {
+        !self.opaque && !self.other.contains(name)
+    }
+
+    /// Whether a bare `name` no `def` or `class` in reach defines can only
+    /// be the `builtins` one.
+    pub(crate) fn reaches_builtin(&self, name: &str) -> bool {
+        BUILTINS.binary_search(&name).is_ok() && self.only_definitions(name)
+    }
+
     /// Whether a bare `name` can only be a `def`/`class` of this file.
     pub(crate) fn is_local_function(&self, name: &str) -> bool {
-        !self.opaque && self.functions.contains(name) && !self.other.contains(name)
+        self.only_definitions(name) && self.functions.contains(name)
     }
 
     /// The module a bare `name` was imported from (`util` for `from
@@ -399,25 +409,20 @@ impl ModuleScope {
     }
 
     /// `class_level`: `node` runs in a class body, outside any function.
-    fn visit(&mut self, node: Node, source: &str, in_class: bool, class_level: bool, depth: u32) {
+    fn visit(&mut self, node: Node, source: &str, class_level: bool, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             // Too deep to see every binding: prove nothing.
             self.opaque = true;
             return;
         }
-        let mut child_in_class = false;
         match node.kind() {
             "function_definition" | "class_definition" => {
-                if let Some(name) = node.child_by_field_name("name") {
-                    let name = text(name, source).to_string();
-                    if in_class {
-                        self.rebound.insert(name.clone());
-                        self.other.insert(name);
-                    } else {
-                        self.functions.insert(name);
-                    }
+                // A method is an attribute of its class: no bare name outside
+                // the class body reaches it.
+                let method = class_level && node.kind() == "function_definition";
+                if let Some(name) = node.child_by_field_name("name").filter(|_| !method) {
+                    self.functions.insert(text(name, source).to_string());
                 }
-                child_in_class = node.kind() == "class_definition";
             }
             "parameters" | "lambda_parameters" => self.parameters(node, source),
             "assignment" | "augmented_assignment" if class_level => {
@@ -435,12 +440,20 @@ impl ModuleScope {
                     self.bind(text(name, source));
                 }
             }
+            "dotted_name" | "splat_pattern" => {
+                if let Some(capture) = pattern_capture(node) {
+                    self.bind(text(capture, source));
+                }
+            }
             "as_pattern" | "except_clause" => {
+                if let Some(capture) = pattern_capture(node) {
+                    self.bind(text(capture, source));
+                }
                 if let Some(alias) = node.child_by_field_name("alias") {
                     self.targets(alias, source, depth + 1);
                 }
             }
-            "case_pattern" | "global_statement" | "nonlocal_statement" => {
+            "global_statement" | "nonlocal_statement" => {
                 self.identifiers(node, source, depth + 1);
             }
             "type_alias_statement" => {
@@ -464,13 +477,12 @@ impl ModuleScope {
         for child in node.named_children(&mut cursor) {
             // Only a class's own body is a class body; a `def` inside a
             // method is a function again.
-            let in_body = child_in_class && child.kind() == "block";
             let child_level = match node.kind() {
-                "class_definition" => in_body,
+                "class_definition" => child.kind() == "block",
                 "function_definition" | "lambda" => false,
                 _ => class_level,
             };
-            self.visit(child, source, in_body, child_level, depth + 1);
+            self.visit(child, source, child_level, depth + 1);
         }
     }
 
@@ -532,8 +544,7 @@ impl ModuleScope {
         }
     }
 
-    /// Every identifier under `node` (a `match` pattern can capture any of
-    /// its names; over-collecting only proves less).
+    /// Every identifier under `node`.
     fn identifiers(&mut self, node: Node, source: &str, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             self.opaque = true;
