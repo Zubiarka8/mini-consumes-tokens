@@ -73,8 +73,7 @@ fn an_item_imported_from_another_crate_is_never_this_repositorys() {
             "references Serialize:7 Unresolved",
             // `crate::model::Thing`: no crate evidence, found by name.
             "references Thing:10 Resolved",
-            // An alias proves nothing; the real name is `Gadget`.
-            "references Tool:13 Resolved",
+            // No `Tool`: it is an alias, and the real name is `Gadget`.
             // `my_lib` is the crate in `crates/my-lib/`.
             "references Widget:15 Resolved",
             "references Widget:9 Resolved",
@@ -103,7 +102,8 @@ fn a_use_path_from_a_module_of_this_file_is_not_a_crate() {
         .collect();
     hits.sort();
     std::fs::remove_dir_all(root).unwrap();
-    assert_eq!(hits, ["examples/bench.rs:6 Resolved"]);
+    // The annotation and the value.
+    assert_eq!(hits, ["examples/bench.rs:6 Resolved"; 2]);
 }
 
 #[test]
@@ -164,6 +164,7 @@ fn an_integration_test_may_import_its_own_package_by_name() {
         [
             // `app` is this package, named in no path: no evidence in a test.
             "calls create_invoice:7 Resolved",
+            "references Widget:6 Resolved",
             "references Widget:6 Resolved",
         ]
     );

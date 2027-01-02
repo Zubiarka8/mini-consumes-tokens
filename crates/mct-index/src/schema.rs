@@ -3422,6 +3422,13 @@ pub fn migrations() -> Migrations<'static> {
         // 59: the same for Ruby, whose parser records the calls, constant uses,
         // aliases, members and evidence it used to miss (ADR-071).
         M::up("UPDATE files SET content_hash = '' WHERE language = 'ruby';"),
+        // 60: the same for Rust, whose parser records constant, bound and
+        // imported value uses, and reads files it used to reject (ADR-072).
+        M::up(
+            "UPDATE files SET content_hash = '' WHERE language = 'rust';
+             UPDATE index_issues SET content_hash = NULL WHERE issue_kind = 'syntax_error'
+             AND relative_path LIKE '%.rs';",
+        ),
     ])
 }
 
@@ -3500,7 +3507,7 @@ mod tests {
         migrations().to_version(&mut conn, 35)?;
         conn.execute_batch(
             "INSERT INTO files (id, relative_path, language, content_hash, last_indexed_at)
-             VALUES (1, 'src/lib.rs', 'rust', 'abc', 0);",
+             VALUES (1, 'src/main.go', 'go', 'abc', 0);",
         )?;
         migrations().to_latest(&mut conn)?;
         let (files, catalog): (i64, i64) = conn.query_row(
@@ -4359,6 +4366,31 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.R c.rb");
+        Ok(())
+    }
+
+    #[test]
+    fn rust_migration_reparses_rust_files_and_retries_rejected_ones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 59)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.rs', 'rust', 'h', 0), ('a.rb', 'ruby', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('b.rs', 'syntax_error', 'x', 0, 'h'),
+                    ('b.rb', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 60)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.rb b.rb");
         Ok(())
     }
 

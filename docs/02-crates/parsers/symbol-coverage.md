@@ -306,7 +306,7 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | `let` and parameter bindings | `let_declaration`, `parameter` | `variable` owned by the function; `let name = |..| ..` is a `function` |
 | `trait` | `trait_item` | `trait` |
 | `type X = …`, associated `type` | `type_item`, `associated_type` | `type_alias`, parent the impl type |
-| `const`, `static` | `const_item`, `static_item` | `constant`, `variable` |
+| `const`, `static` | `const_item`, `static_item` | `constant`, `variable`; like a type, owned by the function it is declared in |
 | `mod m { … }`, `mod m;` | `mod_item` | `module` |
 | `use a::{b, c as d}` | `use_declaration`, `use_list`, `scoped_use_list`, `use_as_clause` | `imports` per name |
 | `f()`, `a::f()`, `x.m()`, `f::<T>()` | `call_expression`, `scoped_identifier`, `field_expression`, `generic_function` | `calls` |
@@ -318,6 +318,13 @@ score; unknown checks are excluded. Counts and unknowns remain in the checklists
 | a type in a parameter, return type, field, `let`/`const`/`static` annotation, type alias, generic argument, cast or struct literal | `type_identifier`, `scoped_type_identifier` | `references`; the item's own type parameters and `Self` are skipped |
 | the type a path goes through (`Dimension::Kind`, `Assessor::new()`) | `scoped_identifier` | `references` to the capitalized qualifier, besides the last segment |
 | a same-file unit struct used as a value (`&Broken`) | `identifier` | `references` |
+| a constant or static read or written (`MAX`, `COUNT += 1`, `[u8; MAX]`, a `MAX =>` arm, `let ZERO = x` after `const ZERO: () = ()`) | `identifier` | `references`, pinned to this file when it declares the name; in a macro's arguments only a name this file declares or imports, or a path (`limits::MAX`) |
+| an imported function or unit type used as a value (`.filter(eligible)`) | `identifier` | `references` |
+| a bound, default or predicate of `<T: Tr = D>` and `where T: Tr` | `type_parameters`, `where_clause` | `references` from the item, or from the file module for an `impl` |
+| `<T as Tr>::f()` | `qualified_type` | `calls f` qualified by `Tr`, and `references` to both |
+| `use m::*`, `use m::{self}` | `use_wildcard`, `self` | `imports m`; none for `use super::*` |
+| a name behind `use m::T as U` | any of the above | the relation names `T` |
+| `safe fn` in an `extern` block, `S { q, .. } = w`, `let G::<u8> { a } = g`, `#[cfg(x)]` on a field of a struct pattern | none: the grammar rejects them | read after masking (`src/repair.rs`) |
 | `m::f(..)` and `x.f(..)` inside a macro's arguments (`vec![format::hits(..)]`) | `token_tree` | `references`; a `m::` path keeps its module/qualifier evidence, and `x.f(..)` the receiver evidence of a method call outside a macro: `self.f(..)` is qualified by the impl type, any other receiver is a member call (never resolved by a unique name) |
 | a macro invoked through a path (`mct_corpus::standard_tests!`), or a same-file macro invoked inside another macro's arguments | `macro_invocation`, `token_tree` | `calls` |
 | harness attributes such as `#[test]` / `#[tokio::test]` | `attribute_item` | a self-`references` relation to the following function |
@@ -864,7 +871,7 @@ percentages and denominators; these checklists provide the scored evidence.
 
 - [x] Find a definition: `find_symbol`, `list_symbols`, `search_symbols`
 - [x] Who calls / what is called: `find_callers`, `find_calls`, including macro invocations and imported functions called inside a macro; a same-file `f` inside a macro is a `references`
-- [~] Every use: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
+- [~] Every use: `find_references`: constants, statics, imported values and trait bounds are `references`; a constant in a format string (`"{MAX}"`) or a `thread_local!` static is not
 - [~] Blast radius and context: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] Exact text in strings: `hybrid_search` with a `"quoted"` query: string literals collected and listed as `path:line`
 

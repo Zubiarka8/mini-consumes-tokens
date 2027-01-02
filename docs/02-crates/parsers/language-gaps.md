@@ -274,7 +274,7 @@ Only Rust, Python, Lua, JS/TS, Go, Java, Kotlin, C#, C, C++, Objective-C, Swift,
 ### Rust
 - A method call inside a macro's arguments (for example `assert_eq!(a.f(), b)`) is a `references` relation, not a `calls`, because tree-sitter returns the arguments as a flat token tree. A bare call to an imported function there (`println!("{}", helper(x))`) is a `calls`.
 - There is no `Union`, `Macro` or `Closure` kind: a `union` is a `struct`, `macro_rules!` and `let name = |..| ..` are `function` symbols. Closures that are not bound by a plain `let` are not indexed.
-- Import resolution does not match `mod name;` to `name/mod.rs`, ignores `#[path]`, and leaves aliased `use` items without the original path qualification.
+- Import resolution does not match `mod name;` to `name/mod.rs`, ignores `#[path]`, and does not record `extern crate`.
 - No framework module under `src/libraries/`.
 - Token benchmarks are not done yet, as `ROADMAP.md` notes.
 

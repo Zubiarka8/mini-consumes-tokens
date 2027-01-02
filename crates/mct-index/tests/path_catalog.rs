@@ -917,7 +917,7 @@ fn an_index_from_before_the_catalog_fills_it_on_a_normal_reindex() {
         "the migration adds an empty table"
     );
     let report = index.reindex(&registry(), false).unwrap();
-    assert_eq!(report.files_parsed, 0, "no content hash was invalidated");
+    assert_eq!(report.files_parsed, 1, "migration 60 reparses src/lib.rs");
     assert_eq!(
         class_of(&index, "docs/manual.pdf"),
         class("document", "pdf", "extension")

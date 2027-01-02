@@ -1,4 +1,4 @@
-# language=rust files=6 symbols=771 relations=1716 name_matched_across_files=551
+# language=rust files=6 symbols=771 relations=1766 name_matched_across_files=567
 
 == errors.rs (397 lines)
 S 1-397 module errors
@@ -132,6 +132,7 @@ R 6:38 imports errors -> Ordering
 R 7:16 imports errors -> Mutex
 R 9:20 imports errors -> LocationId (name-matched: model.rs)
 R 9:32 imports errors -> ProductId (name-matched: model.rs)
+R 12:24 references Result -> InventoryError
 R 12:55 references Result -> Result
 R 15:21 references ERROR_COUNT -> AtomicUsize
 R 15:48 calls ERROR_COUNT -> new
@@ -161,6 +162,7 @@ R 60:25 references InventoryError::storage -> Storage
 R 60:9 references InventoryError::storage -> InventoryError
 R 62:28 calls InventoryError::storage -> to_string
 R 68:21 calls InventoryError::report -> fetch_add
+R 68:9 references InventoryError::report -> ERROR_COUNT
 R 68:44 references InventoryError::report -> Relaxed
 R 68:34 references InventoryError::report -> Ordering
 R 69:9 calls InventoryError::report -> audit
@@ -195,6 +197,7 @@ R 110:25 calls InventoryError::from -> Validation
 R 110:9 references InventoryError::from -> InventoryError
 R 109:8 overrides InventoryError::from -> from
 R 116:17 calls error_count -> load (name-matched: service.rs)
+R 116:5 references error_count -> ERROR_COUNT
 R 116:32 references error_count -> Relaxed
 R 116:22 references error_count -> Ordering
 R 120:10 references Severity -> Debug
@@ -266,12 +269,15 @@ R 218:40 calls AUDIT -> new
 R 218:30 references AUDIT -> AuditLog
 R 221:24 references audit -> Severity
 R 222:11 calls audit -> push
+R 222:5 references audit -> AUDIT
 R 226:29 references format_entry -> AuditEntry
 R 226:44 references format_entry -> String
 R 227:43 references format_entry -> tag
 R 235:37 references bounded -> Validation
 R 248:1 calls errors -> bounded
 R 249:1 calls errors -> bounded
+R 255:8 references with_retry -> FnMut
+R 255:22 references with_retry -> Result
 R 253:54 references with_retry -> Result
 R 259:15 calls with_retry -> op
 R 260:29 calls with_retry -> Ok
@@ -536,6 +542,7 @@ R 47:10 references Options -> Debug (name-matched: errors.rs)
 R 54:1 implements Options -> Default
 R 56:9 references Options::default -> Options
 R 57:40 calls Options::default -> to_string
+R 57:23 references Options::default -> DEFAULT_SNAPSHOT
 R 55:8 overrides Options::default -> default
 R 65:24 references split_options -> Vec
 R 65:28 references split_options -> String
@@ -709,6 +716,7 @@ R 218:29 references execute -> MovementSection (name-matched: report.rs)
 R 219:35 calls execute -> ledger (name-matched: report.rs)
 R 221:24 references execute -> CategorySection (name-matched: report.rs)
 R 222:33 references execute -> Section (name-matched: report.rs)
+R 222:76 references execute -> AuditSection (name-matched: report.rs)
 R 223:20 calls execute -> full_report (name-matched: report.rs)
 R 228:9 calls execute -> audit (name-matched: errors.rs)
 R 228:25 references execute -> Info (name-matched: errors.rs)
@@ -931,6 +939,7 @@ S 398-400 function tests::sku_is_zero_padded
 S 403-406 function tests::unicode_names_are_accepted
 S 404-404 variable unicode_names_are_accepted::p
 R 4:23 imports model -> BTreeMap
+R 5:16 imports model -> fmt
 R 5:22 imports model -> Display
 R 5:31 imports model -> Formatter
 R 6:17 imports model -> Hash
@@ -1032,6 +1041,7 @@ R 121:9 calls Product::new -> Ok
 R 121:12 references Product::new -> Product
 R 123:18 calls Product::new -> make_sku
 R 124:24 calls Product::new -> to_string
+R 126:28 references Product::new -> DEFAULT_REORDER_POINT
 R 127:24 calls Product::new -> new
 R 127:19 references Product::new -> Vec
 R 128:35 calls Product::new -> new
@@ -1050,6 +1060,7 @@ R 151:1 implements Product -> PartialEq
 R 152:8 overrides Product::eq -> eq
 R 157:1 implements Product -> Eq
 R 159:1 implements Product -> Hash
+R 160:16 references Product::hash -> Hasher
 R 161:17 calls Product::hash -> hash
 R 160:8 overrides Product::hash -> hash
 R 166:37 references validate_name -> Result (name-matched: errors.rs)
@@ -1060,6 +1071,7 @@ R 168:20 references validate_name -> InventoryError (name-matched: errors.rs)
 R 168:71 calls validate_name -> into
 R 170:21 calls validate_name -> count
 R 170:13 calls validate_name -> chars (name-matched: storage.rs)
+R 170:31 references validate_name -> MAX_NAME_LEN
 R 171:16 calls validate_name -> Err
 R 171:36 calls validate_name -> Validation (name-matched: errors.rs)
 R 171:20 references validate_name -> InventoryError (name-matched: errors.rs)
@@ -1130,7 +1142,12 @@ R 282:23 references Movement::describe -> Transfer
 R 282:13 references Movement::describe -> Movement
 R 283:23 references Movement::describe -> Adjust
 R 283:13 references Movement::describe -> Movement
+R 290:14 references Identified::Id -> Copy
+R 290:21 references Identified::Id -> Eq
+R 290:26 references Identified::Id -> Hash
 R 292:27 references Identified::id -> Id
+R 297:15 references Identified::label -> Id
+R 297:24 references Identified::label -> Debug (name-matched: errors.rs)
 R 295:24 references Identified::label -> String
 R 299:30 references Identified::label -> id
 R 303:1 implements Product -> Identified
@@ -1148,8 +1165,11 @@ R 318:27 references StockLevel::id -> Id
 R 318:8 overrides StockLevel::id -> id
 R 324:10 references Versioned -> Debug (name-matched: errors.rs)
 R 324:17 references Versioned -> Clone
+R 330:9 references model -> Clone
 R 332:9 references Versioned<T>::new -> Versioned
+R 337:12 references Versioned<T>::update -> FnOnce
 R 339:9 calls Versioned<T>::update -> f
+R 343:22 references Versioned<T>::map -> Fn
 R 343:51 references Versioned<T>::map -> Versioned
 R 344:9 references Versioned<T>::map -> Versioned
 R 345:20 calls Versioned<T>::map -> f
@@ -1322,7 +1342,7 @@ S 331-334 function tests::pads_by_characters
 S 337-340 function tests::truncates_with_ellipsis
 R 4:18 imports report -> Cow
 R 5:23 imports report -> BTreeMap
-R 6:24 imports report -> _
+R 6:24 imports report -> Write
 R 8:21 imports report -> format_entry (name-matched: errors.rs)
 R 8:35 imports report -> InventoryError (name-matched: errors.rs)
 R 8:51 imports report -> Result (name-matched: errors.rs)
@@ -1365,6 +1385,10 @@ R 51:29 references Table::new -> Column
 R 52:9 references Table::new -> Table
 R 54:24 calls Table::new -> new
 R 54:19 references Table::new -> Vec
+R 60:12 references Table::row -> IntoIterator
+R 60:25 references Table::row -> Item
+R 61:12 references Table::row -> Into
+R 61:17 references Table::row -> String
 R 63:22 references Table::row -> Vec
 R 63:26 references Table::row -> String
 R 63:70 calls Table::row -> collect
@@ -1599,6 +1623,7 @@ R 287:20 calls AuditSection::title -> into
 R 290:23 references AuditSection::body -> Result (name-matched: errors.rs)
 R 290:30 references AuditSection::body -> String
 R 291:29 calls AuditSection::body -> filtered (name-matched: errors.rs)
+R 291:23 references AuditSection::body -> AUDIT (name-matched: errors.rs)
 R 291:48 references AuditSection::body -> Warning (name-matched: errors.rs)
 R 291:38 references AuditSection::body -> Severity (name-matched: errors.rs)
 R 292:20 calls AuditSection::body -> is_empty (name-matched: errors.rs)
@@ -1610,6 +1635,7 @@ R 295:45 calls AuditSection::body -> collect
 R 295:55 references AuditSection::body -> Vec
 R 295:27 calls AuditSection::body -> map
 R 295:20 calls AuditSection::body -> iter (name-matched: main.rs)
+R 295:31 references AuditSection::body -> format_entry (name-matched: errors.rs)
 R 286:8 overrides AuditSection::title -> title
 R 290:8 overrides AuditSection::body -> body
 R 300:37 references full_report -> Section
@@ -1912,10 +1938,14 @@ R 159:55 references Warehouse::reserve -> LocationId (name-matched: model.rs)
 R 159:85 references Warehouse::reserve -> Result (name-matched: errors.rs)
 R 160:14 calls Warehouse::reserve -> update_level
 R 160:54 calls Warehouse::reserve -> reserve
+R 165:12 references Warehouse::update_level -> Fn
+R 165:20 references Warehouse::update_level -> StockLevel (name-matched: model.rs)
+R 165:35 references Warehouse::update_level -> Result (name-matched: errors.rs)
 R 163:40 references Warehouse::update_level -> ProductId (name-matched: model.rs)
 R 163:61 references Warehouse::update_level -> LocationId (name-matched: model.rs)
 R 163:87 references Warehouse::update_level -> Result (name-matched: errors.rs)
 R 167:9 calls Warehouse::update_level -> with_retry (name-matched: errors.rs)
+R 167:20 references Warehouse::update_level -> UPDATE_ATTEMPTS
 R 171:18 calls Warehouse::update_level -> map (name-matched: model.rs)
 R 170:18 calls Warehouse::update_level -> level
 R 174:18 calls Warehouse::update_level -> map (name-matched: model.rs)
@@ -2012,8 +2042,10 @@ R 274:21 calls MovementCounter::on_movement -> entry (name-matched: errors.rs)
 R 274:36 calls MovementCounter::on_movement -> product
 R 272:8 overrides MovementCounter::on_movement -> on_movement
 R 278:8 overrides MovementCounter::name -> name
+R 284:22 references Outbox -> MovementSink
 R 286:14 references Outbox::pending -> VecDeque
 R 286:23 references Outbox::pending -> Movement (name-matched: model.rs)
+R 290:9 references service -> MovementSink
 R 292:9 references Outbox<S>::new -> Outbox
 R 294:32 calls Outbox<S>::new -> new
 R 294:22 references Outbox<S>::new -> VecDeque
@@ -2028,6 +2060,9 @@ R 314:9 calls Outbox<S>::flush_once -> Ok
 R 318:42 references Outbox<S>::flush_all -> Result (name-matched: errors.rs)
 R 321:26 calls Outbox<S>::flush_all -> flush_once
 R 323:24 calls Outbox<S>::flush_all -> Ok
+R 333:8 references replay -> IntoIterator
+R 333:21 references replay -> Item
+R 333:28 references replay -> Movement (name-matched: model.rs)
 R 331:33 references replay -> Vec
 R 331:37 references replay -> Product (name-matched: model.rs)
 R 331:64 references replay -> Result (name-matched: errors.rs)
@@ -2198,6 +2233,7 @@ R 12:59 imports storage -> StockLevel (name-matched: model.rs)
 R 12:71 imports storage -> StockRecord (name-matched: model.rs)
 R 12:84 imports storage -> Unit (name-matched: model.rs)
 R 13:5 imports storage -> Versioned (name-matched: model.rs)
+R 17:25 references Repository -> Identified (name-matched: model.rs)
 R 18:26 references Repository::get -> Id (name-matched: model.rs)
 R 18:33 references Repository::get -> Result (name-matched: errors.rs)
 R 18:40 references Repository::get -> Option
@@ -2207,6 +2243,9 @@ R 20:40 references Repository::remove -> Result (name-matched: errors.rs)
 R 20:47 references Repository::remove -> Option
 R 21:22 references Repository::all -> Result (name-matched: errors.rs)
 R 21:29 references Repository::all -> Vec
+R 26:12 references Repository::require -> Id (name-matched: model.rs)
+R 26:16 references Repository::require -> Into
+R 26:21 references Repository::require -> ProductId (name-matched: model.rs)
 R 24:30 references Repository::require -> Id (name-matched: model.rs)
 R 24:37 references Repository::require -> Result (name-matched: errors.rs)
 R 29:14 calls Repository::require -> ok_or_else
@@ -2221,18 +2260,26 @@ R 33:17 calls Repository::count -> all
 R 37:1 implements storage -> From
 R 38:17 references u64::from -> ProductId (name-matched: model.rs)
 R 38:8 overrides u64::from -> from
+R 45:32 references MemoryRepository -> Identified (name-matched: model.rs)
 R 46:12 references MemoryRepository::items -> HashMap
 R 46:23 references MemoryRepository::items -> Id (name-matched: model.rs)
 R 44:10 references MemoryRepository -> Debug (name-matched: errors.rs)
+R 50:9 references storage -> Identified (name-matched: model.rs)
 R 50:1 implements MemoryRepository -> Default
 R 52:9 references MemoryRepository<T>::default -> MemoryRepository
 R 53:29 calls MemoryRepository<T>::default -> new
 R 53:20 references MemoryRepository<T>::default -> HashMap
 R 51:8 overrides MemoryRepository<T>::default -> default
+R 59:9 references storage -> Identified (name-matched: model.rs)
+R 59:22 references storage -> Clone
 R 61:15 calls MemoryRepository<T>::new -> default
+R 71:12 references MemoryRepository<T>::extend -> IntoIterator
+R 71:25 references MemoryRepository<T>::extend -> Item
 R 69:47 references MemoryRepository<T>::extend -> Result (name-matched: errors.rs)
 R 75:18 calls MemoryRepository<T>::extend -> put
 R 78:9 calls MemoryRepository<T>::extend -> Ok
+R 82:9 references storage -> Identified (name-matched: model.rs)
+R 82:22 references storage -> Clone
 R 82:1 implements MemoryRepository -> Repository
 R 83:26 references MemoryRepository<T>::get -> Id (name-matched: model.rs)
 R 83:33 references MemoryRepository<T>::get -> Result (name-matched: errors.rs)
@@ -2298,6 +2345,9 @@ R 132:9 calls StockTable::level -> Ok
 R 132:56 calls StockTable::level -> cloned
 R 132:30 calls StockTable::level -> get
 R 132:17 calls StockTable::level -> read_rows
+R 145:12 references StockTable::modify -> FnOnce
+R 145:24 references StockTable::modify -> StockLevel (name-matched: model.rs)
+R 145:39 references StockTable::modify -> Result (name-matched: errors.rs)
 R 139:18 references StockTable::modify -> ProductId (name-matched: model.rs)
 R 140:19 references StockTable::modify -> LocationId (name-matched: model.rs)
 R 141:27 references StockTable::modify -> Option

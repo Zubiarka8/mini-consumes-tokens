@@ -96,7 +96,7 @@ Done 33 · Partial 4 · Not done 1 · Not verified 0 · Not applicable 17
 
 - [x] SE01 Find a definition: `find_symbol("top_level")` returns a `function`
 - [x] SE02 Callers and callees: `audit_macro!` and an imported function called inside a macro (`println!("{}", helper(x))`) are `calls`
-- [~] SE03 Every use: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
+- [~] SE03 Every use: `find_references`: constants, statics, imported values and trait bounds are `references`; a constant in a format string (`"{MAX}"`) or a `thread_local!` static is not
 - [~] SE04 Blast radius and context: `impact_analysis`, `build_context_pack`: same gap as callers (macros)
 - [x] SE05 Exact text in strings: exact phrase query finds the `SEARCH_TEXT` literal
 **Code quality**
