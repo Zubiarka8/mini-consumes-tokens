@@ -7,19 +7,31 @@
 //!   (ADR-034): its header and parameters with their defaults (`...` is
 //!   variadic; R writes no types). Parameters and locals (`<-`, `=`, `->`
 //!   bindings and `for` variables) are `Variable`s of their function.
-//! - Classes come from `setClass("A", …)`, `setRefClass("A", …)` and
-//!   `R6Class("A", …)` (also `R6::R6Class`), each a `Class`. `slots` and
-//!   `representation` entries, `fields` and R6 non-function members are
-//!   `Field`s; `methods` and R6 function members are `Method`s;
-//!   `contains` and `inherit` give `Extends`. `setGeneric("g", …)` is a
-//!   `Function` and `setMethod("g", "A", function…)` a `Method` of `A`.
+//!   `:=` binds nothing: it names a data.table column.
+//! - Classes come from `setClass("A", …)`, `setRefClass("A", …)`,
+//!   `R6Class("A", …)` and S7's `new_class("A", …)` (also `A := new_class(…)`),
+//!   each a `Class`, and from `setClassUnion`. `slots`, `representation`,
+//!   `fields` and `properties` entries and R6 non-function members are
+//!   `Field`s; `methods` and R6 function members are `Method`s; `contains`,
+//!   `inherit`, `parent` and unnamed `representation` entries give `Extends`.
+//!   Code in the rest of a declaration belongs to the class. A generator of
+//!   another name (`.A <- setClass("A")`) is a `Variable` that references it.
+//! - `setGeneric("g", …)` and `new_generic("g", …)` are `Function`s;
+//!   `setMethod("g", "A", …)` and `method(g, A) <- …` a `Method` of `A`, and
+//!   `setReplaceMethod("g", "A", …)` one named `g<-`.
 //! - `library(x)`, `require(x)`, `requireNamespace("x")` and
 //!   `loadNamespace("x")` are `Imports` of the package, marked external;
 //!   `source("R/f.R")` is an `Imports` of the module `f`, pinned to that
 //!   path from the project root (where R scripts are run from).
 //! - A call records a `Calls` relation to the function name (`pkg::f(x)` and
-//!   `obj$f(x)` call `f`). `Cls$new(…)` and `new("Cls", …)` call `Cls`;
-//!   `callSuper(…)` calls `super`.
+//!   `obj$f(x)` call `f`, `f(x) <- v` calls `f<-`). `Cls$new(…)` and
+//!   `new("Cls", …)` call `Cls`; `callSuper(…)`, `callNextMethod(…)` and
+//!   `NextMethod(…)` call `super`. A nested function, a function of the file,
+//!   a method reached through `self$` and a function of a base package carry
+//!   that evidence; a parameter or a local of the same name removes it.
+//! - A function or class of the file named without a call is a `References`,
+//!   and so is a name given to `lapply`, `do.call` and the like, wherever it
+//!   is defined. `UseMethod("g")` references the file's `g.*` functions.
 //! - String text is collected for exact-text search, and [`RTokenSource`]
 //!   feeds `duplicates`.
 
@@ -57,8 +69,16 @@ impl LanguageParser for RParser {
         let mut walker = Walker {
             source: &file.contents,
             out: ParseBuilder::new(),
+            path: &file.relative_path,
             targets: Vec::new(),
-            nested: Vec::new(),
+            frames: Vec::new(),
+            bare_calls: Vec::new(),
+            self_calls: Vec::new(),
+            uses: Vec::new(),
+            dispatches: Vec::new(),
+            generics: HashSet::new(),
+            formula: 0,
+            taken: HashSet::new(),
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".r", ".R"]),
@@ -69,26 +89,44 @@ impl LanguageParser for RParser {
         let ctx = Ctx {
             owner: module,
             local: false,
-            function: None,
         };
         walker.visit_children(root, ctx, 0);
-        let mut parsed = walker.out.finish();
+        let mut parsed = walker.finish();
         parsed.literals = literals::collect(root, &file.contents);
-        parsed.relation_targets = walker.targets;
         Ok(parsed)
     }
 }
 
 #[derive(Clone, Copy)]
-struct Ctx<'a> {
+struct Ctx {
     /// The enclosing function or the file module: calls attach to it.
     owner: SymbolId,
     /// Inside a function body: classes and generics declared here are not
     /// symbols, and a plain binding is a local.
     local: bool,
-    /// The function whose body this is: a function bound here is its
-    /// nested function.
-    function: Option<&'a str>,
+}
+
+/// The scope of a function being walked, named or anonymous.
+struct Frame<'a> {
+    /// Name of the function symbol around: the parent of a function bound
+    /// here. An anonymous function has that of the scope it is in.
+    function: Option<String>,
+    /// The class whose member this is, which `self` is an object of.
+    class: Option<&'a str>,
+    /// Parameters and locals, nested functions included.
+    bound: HashSet<&'a str>,
+    /// Those of `bound` that a nested function is bound to, as written.
+    functions: HashSet<&'a str>,
+}
+
+/// A function or class named without calling it.
+struct ValueUse<'a> {
+    owner: SymbolId,
+    name: &'a str,
+    at: Node<'a>,
+    /// The place takes a function (`lapply(x, f)`), so a name this file
+    /// does not define is one of another file.
+    function: bool,
 }
 
 /// One argument of a call: its name, if given, and its value.
@@ -104,9 +142,22 @@ struct Walker<'a> {
     out: ParseBuilder,
     /// Evidence for the `Imports` relations, by relation index.
     targets: Vec<RelationTarget>,
-    /// Names bound to nested functions in the body being walked: they are
-    /// functions, not locals.
-    nested: Vec<&'a str>,
+    path: &'a str,
+    frames: Vec<Frame<'a>>,
+    /// Calls of a name no enclosing function binds, by relation index. They
+    /// wait for the end of the file, which may define the name later.
+    bare_calls: Vec<(usize, &'a str)>,
+    /// `self$f()` calls with the class of `self`, by relation index.
+    self_calls: Vec<(usize, &'a str, &'a str)>,
+    uses: Vec<ValueUse<'a>>,
+    /// `UseMethod("g")` calls: the function around each, and `g`.
+    dispatches: Vec<(SymbolId, &'a str, Node<'a>)>,
+    /// S4 and S7 generics: a call of one may run a method instead.
+    generics: HashSet<&'a str>,
+    /// How many formulas are open: names in them are columns.
+    formula: u32,
+    /// Names already recorded as the function argument of a call.
+    taken: HashSet<usize>,
 }
 
 impl<'a> Walker<'a> {
@@ -114,7 +165,185 @@ impl<'a> Walker<'a> {
         node.utf8_text(self.source.as_bytes()).unwrap_or_default()
     }
 
-    fn visit_children(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+    /// The parsed file, once the calls and uses that wait for its
+    /// definitions are resolved.
+    fn finish(mut self) -> ParsedFile {
+        let mut functions: HashSet<String> = HashSet::new();
+        let mut classes: HashSet<String> = HashSet::new();
+        let mut methods: HashSet<(String, String)> = HashSet::new();
+        for symbol in self.out.symbols() {
+            match (symbol.kind, &symbol.parent) {
+                (SymbolKind::Function, None) => drop(functions.insert(symbol.name.clone())),
+                (SymbolKind::Class, _) => drop(classes.insert(symbol.name.clone())),
+                (SymbolKind::Method, Some(class)) => {
+                    methods.insert((class.clone(), symbol.name.clone()));
+                }
+                _ => {}
+            }
+        }
+        let here = RelationTarget {
+            path: Some(self.path.to_string()),
+            ..Default::default()
+        };
+        for (relation, name) in std::mem::take(&mut self.bare_calls) {
+            if functions.contains(name) && !self.generics.contains(name) {
+                self.targets.push(RelationTarget {
+                    relation,
+                    top_level: true,
+                    ..here.clone()
+                });
+            }
+        }
+        for (relation, class, name) in std::mem::take(&mut self.self_calls) {
+            if methods.contains(&(class.to_string(), name.to_string())) {
+                self.targets.push(RelationTarget {
+                    relation,
+                    qualifier: Some(class.to_string()),
+                    ..here.clone()
+                });
+            }
+        }
+        for used in std::mem::take(&mut self.uses) {
+            let target = if functions.contains(used.name) || classes.contains(used.name) {
+                RelationTarget {
+                    top_level: true,
+                    ..here.clone()
+                }
+            } else if used.function {
+                RelationTarget {
+                    top_level: true,
+                    kind: Some(SymbolKind::Function),
+                    ..Default::default()
+                }
+            } else {
+                continue;
+            };
+            self.reference(used.owner, used.name, used.at, target);
+        }
+        let mut names: Vec<String> = functions.into_iter().collect();
+        names.sort_unstable();
+        // One dispatch per generic and a search by prefix keep a file with
+        // many of both from costing their product.
+        let mut dispatched = HashSet::new();
+        for (owner, generic, at) in std::mem::take(&mut self.dispatches) {
+            if !dispatched.insert(generic) {
+                continue;
+            }
+            let prefix = format!("{generic}.");
+            let first = names.partition_point(|name| *name < prefix);
+            for name in names[first..].iter().take_while(|n| n.starts_with(&prefix)) {
+                if name.len() > prefix.len() {
+                    self.reference(owner, name, at, here.clone());
+                }
+            }
+        }
+        self.targets.sort_by_key(|target| target.relation);
+        let mut parsed = self.out.finish();
+        for symbol in &mut parsed.symbols {
+            if symbol.kind == SymbolKind::Variable && symbol.name.starts_with('`') {
+                symbol.name = symbol.name.trim_matches('`').to_string();
+            }
+        }
+        parsed.relation_targets = self.targets;
+        parsed
+    }
+
+    fn reference(&mut self, owner: SymbolId, name: &str, at: Node, target: RelationTarget) {
+        let relation = self.out.relation_count();
+        self.out.push_relation(
+            owner,
+            RelationKind::References,
+            name.to_string(),
+            location(at),
+        );
+        self.targets.push(RelationTarget { relation, ..target });
+    }
+
+    /// Evidence for a name used inside the functions around it: the nested
+    /// function it is, `Err` when it is a parameter or a local, and `None`
+    /// when none of them binds it.
+    fn nested_target(&self, name: &str) -> Option<Result<RelationTarget, ()>> {
+        let frame = self.frames.iter().rev().find(|f| f.bound.contains(name))?;
+        Some(if frame.functions.contains(name) {
+            Ok(RelationTarget {
+                qualifier: frame.function.clone(),
+                path: Some(self.path.to_string()),
+                ..Default::default()
+            })
+        } else {
+            Err(())
+        })
+    }
+
+    /// `name` is read at `at` and not called.
+    fn value_use(&mut self, name: &'a str, at: Node<'a>, owner: SymbolId, function: bool) {
+        match self.nested_target(name) {
+            Some(Ok(target)) => self.reference(owner, name.trim_matches('`'), at, target),
+            Some(Err(())) => {}
+            None => self.uses.push(ValueUse {
+                owner,
+                name: name.trim_matches('`'),
+                at,
+                function,
+            }),
+        }
+    }
+
+    /// Opens the scope of `function`, whose nested functions belong to
+    /// `name`.
+    fn open_frame(&mut self, function: Node<'a>, name: Option<String>, class: Option<&'a str>) {
+        let mut bound = HashSet::new();
+        if let Some(parameters) = function.child_by_field_name("parameters") {
+            let mut cursor = parameters.walk();
+            for parameter in parameters.named_children(&mut cursor) {
+                if let Some(name) = parameter.child_by_field_name("name") {
+                    bound.insert(self.text(name));
+                }
+            }
+        }
+        let mut functions = HashSet::new();
+        if let Some(body) = function.child_by_field_name("body") {
+            self.bindings(body, &mut bound, &mut functions, 0);
+        }
+        self.frames.push(Frame {
+            function: name,
+            class,
+            bound,
+            functions,
+        });
+    }
+
+    /// The names `node` binds outside nested functions, and which of them a
+    /// function is bound to.
+    fn bindings(
+        &self,
+        node: Node<'a>,
+        bound: &mut HashSet<&'a str>,
+        functions: &mut HashSet<&'a str>,
+        depth: u32,
+    ) {
+        if depth >= MAX_TRAVERSAL_DEPTH || node.kind() == "function_definition" {
+            return;
+        }
+        let mut names = Vec::new();
+        local_names(node, self.source, &mut names);
+        let mut cursor = node.walk();
+        for child in node.named_children(&mut cursor) {
+            if child.kind() == "function_definition" {
+                functions.extend(names.iter().map(|name| self.text(*name)));
+            }
+            self.bindings(child, bound, functions, depth + 1);
+        }
+        bound.extend(names.into_iter().map(|name| self.text(name)));
+    }
+
+    fn visit_field(&mut self, node: Node<'a>, field: &str, ctx: Ctx, depth: u32) {
+        if let Some(child) = node.child_by_field_name(field) {
+            self.visit(child, ctx, depth + 1);
+        }
+    }
+
+    fn visit_children(&mut self, node: Node<'a>, ctx: Ctx, depth: u32) {
         let mut cursor = node.walk();
         let children: Vec<Node<'a>> = node.children(&mut cursor).collect();
         for child in children {
@@ -122,7 +351,7 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn visit(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
+    fn visit(&mut self, node: Node<'a>, ctx: Ctx, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             return;
         }
@@ -133,21 +362,63 @@ impl<'a> Walker<'a> {
             // belong to the function around it.
             "function_definition" => {
                 let inside = Ctx { local: true, ..ctx };
+                let outer = self.frames.last();
+                let class = outer.and_then(|frame| frame.class);
+                let name = outer.and_then(|frame| frame.function.clone());
+                self.open_frame(node, name, class);
                 self.visit_children(node, inside, depth);
+                self.frames.pop();
             }
+            "identifier" if self.formula == 0 && !self.taken.contains(&node.id()) => {
+                self.value_use(self.text(node), node, ctx.owner, false);
+            }
+            // The names these write are no uses of a definition.
+            "argument" => self.visit_field(node, "value", ctx, depth),
+            "parameter" => self.visit_field(node, "default", ctx, depth),
+            "extract_operator" => self.visit_field(node, "lhs", ctx, depth),
+            "namespace_operator" => {}
+            "unary_operator" if self.operator(node) == "~" => self.formula(node, ctx, depth),
             _ => self.visit_children(node, ctx, depth),
         }
     }
 
+    fn operator(&self, node: Node<'a>) -> &'a str {
+        node.child_by_field_name("operator")
+            .map(|operator| self.text(operator))
+            .unwrap_or_default()
+    }
+
+    fn formula(&mut self, node: Node<'a>, ctx: Ctx, depth: u32) {
+        self.formula += 1;
+        self.visit_children(node, ctx, depth);
+        self.formula -= 1;
+    }
+
+    /// What an assignment writes to when it is not a plain name:
+    /// `f(x) <- v` calls `f<-`, and `x[[f(i)]] <- v` calls `f`.
+    fn assigned(&mut self, target: Node<'a>, ctx: Ctx, depth: u32) {
+        let replacement = (target.kind() == "call")
+            .then(|| self.callee(target))
+            .flatten();
+        let Some(name) = replacement else {
+            self.visit(target, ctx, depth + 1);
+            return;
+        };
+        self.out.push_relation(
+            ctx.owner,
+            RelationKind::Calls,
+            format!("{name}<-"),
+            location(target),
+        );
+        self.visit_field(target, "arguments", ctx, depth);
+    }
+
     /// An assignment (`name <- value`) binds a name; other operators (`+`,
     /// `%>%`, `|>`) just contain calls.
-    fn binary(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
-        let operator = node
-            .child_by_field_name("operator")
-            .map(|operator| self.text(operator))
-            .unwrap_or_default();
+    fn binary(&mut self, node: Node<'a>, ctx: Ctx, depth: u32) {
+        let operator = self.operator(node);
         let (target, value) = match operator {
-            "<-" | "<<-" | "=" | ":=" => (
+            "<-" | "<<-" | "=" => (
                 node.child_by_field_name("lhs"),
                 node.child_by_field_name("rhs"),
             ),
@@ -155,6 +426,24 @@ impl<'a> Walker<'a> {
                 node.child_by_field_name("rhs"),
                 node.child_by_field_name("lhs"),
             ),
+            "~" => {
+                self.formula(node, ctx, depth);
+                return;
+            }
+            // `dt[, column := value]` names a column, not a variable.
+            // S7 also names a class or a generic with it.
+            ":=" => {
+                let value = node.child_by_field_name("rhs");
+                let name = node.child_by_field_name("lhs").and_then(|n| self.named(n));
+                if let (Some(value), Some(name), false) = (value, name, ctx.local) {
+                    if matches!(self.callee(value), Some("new_class" | "new_generic")) {
+                        self.call(value, Some(name), ctx, depth + 1);
+                        return;
+                    }
+                }
+                self.visit_field(node, "rhs", ctx, depth);
+                return;
+            }
             _ => {
                 self.visit_children(node, ctx, depth);
                 return;
@@ -165,6 +454,12 @@ impl<'a> Walker<'a> {
             return;
         };
         let binding = binding_name(self.text(target), target.kind());
+        if binding.is_none() {
+            if !ctx.local && self.s7_method(node, target, value, depth) {
+                return;
+            }
+            self.assigned(target, ctx, depth);
+        }
         // `<<-` and `->>` assign in an enclosing scope, not here.
         let local_binding = !matches!(operator, "<<-" | "->>");
         if ctx.local {
@@ -174,9 +469,8 @@ impl<'a> Walker<'a> {
                         name.to_string(),
                         SymbolKind::Function,
                         location(node),
-                        ctx.function.map(str::to_string),
+                        self.frames.last().and_then(|frame| frame.function.clone()),
                     );
-                    self.nested.push(name);
                     self.function_body(node, value, id, name, depth);
                 }
                 _ => self.visit(value, ctx, depth + 1),
@@ -197,7 +491,7 @@ impl<'a> Walker<'a> {
                 );
                 self.function_body(node, value, id, binding, depth);
             }
-            "call" if defines_a_class(self, value) => {
+            "call" if defines_by_name(self, value) => {
                 self.call(value, Some(binding), ctx, depth + 1);
             }
             _ => {
@@ -220,7 +514,21 @@ impl<'a> Walker<'a> {
         start: Node<'a>,
         function: Node<'a>,
         id: SymbolId,
-        name: &'a str,
+        name: &str,
+        depth: u32,
+    ) {
+        let class = self.frames.last().and_then(|frame| frame.class);
+        self.member_body(start, function, id, name, class, depth);
+    }
+
+    /// [`Self::function_body`] of a method of `class`.
+    fn member_body(
+        &mut self,
+        start: Node<'a>,
+        function: Node<'a>,
+        id: SymbolId,
+        name: &str,
+        class: Option<&'a str>,
         depth: u32,
     ) {
         self.out
@@ -233,17 +541,15 @@ impl<'a> Walker<'a> {
         let inside = Ctx {
             owner: id,
             local: true,
-            function: Some(name),
         };
-        let Some(body) = function.child_by_field_name("body") else {
-            return;
-        };
-        let outer = std::mem::take(&mut self.nested);
-        self.visit(body, inside, depth + 1);
-        let nested = std::mem::replace(&mut self.nested, outer);
-        let excluded: HashSet<&str> = nested.into_iter().collect();
-        self.out
-            .push_locals(body, self.source, &LOCALS, id, &excluded);
+        self.open_frame(function, Some(name.to_string()), class);
+        self.visit_field(function, "parameters", inside, depth);
+        self.visit_field(function, "body", inside, depth);
+        let nested = self.frames.pop().map(|frame| frame.functions);
+        if let Some(body) = function.child_by_field_name("body") {
+            self.out
+                .push_locals(body, self.source, &LOCALS, id, &nested.unwrap_or_default());
+        }
     }
 
     fn arguments(&self, call: Node<'a>) -> Vec<Argument<'a>> {
@@ -289,75 +595,168 @@ impl<'a> Walker<'a> {
         Some(self.text(name).trim_matches('`'))
     }
 
-    fn call(&mut self, node: Node<'a>, binding: Option<&'a str>, ctx: Ctx<'a>, depth: u32) {
+    fn call(&mut self, node: Node<'a>, binding: Option<&'a str>, ctx: Ctx, depth: u32) {
         let Some(name) = self.callee(node) else {
             self.visit_children(node, ctx, depth);
             return;
         };
         let arguments = self.arguments(node);
-        let first = arguments.first();
+        let function = node.child_by_field_name("function");
+        // `obj$source(…)` is a member of `obj`, not R's `source`.
+        let member = function.is_some_and(|f| f.kind() == "extract_operator");
         match name {
+            _ if member => {}
             "library" | "require" | "requireNamespace" | "loadNamespace" => {
-                if let Some(first) = first {
-                    let package = self.string_value(first.value).or_else(|| {
-                        (first.value.kind() == "identifier").then(|| self.text(first.value))
-                    });
-                    if let Some(package) = package {
-                        let target = RelationTarget {
-                            external: true,
-                            kind: Some(SymbolKind::Module),
-                            ..Default::default()
-                        };
-                        self.import(ctx, package.to_string(), target, node);
-                    }
+                if let Some(package) = self.package(&arguments) {
+                    let target = RelationTarget {
+                        external: true,
+                        kind: Some(SymbolKind::Module),
+                        ..Default::default()
+                    };
+                    self.import(ctx, package.to_string(), target, node);
+                    return;
                 }
-                return;
             }
             "source" | "sys.source" => {
-                if let Some(path) = first.and_then(|first| self.string_value(first.value)) {
+                let path = formal(&arguments, &["file"], "file");
+                if let Some(path) = path.and_then(|path| self.string_value(path)) {
                     let (module, target) = source_target(path);
                     if !module.is_empty() {
                         self.import(ctx, module, target, node);
                     }
+                    return;
                 }
+            }
+            "setClass" | "setRefClass" | "R6Class" | "new_class" if !ctx.local => {
+                if self.class_definition(node, name, binding, &arguments, depth) {
+                    return;
+                }
+            }
+            "setClassUnion" if !ctx.local && self.class_union(node, &arguments) => return,
+            "setGeneric" | "new_generic" if !ctx.local => {
+                if self.generic(node, name, binding, &arguments, depth) {
+                    return;
+                }
+            }
+            "setMethod" | "setReplaceMethod"
+                if !ctx.local && self.set_method(node, name, &arguments, ctx, depth) =>
+            {
                 return;
             }
-            "setClass" | "setRefClass" | "R6Class" if !ctx.local => {
-                if self.class_definition(node, name, binding, &arguments) {
-                    return;
+            "UseMethod" => {
+                let generic = arguments.first().and_then(|a| self.string_value(a.value));
+                if let Some(generic) = generic {
+                    self.dispatches.push((ctx.owner, generic, node));
                 }
             }
-            "setGeneric" if !ctx.local => {
-                if let Some(generic) = first.and_then(|first| self.string_value(first.value)) {
-                    self.out.push_symbol(
-                        generic.to_string(),
-                        SymbolKind::Function,
-                        location(node),
-                        None,
-                    );
-                    return;
-                }
-            }
-            "setMethod" if !ctx.local && self.set_method(node, &arguments, depth) => return,
             _ => {}
         }
         // `Cls$new(…)` and `new("Cls")` run `Cls`'s constructor;
-        // `callSuper(…)` runs the parent's method.
+        // `callSuper(…)` and the like run the parent's method.
         let target = match name {
-            "callSuper" => "super",
-            "new" => self.constructed(node, first).unwrap_or(name),
+            "callSuper" | "callNextMethod" | "NextMethod" => "super",
+            "new" => self.constructed(node, arguments.first()).unwrap_or(name),
             _ => name,
         };
+        if target == name {
+            if let Some(function) = function {
+                self.call_evidence(function, name);
+            }
+        }
         self.out.push_relation(
             ctx.owner,
             RelationKind::Calls,
             target.to_string(),
             location(node),
         );
-        self.visit_children(node, ctx, depth);
+        self.function_arguments(node, name, &arguments, ctx);
+        if function.is_some_and(|f| f.kind() != "identifier") {
+            self.visit_field(node, "function", ctx, depth);
+        }
+        self.visit_field(node, "arguments", ctx, depth);
     }
 
-    fn import(&mut self, ctx: Ctx<'a>, name: String, target: RelationTarget, node: Node<'a>) {
+    /// What the source proves about the call of `name` pushed next.
+    fn call_evidence(&mut self, function: Node<'a>, name: &'a str) {
+        let relation = self.out.relation_count();
+        let left = function.child_by_field_name("lhs").map(|l| self.text(l));
+        match function.kind() {
+            "identifier" => match self.nested_target(self.text(function)) {
+                Some(Ok(target)) => self.targets.push(RelationTarget { relation, ..target }),
+                // R skips a local that is no function, so it may still be
+                // the definition of a file.
+                Some(Err(())) => {}
+                None => self.bare_calls.push((relation, name)),
+            },
+            "namespace_operator" if left.is_some_and(|l| BASE_PACKAGES.contains(&l)) => {
+                self.targets.push(RelationTarget {
+                    relation,
+                    external: true,
+                    ..Default::default()
+                });
+            }
+            "extract_operator" if matches!(left, Some("self" | "private" | ".self")) => {
+                if let Some(class) = self.frames.last().and_then(|frame| frame.class) {
+                    self.self_calls.push((relation, class, name));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The argument a caller such as `lapply` takes a function in, written
+    /// as a name or a string.
+    fn function_arguments(
+        &mut self,
+        call: Node<'a>,
+        name: &str,
+        arguments: &[Argument<'a>],
+        ctx: Ctx,
+    ) {
+        let Some((_, place)) = TAKES_FUNCTION.iter().find(|(caller, _)| *caller == name) else {
+            return;
+        };
+        let piped = call.parent().is_some_and(|parent| {
+            parent.kind() == "binary_operator"
+                && matches!(self.operator(parent), "|>" | "%>%")
+                && parent.child_by_field_name("rhs") == Some(call)
+        });
+        let place = if piped {
+            place.checked_sub(1)
+        } else {
+            Some(*place)
+        };
+        let named = arguments
+            .iter()
+            .find(|a| matches!(a.name, Some("FUN" | "f" | ".f" | "what")));
+        let positional = || {
+            let mut unnamed = arguments.iter().filter(|a| a.name.is_none());
+            place.and_then(|place| unnamed.nth(place))
+        };
+        let Some(value) = named.or_else(positional).map(|a| a.value) else {
+            return;
+        };
+        if let Some(text) = self.string_value(value) {
+            self.value_use(text, value, ctx.owner, true);
+        } else if value.kind() == "identifier" {
+            self.taken.insert(value.id());
+            self.value_use(self.text(value), value, ctx.owner, true);
+        }
+    }
+
+    /// The package `library(…)` and the like load, when it is written: with
+    /// `character.only` a name is a variable that holds it.
+    fn package(&self, arguments: &[Argument<'a>]) -> Option<&'a str> {
+        let value = formal(arguments, &["package"], "package")?;
+        let variable = arguments
+            .iter()
+            .any(|a| a.name == Some("character.only") && self.text(a.value) != "FALSE");
+        self.string_value(value).or_else(|| {
+            (value.kind() == "identifier" && !variable).then(|| self.text(value).trim_matches('`'))
+        })
+    }
+
+    fn import(&mut self, ctx: Ctx, name: String, target: RelationTarget, node: Node<'a>) {
         let relation = self.out.relation_count();
         self.out
             .push_relation(ctx.owner, RelationKind::Imports, name, location(node));
@@ -383,27 +782,66 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// `setMethod("g", "A", function(…) …)`: a method `g` of class `A`.
-    fn set_method(&mut self, node: Node<'a>, arguments: &[Argument<'a>], depth: u32) -> bool {
-        let positional: Vec<&Argument<'a>> =
-            arguments.iter().filter(|a| a.name.is_none()).collect();
-        let generic = positional.first().and_then(|a| self.string_value(a.value));
-        let class = positional
-            .get(1)
-            .and_then(|a| self.string_value(a.value))
-            .or_else(|| {
-                // `signature("A")` or `signature(x = "A")`.
-                let call = positional.get(1)?.value;
-                (call.kind() == "call").then_some(())?;
-                self.arguments(call)
+    /// `setMethod("g", "A", function(…) …)`: a method `g` of class `A`;
+    /// `setReplaceMethod` gives `g<-`.
+    fn set_method(
+        &mut self,
+        node: Node<'a>,
+        setter: &str,
+        arguments: &[Argument<'a>],
+        ctx: Ctx,
+        depth: u32,
+    ) -> bool {
+        const FORMALS: &[&str] = &["f", "signature", "definition"];
+        let generic = formal(arguments, FORMALS, "f").and_then(|v| self.string_value(v));
+        let class = formal(arguments, FORMALS, "signature").and_then(|value| {
+            // `signature("A")` or `signature(x = "A")`.
+            self.string_value(value).or_else(|| {
+                self.arguments(value)
                     .iter()
                     .find_map(|argument| self.string_value(argument.value))
-            });
-        let function = arguments
-            .iter()
-            .map(|argument| argument.value)
-            .find(|value| value.kind() == "function_definition");
-        let (Some(generic), Some(class), Some(function)) = (generic, class, function) else {
+            })
+        });
+        let definition = formal(arguments, FORMALS, "definition");
+        let (Some(generic), Some(class), Some(definition)) = (generic, class, definition) else {
+            return false;
+        };
+        let suffix = if setter == "setReplaceMethod" {
+            "<-"
+        } else {
+            ""
+        };
+        let name = format!("{generic}{suffix}");
+        let id = self.out.push_symbol(
+            name.clone(),
+            SymbolKind::Method,
+            location(node),
+            Some(class.to_string()),
+        );
+        match definition.kind() {
+            "function_definition" => self.function_body(node, definition, id, &name, depth),
+            "identifier" => self.value_use(self.text(definition), definition, id, true),
+            _ => self.visit(definition, Ctx { owner: id, ..ctx }, depth + 1),
+        }
+        true
+    }
+
+    /// S7's `method(g, A) <- function(…) …`: a method `g` of class `A`.
+    fn s7_method(&mut self, node: Node<'a>, target: Node<'a>, value: Node<'a>, depth: u32) -> bool {
+        if target.kind() != "call"
+            || self.callee(target) != Some("method")
+            || value.kind() != "function_definition"
+        {
+            return false;
+        }
+        let arguments = self.arguments(target);
+        let generic = arguments.first().and_then(|a| self.named(a.value));
+        let class = arguments.get(1).and_then(|a| {
+            // `list(A, B)` dispatches on several arguments.
+            self.named(a.value)
+                .or_else(|| self.named(self.arguments(a.value).first()?.value))
+        });
+        let (Some(generic), Some(class)) = (generic, class) else {
             return false;
         };
         let id = self.out.push_symbol(
@@ -412,56 +850,169 @@ impl<'a> Walker<'a> {
             location(node),
             Some(class.to_string()),
         );
-        self.function_body(node, function, id, generic, depth);
+        self.function_body(node, value, id, generic, depth);
         true
     }
 
-    /// `setClass`, `setRefClass` and `R6Class`: a class, its fields, methods
-    /// and parents. Returns false when no class name can be found.
+    /// The name `f` or `pkg::f` writes.
+    fn named(&self, node: Node<'a>) -> Option<&'a str> {
+        let name = match node.kind() {
+            "identifier" => node,
+            "namespace_operator" => node.child_by_field_name("rhs")?,
+            _ => return None,
+        };
+        Some(self.text(name).trim_matches('`'))
+    }
+
+    /// `setGeneric("g", function(…) …)` and S7's `g <- new_generic("g", …)`.
+    fn generic(
+        &mut self,
+        node: Node<'a>,
+        setter: &str,
+        binding: Option<&'a str>,
+        arguments: &[Argument<'a>],
+        depth: u32,
+    ) -> bool {
+        let (mut formals, function): (&[&str], _) = match setter {
+            "setGeneric" => (&["name", "def"], "def"),
+            _ => (&["name", "dispatch_args", "fun"], "fun"),
+        };
+        if self.named_by_walrus(node) {
+            formals = &formals[1..];
+        }
+        let written = formal(arguments, formals, "name").and_then(|v| self.string_value(v));
+        let Some(name) = binding.or(written) else {
+            return false;
+        };
+        let id = self
+            .out
+            .push_symbol(name.to_string(), SymbolKind::Function, location(node), None);
+        self.generics.insert(name);
+        let function = formal(arguments, formals, function);
+        if let Some(function) = function.filter(|f| f.kind() == "function_definition") {
+            self.function_body(node, function, id, name, depth);
+        }
+        true
+    }
+
+    /// `A := new_class(…)`: S7 passes the name on, so no argument gives it.
+    fn named_by_walrus(&self, call: Node<'a>) -> bool {
+        call.parent().is_some_and(|parent| {
+            parent.kind() == "binary_operator" && self.operator(parent) == ":="
+        })
+    }
+
+    /// `setClassUnion("U", c("A", "B"))`: a class that `A` and `B`, when
+    /// this file declares them, extend.
+    fn class_union(&mut self, node: Node<'a>, arguments: &[Argument<'a>]) -> bool {
+        const FORMALS: &[&str] = &["name", "members"];
+        let name = formal(arguments, FORMALS, "name").and_then(|v| self.string_value(v));
+        let Some(name) = name else {
+            return false;
+        };
+        self.out
+            .push_symbol(name.to_string(), SymbolKind::Class, location(node), None);
+        let Some(members) = formal(arguments, FORMALS, "members") else {
+            return true;
+        };
+        let mut names: Vec<&str> = self.string_value(members).into_iter().collect();
+        let listed = self.arguments(members);
+        names.extend(listed.iter().filter_map(|a| self.string_value(a.value)));
+        let ids: Vec<SymbolId> = self
+            .out
+            .symbols()
+            .iter()
+            .filter(|s| s.kind == SymbolKind::Class && names.contains(&s.name.as_str()))
+            .map(|s| s.id)
+            .collect();
+        for id in ids {
+            self.parent(id, name, node);
+        }
+        true
+    }
+
+    /// `setClass`, `setRefClass`, `R6Class` and S7's `new_class`: a class,
+    /// its fields, methods and parents. Returns false when no class name can
+    /// be found.
     fn class_definition(
         &mut self,
         node: Node<'a>,
         constructor: &str,
         binding: Option<&'a str>,
         arguments: &[Argument<'a>],
+        depth: u32,
     ) -> bool {
-        let named = arguments
-            .iter()
-            .find(|argument| argument.name.is_none())
-            .and_then(|argument| self.string_value(argument.value));
-        let Some(name) = named.or(binding) else {
+        let mut formals: &[&str] = match constructor {
+            "setClass" => &["Class", "representation", "prototype", "contains"],
+            "setRefClass" => &["Class", "fields", "contains", "methods"],
+            "R6Class" => &["classname", "public", "private", "active", "inherit"],
+            _ => &["name", "parent", "package", "properties"],
+        };
+        let name = formals[0];
+        if self.named_by_walrus(node) {
+            formals = &formals[1..];
+        }
+        let written = formal(arguments, formals, name).and_then(|v| self.string_value(v));
+        let Some(name) = written.or(binding) else {
             return false;
         };
         let id = self
             .out
             .push_symbol(name.to_string(), SymbolKind::Class, location(node), None);
-        for argument in arguments {
-            let Some(label) = argument.name else {
-                // `setClass("A", representation(x = "numeric"))`.
-                if argument.value.kind() == "call"
-                    && self.callee(argument.value) == Some("representation")
-                {
-                    self.fields(argument.value, name);
-                }
-                continue;
-            };
+        let inside = Ctx {
+            owner: id,
+            local: true,
+        };
+        for (label, value) in labeled(arguments, formals) {
             match (constructor, label) {
-                (_, "contains") => self.parents(id, argument.value),
-                ("R6Class", "inherit") => {
-                    self.parent(id, self.text(argument.value), argument.value);
+                (_, "contains") => self.parents(id, value),
+                ("R6Class", "inherit") | ("new_class", "parent") => match self.named(value) {
+                    Some(parent) => self.parent(id, parent, value),
+                    None => self.visit(value, inside, depth + 1),
+                },
+                ("setClass", "representation") => self.representation(id, value, name),
+                ("setClass", "slots") | ("setRefClass", "fields") | ("new_class", "properties") => {
+                    self.fields(value, name, inside, depth);
                 }
-                ("setClass", "representation" | "slots") | ("setRefClass", "fields") => {
-                    self.fields(argument.value, name);
-                }
-                ("setClass", "prototype") => {}
-                ("setRefClass", "methods") => self.members(argument.value, name, true),
+                ("setRefClass", "methods") => self.members(value, name, true, inside, depth),
                 ("R6Class", "public" | "private" | "active") => {
-                    self.members(argument.value, name, false);
+                    self.members(value, name, false, inside, depth);
                 }
-                _ => {}
+                // A prototype, a validity function and the like.
+                _ => self.visit(value, inside, depth + 1),
             }
         }
+        if let Some(generator) = binding.filter(|binding| *binding != name) {
+            // `.A <- setClass("A")`: code constructs the class through it.
+            let variable = self.out.push_symbol(
+                generator.to_string(),
+                SymbolKind::Variable,
+                location(node),
+                None,
+            );
+            let target = RelationTarget {
+                path: Some(self.path.to_string()),
+                kind: Some(SymbolKind::Class),
+                ..Default::default()
+            };
+            self.reference(variable, name, node, target);
+        }
         true
+    }
+
+    /// `representation("Base", x = "numeric")`: an unnamed entry is a parent,
+    /// a named one a field.
+    fn representation(&mut self, id: SymbolId, value: Node<'a>, class: &str) {
+        if let Some(parent) = self.string_value(value) {
+            self.parent(id, parent, value);
+        }
+        for argument in self.arguments(value) {
+            match (argument.name, self.string_value(argument.value)) {
+                (Some(field), _) => self.field(field, argument.value, class),
+                (None, Some(parent)) => self.parent(id, parent, argument.value),
+                (None, None) => {}
+            }
+        }
     }
 
     fn parents(&mut self, id: SymbolId, value: Node<'a>) {
@@ -479,53 +1030,141 @@ impl<'a> Walker<'a> {
 
     fn parent(&mut self, id: SymbolId, name: &str, at: Node<'a>) {
         let name = name.rsplit("::").next().unwrap_or(name).trim();
-        if !name.is_empty() && name != "NULL" {
+        // `"VIRTUAL"` marks an abstract S4 class.
+        if !name.is_empty() && name != "NULL" && name != "VIRTUAL" {
             self.out
                 .push_relation(id, RelationKind::Extends, name.to_string(), location(at));
         }
     }
 
-    /// `list(a = "numeric")`, `c(a = "numeric")`, `representation(a = …)` or
-    /// `c("a", "b")`: each name is a field of the class.
-    fn fields(&mut self, value: Node<'a>, class: &str) {
+    fn field(&mut self, name: &str, at: Node<'a>, class: &str) {
+        self.out.push_symbol(
+            name.trim_matches('`').to_string(),
+            SymbolKind::Field,
+            location(at),
+            Some(class.to_string()),
+        );
+    }
+
+    /// `list(a = "numeric")`, `c(a = "numeric")` or `c("a", "b")`: each name
+    /// is a field of the class, which owns the calls in the values.
+    fn fields(&mut self, value: Node<'a>, class: &str, inside: Ctx, depth: u32) {
         for argument in self.arguments(value) {
             let field = argument.name.or_else(|| self.string_value(argument.value));
             if let Some(field) = field {
-                self.out.push_symbol(
-                    field.to_string(),
-                    SymbolKind::Field,
-                    location(argument.value),
-                    Some(class.to_string()),
-                );
+                self.field(field, argument.value, class);
             }
+            self.visit(argument.value, inside, depth + 1);
         }
     }
 
     /// `list(name = function(…) …, other = 1)`: function values are methods,
     /// and with `functions_only` false the rest are fields.
-    fn members(&mut self, value: Node<'a>, class: &str, functions_only: bool) {
+    fn members(
+        &mut self,
+        value: Node<'a>,
+        class: &'a str,
+        functions_only: bool,
+        inside: Ctx,
+        depth: u32,
+    ) {
         for argument in self.arguments(value) {
             let Some(name) = argument.name else {
                 continue;
             };
             if argument.value.kind() == "function_definition" {
+                let name = name.trim_matches('`');
                 let id = self.out.push_symbol(
                     name.to_string(),
                     SymbolKind::Method,
                     location(argument.value),
                     Some(class.to_string()),
                 );
-                self.function_body(argument.node, argument.value, id, name, 0);
-            } else if !functions_only {
-                self.out.push_symbol(
-                    name.to_string(),
-                    SymbolKind::Field,
-                    location(argument.value),
-                    Some(class.to_string()),
-                );
+                self.member_body(argument.node, argument.value, id, name, Some(class), depth);
+            } else {
+                if !functions_only {
+                    self.field(name, argument.value, class);
+                }
+                self.visit(argument.value, inside, depth + 1);
             }
         }
     }
+}
+
+/// Packages every R installation has: `stats::sd` is never the project's.
+const BASE_PACKAGES: &[&str] = &[
+    "base",
+    "compiler",
+    "datasets",
+    "grDevices",
+    "graphics",
+    "grid",
+    "methods",
+    "parallel",
+    "splines",
+    "stats",
+    "stats4",
+    "tcltk",
+    "tools",
+    "utils",
+];
+
+/// Callers that run a function given by name, with its position among the
+/// unnamed arguments.
+const TAKES_FUNCTION: &[(&str, usize)] = &[
+    ("lapply", 1),
+    ("sapply", 1),
+    ("vapply", 1),
+    ("eapply", 1),
+    ("apply", 2),
+    ("tapply", 2),
+    ("outer", 2),
+    ("mapply", 0),
+    ("Map", 0),
+    ("Filter", 0),
+    ("Reduce", 0),
+    ("Find", 0),
+    ("Position", 0),
+    ("do.call", 0),
+    ("match.fun", 0),
+    ("Vectorize", 0),
+    ("map", 1),
+    ("map_chr", 1),
+    ("map_dbl", 1),
+    ("map_int", 1),
+    ("map_lgl", 1),
+    ("map2", 2),
+    ("walk", 1),
+];
+
+/// Every argument with the formal parameter it fills: its own name, or for
+/// an unnamed one the next of `formals` no other argument names.
+fn labeled<'a, 'f: 'a>(
+    arguments: &[Argument<'a>],
+    formals: &'f [&'f str],
+) -> Vec<(&'a str, Node<'a>)> {
+    let mut free = formals
+        .iter()
+        .filter(|formal| !arguments.iter().any(|a| a.name == Some(**formal)));
+    arguments
+        .iter()
+        .filter_map(|argument| {
+            let label = argument.name.or_else(|| free.next().copied())?;
+            Some((label, argument.value))
+        })
+        .collect()
+}
+
+/// The value `arguments` give to the parameter `wanted`.
+fn formal<'a>(
+    arguments: &[Argument<'a>],
+    formals: &'static [&'static str],
+    wanted: &str,
+) -> Option<Node<'a>> {
+    labeled(arguments, formals)
+        .into_iter()
+        .find(|(label, _)| *label == wanted)
+        .map(|(_, value)| value)
 }
 
 /// Local bindings of an R function body. A function defined in it opens
@@ -542,7 +1181,7 @@ fn local_names<'t>(node: Node<'t>, source: &str, out: &mut Vec<Node<'t>>) {
                 .child_by_field_name("operator")
                 .and_then(|o| o.utf8_text(source.as_bytes()).ok());
             let target = match operator {
-                Some("<-" | "=" | ":=") => node.child_by_field_name("lhs"),
+                Some("<-" | "=") => node.child_by_field_name("lhs"),
                 Some("->") => node.child_by_field_name("rhs"),
                 _ => None,
             };
@@ -585,10 +1224,10 @@ fn binding_name<'t>(text: &'t str, kind: &str) -> Option<&'t str> {
     }
 }
 
-/// `setClass(…)`, `setRefClass(…)` and `R6Class(…)`.
-fn defines_a_class(walker: &Walker, call: Node) -> bool {
+/// A call that declares what it is assigned to: a class or an S7 generic.
+fn defines_by_name(walker: &Walker, call: Node) -> bool {
     matches!(
         walker.callee(call),
-        Some("setClass" | "setRefClass" | "R6Class")
+        Some("setClass" | "setRefClass" | "R6Class" | "new_class" | "new_generic")
     )
 }

@@ -1568,7 +1568,7 @@ Done 25 · Partial 3 · Not done 6 · Not verified 0 · Not applicable 21
 - [x] FN01 Top-level function: `name <- function(…)` at file scope is a `function`
 - [x] FN02 Nested function: a function bound inside a function is a `function` with that function as parent; its calls are its own (`tests/nested_functions.rs`)
 - [x] FN03 Lambda or closure assigned to a name: `name <- function(…)` and `name <- \(x) …` are `function`s wherever bound, of the function around them inside one; an anonymous function passed as an argument keeps its calls with that function (`tests/nested_functions.rs`)
-- [x] FN04 Method: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
+- [x] FN04 Method: `methods = list(…)` of a reference class, R6 members, `setMethod`, `setReplaceMethod` and S7 `method(g, A) <-` give `method`s of their class; methods added later with `A$methods(…)` or `A$set(…)` are not recorded (`tests/scope_and_objects.rs`)
 - [~] FN05 Constructor: `initialize` and R6 `initialize` are methods named `initialize`; S4 `new()` has no definition
 - [x] FN07 Operator overload: infix operators defined as ``%+%`` <- function… are `function`s named without backticks
 - [~] FN09 Property accessors (get/set): R6 `active` bindings are methods; there are no getter and setter pairs
@@ -1576,8 +1576,8 @@ Done 25 · Partial 3 · Not done 6 · Not verified 0 · Not applicable 21
 - [ ] FN12 Test declared by a call: `test_that("adds", { … })` declares no test; its calls belong to the function or file around it
 **Types and object-oriented programming**
 
-- [x] TY01 Class: `setClass`, `setRefClass` and `R6Class` are `class`es
-- [~] TY07 Trait / mixin: S4 class unions (`setClassUnion`) are not recorded
+- [x] TY01 Class: `setClass`, `setRefClass`, `R6Class` and S7 `new_class` are `class`es
+- [~] TY07 Trait / mixin: an S4 class union (`setClassUnion`) is a `class` that the members declared before it in the file extend; other members are not linked
 - [x] TY16 Module / namespace / package: file `module` row
 **Fields, constants and variables**
 
@@ -1587,19 +1587,19 @@ Done 25 · Partial 3 · Not done 6 · Not verified 0 · Not applicable 21
 - [x] DA06 Parameter: parameters of functions and methods are `variable`s of them; defaults and `...` (variadic) are in the details (`tests/details.rs`)
 **Relations**
 
-- [x] RE01 Calls: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
+- [x] RE01 Calls: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`, and `f(x) <- v` calls `f<-`; default values count (`tests/scope_and_objects.rs`)
 - [x] RE02 Constructor call: `Cls$new(…)`, `pkg::Cls$new(…)` and `new("Cls", …)` call `Cls` (`tests/nested_functions.rs`, `tests/inheritance.rs`)
-- [x] RE03 Super / base constructor call: `callSuper(…)` calls `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
+- [x] RE03 Super / base constructor call: `callSuper(…)`, `callNextMethod(…)` and `NextMethod(…)` call `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
 - [x] RE04 Imports: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
-- [x] RE05 Class extends class: `contains` and R6 `inherit` give `extends`
-- [ ] RE06 Implements interface / trait: R has no interface declaration; `setClassUnion` is not recorded
+- [x] RE05 Class extends class: `contains`, R6 `inherit`, S7 `parent` and unnamed `representation` entries give `extends`
+- [ ] RE06 Implements interface / trait: R has no interface declaration; for `setClassUnion` see TY07
 - [ ] RE08 Decorator / annotation / attribute: R has no decorators; roxygen tags in comments are not read
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
 - [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, `super` and constructor calls included (`tests/index_integration.rs`, `tests/inheritance.rs`)
-- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files, and functions used as values (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] SE04 Blast radius and context: `impact_analysis(fit_trend)` reaches its caller `report_trend` (`omni_tools.rs`)
 - [x] SE05 Exact text in strings: `"…"`, `'…'` and raw `r"(…)"` text is collected; names given to `library` or `source` are skipped (`tests/literals.rs`)
 **Code quality**
