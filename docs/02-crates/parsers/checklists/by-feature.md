@@ -1545,7 +1545,7 @@ Done 17 · Partial 0 · Not done 0 · Not verified 3 · Not applicable 5
 
 ### SE03 Every use
 
-- [~] Rust: `find_references`: imported/qualified macro calls can have no use relation; same-file free functions get `references`
+- [~] Rust: `find_references`: constants, statics, imported values and trait bounds are `references`; a constant in a format string (`"{MAX}"`) or a `thread_local!` static is not
 - [x] Python: references to `abstractmethod`
 - [x] JS/TS: references through `import`
 - [x] Java: references to `p_helper`
