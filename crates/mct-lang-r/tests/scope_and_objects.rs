@@ -141,6 +141,51 @@ f <- function(g) Map(g, 1)
     assert_eq!(score.kind, Some(SymbolKind::Function));
 }
 
+/// R 4.6.2 calls `callback` in every call of the first list and in none of
+/// the second (the `%>%` one, which needs a package, was not run).
+#[test]
+fn a_callback_is_matched_to_its_parameter_as_r_does() {
+    for call in [
+        "lapply(xs, callback)",
+        "lapply(X = xs, callback)",
+        "lapply(callback, X = xs)",
+        "lapply(xs, FUN = callback)",
+        "lapply(FUN = callback, xs)",
+        "lapply(xs, FU = callback)",
+        "lapply(xs, f = 1, callback)",
+        "sapply(simplify = FALSE, xs, callback)",
+        "apply(MARGIN = 1, m, callback)",
+        "outer(Y = xs, xs, callback)",
+        "Map(xs, f = callback)",
+        "Reduce(x = xs, callback)",
+        "do.call(args = list(1), callback)",
+        "xs |> lapply(callback)",
+        "xs |> lapply(X = _, callback)",
+        "xs %>% lapply(X = ., callback)",
+        "callback |> lapply(X = xs)",
+    ] {
+        let parsed = parse(call);
+        assert_eq!(
+            relations(&parsed, RelationKind::References),
+            ["model -> callback"],
+            "{call}"
+        );
+    }
+    for call in [
+        "lapply(callback, g$f)",
+        "lapply(X = callback, g$f)",
+        "lapply(xs, g$f, callback)",
+        "lapply(xs, FUN = g$f, callback)",
+        "Reduce(g$f, callback)",
+    ] {
+        let parsed = parse(call);
+        assert!(
+            relations(&parsed, RelationKind::References).is_empty(),
+            "{call}"
+        );
+    }
+}
+
 #[test]
 fn calls_carry_the_evidence_their_scope_proves() {
     let parsed = parse(

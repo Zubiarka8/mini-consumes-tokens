@@ -130,6 +130,7 @@ struct ValueUse<'a> {
 }
 
 /// One argument of a call: its name, if given, and its value.
+#[derive(Clone, Copy)]
 struct Argument<'a> {
     /// The whole `name = value` argument.
     node: Node<'a>,
@@ -713,27 +714,33 @@ impl<'a> Walker<'a> {
         arguments: &[Argument<'a>],
         ctx: Ctx,
     ) {
-        let Some((_, place)) = TAKES_FUNCTION.iter().find(|(caller, _)| *caller == name) else {
+        let Some((_, formals)) = TAKES_FUNCTION.iter().find(|(caller, _)| *caller == name) else {
             return;
         };
-        let piped = call.parent().is_some_and(|parent| {
-            parent.kind() == "binary_operator"
-                && matches!(self.operator(parent), "|>" | "%>%")
-                && parent.child_by_field_name("rhs") == Some(call)
-        });
-        let place = if piped {
-            place.checked_sub(1)
-        } else {
-            Some(*place)
+        let Some(wanted) = formals.last() else {
+            return;
         };
-        let named = arguments
-            .iter()
-            .find(|a| matches!(a.name, Some("FUN" | "f" | ".f" | "what")));
-        let positional = || {
-            let mut unnamed = arguments.iter().filter(|a| a.name.is_none());
-            place.and_then(|place| unnamed.nth(place))
-        };
-        let Some(value) = named.or_else(positional).map(|a| a.value) else {
+        // A pipe passes its left side as the first unnamed argument, unless
+        // a placeholder puts it elsewhere.
+        let piped = call
+            .parent()
+            .filter(|parent| {
+                parent.kind() == "binary_operator"
+                    && matches!(self.operator(*parent), "|>" | "%>%")
+                    && parent.child_by_field_name("rhs") == Some(call)
+                    && !arguments
+                        .iter()
+                        .any(|a| matches!(self.text(a.value), "." | "_"))
+            })
+            .and_then(|parent| parent.child_by_field_name("lhs"));
+        let mut filled: Vec<Argument<'a>> = Vec::with_capacity(arguments.len() + 1);
+        filled.extend(piped.map(|value| Argument {
+            node: value,
+            name: None,
+            value,
+        }));
+        filled.extend(arguments.iter().copied());
+        let Some(value) = formal(&filled, formals, wanted) else {
             return;
         };
         if let Some(text) = self.string_value(value) {
@@ -1109,47 +1116,60 @@ const BASE_PACKAGES: &[&str] = &[
     "utils",
 ];
 
-/// Callers that run a function given by name, with its position among the
-/// unnamed arguments.
-const TAKES_FUNCTION: &[(&str, usize)] = &[
-    ("lapply", 1),
-    ("sapply", 1),
-    ("vapply", 1),
-    ("eapply", 1),
-    ("apply", 2),
-    ("tapply", 2),
-    ("outer", 2),
-    ("mapply", 0),
-    ("Map", 0),
-    ("Filter", 0),
-    ("Reduce", 0),
-    ("Find", 0),
-    ("Position", 0),
-    ("do.call", 0),
-    ("match.fun", 0),
-    ("Vectorize", 0),
-    ("map", 1),
-    ("map_chr", 1),
-    ("map_dbl", 1),
-    ("map_int", 1),
-    ("map_lgl", 1),
-    ("map2", 2),
-    ("walk", 1),
+/// Callers that run a function given by name, with their parameters up to
+/// the one that takes it.
+const TAKES_FUNCTION: &[(&str, &[&str])] = &[
+    ("lapply", &["X", "FUN"]),
+    ("sapply", &["X", "FUN"]),
+    ("vapply", &["X", "FUN"]),
+    ("eapply", &["env", "FUN"]),
+    ("apply", &["X", "MARGIN", "FUN"]),
+    ("tapply", &["X", "INDEX", "FUN"]),
+    ("outer", &["X", "Y", "FUN"]),
+    ("mapply", &["FUN"]),
+    ("Map", &["f"]),
+    ("Filter", &["f"]),
+    ("Reduce", &["f"]),
+    ("Find", &["f"]),
+    ("Position", &["f"]),
+    ("do.call", &["what"]),
+    ("match.fun", &["FUN"]),
+    ("Vectorize", &["FUN"]),
+    ("map", &[".x", ".f"]),
+    ("map_chr", &[".x", ".f"]),
+    ("map_dbl", &[".x", ".f"]),
+    ("map_int", &[".x", ".f"]),
+    ("map_lgl", &[".x", ".f"]),
+    ("map2", &[".x", ".y", ".f"]),
+    ("walk", &[".x", ".f"]),
 ];
 
-/// Every argument with the formal parameter it fills: its own name, or for
-/// an unnamed one the next of `formals` no other argument names.
+/// Every argument with the formal parameter it fills, matched as R does: by
+/// its whole name, by the start of one formal's name, and for an unnamed one
+/// the next of `formals` no other argument names.
 fn labeled<'a, 'f: 'a>(
     arguments: &[Argument<'a>],
     formals: &'f [&'f str],
 ) -> Vec<(&'a str, Node<'a>)> {
+    let exact = |formal: &str| arguments.iter().any(|a| a.name == Some(formal));
+    let full_name = |name: &'a str| -> &'a str {
+        let mut started = formals
+            .iter()
+            .filter(|formal| formal.starts_with(name) && !exact(formal));
+        match (started.next(), started.next()) {
+            (Some(formal), None) if !formals.contains(&name) => formal,
+            _ => name,
+        }
+    };
+    let names: Vec<Option<&str>> = arguments.iter().map(|a| a.name.map(full_name)).collect();
     let mut free = formals
         .iter()
-        .filter(|formal| !arguments.iter().any(|a| a.name == Some(**formal)));
+        .filter(|formal| !names.contains(&Some(**formal)));
     arguments
         .iter()
-        .filter_map(|argument| {
-            let label = argument.name.or_else(|| free.next().copied())?;
+        .zip(&names)
+        .filter_map(|(argument, name)| {
+            let label = name.or_else(|| free.next().copied())?;
             Some((label, argument.value))
         })
         .collect()
