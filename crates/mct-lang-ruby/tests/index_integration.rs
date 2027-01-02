@@ -10,7 +10,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use mct_index::Index;
+use mct_index::{Index, Resolution};
 use mct_lang_ruby::RubyParser;
 
 fn open_indexed() -> Index {
@@ -86,4 +86,45 @@ fn require_relative_is_an_import_reference() {
         .map(|r| r.relative_path)
         .collect();
     assert_eq!(imports, ["main.rb"]);
+}
+
+/// The index does not tell `def both` from `def self.both` of one type, so a
+/// call on `self` keeps both as candidates and reports neither as the target.
+/// A method of another type is never one of them.
+#[test]
+fn methods_of_both_levels_stay_candidates_of_a_call_on_self() {
+    let index = mct_corpus::open_indexed(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/levels"),
+        Arc::new(RubyParser),
+        4,
+        "module.rb, object.rb, other.rb and pair.rb should parse cleanly",
+    );
+    let call = |from: &str| {
+        let calls = index.find_calls(from).unwrap();
+        assert_eq!(calls.len(), 1, "{from}: {calls:?}");
+        let lines: Vec<_> = calls[0]
+            .candidates
+            .iter()
+            .map(|c| (c.relative_path.clone(), c.line))
+            .collect();
+        (calls[0].resolution, lines)
+    };
+    let pair = |line| ("pair.rb".to_string(), line);
+    for from in ["from_instance", "from_type"] {
+        assert_eq!(
+            call(from),
+            (Resolution::Ambiguous, vec![pair(2), pair(3)]),
+            "{from}"
+        );
+    }
+    assert_eq!(call("use_solo"), (Resolution::Resolved, vec![pair(6)]));
+    let tools = |line| vec![("module.rb".to_string(), line)];
+    assert_eq!(call("run_shared"), (Resolution::Resolved, tools(2)));
+    // `module_function` names another method: Ruby raises NameError here.
+    assert_eq!(call("run_step"), (Resolution::Ambiguous, tools(4)));
+    // Neither does another object have the methods of the type around it.
+    let holder = |line| vec![("object.rb".to_string(), line)];
+    assert_eq!(call("of_object"), (Resolution::Ambiguous, holder(2)));
+    assert_eq!(call("of_named"), (Resolution::Ambiguous, holder(2)));
+    assert_eq!(call("of_holder"), (Resolution::Resolved, holder(2)));
 }

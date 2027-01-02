@@ -197,7 +197,7 @@ fn calls_attach_to_the_enclosing_method() {
     let parsed = parse(ZOO);
     assert_eq!(
         relations(&parsed, "greet", RelationKind::Calls),
-        ["puts", "helper", "wave", "run"]
+        ["puts", "helper", "name", "wave", "run"]
     );
     // `Animal.new` is a call to the class.
     assert_eq!(relations(&parsed, "build", RelationKind::Calls), ["Animal"]);

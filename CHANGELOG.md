@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Upgrading from 0.4.0
 
 - **Back up before running any command of the new version.** The first one that opens the index migrates it, `status` included, and no backup is made. Stop every MCP server and dashboard that uses the index, then copy `.mct-index/index.sqlite3` to a place outside `.mct-index/`. To go back, follow [ADR-063](docs/01-architecture/adrs/063-markdown-reparse-migration.md#upgrade-and-rollback).
-- The index advances to schema migrations 41 to 58. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
+- The index advances to schema migrations 41 to 59. Update every binary sharing an index before reopening it; older binaries cannot open the migrated database. The first reindex after the upgrade fills the stored relation candidates (11 s on a 130-crate project, median of 3 after indexing with 0.4.0); until then every relation reports no candidates.
 - The index database is larger and a first `init` slower than 0.4.0 because candidates are now stored (see Changed).
 
 ### Changed
@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Ruby: a call without receiver, arguments or parentheses (`run`), calls in default values, `map(&:name)`, every constant use, aliases, members and methods of `X = Struct.new(…) do`, and fields and constants set by `||=` or multiple assignment are recorded, so find_callers and find_references list them and a function or class used only that way is no longer reported as dead code. A call on `self` reaches the method its class defines. The next reindex after the upgrade parses Ruby files again (migration 59).
 - R: calls in default values and assignment targets (`x[[f(i)]] <- v`; `f(x) <- v` calls `f<-`) are recorded, and a function or class of the file named without a call, or a function given to `lapply`, `do.call` and the like, is a reference, so find_references lists it and it is no longer reported as dead code. A call reaches the nested function, function of the file or `self$` method its scope proves, and `stats::f` is external. The next reindex after the upgrade parses R files again (migration 58).
 - R: `setMethod`, `setClass`, `setGeneric` and `R6Class` are read with named arguments too; `setReplaceMethod`, `setClassUnion`, S7 (`new_class`, `new_generic`, `method(g, A) <-`) and generators of another name (`.A <- setClass("A")`) are found. An unnamed `representation("Base")` entry is a parent and not a field, and a data.table column (`:=`) is no variable.
 - Python: a bare call such as `open(path)` no longer resolves to a method of the same name in the file (`Store.open`); only code directly in a class body reaches a method by its bare name, and a nested function or class is found only from the scopes that reach it. The next reindex after the upgrade parses Python files again (migration 57).
