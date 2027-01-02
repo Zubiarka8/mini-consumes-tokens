@@ -75,3 +75,50 @@ async fn go_package_sharing_a_name_with_a_type_keeps_its_top_level_declarations(
     assert!(text.contains("NewLedger"), "got: {text}");
     assert!(!text.contains("Add("), "got: {text}");
 }
+
+#[tokio::test]
+async fn a_solidity_library_lists_its_functions_and_a_contract_stays_collapsed() {
+    let project = Project::new(
+        "solidity-library",
+        &[(
+            "contracts/Sums.sol",
+            "pragma solidity ^0.8.20;\n\nlibrary Sums {\n    enum Mode { Up, Down }\n    struct Pair { uint256 left; }\n\n    function twice(\n        uint256 amount\n    ) internal pure returns (uint256) {\n        uint256 result = amount * 2;\n        return result;\n    }\n}\n\nlibrary Other{\n    function half(uint256 amount) internal pure returns (uint256) {\n        return amount / 2;\n    }\n}\n\n/// Not a library Vault.\ncontract Vault { // uses the library Sums\n    uint256 private stored;\n\n    function deposit(uint256 amount) external {\n        stored = Sums.twice(amount);\n    }\n}\n\ninterface IVault {\n    function withdraw(uint256 amount) external;\n}\n",
+        )],
+    );
+    let text = skeleton_of(&project.server().await, "contracts/Sums.sol").await;
+    for shown in [
+        "library Sums {",
+        "enum Mode {",
+        "struct Pair {",
+        "function twice(\n        uint256 amount\n    ) internal pure returns (uint256) {",
+        "library Other{",
+        "function half(uint256 amount)",
+        "contract Vault {",
+        "interface IVault {",
+    ] {
+        assert!(text.contains(shown), "{shown} is missing: {text}");
+    }
+    for hidden in ["result", "stored", "deposit", "withdraw"] {
+        assert!(!text.contains(hidden), "{hidden} is shown: {text}");
+    }
+}
+
+#[tokio::test]
+async fn a_class_of_another_language_stays_collapsed() {
+    let class = "class Library {\n  add(n) {\n    return n;\n  }\n}\n";
+    let java = "class Library {\n  int add(int n) {\n    return n;\n  }\n}\n";
+    let project = Project::new(
+        "other-classes",
+        &[
+            ("Library.js", class),
+            ("Library.java", java),
+            ("Library.cs", java),
+        ],
+    );
+    let server = project.server().await;
+    for path in ["Library.js", "Library.java", "Library.cs"] {
+        let text = skeleton_of(&server, path).await;
+        assert!(text.contains("class Library"), "{path}: {text}");
+        assert!(!text.contains("add("), "{path}: {text}");
+    }
+}

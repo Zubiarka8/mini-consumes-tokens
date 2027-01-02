@@ -3434,15 +3434,25 @@ impl MctServer {
             .rsplit('/')
             .next()
             .and_then(|name| name.rsplit_once('.'));
-        if extension
-            .and_then(|(_, extension)| self.registry.for_extension(extension))
-            .is_some_and(|parser| parser.file_is_class())
-        {
+        let parser = extension.and_then(|(_, extension)| self.registry.for_extension(extension));
+        if parser.is_some_and(|parser| parser.file_is_class()) {
             if let Some(text) = class_file_skeleton(&index, path, &all, &source)? {
                 return Ok(CallToolResult::success(vec![ContentBlock::text(text)]));
             }
         }
         let shape = file_shape(&all);
+        let lines: Vec<&str> = source.lines().collect();
+        let namespaces: HashSet<String> = all
+            .iter()
+            .filter(|entry| entry.kind == "class")
+            .filter(|entry| {
+                let line = lines.get(entry.line.saturating_sub(1) as usize);
+                parser
+                    .zip(line)
+                    .is_some_and(|(parser, line)| parser.class_is_namespace(&entry.name, line))
+            })
+            .map(|entry| entry.name.clone())
+            .collect();
         let entries: Vec<_> = all
             .into_iter()
             // Not every top-level declaration lacks a parent: Go, C#, Bash
@@ -3450,7 +3460,13 @@ impl MctServer {
             // module (see `is_top_level`). The module entry itself is
             // also dropped: the user asked for classes/structs/interfaces/
             // functions/types, not the synthetic whole-file wrapper.
-            .filter(|entry| entry.kind != "module" && is_top_level(entry, &shape))
+            .filter(|entry| {
+                let in_namespace = entry
+                    .parent
+                    .as_ref()
+                    .is_some_and(|parent| namespaces.contains(parent));
+                entry.kind != "module" && (in_namespace || is_top_level(entry, &shape))
+            })
             .collect();
         Ok(CallToolResult::success(vec![ContentBlock::text(
             format::file_skeleton(path, &entries, &source),

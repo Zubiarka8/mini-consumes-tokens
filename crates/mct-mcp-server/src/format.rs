@@ -640,8 +640,9 @@ fn skeleton_block(entry: &SymbolListEntry, lines: &[&str]) -> String {
 
 /// Renders a file's top-level symbols (`entries` — callers pass only
 /// `parent.is_none()` ones) with bodies collapsed, from `source`'s own
-/// text. Nested members are not shown individually: a class/struct/interface
-/// collapses to one block regardless of what's inside it — this is a
+/// text. Nested members are not shown individually, except those of a class
+/// that is a namespace (`LanguageParser::class_is_namespace`): any other
+/// class/struct/interface collapses to one block — this is a
 /// module-shape overview, not a full outline.
 pub fn file_skeleton(path: &str, entries: &[SymbolListEntry], source: &str) -> String {
     if entries.is_empty() {

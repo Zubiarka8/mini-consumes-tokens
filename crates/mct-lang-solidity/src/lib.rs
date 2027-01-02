@@ -62,6 +62,16 @@ impl LanguageParser for SolidityParser {
         &["sol"]
     }
 
+    /// A `library` is a class in the index, as a contract is, but has no
+    /// instances: its functions are what the file offers.
+    fn class_is_namespace(&self, name: &str, line: &str) -> bool {
+        let words: Vec<_> = line
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+            .filter(|word| !word.is_empty())
+            .collect();
+        words.windows(2).any(|pair| pair == ["library", name])
+    }
+
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
         let tree = parse_tree(&tree_sitter_solidity::LANGUAGE.into(), file)?;
         let root = tree.root_node();
