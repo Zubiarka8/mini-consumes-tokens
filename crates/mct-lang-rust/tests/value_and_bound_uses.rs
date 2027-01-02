@@ -82,7 +82,7 @@ fn binders<'a>(parsed: &'a ParsedFile, name: &str) -> Vec<&'a str> {
         .collect()
 }
 
-// rustc accepts the source of the next six tests.
+// rustc accepts the source of the next eight tests.
 
 #[test]
 fn a_binding_or_a_const_parameter_in_capitals_is_not_a_constant() {
@@ -161,6 +161,48 @@ mod glob { use super::Level::*; fn f(A: u8) -> u8 { A } }
         assert_eq!(uses(&parsed, name), [0; 0], "{name}");
         assert!(binders(&parsed, name).is_empty(), "{name}");
     }
+}
+
+/// Each line of `src` is one file: the uses of `F` and the locals it binds.
+fn each_line(src: &str) -> Vec<(usize, usize)> {
+    src.lines()
+        .map(|line| {
+            let parsed = parse(line);
+            (uses(&parsed, "F").len(), binders(&parsed, "F").len())
+        })
+        .collect()
+}
+
+#[test]
+fn an_import_is_the_constant_only_when_its_path_leads_to_it() {
+    let constants = "mod m { pub const F: () = (); } use m::F; fn g(F: ()) { F }
+mod a { pub mod m { pub const F: () = (); } } use a::m::F; fn g(F: ()) { F }
+mod m { pub const F: () = (); } mod n { use super::m::F; fn g(F: ()) { F } }
+mod n { use self::m::F; mod m { pub const F: () = (); } fn g(F: ()) { F } }
+mod m { pub const F: () = (); } mod n { use super::m::{self, F as Y}; fn g(Y: ()) { Y } }
+mod m { pub const F: () = (); } fn f() { use m::F; let F = F; }
+mod m { pub struct F; } use m::F; fn g(x: F) { let F = x; }
+";
+    assert_eq!(each_line(constants), [(2, 0); 7]);
+    // A constant of that name elsewhere in the file is not the one imported.
+    let shadowed = "mod m { pub fn F() {} } mod k { pub const F: () = (); } use m::F; fn g(F: u8) -> u8 { F }
+mod m { pub fn F() {} } mod k { pub const F: () = (); } use m::F as Y; fn g(Y: u8) -> u8 { Y }
+mod a { pub mod m { pub fn F() {} } } mod b { pub mod m { pub const F: () = (); } } use a::m::F; fn g(F: u8) -> u8 { F }
+mod m { pub fn F() {} } fn k() { const F: () = (); } use m::F; fn g(F: u8) -> u8 { F }
+";
+    assert_eq!(each_line(shadowed), [(0, 0); 4]);
+}
+
+#[test]
+fn a_constant_does_not_reach_into_a_module_without_an_import() {
+    let bound = "const F: () = (); mod n { fn g(F: u8) -> u8 { F } }
+mod m { pub const F: () = (); } fn g(F: u8) -> u8 { F }
+";
+    assert_eq!(each_line(bound), [(0, 1); 2]);
+    let imported = "const F: () = (); mod n { use super::*; fn g(F: ()) { F } }
+const F: () = (); mod n { use super::F; fn g(F: ()) { F } }
+";
+    assert_eq!(each_line(imported), [(2, 0); 2]);
 }
 
 #[test]

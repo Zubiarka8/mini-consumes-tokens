@@ -51,7 +51,7 @@ As in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback). `status
 
 ## Known limits
 - A constant that a glob brings in has no evidence of its module, so a unique constant of the same name elsewhere is its target.
-- `let ZERO = x;` names a constant when the file declares one that reaches it, directly or through a `use`, and binds a local otherwise. When the name comes from a `use` of another file, or a glob could bring it in, it is recorded as neither.
+- `let ZERO = x;` names a constant when the file declares one that reaches it, directly or through a `use` whose path leads to it through the file's inline modules, and binds a local otherwise. When the `use` leads elsewhere or starts at `crate::`, or a glob could bring the name in, it is recorded as neither.
 - `thread_local!` statics, `extern crate`, and constants in format strings (`"{MAX}"`) are not recorded.
 - The receiver of `let x = T::new()`, `&dyn Tr` and `impl Tr` is still unproven.
 - Some files are still rejected as a whole. The causes were not classified, so how many of them are valid Rust is unknown. The duplicate-code tokenizer does not mask, so it still skips the files read this way.

@@ -405,7 +405,7 @@ impl<'a> Walker<'a> {
         }
         let constant = is_constant_name(name);
         let at = node.start_byte();
-        let declared = reaches(&self.globals, name, at);
+        let declared = self.global_reaches(name, at);
         let imported = self.imported.contains(name);
         if !(constant || declared || imported) {
             return None;
@@ -434,21 +434,64 @@ impl<'a> Walker<'a> {
     /// `const ZERO: () = ();`. A function or any other type of that name is
     /// only shadowed.
     fn names_constant(&self, name: &str, at: usize) -> bool {
-        if reaches(&self.globals, name, at) {
+        if self.global_reaches(name, at) {
             return true;
         }
-        let originals = self.scope.import_originals.get(name);
+        let paths = self.scope.import_paths.get(name);
         let blocks = self.scope.other_imports.get(name);
-        originals
+        paths
             .into_iter()
             .flatten()
             .zip(blocks.into_iter().flatten())
-            .any(|(original, block)| {
-                block.contains(&at)
-                    && self
-                        .globals
-                        .contains_key(original.as_deref().unwrap_or(name))
-            })
+            .any(|(path, block)| block.contains(&at) && self.names_global(path, block))
+    }
+
+    /// Whether a constant or unit struct `name` of this file is in scope at
+    /// `at`: declared in a block around it in the same module, or in the
+    /// parent of a module that says `use super::*`.
+    fn global_reaches(&self, name: &str, at: usize) -> bool {
+        let Some(blocks) = self.globals.get(name) else {
+            return false;
+        };
+        let module = self.scope.module_at(at);
+        let inside = |outer: &std::ops::Range<usize>, block: &std::ops::Range<usize>| {
+            outer.start <= block.start && block.end <= outer.end
+        };
+        let parent = self
+            .scope
+            .super_globs
+            .iter()
+            .any(|glob| glob.contains(&at))
+            .then(|| self.scope.parent_of(module))
+            .flatten();
+        blocks.iter().any(|block| {
+            block.contains(&at) && inside(module, block) || parent.is_some_and(|p| p == block)
+        })
+    }
+
+    /// Whether the `use` path `path`, written in `block`, leads through this
+    /// file's inline modules to a constant or unit struct declared there. A
+    /// `crate::` path and one through another file prove nothing.
+    fn names_global(&self, path: &[String], block: &std::ops::Range<usize>) -> bool {
+        let Some((name, modules)) = path.split_last() else {
+            return false;
+        };
+        let Some(blocks) = self.globals.get(name) else {
+            return false;
+        };
+        let mut module = self.scope.module_at(block.start);
+        for segment in modules {
+            let next = match segment.as_str() {
+                "self" => Some(module),
+                "super" => self.scope.parent_of(module),
+                name => self.scope.child_of(module, name),
+            };
+            let Some(next) = next else {
+                return false;
+            };
+            module = next;
+        }
+        blocks.contains(module)
     }
 
     /// Whether a capitalized `name` in a pattern at `at` is a new local. An
@@ -2003,6 +2046,14 @@ struct FileScope {
     /// `use b::render as draw`; none for a name imported unaliased), once per
     /// import of the name, in the same order as `other_imports`.
     import_originals: HashMap<String, Vec<Option<String>>>,
+    /// The whole path of each of those imports, the item's own name last
+    /// (empty for a `::` path, which starts at a crate), in the same order.
+    import_paths: HashMap<String, Vec<Vec<String>>>,
+    /// The whole file and every inline module in it.
+    file: std::ops::Range<usize>,
+    modules: Vec<InlineModule>,
+    /// Blocks with a `use super::*` that is not opaque.
+    super_globs: Vec<std::ops::Range<usize>>,
     /// Byte ranges of the blocks, modules or file where a glob import
     /// (`use m::*`) could bring in names this file can't see: the glob
     /// reaches only the block it is written in. A `use super::*` in a module
@@ -2015,6 +2066,45 @@ struct FileScope {
     variant_globs: Vec<(std::ops::Range<usize>, HashSet<String>)>,
 }
 
+impl FileScope {
+    /// The body of the innermost inline module around `at`, or the file.
+    fn module_at(&self, at: usize) -> &std::ops::Range<usize> {
+        self.modules
+            .iter()
+            .map(|module| &module.body)
+            .filter(|body| body.contains(&at))
+            .min_by_key(|body| body.len())
+            .unwrap_or(&self.file)
+    }
+
+    /// The module the one with this `body` is declared in.
+    fn parent_of(&self, body: &std::ops::Range<usize>) -> Option<&std::ops::Range<usize>> {
+        let module = self.modules.iter().find(|module| module.body == *body)?;
+        Some(self.module_at(module.block.start))
+    }
+
+    /// The only inline module `name` declared directly in the module `body`.
+    fn child_of(
+        &self,
+        body: &std::ops::Range<usize>,
+        name: &str,
+    ) -> Option<&std::ops::Range<usize>> {
+        let mut children = self
+            .modules
+            .iter()
+            .filter(|module| module.name == name && module.block == *body);
+        let child = children.next()?;
+        children.next().is_none().then_some(&child.body)
+    }
+}
+
+/// An inline module: its body, and the block it is declared in.
+struct InlineModule {
+    name: String,
+    body: std::ops::Range<usize>,
+    block: std::ops::Range<usize>,
+}
+
 /// A glob import: the path before its `*`, how many inline `mod`s it is
 /// nested in, and the byte range of the block it is written in.
 struct Glob {
@@ -2024,7 +2114,10 @@ struct Glob {
 }
 
 fn collect_scope(root: Node, source: &str) -> FileScope {
-    let mut scope = FileScope::default();
+    let mut scope = FileScope {
+        file: root.byte_range(),
+        ..Default::default()
+    };
     let mut enums = HashMap::new();
     let mut globs = Vec::new();
     collect_scope_at(root, source, &mut scope, &mut enums, &mut globs, 0, 0);
@@ -2042,7 +2135,9 @@ fn collect_scope(root: Node, source: &str) -> FileScope {
             scope
                 .variant_globs
                 .push((glob.reach, variants.iter().cloned().collect()));
-        } else if !(segments.as_slice() == ["super"] && glob.mod_depth == 1) {
+        } else if segments.as_slice() == ["super"] && glob.mod_depth == 1 {
+            scope.super_globs.push(glob.reach);
+        } else {
             opaque.push(glob.reach);
         }
     }
@@ -2089,7 +2184,13 @@ fn collect_scope_at(
                             .push(reach.clone());
                     }
                 } else {
+                    let rooted = text(argument, source).starts_with("::");
                     for used in names {
+                        scope
+                            .import_paths
+                            .entry(used.name.clone())
+                            .or_default()
+                            .push(if rooted { Vec::new() } else { used.path });
                         if used.alias {
                             scope.aliases.insert(used.name.clone());
                         }
@@ -2144,7 +2245,15 @@ fn collect_scope_at(
                 let reach = node.parent().map_or(0..source.len(), |parent| {
                     parent.start_byte()..parent.end_byte()
                 });
-                if node.kind() == "mod_item" && node.child_by_field_name("body").is_some() {
+                let body = node
+                    .child_by_field_name("body")
+                    .filter(|_| node.kind() == "mod_item");
+                if let Some(body) = body {
+                    scope.modules.push(InlineModule {
+                        name: name.clone(),
+                        body: body.byte_range(),
+                        block: reach.clone(),
+                    });
                     scope
                         .inline_modules
                         .entry(name.clone())
@@ -2531,6 +2640,8 @@ struct UseName {
     alias: bool,
     /// The item's own name behind an alias (`T` in `use a::T as U`).
     original: Option<String>,
+    /// The segments of the whole path, the item's own name last.
+    path: Vec<String>,
     /// The path before a `*`: a module or type the file depends on, whose
     /// own name is not brought in.
     glob: bool,
@@ -2572,8 +2683,11 @@ fn collect_use_names_at_depth(
             .first()
             .filter(|r| !matches!(r.as_str(), "crate" | "self" | "super"))
             .cloned();
+        let mut path = prefix.to_vec();
+        path.push(name.clone());
         out.push(UseName {
             name,
+            path,
             loc: location(name_node),
             qualifier,
             module,
@@ -2651,6 +2765,7 @@ fn collect_use_names_at_depth(
                     root,
                     alias: true,
                     original,
+                    path: full,
                     glob: false,
                 });
             } else if let Some(path) = node.child_by_field_name("path") {
