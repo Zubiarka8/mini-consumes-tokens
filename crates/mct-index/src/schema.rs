@@ -3416,6 +3416,9 @@ pub fn migrations() -> Migrations<'static> {
         // a plain reindex parse Python files again (ADR-069). It accepts no
         // file it used to reject, so syntax errors keep theirs.
         M::up("UPDATE files SET content_hash = '' WHERE language = 'python';"),
+        // 58: the same for R, whose parser records calls, uses, classes and
+        // evidence it used to miss, and no `:=` variable (ADR-070).
+        M::up("UPDATE files SET content_hash = '' WHERE language = 'r';"),
     ])
 }
 
@@ -4307,6 +4310,29 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(kept, "a.ps1 b.py");
+        Ok(())
+    }
+
+    #[test]
+    fn r_migration_reparses_only_r_files() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = Connection::open_in_memory()?;
+        crate::search::register_functions(&conn)?;
+        migrations().to_version(&mut conn, 57)?;
+        conn.execute_batch(
+            "INSERT INTO files (relative_path, language, content_hash, last_indexed_at)
+             VALUES ('a.R', 'r', 'h', 0), ('b.r', 'r', 'h', 0), ('a.py', 'python', 'h', 0);
+             INSERT INTO index_issues (relative_path, issue_kind, detail, detected_at, content_hash)
+             VALUES ('c.R', 'syntax_error', 'x', 0, 'h');",
+        )?;
+        migrations().to_version(&mut conn, 58)?;
+        let kept: String = conn.query_row(
+            "SELECT (SELECT group_concat(relative_path) FROM files WHERE content_hash <> '')
+                 || ' ' || (SELECT group_concat(relative_path) FROM index_issues
+                            WHERE content_hash IS NOT NULL)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(kept, "a.py c.R");
         Ok(())
     }
 
