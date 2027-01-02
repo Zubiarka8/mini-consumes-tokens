@@ -40,7 +40,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | C | 14 | 1 | 4 | 7 | 29 |
 | Objective-C | 24 | 1 | 8 | 7 | 15 |
 | Swift | 23 | 5 | 8 | 10 | 9 |
-| Ruby | 31 | 3 | 4 | 0 | 17 |
+| Ruby | 32 | 2 | 4 | 0 | 17 |
 | Dart | 37 | 2 | 4 | 0 | 12 |
 | Solidity | 35 | 1 | 3 | 0 | 16 |
 | R | 25 | 3 | 6 | 0 | 21 |
@@ -1324,14 +1324,14 @@ Markup features (MK) do not apply to code languages.
 
 ## Ruby (`ruby`)
 
-Done 31 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 17
+Done 32 · Partial 2 · Not done 4 · Not verified 0 · Not applicable 17
 
 **Functions and methods**
 
 - [x] FN01 Top-level function: file-scope `def`
 - [x] FN02 Nested function: a `def` inside a method is a `function` with that method as parent; its calls are its own (Ruby defines it on the class when the method runs)
 - [x] FN03 Lambda or closure assigned to a name: `name = ->(x) {}`, `lambda {}`, `proc {}` and `Proc.new {}` are `function`s of the type, file or method they are bound in, with their parameters; a constant bound to one stays a `constant`
-- [x] FN04 Method: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
+- [x] FN04 Method: `def`, `def self.x`, `def` in `class << self`, `define_method`, `alias` and `alias_method` are methods of the type; a `def` in the block of `X = Struct.new` or `Class.new` is a method of `X`
 - [x] FN05 Constructor: `initialize` is a method named `initialize`
 - [x] FN07 Operator overload: `def ==(o)` and other operator definitions are methods named by the operator
 - [x] FN09 Property accessors (get/set): `attr_accessor :a` gives one `field` row per name, not a getter and a setter
@@ -1341,37 +1341,37 @@ Done 31 · Partial 3 · Not done 4 · Not verified 0 · Not applicable 17
 
 - [x] TY01 Class: `class`
 - [x] TY07 Trait / mixin: `module` as `module`, the closest kind, with its methods as members
-- [~] TY10 Record / data class: `Struct.new` and `Data.define` assigned to a constant are classes, but their members are not fields
+- [x] TY10 Record / data class: `Struct.new` and `Data.define` assigned to a constant are classes, with the members they are given as fields
 - [x] TY11 Nested / inner class: a class declared in another has the outer type as parent
 - [x] TY13 Partial class: reopening a class gives a row per `class` block; members keep the class as parent
 - [~] TY14 Singleton / companion object: methods of `class << self` keep the enclosing type as parent; the singleton class gets no row
 - [x] TY16 Module / namespace / package: file `module`, plus `module` blocks
 **Fields, constants and variables**
 
-- [x] DA01 Field / instance attribute: `attr_*`, `@x` assigned in a method and `@@x` as `field` of the type
-- [x] DA03 Constant (module or global): `NAME = value` as `constant`
+- [x] DA01 Field / instance attribute: `attr_*`, `@x` and `@@x` set by `=`, `||=` or multiple assignment as `field` of the type; the `@x ||=` cache of a method `x` has no row of its own
+- [x] DA03 Constant (module or global): `NAME = value`, `NAME ||= value`, `A, B = …` and `Type::NAME = value` as `constant`
 - [x] DA04 Global / module-level variable: `$name = value` as `variable`
-- [x] DA05 Local variable: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
+- [x] DA05 Local variable: assignments, multiple assignment, `+=`, `for`, block, `rescue => e` and pattern variables are `variable`s of their method; file-scope locals are not symbols
 - [x] DA06 Parameter: `a`, `b = 1`, `*rest`, `k:`, `k: 1`, `**opts` and `&blk` are `variable`s of their method; their kinds and defaults are in the method's details
 **Relations**
 
-- [x] RE01 Calls: `f(x)` and `a.f(x)` call `f`
+- [x] RE01 Calls: `f(x)`, `a.f(x)`, `map(&:f)` and a bare `f` that no local binds call `f`; default values are included. `a.f = x` calls `f`, not `f=`
 - [x] RE02 Constructor call: `Foo.new` calls `Foo`
 - [x] RE03 Super / base constructor call: `super` and `super(…)` give `calls super`
-- [x] RE04 Imports: `require`, `require_relative` and `load` give `imports` of the required file's module (`'lib/cart'` imports `cart`)
-- [x] RE05 Class extends class: `class A < B` gives `extends B`
+- [x] RE04 Imports: `require`, `require_relative`, `load` and `autoload` with a literal path give `imports` of the required file's module (`'lib/cart'` imports `cart`)
+- [x] RE05 Class extends class: `class A < B`, `class A < B[7.0]` and `A = Class.new(B)` give `extends B`
 - [x] RE06 Implements interface / trait: `include`, `extend` and `prepend` give `implements`
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
 - [x] SE01 Find a definition: `find_symbol` finds classes and methods across files, with their parent (`tests/index_integration.rs`)
 - [x] SE02 Callers and callees: `find_calls` and `find_callers` across files (`tests/index_integration.rs`, `tests/inheritance.rs`)
-- [x] SE03 Every use: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
+- [x] SE03 Every use: `find_references` lists every constant use, `extends`, `implements`, `imports`, aliases and symbols that name a method of the type (`tests/inheritance.rs`, `tests/scope_and_objects.rs`)
 - [x] SE04 Blast radius and context: `impact_analysis(audit)` reaches its caller `post` (`omni_tools.rs`)
 - [x] SE05 Exact text in strings: `"…"`, `'…'` and heredoc text is collected, cut at each `#{…}`
 **Code quality**
 
-- [x] QU01 Dead code: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
+- [x] QU01 Dead code: unused functions and classes are reported, ones only used by a bare call, a constant or `method(:x)` are not; methods are never candidates (`tests/unused/`)
 - [x] QU02 Repeated code: `RubyTokenSource`: the same method body in two files is one group, different bodies none (`tests/duplicates.rs`)
 **Structure**
 

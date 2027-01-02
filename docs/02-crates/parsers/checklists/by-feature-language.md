@@ -149,7 +149,7 @@ Marks:
 - — C: C has no methods; a function pointer in a struct is a field
 - [x] Objective-C: method named by selector, parent is the class or protocol
 - [x] Swift: functions in a class, struct, enum, actor, protocol or extension are methods of the type
-- [x] Ruby: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
+- [x] Ruby: `def`, `def self.x`, `def` in `class << self`, `define_method`, `alias` and `alias_method` are methods of the type; a `def` in the block of `X = Struct.new` or `Class.new` is a method of `X`
 - [x] Dart: members of a class, mixin, enum or extension are `method`s of it
 - [x] Solidity: functions and modifiers of a contract, interface or library are `method`s
 - [x] R: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
@@ -771,7 +771,7 @@ Marks:
 
 | Done | Partial | Not done | Not verified | Not applicable |
 | ---: | ---: | ---: | ---: | ---: |
-| 3 | 3 | 0 | 0 | 19 |
+| 4 | 2 | 0 | 0 | 19 |
 
 
 - — Rust: Rust has no record / data class
@@ -790,7 +790,7 @@ Marks:
 - — C: C has no records or data classes
 - — Objective-C: Objective-C has no records or data classes
 - — Swift: Swift has no record type; a struct is TY03
-- [~] Ruby: `Struct.new` and `Data.define` assigned to a constant are classes, but their members are not fields
+- [x] Ruby: `Struct.new` and `Data.define` assigned to a constant are classes, with the members they are given as fields
 - [~] Dart: an `extension type` is a `class` with its representation field; records are anonymous types and give no symbol
 - — Solidity: Solidity has no record or data class
 - — R: R has no record declaration; S4 classes are TY01
@@ -1041,7 +1041,7 @@ Marks:
 - [x] C: struct and union members as `field`, parent is the struct
 - [x] Objective-C: `@property` and instance variables as `field` of the class
 - [x] Swift: stored properties as `field` of the type
-- [x] Ruby: `attr_*`, `@x` assigned in a method and `@@x` as `field` of the type
+- [x] Ruby: `attr_*`, `@x` and `@@x` set by `=`, `||=` or multiple assignment as `field` of the type; the `@x ||=` cache of a method `x` has no row of its own
 - [x] Dart: `Type a, b;` and `static const k = 1;` in a type as `field`
 - [x] Solidity: state variables as `field` of the contract
 - [x] R: S4 slots, reference-class `fields` and R6 non-function members are `field`s
@@ -1112,7 +1112,7 @@ Marks:
 - [x] C: enumerators and object-like `#define` as `constant`
 - [x] Objective-C: enumerators and object-like `#define` as `constant`
 - [x] Swift: file-scope `let` as `constant`
-- [x] Ruby: `NAME = value` as `constant`
+- [x] Ruby: `NAME = value`, `NAME ||= value`, `A, B = …` and `Type::NAME = value` as `constant`
 - [x] Dart: top-level `const` and `final` as `constant`
 - [x] Solidity: `constant` and `immutable` state variables and file-level `constant`s as `constant`
 - — R: R has no constants
@@ -1182,7 +1182,7 @@ Marks:
 - [ ] C: local variables are not symbols
 - [ ] Objective-C: local variables are not symbols
 - [ ] Swift: local variables are not symbols
-- [x] Ruby: assignments, multiple assignment, `+=`, `for` and block variables are `variable`s of their method; file-scope locals are not symbols
+- [x] Ruby: assignments, multiple assignment, `+=`, `for`, block, `rescue => e` and pattern variables are `variable`s of their method; file-scope locals are not symbols
 - [x] Dart: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
 - [x] Solidity: declarations, each named slot of a tuple declaration, `for` variables and the variables of `try … returns (…)` and `catch (…)` are `variable`s of their callable (`tests/local_variables.rs`)
 - [x] R: `<-`, `=` and `->` bindings and `for` variables are `variable`s of their function; `<<-` binds in an enclosing scope and is not a local (`tests/local_variables.rs`)
@@ -1289,7 +1289,7 @@ Marks:
 - [x] C: call by name; `obj.f()` and `p->f()` record `f`
 - [x] Objective-C: message `[o sel:a other:b]` calls `sel:other:`; a C call calls its name
 - [x] Swift: `f(x)` calls `f`, `a.b(x)` calls `b`
-- [x] Ruby: `f(x)` and `a.f(x)` call `f`
+- [x] Ruby: `f(x)`, `a.f(x)`, `map(&:f)` and a bare `f` that no local binds call `f`; default values are included. `a.f = x` calls `f`, not `f=`
 - [x] Dart: `f(x)`, `f<T>(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`; `T.f()` calls `f` of `T`; the initializer of a top-level variable is that variable's (`tests/names.rs`)
 - [x] Solidity: `f(x)`, `a.f(x)` and header modifiers call their name
 - [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
@@ -1396,7 +1396,7 @@ Marks:
 - [x] C: `#include "a.h"` and `<a.h>` give `imports` with the path as written
 - [x] Objective-C: `#import` and `#include` give `imports` with the path as written
 - [x] Swift: `import` gives `imports` with the module path as written
-- [x] Ruby: `require`, `require_relative` and `load` give `imports` of the required file's module (`'lib/cart'` imports `cart`)
+- [x] Ruby: `require`, `require_relative`, `load` and `autoload` with a literal path give `imports` of the required file's module (`'lib/cart'` imports `cart`)
 - [x] Dart: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
 - [x] Solidity: `import` gives `imports` with the path, quotes removed
 - [x] R: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
@@ -1432,7 +1432,7 @@ Marks:
 - — C: C has no class inheritance
 - [x] Objective-C: `@interface A : B` gives `extends B`
 - [~] Swift: a superclass is recorded as `implements`: the syntax does not tell it from a protocol
-- [x] Ruby: `class A < B` gives `extends B`
+- [x] Ruby: `class A < B`, `class A < B[7.0]` and `A = Class.new(B)` give `extends B`
 - [x] Dart: `extends` gives `extends`
 - [x] Solidity: `contract A is B` gives `extends B`
 - [x] R: `contains` and R6 `inherit` give `extends`
@@ -1714,7 +1714,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [x] Ruby: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
+- [x] Ruby: `find_references` lists every constant use, `extends`, `implements`, `imports`, aliases and symbols that name a method of the type (`tests/inheritance.rs`, `tests/scope_and_objects.rs`)
 - [x] Dart: `find_references` lists `extends`, `implements`, `imports`, calls, written types, tear-offs, and constants or members read as `name`, `T.name` or `this.name`; `x.name` of an unknown type is not listed (`tests/names.rs`, `tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] Solidity: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] R: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
@@ -1821,7 +1821,7 @@ Marks:
 - [?] C: not verified
 - [?] Objective-C: not verified
 - [?] Swift: not verified
-- [x] Ruby: unused functions and classes are reported, used ones are not; methods are never candidates (`tests/unused/`)
+- [x] Ruby: unused functions and classes are reported, ones only used by a bare call, a constant or `method(:x)` are not; methods are never candidates (`tests/unused/`)
 - [x] Dart: unused top-level functions and classes are reported, used ones are not (`tests/unused.rs`)
 - [x] Solidity: unused free functions and contracts are reported, used ones are not; a deployed contract with no caller in the repository is reported too (`tests/unused.rs`)
 - [x] R: unused functions and classes are reported, used ones are not (`tests/unused.rs`)

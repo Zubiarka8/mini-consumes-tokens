@@ -27,3 +27,14 @@ class LegacyExporter
     rows.size
   end
 end
+
+def bare_helper
+  1
+end
+
+def symbol_helper
+  2
+end
+
+class Marker
+end
