@@ -91,6 +91,11 @@ impl ParseBuilder {
         push_relation(&mut self.relations, from, kind, to_name, location);
     }
 
+    /// The symbols pushed so far, in order.
+    pub fn symbols(&self) -> &[SymbolRecord] {
+        &self.symbols
+    }
+
     /// How many relations have been kept so far: the index in
     /// [`ParsedFile::relations`] the next kept relation gets, for a
     /// [`mct_core::RelationTarget`] that qualifies it.

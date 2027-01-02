@@ -140,7 +140,7 @@ Done 8 · Partial 2 · Not done 7 · Not verified 0 · Not applicable 8
 - [x] Ruby: `def`, `def self.x`, `def` in `class << self` and `define_method` are methods of the type
 - [x] Dart: members of a class, mixin, enum or extension are `method`s of it
 - [x] Solidity: functions and modifiers of a contract, interface or library are `method`s
-- [x] R: `methods = list(…)` of a reference class, R6 members and `setMethod` give `method`s of their class
+- [x] R: `methods = list(…)` of a reference class, R6 members, `setMethod`, `setReplaceMethod` and S7 `method(g, A) <-` give `method`s of their class; methods added later with `A$methods(…)` or `A$set(…)` are not recorded (`tests/scope_and_objects.rs`)
 - — HTML: HTML is markup; it has no method
 - — CSS: CSS is markup; it has no method
 - — XML: XML is markup; it has no method
@@ -432,7 +432,7 @@ Named types and what they contain: classes, structs, interfaces, traits, enums, 
 - [x] Ruby: `class`
 - [x] Dart: `class`, including `class A = B with C`
 - [x] Solidity: `contract`
-- [x] R: `setClass`, `setRefClass` and `R6Class` are `class`es
+- [x] R: `setClass`, `setRefClass`, `R6Class` and S7 `new_class` are `class`es
 - — HTML: HTML is markup; it has no class
 - — CSS: CSS is markup; it has no class
 - — XML: XML is markup; it has no class
@@ -624,7 +624,7 @@ Done 9 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
 - [x] Ruby: `module` as `module`, the closest kind, with its methods as members
 - [x] Dart: `mixin` as `trait`, with its members
 - [x] Solidity: `library` as `module`, with its functions as members
-- [~] R: S4 class unions (`setClassUnion`) are not recorded
+- [~] R: an S4 class union (`setClassUnion`) is a `class` that the members declared before it in the file extend; other members are not linked
 - — HTML: HTML is markup; it has no trait / mixin
 - — CSS: CSS is markup; it has no trait / mixin
 - — XML: XML is markup; it has no trait / mixin
@@ -1176,7 +1176,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 - [x] Ruby: `f(x)` and `a.f(x)` call `f`
 - [x] Dart: `f(x)`, `f<T>(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`; `T.f()` calls `f` of `T`; the initializer of a top-level variable is that variable's (`tests/names.rs`)
 - [x] Solidity: `f(x)`, `a.f(x)` and header modifiers call their name
-- [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`
+- [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`, and `f(x) <- v` calls `f<-`; default values count (`tests/scope_and_objects.rs`)
 - — HTML: HTML is markup; it has no calls
 - — CSS: CSS is markup; it has no calls
 - — XML: XML is markup; it has no calls
@@ -1240,7 +1240,7 @@ Done 12 · Partial 2 · Not done 0 · Not verified 0 · Not applicable 11
 - [x] Ruby: `super` and `super(…)` give `calls super`
 - [x] Dart: `: super(…)` initializers give `calls super`; `super.m()` calls `m` (`tests/nested_functions.rs`)
 - [x] Solidity: a base constructor run from a constructor header (`Base(o)`) or an `is Base(x)` list calls `Base`; `super.f()` calls `f` (`tests/inheritance.rs`)
-- [x] R: `callSuper(…)` calls `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
+- [x] R: `callSuper(…)`, `callNextMethod(…)` and `NextMethod(…)` call `super`; `super$f()` calls `f` (`tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no super / base constructor call
 - — CSS: CSS is markup; it has no super / base constructor call
 - — XML: XML is markup; it has no super / base constructor call
@@ -1304,7 +1304,7 @@ Done 19 · Partial 1 · Not done 0 · Not verified 0 · Not applicable 5
 - [x] Ruby: `class A < B` gives `extends B`
 - [x] Dart: `extends` gives `extends`
 - [x] Solidity: `contract A is B` gives `extends B`
-- [x] R: `contains` and R6 `inherit` give `extends`
+- [x] R: `contains`, R6 `inherit`, S7 `parent` and unnamed `representation` entries give `extends`
 - — HTML: HTML is markup; it has no class extends class
 - — CSS: CSS is markup; it has no class extends class
 - — XML: XML is markup; it has no class extends class
@@ -1336,7 +1336,7 @@ Done 13 · Partial 2 · Not done 1 · Not verified 0 · Not applicable 9
 - [x] Ruby: `include`, `extend` and `prepend` give `implements`
 - [x] Dart: `with` and `implements` give `implements`
 - [~] Solidity: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
-- [ ] R: R has no interface declaration; `setClassUnion` is not recorded
+- [ ] R: R has no interface declaration; for `setClassUnion` see TY07
 - — HTML: HTML is markup; it has no implements interface / trait
 - — CSS: CSS is markup; it has no implements interface / trait
 - — XML: XML is markup; it has no implements interface / trait
@@ -1564,7 +1564,7 @@ Done 17 · Partial 0 · Not done 0 · Not verified 3 · Not applicable 5
 - [x] Ruby: `find_references` lists `extends`, `implements` and `imports` across files (`tests/inheritance.rs`)
 - [x] Dart: `find_references` lists `extends`, `implements`, `imports`, calls, written types, tear-offs, and constants or members read as `name`, `T.name` or `this.name`; `x.name` of an unknown type is not listed (`tests/names.rs`, `tests/inheritance.rs`, `tests/index_integration.rs`)
 - [x] Solidity: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
-- [x] R: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [x] R: `find_references` lists `extends` and `imports` across files, and functions used as values (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
 - — XML: XML is markup; it has no every use
