@@ -448,12 +448,15 @@ struct FileShape {
     modules: HashSet<String>,
     /// How many non-module symbols in the file carry each name.
     type_names: HashMap<String, usize>,
+    /// Types that only group declarations ([`Index::namespace_types`]).
+    namespaces: HashSet<String>,
 }
 
-fn file_shape(entries: &[mct_index::SymbolListEntry]) -> FileShape {
+fn file_shape(entries: &[mct_index::SymbolListEntry], namespaces: HashSet<String>) -> FileShape {
     let mut shape = FileShape {
         modules: HashSet::new(),
         type_names: HashMap::new(),
+        namespaces,
     };
     for entry in entries {
         if entry.kind == "module" {
@@ -467,8 +470,9 @@ fn file_shape(entries: &[mct_index::SymbolListEntry]) -> FileShape {
 
 /// Whether `entry` is a top-level declaration of its file.
 ///
-/// No parent: yes. A parent that is not a module: no, it is a member (a method
-/// of a class, a field of a struct). A module parent: yes, except when a class
+/// No parent: yes. A parent that is a namespace type (a Solidity library): yes.
+/// Any other parent that is not a module: no, it is a member (a method of a
+/// class, a field of a struct). A module parent: yes, except when a class
 /// or struct in the same file has the module's name. Then the child is that
 /// type's member, unless it is a `function`, which stays at package level
 /// (`package ledger` beside `type ledger`: Go's `NewLedger` vs `Ledger.Add`).
@@ -476,6 +480,9 @@ fn is_top_level(entry: &mct_index::SymbolListEntry, shape: &FileShape) -> bool {
     let Some(parent) = &entry.parent else {
         return true;
     };
+    if shape.namespaces.contains(parent) {
+        return true;
+    }
     if !shape.modules.contains(parent) {
         return false;
     }
@@ -496,7 +503,7 @@ fn class_file_skeleton(
     entries: &[mct_index::SymbolListEntry],
     source: &str,
 ) -> Result<Option<String>, McpError> {
-    let shape = file_shape(entries);
+    let shape = file_shape(entries, HashSet::new());
     let Some(class) = entries
         .iter()
         .find(|entry| entry.kind == "class" && is_top_level(entry, &shape))
@@ -3434,15 +3441,14 @@ impl MctServer {
             .rsplit('/')
             .next()
             .and_then(|name| name.rsplit_once('.'));
-        if extension
-            .and_then(|(_, extension)| self.registry.for_extension(extension))
-            .is_some_and(|parser| parser.file_is_class())
-        {
+        let parser = extension.and_then(|(_, extension)| self.registry.for_extension(extension));
+        if parser.is_some_and(|parser| parser.file_is_class()) {
             if let Some(text) = class_file_skeleton(&index, path, &all, &source)? {
                 return Ok(CallToolResult::success(vec![ContentBlock::text(text)]));
             }
         }
-        let shape = file_shape(&all);
+        let mut namespaces = index.namespace_types(Some(path)).map_err(index_error)?;
+        let shape = file_shape(&all, namespaces.remove(path).unwrap_or_default());
         let entries: Vec<_> = all
             .into_iter()
             // Not every top-level declaration lacks a parent: Go, C#, Bash
@@ -3500,10 +3506,12 @@ impl MctServer {
         // `find_callers` per candidate symbol — over 1800 queries on this
         // repo — with a single aggregate the ranking reads from.
         let fan_in_counts = index.fan_in_counts().map_err(index_error)?;
+        let mut namespaces = index.namespace_types(None).map_err(index_error)?;
 
         let mut digests = Vec::with_capacity(modules.len());
         for (relative_path, entries) in modules {
-            let shape = file_shape(&entries);
+            let namespaces = namespaces.remove(&relative_path).unwrap_or_default();
+            let shape = file_shape(&entries, namespaces);
             let mut candidates: Vec<mct_index::SymbolListEntry> = entries
                 .into_iter()
                 .filter(|e| {

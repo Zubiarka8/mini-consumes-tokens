@@ -42,7 +42,7 @@ Every feature the language does not have is named under *Not applicable*, with t
 | Swift | 23 | 5 | 8 | 10 | 9 |
 | Ruby | 32 | 2 | 4 | 0 | 17 |
 | Dart | 37 | 2 | 4 | 0 | 12 |
-| Solidity | 35 | 1 | 3 | 0 | 16 |
+| Solidity | 34 | 3 | 2 | 0 | 16 |
 | R | 25 | 3 | 6 | 0 | 21 |
 | HTML | 4 | 1 | 2 | 0 | 0 |
 | CSS | 4 | 1 | 2 | 0 | 0 |
@@ -1482,7 +1482,7 @@ Markup features (MK) do not apply to code languages.
 
 ## Solidity (`solidity`)
 
-Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 16
+Done 34 · Partial 3 · Not done 2 · Not verified 0 · Not applicable 16
 
 **Functions and methods**
 
@@ -1498,7 +1498,7 @@ Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 16
 - [x] TY03 Struct: `struct`, with its members as `field`s
 - [x] TY05 Interface / protocol: `interface` as `interface`
 - [x] TY06 Interface members: interface functions are `method`s of the interface
-- [x] TY07 Trait / mixin: `library` as `module`, with its functions as members
+- [x] TY07 Trait / mixin: `library` as `class`, with its functions as members (`tests/uses.rs`)
 - [x] TY08 Enum: `enum`
 - [x] TY09 Enum members: enum values as `constant` of the enum
 - [x] TY11 Nested / inner class: a struct or enum declared in a contract has the contract as parent
@@ -1508,24 +1508,24 @@ Done 35 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 16
 
 - [x] DA01 Field / instance attribute: state variables as `field` of the contract
 - [x] DA03 Constant (module or global): `constant` and `immutable` state variables and file-level `constant`s as `constant`
-- [x] DA05 Local variable: declarations, each named slot of a tuple declaration, `for` variables and the variables of `try … returns (…)` and `catch (…)` are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] DA05 Local variable: declarations, each named slot of a tuple declaration, `for` variables, named return values, the variables of `try … returns (…)` and `catch (…)` and what an `assembly` block binds are `variable`s of their callable (`tests/local_variables.rs`, `tests/uses.rs`)
 - [x] DA06 Parameter: parameters of functions, modifiers, constructors and `fallback`/`receive` are `variable`s of them; type and data location are in the details, with the `returns (…)` type (`tests/details.rs`)
 **Relations**
 
-- [x] RE01 Calls: `f(x)`, `a.f(x)` and header modifiers call their name
-- [x] RE02 Constructor call: `new T(…)` calls `T`
+- [x] RE01 Calls: `f(x)`, `a.f(x)`, `a.f{value: v}(x)` and header modifiers call their name (`tests/uses.rs`)
+- [x] RE02 Constructor call: `new T(…)` and `new T{value: v}(…)` call `T`; `new T[](n)` calls nothing (`tests/uses.rs`)
 - [x] RE03 Super / base constructor call: a base constructor run from a constructor header (`Base(o)`) or an `is Base(x)` list calls `Base`; `super.f()` calls `f` (`tests/inheritance.rs`)
-- [x] RE04 Imports: `import` gives `imports` with the path, quotes removed
+- [x] RE04 Imports: `import` gives `imports` of the file, and `references` to each name of `import {A as B}`, where `B` means `A` (`tests/uses.rs`)
 - [x] RE05 Class extends class: `contract A is B` gives `extends B`
 - [~] RE06 Implements interface / trait: `is` gives `extends` for every ancestor; the grammar does not tell an interface from a contract, so there is no `implements`
 - [x] RE07 Interface extends interface / supertrait: `interface I is J` gives `extends J`
-- [ ] RE08 Decorator / annotation / attribute: `override`, `virtual` and `using for` are not recorded
+- [~] RE08 Decorator / annotation / attribute: `override(A)` and `using L for T` give `references`; a bare `override` and `virtual` are not recorded (`tests/uses.rs`)
 - [ ] RE10 Cross-language HTTP link: no HTTP route detection
 **Search and lookup**
 
 - [x] SE01 Find a definition: `find_symbol` finds contracts and functions across files, with their parent (`tests/index_integration.rs`)
 - [x] SE02 Callers and callees: `find_calls` and `find_callers` across files, base constructors included (`tests/index_integration.rs`, `tests/inheritance.rs`)
-- [x] SE03 Every use: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [~] SE03 Every use: `find_references` lists `extends`, `imports` and uses of types, state variables, constants, enum values and functions as values (`tests/inheritance.rs`, `tests/uses.rs`); a struct field read through a variable is not recorded
 - [x] SE04 Blast radius and context: `impact_analysis(_pay)` reaches its caller `release` (`omni_tools.rs`)
 - [x] SE05 Exact text in strings: `"…"`, `'…'` and `unicode"…"` text is collected; import paths are skipped (`tests/literals.rs`)
 **Code quality**

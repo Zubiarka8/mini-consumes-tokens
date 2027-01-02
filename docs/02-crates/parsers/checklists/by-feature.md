@@ -623,7 +623,7 @@ Done 9 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 15
 - — Swift: Swift has no traits or mixins; protocols are TY05
 - [x] Ruby: `module` as `module`, the closest kind, with its methods as members
 - [x] Dart: `mixin` as `trait`, with its members
-- [x] Solidity: `library` as `module`, with its functions as members
+- [x] Solidity: `library` as `class`, with its functions as members (`tests/uses.rs`)
 - [~] R: an S4 class union (`setClassUnion`) is a `class` that the members declared before it in the file extend; other members are not linked
 - — HTML: HTML is markup; it has no trait / mixin
 - — CSS: CSS is markup; it has no trait / mixin
@@ -1075,7 +1075,7 @@ Done 15 · Partial 0 · Not done 1 · Not verified 0 · Not applicable 9
 - [ ] Swift: local variables are not symbols
 - [x] Ruby: assignments, multiple assignment, `+=`, `for`, block, `rescue => e` and pattern variables are `variable`s of their method; file-scope locals are not symbols
 - [x] Dart: `var`, `final`, typed declarations (several per line), `for` and `for-in` variables are `variable`s of their callable (`tests/local_variables.rs`)
-- [x] Solidity: declarations, each named slot of a tuple declaration, `for` variables and the variables of `try … returns (…)` and `catch (…)` are `variable`s of their callable (`tests/local_variables.rs`)
+- [x] Solidity: declarations, each named slot of a tuple declaration, `for` variables, named return values, the variables of `try … returns (…)` and `catch (…)` and what an `assembly` block binds are `variable`s of their callable (`tests/local_variables.rs`, `tests/uses.rs`)
 - [x] R: `<-`, `=` and `->` bindings and `for` variables are `variable`s of their function; `<<-` binds in an enclosing scope and is not a local (`tests/local_variables.rs`)
 - — HTML: HTML is markup; it has no local variable
 - — CSS: CSS is markup; it has no local variable
@@ -1175,7 +1175,7 @@ Links between symbols: calls, imports, inheritance and decorators. Callers, refe
 - [x] Swift: `f(x)` calls `f`, `a.b(x)` calls `b`
 - [x] Ruby: `f(x)`, `a.f(x)`, `map(&:f)` and a bare `f` that no local binds call `f`; default values are included. `a.f = x` calls `f`, not `f=`
 - [x] Dart: `f(x)`, `f<T>(x)`, `a.f(x)`, `a?.f()` and cascade sections `a..f()` call `f`; `T.f()` calls `f` of `T`; the initializer of a top-level variable is that variable's (`tests/names.rs`)
-- [x] Solidity: `f(x)`, `a.f(x)` and header modifiers call their name
+- [x] Solidity: `f(x)`, `a.f(x)`, `a.f{value: v}(x)` and header modifiers call their name (`tests/uses.rs`)
 - [x] R: `f(x)`, `pkg::f(x)`, `obj$f(x)` and pipe stages call `f`, and `f(x) <- v` calls `f<-`; default values count (`tests/scope_and_objects.rs`)
 - — HTML: HTML is markup; it has no calls
 - — CSS: CSS is markup; it has no calls
@@ -1207,7 +1207,7 @@ Done 20 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 5
 - [x] Swift: `Type(...)` calls the type name
 - [x] Ruby: `Foo.new` calls `Foo`
 - [x] Dart: `new T()`, `const T()`, `T()` and `T<A>()` call `T`; `T.name()`, `: this.name()`, a redirecting factory and an enum entry `a.name()` call `name` of `T` (`tests/names.rs`)
-- [x] Solidity: `new T(…)` calls `T`
+- [x] Solidity: `new T(…)` and `new T{value: v}(…)` call `T`; `new T[](n)` calls nothing (`tests/uses.rs`)
 - [x] R: `Cls$new(…)`, `pkg::Cls$new(…)` and `new("Cls", …)` call `Cls` (`tests/nested_functions.rs`, `tests/inheritance.rs`)
 - — HTML: HTML is markup; it has no constructor call
 - — CSS: CSS is markup; it has no constructor call
@@ -1271,7 +1271,7 @@ Done 10 · Partial 3 · Not done 0 · Not verified 0 · Not applicable 12
 - [x] Swift: `import` gives `imports` with the module path as written
 - [x] Ruby: `require`, `require_relative`, `load` and `autoload` with a literal path give `imports` of the required file's module (`'lib/cart'` imports `cart`)
 - [x] Dart: `import`, `export` and `part` give `imports` of the module: a relative URI resolves to its file, `package:p/a/b.dart` names `b` under `a`, `dart:x` is external (`tests/depgraph.rs`)
-- [x] Solidity: `import` gives `imports` with the path, quotes removed
+- [x] Solidity: `import` gives `imports` of the file, and `references` to each name of `import {A as B}`, where `B` means `A` (`tests/uses.rs`)
 - [x] R: `library`, `require`, `requireNamespace`, `loadNamespace` and `source` give `imports`
 - — HTML: HTML is markup; it has no imports
 - — CSS: CSS is markup; it has no imports
@@ -1399,7 +1399,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 - [ ] Swift: attributes such as `@objc` and property wrappers are not recorded
 - — Ruby: Ruby has no decorators or attributes; macros such as `has_many` are calls (RE01)
 - [x] Dart: an annotation gives `references` to its constant or class, `@override` excepted (`tests/names.rs`)
-- [ ] Solidity: `override`, `virtual` and `using for` are not recorded
+- [~] Solidity: `override(A)` and `using L for T` give `references`; a bare `override` and `virtual` are not recorded (`tests/uses.rs`)
 - [ ] R: R has no decorators; roxygen tags in comments are not read
 - — HTML: HTML is markup; it has no decorator / annotation / attribute
 - — CSS: CSS is markup; it has no decorator / annotation / attribute
@@ -1409,7 +1409,7 @@ Done 11 · Partial 0 · Not done 0 · Not verified 0 · Not applicable 14
 
 *Done when:* Decorator or attribute gives a `references` relation.
 
-Done 9 · Partial 0 · Not done 4 · Not verified 0 · Not applicable 12
+Done 9 · Partial 1 · Not done 3 · Not verified 0 · Not applicable 12
 
 ### RE09 Struct / type embedding
 
@@ -1563,7 +1563,7 @@ Done 17 · Partial 0 · Not done 0 · Not verified 3 · Not applicable 5
 - [?] Swift: not verified
 - [x] Ruby: `find_references` lists every constant use, `extends`, `implements`, `imports`, aliases and symbols that name a method of the type (`tests/inheritance.rs`, `tests/scope_and_objects.rs`)
 - [x] Dart: `find_references` lists `extends`, `implements`, `imports`, calls, written types, tear-offs, and constants or members read as `name`, `T.name` or `this.name`; `x.name` of an unknown type is not listed (`tests/names.rs`, `tests/inheritance.rs`, `tests/index_integration.rs`)
-- [x] Solidity: `find_references` lists `extends` and `imports` across files (`tests/inheritance.rs`, `tests/index_integration.rs`)
+- [~] Solidity: `find_references` lists `extends`, `imports` and uses of types, state variables, constants, enum values and functions as values (`tests/inheritance.rs`, `tests/uses.rs`); a struct field read through a variable is not recorded
 - [x] R: `find_references` lists `extends` and `imports` across files, and functions used as values (`tests/inheritance.rs`, `tests/index_integration.rs`)
 - — HTML: HTML is markup; it has no every use
 - — CSS: CSS is markup; it has no every use
@@ -1573,7 +1573,7 @@ Done 17 · Partial 0 · Not done 0 · Not verified 3 · Not applicable 5
 
 *Done when:* `find_references` returns each use of the symbol.
 
-Done 12 · Partial 5 · Not done 0 · Not verified 3 · Not applicable 5
+Done 11 · Partial 6 · Not done 0 · Not verified 3 · Not applicable 5
 
 ### SE04 Blast radius and context
 

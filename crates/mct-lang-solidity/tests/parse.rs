@@ -92,7 +92,7 @@ fn declarations_get_their_kind() {
     for (name, kind) in [
         ("Token", SymbolKind::Class),
         ("IToken", SymbolKind::Interface),
-        ("Math", SymbolKind::Module),
+        ("Math", SymbolKind::Class),
         ("Point", SymbolKind::Struct),
         ("Status", SymbolKind::Enum),
         ("Price", SymbolKind::TypeAlias),

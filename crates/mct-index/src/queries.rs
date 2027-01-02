@@ -1888,6 +1888,27 @@ pub fn symbol_details(
     Ok(Some(details))
 }
 
+/// The names of the types marked `Modifier::Namespace` by file, in one file or
+/// in the whole index.
+pub fn namespace_types(
+    conn: &Connection,
+    relative_path: Option<&str>,
+) -> Result<std::collections::HashMap<String, std::collections::HashSet<String>>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT f.relative_path, s.name
+         FROM symbol_details d
+         JOIN symbols s ON s.id = d.symbol_id
+         JOIN files f ON f.id = s.file_id
+         WHERE instr(d.modifiers, 'namespace') AND (?1 IS NULL OR f.relative_path = ?1)",
+    )?;
+    let mut by_file = std::collections::HashMap::<_, std::collections::HashSet<_>>::new();
+    for row in stmt.query_map([relative_path], |row| Ok((row.get(0)?, row.get(1)?)))? {
+        let (file, name) = row?;
+        by_file.entry(file).or_default().insert(name);
+    }
+    Ok(by_file)
+}
+
 /// The stored declaration header of each symbol in `ids` that has one,
 /// keyed by symbol id; ids without a stored header are absent.
 pub fn stored_signatures(
