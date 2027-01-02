@@ -21,7 +21,7 @@ Proposed (2027-01-02). The owner has not approved the migration or its cost.
 ## Consequences
 - Every binary that shares an index must be updated together: an older one refuses version 61.
 - A query or script that looks for Solidity libraries by kind `module` has to look for `class`. `find_dead_code` now considers libraries.
-- `get_file_skeleton` shows the members of a `module` only, so a library needs a parser hook, `LanguageParser::class_is_namespace` (default `false`), to keep its functions listed, after the library itself. A contract stays collapsed. `get_project_overview` lists a library as it lists a contract, without its functions.
+- `get_file_skeleton` and `get_project_overview` list what is at the top level of a file: the members of a `module`, and not those of a class. A library keeps its functions listed because the parser gives it the modifier `namespace` (`Modifier::Namespace`) in `symbol_details`; no other language uses it. The library itself is listed too. A contract stays collapsed.
 - Release builds of both versions on one private Solidity project, on one laptop that was running other work. Rounded:
 
   | Measure | Approximate change |

@@ -172,6 +172,9 @@ pub enum Modifier {
     Final,
     Generator,
     Inline,
+    /// A type that only groups declarations, as a module does, and has no
+    /// instances: a Solidity `library`. File outlines list its members.
+    Namespace,
     Open,
     Override,
     Readonly,
@@ -191,6 +194,7 @@ impl Modifier {
             Self::Final => "final",
             Self::Generator => "generator",
             Self::Inline => "inline",
+            Self::Namespace => "namespace",
             Self::Open => "open",
             Self::Override => "override",
             Self::Readonly => "readonly",

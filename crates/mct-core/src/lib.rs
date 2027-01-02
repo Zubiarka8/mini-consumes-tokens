@@ -209,13 +209,6 @@ pub trait LanguageParser: Send + Sync {
     fn file_is_class(&self) -> bool {
         false
     }
-
-    /// Whether the class `name`, declared on `line`, only groups functions as
-    /// a module does (a Solidity library). A file skeleton then lists its
-    /// members too. `false` (the default) for most languages.
-    fn class_is_namespace(&self, _name: &str, _line: &str) -> bool {
-        false
-    }
 }
 
 /// Relation-target paths written as `{scheme}{path}` are relative to the

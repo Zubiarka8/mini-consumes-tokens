@@ -1209,6 +1209,15 @@ impl Index {
         queries::symbol_details(&self.conn, relative_path, line, name)
     }
 
+    /// The types that only group declarations (`mct_core::Modifier::Namespace`)
+    /// by file, in `relative_path` or everywhere.
+    pub fn namespace_types(
+        &self,
+        relative_path: Option<&str>,
+    ) -> Result<std::collections::HashMap<String, std::collections::HashSet<String>>> {
+        queries::namespace_types(&self.conn, relative_path)
+    }
+
     /// The stored declaration header (ADR-034) of each symbol in `ids` that
     /// has one, keyed by [`SymbolHit::id`].
     pub fn stored_signatures(&self, ids: &[i64]) -> Result<std::collections::HashMap<i64, String>> {

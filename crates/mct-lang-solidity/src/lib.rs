@@ -3,7 +3,8 @@
 //! - `contract` (`abstract` included) and `library` are a `Class`,
 //!   `interface` an `Interface`, `struct` a `Struct`, `enum` an `Enum` with
 //!   `Constant` values, and `type T is uint256` a `TypeAlias`. A `Module` is
-//!   always a file, so a library and its file are told apart.
+//!   always a file, so a library and its file are told apart; a library has
+//!   the modifier `namespace`, which tells it from a contract.
 //! - Functions, modifiers, the constructor, `fallback`/`receive`, events and
 //!   errors are `Method`s of their contract (or `Function`s at file scope).
 //!   State variables are `Field`s, or `Constant`s when `constant` or
@@ -41,8 +42,8 @@ pub use tokens::SolidityTokenSource;
 use std::collections::{HashMap, HashSet};
 
 use mct_core::{
-    LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolId,
-    SymbolKind, MAX_TRAVERSAL_DEPTH,
+    LanguageParser, Modifier, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile,
+    SymbolDetail, SymbolId, SymbolKind, MAX_TRAVERSAL_DEPTH,
 };
 use mct_tree_sitter::{
     location, module_location, module_name, parse_tree, LocalGrammar, ParseBuilder,
@@ -60,16 +61,6 @@ impl LanguageParser for SolidityParser {
 
     fn file_extensions(&self) -> &'static [&'static str] {
         &["sol"]
-    }
-
-    /// A `library` is a class in the index, as a contract is, but has no
-    /// instances: its functions are what the file offers.
-    fn class_is_namespace(&self, name: &str, line: &str) -> bool {
-        let words: Vec<_> = line
-            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
-            .filter(|word| !word.is_empty())
-            .collect();
-        words.windows(2).any(|pair| pair == ["library", name])
     }
 
     fn parse(&self, file: &SourceFile) -> Result<ParsedFile, ParseError> {
@@ -401,6 +392,13 @@ impl<'a> Walker<'a> {
         };
         let name = self.text(name_node);
         let id = self.declare(name, kind, node, ctx);
+        if node.kind() == "library_declaration" {
+            self.out.push_detail(SymbolDetail {
+                symbol: id,
+                modifiers: vec![Modifier::Namespace],
+                ..Default::default()
+            });
+        }
         let inside = Ctx {
             owner: id,
             parent: Some(name),
