@@ -142,7 +142,7 @@ f <- function(g) Map(g, 1)
 }
 
 /// R 4.6.2 calls `callback` in every call of the first list and in none of
-/// the second (the `%>%` one, which needs a package, was not run).
+/// the second (with magrittr for `%>%`).
 #[test]
 fn a_callback_is_matched_to_its_parameter_as_r_does() {
     for call in [
@@ -163,6 +163,18 @@ fn a_callback_is_matched_to_its_parameter_as_r_does() {
         "xs |> lapply(X = _, callback)",
         "xs %>% lapply(X = ., callback)",
         "callback |> lapply(X = xs)",
+        "callback |> lapply(X = xs, FUN = _)",
+        "callback |> lapply(FUN = _, xs)",
+        "callback |> lapply(X = xs, FU = _)",
+        "callback |> do.call(list(1), what = _)",
+        "callback %>% lapply(xs, .)",
+        "(callback) |> lapply(X = xs)",
+        "\"callback\" |> lapply(X = xs, FUN = _)",
+        "xs |> rev() |> lapply(callback)",
+        "lapply(xs, (callback))",
+        "lapply(xs, `callback`)",
+        "lapply(xs, \"FUN\" = callback)",
+        "lapply(xs, `FUN` = callback)",
     ] {
         let parsed = parse(call);
         assert_eq!(
@@ -177,8 +189,31 @@ fn a_callback_is_matched_to_its_parameter_as_r_does() {
         "lapply(xs, g$f, callback)",
         "lapply(xs, FUN = g$f, callback)",
         "Reduce(g$f, callback)",
+        "callback |> lapply(X = _, FUN = g$f)",
+        "callback |> lapply(X = _, g$f)",
+        "callback |> lapply(X = xs, FUN = g$f, extra = _)",
     ] {
         let parsed = parse(call);
+        assert!(
+            relations(&parsed, RelationKind::References).is_empty(),
+            "{call}"
+        );
+    }
+}
+
+#[test]
+fn a_piped_function_of_the_file_is_referenced_once() {
+    for call in [
+        "callback |> lapply(X = xs)",
+        "callback |> lapply(X = xs, FUN = _)",
+    ] {
+        let parsed = parse(&format!("callback <- function(x) x\n{call}\n"));
+        assert_eq!(
+            relations(&parsed, RelationKind::References),
+            ["model -> callback"],
+            "{call}"
+        );
+        let parsed = parse(&format!("f <- function(callback) {call}\n"));
         assert!(
             relations(&parsed, RelationKind::References).is_empty(),
             "{call}"
@@ -363,6 +398,12 @@ source(file.path(\"R\", \"y.R\"))
         ["model -> real", "model -> named"]
     );
     assert!(relations(&parsed, RelationKind::Calls).contains(&"model -> file.path".to_string()));
+}
+
+#[test]
+fn a_quoted_member_loses_its_quotes() {
+    let parsed = parse("setClass(\"A\", slots = list(\"x\" = \"numeric\", `y z` = \"list\"))\n");
+    assert_eq!(symbols(&parsed), ["Class A", "Field A.x", "Field A.y z"]);
 }
 
 #[test]

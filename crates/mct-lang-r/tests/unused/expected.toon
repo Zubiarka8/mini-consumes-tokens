@@ -1,7 +1,8 @@
-dead[2]{file,name}:
+dead[3]{file,name}:
   util.R,global_unused
   util.R,LegacyExporter
-alive[7]{file,name}:
+  util.R,piped_as_data
+alive[8]{file,name}:
   util.R,used_helper
   util.R,same_file_helper
   util.R,Account
@@ -9,3 +10,4 @@ alive[7]{file,name}:
   util.R,export
   util.R,mapped_by_position
   util.R,mapped_by_name
+  util.R,mapped_by_pipe

@@ -564,7 +564,7 @@ impl<'a> Walker<'a> {
                 let value = argument.child_by_field_name("value")?;
                 let name = argument
                     .child_by_field_name("name")
-                    .map(|name| self.text(name));
+                    .map(|name| self.text(name).trim_matches(['`', '"', '\'']));
                 Some(Argument {
                     node: argument,
                     name,
@@ -720,35 +720,67 @@ impl<'a> Walker<'a> {
         let Some(wanted) = formals.last() else {
             return;
         };
-        // A pipe passes its left side as the first unnamed argument, unless
-        // a placeholder puts it elsewhere.
-        let piped = call
-            .parent()
-            .filter(|parent| {
-                parent.kind() == "binary_operator"
-                    && matches!(self.operator(*parent), "|>" | "%>%")
-                    && parent.child_by_field_name("rhs") == Some(call)
-                    && !arguments
-                        .iter()
-                        .any(|a| matches!(self.text(a.value), "." | "_"))
-            })
-            .and_then(|parent| parent.child_by_field_name("lhs"));
-        let mut filled: Vec<Argument<'a>> = Vec::with_capacity(arguments.len() + 1);
-        filled.extend(piped.map(|value| Argument {
-            node: value,
-            name: None,
-            value,
+        let (piped, mut filled) = self.piped_arguments(call, arguments);
+        filled.extend(arguments.iter().map(|argument| match piped {
+            Some((placeholder, value)) if self.text(argument.value) == placeholder => {
+                Argument { value, ..*argument }
+            }
+            _ => *argument,
         }));
-        filled.extend(arguments.iter().copied());
-        let Some(value) = formal(&filled, formals, wanted) else {
+        let Some(mut value) = formal(&filled, formals, wanted) else {
             return;
         };
+        while value.kind() == "parenthesized_expression" {
+            let Some(body) = value.child_by_field_name("body") else {
+                return;
+            };
+            value = body;
+        }
         if let Some(text) = self.string_value(value) {
             self.value_use(text, value, ctx.owner, true);
         } else if value.kind() == "identifier" {
+            let name = self.text(value);
+            let left =
+                piped.is_some_and(|(_, left)| left.byte_range().contains(&value.start_byte()));
+            if left && self.formula == 0 {
+                // The walk read the left side before this call.
+                if let Some(read) = self.uses.last_mut().filter(|used| used.at == value) {
+                    read.function = true;
+                }
+                return;
+            }
             self.taken.insert(value.id());
-            self.value_use(self.text(value), value, ctx.owner, true);
+            self.value_use(name, value, ctx.owner, true);
         }
+    }
+
+    /// For a call on the right of a pipe, the placeholder of that pipe and
+    /// its left side; and that side as the first unnamed argument, which it
+    /// is unless an argument is the placeholder.
+    fn piped_arguments(
+        &self,
+        call: Node<'a>,
+        arguments: &[Argument<'a>],
+    ) -> (Option<(&'static str, Node<'a>)>, Vec<Argument<'a>>) {
+        let piped = call.parent().and_then(|parent| {
+            let placeholder = match self.operator(parent) {
+                "|>" => "_",
+                "%>%" => ".",
+                _ => return None,
+            };
+            (parent.child_by_field_name("rhs") == Some(call)).then_some(())?;
+            Some((placeholder, parent.child_by_field_name("lhs")?))
+        });
+        let first = piped
+            .filter(|(placeholder, _)| {
+                !arguments.iter().any(|a| self.text(a.value) == *placeholder)
+            })
+            .map(|(_, value)| Argument {
+                node: value,
+                name: None,
+                value,
+            });
+        (piped, first.into_iter().collect())
     }
 
     /// The package `library(…)` and the like load, when it is written: with
