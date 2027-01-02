@@ -38,7 +38,7 @@ mod tokens;
 
 pub use tokens::SolidityTokenSource;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use mct_core::{
     LanguageParser, ParseError, ParsedFile, RelationKind, RelationTarget, SourceFile, SymbolId,
@@ -49,7 +49,7 @@ use mct_tree_sitter::{
 };
 use tree_sitter::Node;
 
-use scope::{import_bindings, last_segment, Scope, Use};
+use scope::{import_bindings, last_segment, Scope, Typed, Use, NUMBER};
 
 pub struct SolidityParser;
 
@@ -70,7 +70,7 @@ impl LanguageParser for SolidityParser {
             out: ParseBuilder::new(),
             path: &file.relative_path,
             scope: Scope::of(root, &file.contents, &file.relative_path),
-            bound: HashSet::new(),
+            bound: HashMap::new(),
         };
         let module = walker.out.push_symbol(
             module_name(&file.relative_path, &[".sol"]),
@@ -104,8 +104,9 @@ struct Walker<'a> {
     path: &'a str,
     scope: Scope<'a>,
     /// What the callable being read binds: parameters, named return values
-    /// and locals. Such a name is no use of a declaration.
-    bound: HashSet<String>,
+    /// and locals, with their type when it is written and the same for every
+    /// binding of the name. Such a name is no use of a declaration.
+    bound: HashMap<String, Option<Typed>>,
 }
 
 impl<'a> Walker<'a> {
@@ -213,12 +214,12 @@ impl<'a> Walker<'a> {
     fn bare(&mut self, kind: RelationKind, name: Node<'a>, at: Node, used: Use, ctx: Ctx<'a>) {
         let name = self.text(name);
         let target = self.scope.evidence(name, ctx.parent, used);
-        self.relate(kind, self.scope.original(name), at, target, ctx);
+        self.relate(kind, self.scope.original(name, ctx.parent), at, target, ctx);
     }
 
     fn value(&mut self, name: Node<'a>, ctx: Ctx<'a>) {
         let text = self.text(name);
-        if !self.bound.contains(text) && !BUILT_INS.contains(&text) {
+        if !self.bound.contains_key(text) && !BUILT_INS.contains(&text) {
             self.bare(RelationKind::References, name, name, Use::Value, ctx);
         }
     }
@@ -232,11 +233,12 @@ impl<'a> Walker<'a> {
             .collect();
         if path.first().is_some_and(|first| {
             let first = self.text(*first);
-            self.bound.contains(first) || BUILT_INS.contains(&first)
+            self.bound.contains_key(first) || BUILT_INS.contains(&first)
         }) {
             return;
         }
-        let in_namespace = path.len() > 1 && self.scope.is_namespace(self.text(path[0]));
+        let in_namespace =
+            path.len() > 1 && self.scope.is_namespace(self.text(path[0]), ctx.parent);
         if in_namespace {
             path.remove(0);
         }
@@ -247,7 +249,14 @@ impl<'a> Walker<'a> {
                 RelationKind::References
             };
             if i > 0 {
-                let target = qualified(self.scope.original(self.text(path[i - 1])));
+                let owner = self.text(path[i - 1]);
+                // Only the first name of a path can be an alias.
+                let owner = if i == 1 && !in_namespace {
+                    self.scope.original(owner, ctx.parent)
+                } else {
+                    owner
+                };
+                let target = qualified(owner);
                 self.relate(kind, self.text(*name), *name, target, ctx);
             } else if in_namespace {
                 let target = RelationTarget {
@@ -272,33 +281,50 @@ impl<'a> Walker<'a> {
         let object = unwrap_expression(object);
         let name = self.text(object);
         match object.kind() {
-            "identifier" if self.bound.contains(name) => None,
-            "identifier" if name == "this" => Some(self.scope.evidence(property, ctx.parent, used)),
-            "identifier" if name == "super" => self.scope.only_base(ctx.parent).map(qualified),
+            "identifier" if self.bound.contains_key(name) => None,
+            "identifier" if name == "this" => {
+                let used = match used {
+                    Use::Call(arguments) => Use::ExternalCall(arguments),
+                    other => other,
+                };
+                Some(self.scope.evidence(property, ctx.parent, used))
+            }
+            "identifier" if name == "super" => {
+                self.scope.only_base(ctx.parent, used).map(qualified)
+            }
             // `abi.encode(…)`
             "identifier" if name == "abi" => Some(RelationTarget {
                 external: true,
                 ..Default::default()
             }),
-            "identifier" if self.scope.is_namespace(name) => Some(RelationTarget {
+            "identifier" if self.scope.is_namespace(name, ctx.parent) => Some(RelationTarget {
                 top_level: true,
                 ..Default::default()
             }),
+            // `T.member` is always declared in `T` itself: the compiler does
+            // not look in its bases.
             "identifier" if self.scope.is_type(name, ctx.parent) => {
-                Some(qualified(self.scope.original(name)))
+                Some(qualified(self.scope.original(name, ctx.parent)))
             }
-            // `State.Done`, `State` being an inherited enum. Only a type of
-            // that name can hold the member, so a wrong guess reaches nothing.
-            "identifier" if used == Use::Value && name.starts_with(char::is_uppercase) => {
-                Some(qualified(self.scope.original(name)))
+            // `State.Done`, `State` being an inherited enum: by convention
+            // only types start with a capital.
+            "identifier"
+                if matches!(used, Use::Value)
+                    && name.starts_with(char::is_uppercase)
+                    && !self.scope.is_member(name, ctx.parent) =>
+            {
+                Some(qualified(name))
             }
             // `L.C.f`, `L` being a whole imported file, and `C.State.Done`.
             "member_expression" => {
                 let owner = unwrap_expression(object.child_by_field_name("object")?);
                 let owner = self.text(owner);
                 let inner = self.text(object.child_by_field_name("property")?);
-                let holds_members = self.scope.is_namespace(owner)
-                    || (used == Use::Value && self.scope.is_type(owner, ctx.parent));
+                if self.bound.contains_key(owner) {
+                    return None;
+                }
+                let holds_members = self.scope.is_namespace(owner, ctx.parent)
+                    || (matches!(used, Use::Value) && self.scope.is_type(owner, ctx.parent));
                 holds_members.then(|| qualified(inner))
             }
             _ => None,
@@ -325,7 +351,7 @@ impl<'a> Walker<'a> {
 
     fn object(&mut self, object: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         if object.kind() == "identifier" {
-            if !self.scope.is_namespace(self.text(object)) {
+            if !self.scope.is_namespace(self.text(object), ctx.parent) {
                 self.value(object, ctx);
             }
         } else {
@@ -338,7 +364,7 @@ impl<'a> Walker<'a> {
     fn yul_path(&mut self, node: Node<'a>, ctx: Ctx<'a>) {
         if let Some(name) = node.named_child(0) {
             let text = self.text(name);
-            if !self.bound.contains(text) && self.scope.knows(text, ctx.parent) {
+            if !self.bound.contains_key(text) && self.scope.knows(text, ctx.parent) {
                 self.bare(RelationKind::References, name, name, Use::Value, ctx);
             }
         }
@@ -382,9 +408,10 @@ impl<'a> Walker<'a> {
             let target = RelationTarget {
                 // An interface extends interfaces only.
                 kind: (kind == SymbolKind::Interface).then_some(SymbolKind::Interface),
-                ..self.scope.evidence(base, Some(name), Use::Type)
+                // A base is looked up in the file, not in the contract.
+                ..self.scope.evidence(base, None, Use::Type)
             };
-            let base = self.scope.original(base);
+            let base = self.scope.original(base, None);
             // `is Base(1)` runs `Base`'s constructor.
             if parent.child_by_field_name("ancestor_arguments").is_some() {
                 self.relate(RelationKind::Calls, base, parent, target.clone(), inside);
@@ -506,16 +533,96 @@ impl<'a> Walker<'a> {
             .iter()
             .rev()
             .take_while(|symbol| symbol.id > id)
-            .map(|symbol| symbol.name.clone())
+            .map(|symbol| (symbol.name.clone(), None))
             .collect();
+        self.type_bindings(node);
         // Modifiers and base constructors in the header, then the body.
         self.visit_children(node, Ctx { owner: id, ..ctx }, depth);
         self.bound.clear();
     }
 
+    /// Gives each name in `bound` the type its declarations in `callable`
+    /// write, if they all write the same one.
+    fn type_bindings(&mut self, callable: Node<'a>) {
+        let mut mixed = HashSet::new();
+        let mut pending = vec![callable];
+        while let Some(node) = pending.pop() {
+            let mut cursor = node.walk();
+            pending.extend(node.named_children(&mut cursor));
+            if !matches!(node.kind(), "parameter" | "variable_declaration") {
+                continue;
+            }
+            let Some(name) = node.child_by_field_name("name").map(|n| self.text(n)) else {
+                continue;
+            };
+            let typed = Typed::of(node, self.source);
+            if let Some(known) = self.bound.get_mut(name) {
+                if known.is_some() && *known != typed {
+                    mixed.insert(name);
+                }
+                *known = typed;
+            }
+        }
+        for name in mixed {
+            self.bound.insert(name.to_string(), None);
+        }
+    }
+
+    /// The type of each argument of a call, `None` when the expression does
+    /// not show it.
+    fn argument_types(&self, call: Node<'a>, ctx: Ctx<'a>) -> Vec<Option<Typed>> {
+        let mut cursor = call.walk();
+        let mut types = Vec::new();
+        for argument in call.named_children(&mut cursor) {
+            if argument.kind() != "call_argument" {
+                continue;
+            }
+            let mut inner = argument.walk();
+            let named = argument
+                .named_children(&mut inner)
+                .filter(|child| child.kind() == "call_struct_argument")
+                .count();
+            if named > 0 {
+                types.extend((0..named).map(|_| None));
+            } else {
+                types.push(
+                    argument
+                        .named_child(0)
+                        .and_then(|value| self.type_of(value, ctx)),
+                );
+            }
+        }
+        types
+    }
+
+    fn type_of(&self, value: Node<'a>, ctx: Ctx<'a>) -> Option<Typed> {
+        let value = unwrap_expression(value);
+        let text = self.text(value);
+        let written = match value.kind() {
+            "identifier" => {
+                return match self.bound.get(text) {
+                    Some(typed) => typed.clone(),
+                    None => self.scope.variable_type(text, ctx.parent),
+                }
+            }
+            "number_literal" if text.bytes().all(|b| b.is_ascii_digit() || b == b'_') => NUMBER,
+            "boolean_literal" => "bool",
+            "member_expression" if !self.bound.contains_key("msg") => match text {
+                "msg.sender" => "address",
+                "msg.value" => "uint256",
+                _ => return None,
+            },
+            // `address(x)`, `uint256(x)`
+            "type_cast_expression" => self.text(value.named_child(0)?),
+            _ => return None,
+        };
+        Some(Typed::new(written, ""))
+    }
+
     fn call(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         if let Some(function) = node.child_by_field_name("function") {
-            self.callee(function, node, argument_count(node), ctx, depth);
+            let arguments = self.argument_types(node, ctx);
+            self.callee(function, node, Use::Call(&arguments), ctx, depth);
         }
         self.arguments(node, ctx, depth);
     }
@@ -533,22 +640,14 @@ impl<'a> Walker<'a> {
 
     /// `f`, `a.f` and `a.b.f` all name `f`, with or without options
     /// (`a.f{value: 1}`).
-    fn callee(
-        &mut self,
-        function: Node<'a>,
-        at: Node<'a>,
-        arguments: usize,
-        ctx: Ctx<'a>,
-        depth: u32,
-    ) {
+    fn callee(&mut self, function: Node<'a>, at: Node<'a>, used: Use, ctx: Ctx<'a>, depth: u32) {
         if depth >= MAX_TRAVERSAL_DEPTH {
             return;
         }
         let target = unwrap_expression(function);
-        let used = Use::Call(arguments);
         match target.kind() {
             // A variable of function type is called, not a declaration.
-            "identifier" if self.bound.contains(self.text(target)) => {}
+            "identifier" if self.bound.contains_key(self.text(target)) => {}
             "identifier" => self.bare(RelationKind::Calls, target, at, used, ctx),
             "struct_expression" => {
                 let mut cursor = target.walk();
@@ -557,7 +656,7 @@ impl<'a> Walker<'a> {
                     .filter(|child| child.kind() == "struct_field_assignment")
                     .collect();
                 if let Some(function) = target.child_by_field_name("type") {
-                    self.callee(function, at, arguments, ctx, depth + 1);
+                    self.callee(function, at, used, ctx, depth + 1);
                 }
                 for option in options {
                     self.visit_children(option, ctx, depth + 1);
@@ -600,15 +699,14 @@ impl<'a> Walker<'a> {
         match path.as_slice() {
             [] => {}
             [name] => {
-                let used = Use::Call(argument_count(node));
-                self.bare(RelationKind::Calls, *name, node, used, ctx);
+                self.bare(RelationKind::Calls, *name, node, Use::Once, ctx);
             }
             [.., owner, name] => {
                 let owner = self.text(*owner);
-                let target = if self.scope.is_namespace(owner) {
+                let target = if self.scope.is_namespace(owner, ctx.parent) {
                     RelationTarget::default()
                 } else {
-                    qualified(self.scope.original(owner))
+                    qualified(self.scope.original(owner, ctx.parent))
                 };
                 self.relate(RelationKind::Calls, self.text(*name), node, target, ctx);
             }
@@ -618,19 +716,16 @@ impl<'a> Walker<'a> {
 
     fn emit(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         if let Some(name) = node.child_by_field_name("name") {
-            self.callee(name, node, argument_count(node), ctx, depth);
+            let arguments = self.argument_types(node, ctx);
+            self.callee(name, node, Use::Call(&arguments), ctx, depth);
         }
         self.arguments(node, ctx, depth);
     }
 
     fn revert(&mut self, node: Node<'a>, ctx: Ctx<'a>, depth: u32) {
         if let Some(error) = node.child_by_field_name("error") {
-            let mut cursor = node.walk();
-            let arguments = node
-                .named_children(&mut cursor)
-                .find(|child| child.kind() == "revert_arguments")
-                .map_or(0, argument_count);
-            self.callee(error, node, arguments, ctx, depth);
+            // An error has no overloads.
+            self.callee(error, node, Use::Once, ctx, depth);
         }
         self.arguments(node, ctx, depth);
     }
@@ -657,23 +752,6 @@ fn qualified(owner: &str) -> RelationTarget {
         qualifier: Some(owner.to_string()),
         ..Default::default()
     }
-}
-
-/// How many arguments a call passes, by position or by name (`f({a: 1})`).
-fn argument_count(call: Node) -> usize {
-    let mut cursor = call.walk();
-    let mut count = 0;
-    for argument in call.named_children(&mut cursor) {
-        if argument.kind() == "call_argument" {
-            let mut inner = argument.walk();
-            let named = argument
-                .named_children(&mut inner)
-                .filter(|child| child.kind() == "call_struct_argument")
-                .count();
-            count += named.max(1);
-        }
-    }
-    count
 }
 
 /// `fallback` or `receive`, as the definition's first keyword says.

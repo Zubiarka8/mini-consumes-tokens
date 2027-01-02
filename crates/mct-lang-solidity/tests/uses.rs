@@ -1,8 +1,8 @@
 //! Uses of types, state variables, constants and functions, and which
-//! declaration each one reaches, over `tests/fixtures/market/`. `Other.sol`
+//! declaration each one reaches, mostly over `tests/fixtures/market/`. `Other.sol`
 //! declares the same member names and is used by no file, so a use that
 //! matched by name alone would show it. The Solidity compiler (0.8.31)
-//! accepts the fixture.
+//! accepts the fixtures, and its AST gives the expected declarations.
 
 // Test code: an unwrap()/expect() here means a broken test precondition.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -13,17 +13,49 @@ use std::sync::Arc;
 use mct_index::{Index, RelationHit, Resolution};
 use mct_lang_solidity::SolidityParser;
 
-fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/market")
+fn fixture(project: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(project)
+}
+
+fn open(project: &str, files: usize) -> Index {
+    mct_corpus::open_indexed(
+        &fixture(project),
+        Arc::new(SolidityParser),
+        files,
+        "the fixture should parse cleanly",
+    )
 }
 
 fn open_indexed() -> Index {
-    mct_corpus::open_indexed(
-        &fixture(),
-        Arc::new(SolidityParser),
-        4,
-        "the market fixture should parse cleanly",
-    )
+    open("market", 4)
+}
+
+/// Every use of `name` in the callable `from` recorded as `kind`: the first
+/// source line of each declaration it may reach, and whether it is resolved.
+fn targets(index: &Index, project: &str, from: &str, kind: &str, name: &str) -> Vec<String> {
+    let hits = index.find_references(name).unwrap();
+    let hits = hits
+        .iter()
+        .filter(|hit| hit.kind == kind && hit.from_symbol == from);
+    hits.map(|hit| {
+        let lines: Vec<_> = hit
+            .candidates
+            .iter()
+            .map(|c| declaration(project, &c.relative_path, c.line))
+            .collect();
+        format!("{:?}: {}", hit.resolution, lines.join(" | "))
+    })
+    .collect()
+}
+
+fn declaration(project: &str, path: &str, line: u32) -> String {
+    let source = std::fs::read_to_string(fixture(project).join(path)).unwrap();
+    let line = source.lines().nth(line as usize - 1).unwrap();
+    line.trim()
+        .trim_end_matches([' ', '{', ';', ',', '}'])
+        .into()
 }
 
 /// `from -> declaration` of each use of `name` recorded as `kind` in `file`:
@@ -34,11 +66,8 @@ fn uses(index: &Index, file: &str, kind: &str, name: &str) -> Vec<String> {
         let target = match hit.resolution {
             Resolution::Resolved => {
                 let target = &hit.candidates[0];
-                let path = fixture().join(&target.relative_path);
-                let source = std::fs::read_to_string(path).unwrap();
-                let line = source.lines().nth(target.line as usize - 1).unwrap();
-                let declaration = line.trim().trim_end_matches([' ', '{', ';', ',']);
-                format!("{}: {declaration}", target.relative_path)
+                let found = declaration("market", &target.relative_path, target.line);
+                format!("{}: {found}", target.relative_path)
             }
             other => format!("{other:?}"),
         };
@@ -195,9 +224,14 @@ fn a_call_reaches_its_own_or_inherited_member() {
         uses(&index, "Market.sol", "calls", "whenLive"),
         ["buy -> Base.sol: modifier whenLive()"]
     );
-    assert_eq!(
-        uses(&index, "Market.sol", "calls", "close"),
-        ["close -> Base.sol: function close() public virtual"]
+    // `super.close()`: `Base` is in another file, and could inherit an
+    // overload, so the other `close` stays possible.
+    let close = targets(&index, "market", "close", "calls", "close");
+    assert_eq!(close.len(), 1);
+    assert!(close[0].starts_with("Ambiguous: "), "{close:?}");
+    assert!(
+        close[0].contains("function close() public virtual"),
+        "{close:?}"
     );
 }
 
@@ -263,4 +297,110 @@ fn a_library_is_told_apart_from_its_file() {
             ("Math", mct_core::SymbolKind::Class)
         ]
     );
+}
+
+#[test]
+fn an_inherited_overload_is_not_taken_for_the_own_one() {
+    let index = open("overloads", 2);
+    let reaches = |from: &str, kind: &str, name: &str, declaration: &str| {
+        let found = targets(&index, "overloads", from, kind, name);
+        assert_eq!(found.len(), 1, "{from} {name}: {found:?}");
+        assert!(found[0].starts_with("Ambiguous: "), "{from}: {found:?}");
+        assert!(found[0].contains(declaration), "{from}: {found:?}");
+    };
+    let post = "function post(address who) internal";
+    // `Book.post(uint256)` takes one argument too, but not an address.
+    reaches("inherited", "calls", "post", post);
+    reaches("inherited", "calls", "Posted", "event Posted(address who)");
+    // `Journal.post(bool)` is nearer than `Ledger.post(address)`.
+    reaches("bare", "calls", "post", post);
+    reaches("above", "calls", "post", post);
+    // The compiler looks for `Journal.post` in `Journal` alone.
+    assert_eq!(
+        targets(&index, "overloads", "named", "calls", "post"),
+        ["Resolved: function post(bool flag) internal"]
+    );
+    // The type of `list[0]` is not known to the parser.
+    reaches(
+        "unclear",
+        "calls",
+        "post",
+        "function post(uint256 amount) internal",
+    );
+}
+
+#[test]
+fn argument_types_prove_the_own_overload() {
+    let index = open("overloads", 2);
+    // `uint amount`, the state variable `stored` and `7`.
+    assert_eq!(
+        targets(&index, "overloads", "own", "calls", "post"),
+        ["Resolved: function post(uint256 amount) internal"; 3]
+    );
+    assert_eq!(
+        targets(&index, "overloads", "post", "calls", "Posted")
+            .iter()
+            .filter(|found| *found == "Resolved: event Posted(uint256 amount)")
+            .count(),
+        1
+    );
+    assert_eq!(
+        targets(&index, "overloads", "own", "calls", "note")[1],
+        "Resolved: function note(uint256 amount) internal override"
+    );
+    // A library has no bases, and neither has `Ledger`.
+    assert_eq!(
+        targets(&index, "overloads", "own", "calls", "twice"),
+        ["Resolved: function twice(uint256 amount) internal pure returns (uint256)"]
+    );
+}
+
+#[test]
+fn a_member_hides_an_import_of_the_same_name() {
+    let index = open("shadowing", 2);
+    let shadowed = |kind: &str, name: &str| targets(&index, "shadowing", "shadowed", kind, name);
+    assert_eq!(
+        shadowed("references", "Ticket"),
+        ["Resolved: struct Ticket"]
+    );
+    assert_eq!(shadowed("calls", "Ticket"), ["Resolved: struct Ticket"]);
+    assert_eq!(
+        shadowed("calls", "cost"),
+        ["Resolved: function cost() internal pure returns (uint256)"]
+    );
+    assert_eq!(
+        shadowed("references", "Kit"),
+        ["Resolved: Box internal Kit"]
+    );
+    assert_eq!(
+        shadowed("references", "Whole"),
+        ["Resolved: Box internal Whole"]
+    );
+    for original in ["Order", "rate", "Tools", "go"] {
+        for kind in ["calls", "references"] {
+            assert!(shadowed(kind, original).is_empty(), "{kind} {original}");
+        }
+    }
+}
+
+#[test]
+fn an_alias_that_nothing_hides_names_the_import() {
+    let index = open("shadowing", 2);
+    let plain = |kind: &str, name: &str| targets(&index, "shadowing", "plain", kind, name);
+    assert_eq!(plain("references", "Order"), ["Resolved: struct Order"]);
+    assert_eq!(plain("calls", "Order"), ["Resolved: struct Order"]);
+    assert_eq!(
+        plain("calls", "rate"),
+        ["Resolved: function rate() pure returns (uint256)"]
+    );
+    // `Kit.go()` and `Whole.Tools.go()`.
+    assert_eq!(
+        plain("calls", "go"),
+        ["Resolved: function go() internal pure"; 2]
+    );
+    for alias in ["Ticket", "cost", "Kit"] {
+        for kind in ["calls", "references"] {
+            assert!(plain(kind, alias).is_empty(), "{kind} {alias}");
+        }
+    }
 }

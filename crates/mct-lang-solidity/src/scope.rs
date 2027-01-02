@@ -11,24 +11,122 @@ use tree_sitter::Node;
 
 use crate::details::parameter_nodes;
 
+/// A type as written, and where the value lives (`storage`, `memory` or
+/// `calldata`, empty for a value type).
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Typed {
+    text: String,
+    location: &'static str,
+}
+
+impl Typed {
+    pub(crate) fn new(text: &str, location: &str) -> Self {
+        let text = text.trim();
+        // `uint` is `uint256`, also in `uint[]`.
+        let text = match text.strip_prefix("uint").or(text.strip_prefix("int")) {
+            Some(rest) if rest.is_empty() || rest.starts_with('[') => {
+                let word = &text[..text.len() - rest.len()];
+                format!("{word}256{rest}")
+            }
+            _ => text.to_string(),
+        };
+        let location = match location {
+            "storage" => "storage",
+            "memory" => "memory",
+            "calldata" => "calldata",
+            _ => "",
+        };
+        Typed { text, location }
+    }
+
+    /// The type a parameter or variable declaration writes.
+    pub(crate) fn of(declaration: Node, source: &str) -> Option<Self> {
+        let written = declaration.child_by_field_name("type")?;
+        let location = declaration.child_by_field_name("location");
+        Some(Typed::new(
+            text(written, source),
+            location.map_or("", |l| text(l, source)),
+        ))
+    }
+
+    /// Whether a parameter of this type surely takes `argument`. `false` also
+    /// means "not known": only the plainest conversions are listed.
+    fn takes(&self, argument: &Typed) -> bool {
+        let converts = self.text == argument.text
+            || (self.text == "address" && argument.text == "address payable")
+            || (argument.text == NUMBER && matches!(self.text.as_str(), "uint256" | "int256"));
+        converts
+            && match self.location {
+                "storage" | "calldata" => self.location == argument.location,
+                _ => true,
+            }
+    }
+}
+
+/// The type of an integer literal, which converts to any integer it fits in.
+pub(crate) const NUMBER: &str = "integer literal";
+
+struct Overload {
+    parameters: Vec<Option<Typed>>,
+    visibility: String,
+}
+
+impl Overload {
+    /// Whether a call with these arguments is surely accepted. The compiler
+    /// rejects a call that two overloads accept, so this one is then the only
+    /// one, inherited ones included.
+    fn accepts(&self, arguments: &[Option<Typed>], external: bool) -> bool {
+        let visible = if external {
+            !matches!(self.visibility.as_str(), "internal" | "private")
+        } else {
+            self.visibility != "external"
+        };
+        visible
+            && self.parameters.len() == arguments.len()
+            && self.parameters.iter().zip(arguments).all(|pair| {
+                matches!(pair, (Some(parameter), Some(argument)) if parameter.takes(argument))
+            })
+    }
+}
+
 #[derive(Default)]
 struct Members<'a> {
     bases: Vec<&'a str>,
     /// State variables, constants and types: a name has one declaration.
-    values: HashSet<&'a str>,
+    values: HashMap<&'a str, Option<Typed>>,
     types: HashSet<&'a str>,
-    /// Functions, modifiers, events and errors, with the parameter count of
-    /// each overload.
-    callables: HashMap<&'a str, Vec<usize>>,
+    /// Functions, modifiers, events and errors.
+    callables: HashMap<&'a str, Vec<Overload>>,
 }
 
-/// How a relation uses the name it gives.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Use {
+impl Members<'_> {
+    fn declares(&self, name: &str) -> bool {
+        self.values.contains_key(name) || self.callables.contains_key(name)
+    }
+}
+
+/// How a relation uses the name it gives. Functions and events can be
+/// overloaded, and a base may hold an overload this file does not show, so a
+/// call needs more proof than the other uses: an overloaded name is an error
+/// when it is not called.
+#[derive(Clone, Copy)]
+pub(crate) enum Use<'u> {
     Type,
     Value,
-    /// A call with this many arguments.
-    Call(usize),
+    /// A modifier or a base constructor, which have no overloads.
+    Once,
+    Call(&'u [Option<Typed>]),
+    /// `this.f(…)`.
+    ExternalCall(&'u [Option<Typed>]),
+}
+
+impl<'u> Use<'u> {
+    fn arguments(self) -> Option<&'u [Option<Typed>]> {
+        match self {
+            Use::Call(list) | Use::ExternalCall(list) => Some(list),
+            Use::Type | Use::Value | Use::Once => None,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -93,41 +191,61 @@ impl<'a> Scope<'a> {
     }
 
     /// The name a declaration has where it is declared: `A` for the `B` of
-    /// `import {A as B}`.
-    pub(crate) fn original(&self, name: &'a str) -> &'a str {
+    /// `import {A as B}`, unless `contract` declares a `B` of its own.
+    pub(crate) fn original(&self, name: &'a str, contract: Option<&str>) -> &'a str {
+        if self.is_member(name, contract) {
+            return name;
+        }
         self.imported.get(name).copied().unwrap_or(name)
     }
 
-    pub(crate) fn is_namespace(&self, name: &str) -> bool {
-        self.namespaces.contains(name)
+    pub(crate) fn is_namespace(&self, name: &str, contract: Option<&str>) -> bool {
+        self.namespaces.contains(name) && !self.is_member(name, contract)
+    }
+
+    /// Whether `contract` itself declares `name`, which hides the file's.
+    pub(crate) fn is_member(&self, name: &str, contract: Option<&str>) -> bool {
+        self.members(contract).is_some_and(|m| m.declares(name))
     }
 
     /// Whether `name` is a type whose members `name.member` reaches. An
     /// imported name counts: members of an imported constant are rare.
     pub(crate) fn is_type(&self, name: &str, contract: Option<&str>) -> bool {
+        if self.is_member(name, contract) {
+            return self
+                .members(contract)
+                .is_some_and(|m| m.types.contains(name));
+        }
         self.declared_types.contains(name)
             || self.imported.contains_key(name)
             || contract == Some(name)
             || self
                 .members(contract)
-                .is_some_and(|m| m.types.contains(name) || m.bases.contains(&name))
+                .is_some_and(|m| m.bases.contains(&name))
     }
 
     /// Whether the file itself declares or imports `name`.
     pub(crate) fn knows(&self, name: &str, contract: Option<&str>) -> bool {
         self.declared.contains(name)
             || self.imported.contains_key(name)
-            || self
-                .members(contract)
-                .is_some_and(|m| m.values.contains(name) || m.callables.contains_key(name))
+            || self.is_member(name, contract)
     }
 
-    /// The one contract `super` can name, when `contract` has a single base.
-    pub(crate) fn only_base(&self, contract: Option<&str>) -> Option<&'a str> {
-        match self.members(contract)?.bases.as_slice() {
-            [base] => Some(self.original(base)),
-            _ => None,
-        }
+    /// The type of `contract`'s own state variable `name`.
+    pub(crate) fn variable_type(&self, name: &str, contract: Option<&str>) -> Option<Typed> {
+        self.members(contract)?.values.get(name)?.clone()
+    }
+
+    /// The contract that `super` names, when `contract` has a single base. A
+    /// call may reach an overload further up, which a member of the base hides
+    /// in the index, unless the base is known to inherit nothing.
+    pub(crate) fn only_base(&self, contract: Option<&str>, used: Use) -> Option<&'a str> {
+        let [base] = self.members(contract)?.bases.as_slice() else {
+            return None;
+        };
+        let all_known = used.arguments().is_none()
+            || self.members(Some(base)).is_some_and(|m| m.bases.is_empty());
+        all_known.then(|| self.original(base, None))
     }
 
     fn members(&self, contract: Option<&str>) -> Option<&Members<'a>> {
@@ -139,26 +257,28 @@ impl<'a> Scope<'a> {
         let members = self.members(contract);
         let inherits = members.is_some_and(|m| !m.bases.is_empty());
         if let (Some(contract), Some(members)) = (contract, members) {
-            // A base can add an overload, never a second variable or type.
-            let own = members.values.contains(name)
-                || members.callables.get(name).is_some_and(|overloads| {
-                    !inherits || matches!(used, Use::Call(n) if overloads.contains(&n))
-                });
-            if own {
+            if members.declares(name) {
+                let external = matches!(used, Use::ExternalCall(_));
+                let own = match (members.callables.get(name), used.arguments()) {
+                    (Some(overloads), Some(arguments)) if inherits => overloads
+                        .iter()
+                        .any(|overload| overload.accepts(arguments, external)),
+                    _ => true,
+                };
+                if !own {
+                    return RelationTarget::default();
+                }
                 return RelationTarget {
                     qualifier: Some(contract.to_string()),
                     path: Some(self.path.to_string()),
                     ..Default::default()
                 };
             }
-            if members.callables.contains_key(name) {
-                return RelationTarget::default();
-            }
         }
         // An inherited member hides a name of the file, except that no method
         // or field is ever a type.
         let is_base = members.is_some_and(|m| m.bases.contains(&name));
-        let top_level = !inherits || is_base || used == Use::Type;
+        let top_level = !inherits || is_base || matches!(used, Use::Type);
         if self.declared.contains(name) {
             return RelationTarget {
                 path: (!inherits || is_base).then(|| self.path.to_string()),
@@ -174,11 +294,16 @@ impl<'a> Scope<'a> {
         }
         if self.imports_everything {
             return RelationTarget {
-                top_level: used == Use::Type,
+                top_level: matches!(used, Use::Type),
                 ..Default::default()
             };
         }
-        // Neither declared nor imported here: inherited, or a built-in.
+        // Neither declared nor imported here: inherited, or a built-in. The
+        // index stops at the nearest base with the name, which may not hold
+        // the overload a call needs.
+        if inherits && used.arguments().is_some() {
+            return RelationTarget::default();
+        }
         RelationTarget {
             qualifier: contract.map(str::to_string),
             ..Default::default()
@@ -234,21 +359,34 @@ fn members<'a>(contract: Node<'a>, source: &'a str) -> Members<'a> {
             "function_definition"
             | "modifier_definition"
             | "event_definition"
-            | "error_declaration" => found
-                .callables
-                .entry(name)
-                .or_default()
-                .push(parameter_nodes(member).len()),
+            | "error_declaration" => found.callables.entry(name).or_default().push(Overload {
+                parameters: parameter_nodes(member)
+                    .into_iter()
+                    .map(|parameter| Typed::of(parameter, source))
+                    .collect(),
+                visibility: visibility_of(member, source).to_string(),
+            }),
             "state_variable_declaration" => {
-                found.values.insert(name);
+                let typed = member
+                    .child_by_field_name("type")
+                    .map(|written| Typed::new(text(written, source), "storage"));
+                found.values.insert(name, typed);
             }
             _ => {
-                found.values.insert(name);
+                found.values.insert(name, None);
                 found.types.insert(name);
             }
         }
     }
     found
+}
+
+fn visibility_of<'a>(member: Node<'a>, source: &'a str) -> &'a str {
+    let mut cursor = member.walk();
+    let written = member
+        .named_children(&mut cursor)
+        .find(|child| child.kind() == "visibility");
+    written.map_or("", |v| text(v, source))
 }
 
 /// `C` of `a.b.C`.
