@@ -1,7 +1,7 @@
 # ADR-069: Migration 57 parses Python files again
 
 ## Status
-Proposed (2027-01-02). The owner has not approved the migration or its cost, and no issue asks for that decision yet.
+Proposed (2027-01-02). The owner has not approved the migration or its cost; issue [#834](https://github.com/Zubiarka8/mini-consumes-tokens/issues/834) asks for that decision.
 
 ## Context
 - The Python parser now resolves bare names by lexical scope, and records more uses, generic bases, parameters and variables.
@@ -34,5 +34,5 @@ As in [ADR-063](063-markdown-reparse-migration.md#upgrade-and-rollback). `status
 - `mct-index/src/schema.rs` `python_migration_reparses_only_python_files`.
 - `mct-cli/tests/python_upgrade.rs`: an index of schema 56 with a saved decision is upgraded, gets a second decision and is rolled back to the copy; both decisions still apply.
 - `mct-lang-python/tests/lexical_scope.rs` and `value_uses.rs` for the parser.
-- Release builds of both versions on 188 files in four languages, on macOS: a plain `reindex` parsed the 88 Python files and no other, and the index equaled a new one. The old binary refused `status`, `reindex` and `reindex --force`. Going back with the copy and without it both equaled a new index of the old version, and both kept a decision saved before the upgrade and one saved after it.
+- Release builds of both versions on 188 files in four languages, on macOS: a plain `reindex` parsed the 88 Python files and no other, and the index equaled a new one. The old binary refused `status`, `reindex` and `reindex --force`. Going back with the copy and without it both equaled a new index of the old version, and both kept a decision saved before the upgrade and one saved after it. An independent review repeated this with the author's script.
 - Not tested: an upgrade while another process writes or that is interrupted, an index older than version 56, a decision about a finding only one version reports, and upgrades or rollbacks with real binaries on Linux or Windows.
